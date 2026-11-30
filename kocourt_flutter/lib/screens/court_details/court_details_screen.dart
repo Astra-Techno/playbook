@@ -45,6 +45,14 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
 
   double get _fallbackRate => double.tryParse('${_court?['hourly_rate'] ?? 0}') ?? 0;
   bool _bookingLoading = false;
+  final _scroll = ScrollController();
+  bool _headerCollapsed = false;
+
+  /// The photo is 300 tall; once it is mostly gone the bar shows the venue name.
+  void _onScroll() {
+    final collapsed = _scroll.hasClients && _scroll.offset > 300 - kToolbarHeight - 48;
+    if (collapsed != _headerCollapsed) setState(() => _headerCollapsed = collapsed);
+  }
   List<Map<String, dynamic>> _reviews = [];
   List<String> _photos = [];
   double? _avgRating;
@@ -57,6 +65,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(_onScroll);
     _tabController = TabController(length: 3, vsync: this);
     _loadCourt();
   }
@@ -64,6 +73,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
   @override
   void dispose() {
     _tabController.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -429,6 +439,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
     return Scaffold(
       backgroundColor: Colors.white,
       body: CustomScrollView(
+        controller: _scroll,
         physics: const BouncingScrollPhysics(),
         slivers: [
           // Hero image
@@ -437,6 +448,20 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
             pinned: true,
             backgroundColor: AppColors.surface,
             surfaceTintColor: Colors.transparent,
+            elevation: _headerCollapsed ? 1 : 0,
+            shadowColor: Colors.black26,
+            centerTitle: false,
+            titleSpacing: 0,
+            title: AnimatedOpacity(
+              opacity: _headerCollapsed ? 1 : 0,
+              duration: const Duration(milliseconds: 180),
+              child: Text(
+                '${_court!['name'] ?? ''}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppFonts.display(fontSize: 18, color: AppColors.textPrimary),
+              ),
+            ),
             leading: Padding(
               padding: const EdgeInsets.all(8),
               child: GestureDetector(
