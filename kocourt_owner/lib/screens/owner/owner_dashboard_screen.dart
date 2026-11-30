@@ -317,14 +317,16 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     final bookings = _occupancy.values.fold<int>(0, (sum, day) => sum + day.confirmedCount);
     return KoCard(
       kicker: 'Today',
-      title: collected != null ? '${rupees(collected.today)} collected' : '$bookings booking${bookings == 1 ? '' : 's'} today',
+      title: collected != null ? '${rupees(collected.allToday)} collected' : '$bookings booking${bookings == 1 ? '' : 's'} today',
       meta: ownedCount > 0 && assignedCount > 0
           ? '$ownedCount owned · $assignedCount assigned'
           : collected != null
-              ? 'Paid bookings at venues you own, after refunds'
+              ? (collected.deskToday > 0
+                  ? '${rupees(collected.today)} online · ${rupees(collected.deskToday)} at the desk'
+                  : 'Paid bookings at venues you own, after refunds')
               : 'Venues the owner has shared with you',
       stats: [
-        if (collected != null) KoStat(rupees(collected.thisWeek), 'This week'),
+        if (collected != null) KoStat(rupees(collected.allWeek), 'This week'),
         KoStat('$bookings', 'Bookings'),
         KoStat('$total', total == 1 ? 'Venue' : 'Venues'),
       ],

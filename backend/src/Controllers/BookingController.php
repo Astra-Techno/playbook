@@ -307,7 +307,7 @@ class BookingController {
         if (!$booking || !StaffAccess::canAtVenue($db, (int)$booking['court_id'], $authUser, 'walk_in')) {
             http_response_code(404); echo json_encode(['message' => 'Booking not found']); return;
         }
-        $upd = $db->prepare("UPDATE bookings SET collection_method = ? WHERE id = ? AND collection_method = 'pay_at_venue'");
+        $upd = $db->prepare("UPDATE bookings SET collection_method = ?, collected_at = NOW() WHERE id = ? AND collection_method = 'pay_at_venue'");
         $upd->execute([$method, $id]);
         if (!$upd->rowCount()) {
             http_response_code(409); echo json_encode(['message' => 'Only a booking waiting for payment at the venue can be marked collected.']); return;
@@ -703,6 +703,10 @@ class BookingController {
             if ($booking->create()) {
                 http_response_code(201);
                 $newId = (int)$booking->conn->lastInsertId();
+                // A walk-in paid there and then (cash or UPI) is collected now.
+                if ($newId > 0 && in_array($collectionMethod, ['cash', 'external_upi'], true)) {
+                    $db->prepare('UPDATE bookings SET collected_at = NOW() WHERE id = ?')->execute([$newId]);
+                }
                 $attendance = WalkInBilling::attendanceOnCreate($isWalkIn, (string)$data->start_time);
                 if ($attendance !== null && $newId > 0) {
                     $mark = $db->prepare("UPDATE bookings SET attendance = ? WHERE id = ? AND attendance IS NULL");

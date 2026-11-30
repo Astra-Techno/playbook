@@ -135,7 +135,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
               )
             else if (summary != null) ...[
               const Text(
-                'Collected is paid and demo payments for venues you own, after successful refunds. Paid out is a separate transfer record. Walk-in prices are not in this list.',
+                'Collected is online payments for venues you own, after refunds; payouts come from this. Cash and UPI taken at the desk are shown separately below and are not part of payouts.',
                 style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.textMuted),
               ),
               const SizedBox(height: 12),
@@ -156,6 +156,28 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
                   Expanded(child: _statCard('Paid out', _formatCurrency(moneySplit(summary)?.paidOut), const Color(0xFFB45309), Icons.payments_outlined)),
                 ],
               ),
+              const SizedBox(height: 12),
+              Builder(builder: (context) {
+                final desk = deskCollected(summary);
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: const Color(0xFFE7F8F0), borderRadius: BorderRadius.circular(16)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('At the desk (cash and UPI)', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF04603F))),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      for (final (label, value) in [('Today', desk.today), ('This week', desk.week), ('This month', desk.month)])
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(rupees(value), style: AppFonts.score(fontSize: 20, color: const Color(0xFF04603F))),
+                            Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF2F5D4C))),
+                          ]),
+                        ),
+                    ]),
+                  ]),
+                );
+              }),
               const SizedBox(height: 16),
               _requestPayout(summary),
               const SizedBox(height: 24),
