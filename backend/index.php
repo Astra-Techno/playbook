@@ -855,6 +855,17 @@ if (isset($seg[0]) && $seg[0] === 'analytics') {
 }
 
 // Coaching class routes
+// Players: browse upcoming classes, join or leave one
+if (isset($seg[0]) && $seg[0] === 'coaching' && !isset($seg[1]) && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    require_once __DIR__ . '/src/Controllers/CoachingController.php';
+    (new CoachingController())->publicList(); exit();
+}
+if (isset($seg[0]) && $seg[0] === 'coaching-sessions' && isset($seg[1]) && is_numeric($seg[1]) && in_array($seg[2] ?? '', ['join', 'leave'], true) && !isset($seg[3]) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_once __DIR__ . '/src/Controllers/CoachingController.php';
+    $coaching = new CoachingController();
+    $seg[2] === 'join' ? $coaching->join((int)$seg[1]) : $coaching->leave((int)$seg[1]);
+    exit();
+}
 if (isset($seg[0]) && $seg[0] === 'coaching-sessions' && isset($seg[1]) && is_numeric($seg[1]) && ($seg[2] ?? '') === 'cancel' && !isset($seg[3])) {
     require_once __DIR__ . '/src/Controllers/CoachingController.php';
     if ($_SERVER['REQUEST_METHOD'] === 'POST') { Auth::require(); (new CoachingController())->cancel((int)$seg[1]); exit(); }
