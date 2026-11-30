@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../CoachingSession.php';
+require_once __DIR__ . '/../Notify.php';
 require_once __DIR__ . '/../StaffAccess.php';
 require_once __DIR__ . '/../SlotLock.php';
 
@@ -152,6 +153,100 @@ class CoachingController
         $db->prepare('DELETE FROM blocked_slots WHERE coaching_session_id = ?')->execute([$sessionId]);
         $db->commit();
         echo json_encode(['status' => 'cancelled']);
+    }
+
+    // GET /coaching[?court_id=] — public: upcoming classes at listed venues; "mine" when signed in
+    public function publicList(): void
+    {
+        $db = Database::getConnection();
+        $this->ensure($db);
+        $viewer = Auth::user();
+        $sql = "
+            SELECT s.id, s.title, s.instructor_name, s.capacity, s.start_time, s.end_time, s.court_id,
+                   c.name AS venue_name, c.location AS venue_location, c.landmark,
+                   COALESCE(sc.sport, c.type) AS sport, sc.name AS space_name,
+                   (SELECT COUNT(*) FROM coaching_enrollments e WHERE e.session_id = s.id AND e.state = 'enrolled') AS taken
+            FROM coaching_sessions s
+            JOIN courts c ON c.id = s.court_id
+            LEFT JOIN sub_courts sc ON sc.id = s.sub_court_id
+            WHERE s.status = 'scheduled' AND s.start_time >= NOW()
+              AND (c.claim_status IS NULL OR c.claim_status = 'approved')";
+        $params = [];
+        $courtId = (int)($_GET['court_id'] ?? 0);
+        if ($courtId > 0) {
+            $sql .= ' AND s.court_id = ?';
+            $params[] = $courtId;
+        }
+        $stmt = $db->prepare($sql . ' ORDER BY s.start_time ASC LIMIT 100');
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $mine = [];
+        if ($viewer && $rows) {
+            $in = implode(',', array_map(static fn ($r) => (int)$r['id'], $rows));
+            $own = $db->prepare("SELECT session_id FROM coaching_enrollments WHERE user_id = ? AND state = 'enrolled' AND session_id IN ($in)");
+            $own->execute([(int)$viewer['id']]);
+            $mine = array_map('intval', $own->fetchAll(PDO::FETCH_COLUMN));
+        }
+        foreach ($rows as &$row) {
+            $row['joined'] = in_array((int)$row['id'], $mine, true);
+        }
+        echo json_encode(['sessions' => $rows]);
+    }
+
+    // POST /coaching-sessions/:id/join — a player takes a spot in a class
+    public function join(int $sessionId): void
+    {
+        $authUser = Auth::require();
+        $db = Database::getConnection();
+        $this->ensure($db);
+        $stmt = $db->prepare('SELECT s.id, s.title, s.status, s.capacity, s.court_id, s.start_time, c.owner_id FROM coaching_sessions s JOIN courts c ON c.id = s.court_id WHERE s.id = ?');
+        $stmt->execute([$sessionId]);
+        $session = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$session) {
+            http_response_code(404); echo json_encode(['message' => 'Class not found']); return;
+        }
+        $db->beginTransaction();
+        $takenStmt = $db->prepare("SELECT user_id FROM coaching_enrollments WHERE session_id = ? AND state = 'enrolled' FOR UPDATE");
+        $takenStmt->execute([$sessionId]);
+        $ids = [];
+        $taken = 0;
+        foreach ($takenStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $taken++;
+            if ($row['user_id'] !== null && (int)$row['user_id'] > 0) {
+                $ids[] = (int)$row['user_id'];
+            }
+        }
+        // Same rules as the desk: scheduled, not full, not already in.
+        $plan = CoachingSession::enroll((string)$session['status'], (int)$session['capacity'], $taken, (string)($authUser['name'] ?? 'Player'), (int)$authUser['id'], $ids);
+        if (!$plan['ok']) {
+            $db->rollBack();
+            http_response_code(422); echo json_encode(['message' => $plan['message']]); return;
+        }
+        $db->prepare("INSERT INTO coaching_enrollments (session_id, user_id, display_name, state) VALUES (?, ?, ?, 'enrolled')")
+            ->execute([$sessionId, $plan['user_id'], $plan['name']]);
+        $db->commit();
+        try {
+            Notify::once($db, (int)$session['owner_id'], 'coaching', "{$plan['name']} joined {$session['title']}",
+                ($taken + 1) . ' of ' . (int)$session['capacity'] . ' spots taken.', (int)$session['court_id'],
+                "class-join:$sessionId:{$authUser['id']}", ['session_id' => (string)$sessionId]);
+        } catch (Throwable $e) {
+            // The spot is saved; a failed notice must not undo it.
+        }
+        echo json_encode(['message' => "You're in.", 'state' => 'enrolled']);
+    }
+
+    // POST /coaching-sessions/:id/leave — a player gives their spot back
+    public function leave(int $sessionId): void
+    {
+        $authUser = Auth::require();
+        $db = Database::getConnection();
+        $this->ensure($db);
+        $upd = $db->prepare("UPDATE coaching_enrollments SET state = 'cancelled' WHERE session_id = ? AND user_id = ? AND state = 'enrolled'");
+        $upd->execute([$sessionId, (int)$authUser['id']]);
+        if (!$upd->rowCount()) {
+            http_response_code(409); echo json_encode(['message' => 'You are not in this class.']); return;
+        }
+        echo json_encode(['message' => 'Spot given back.']);
     }
 
     public function enroll(int $sessionId): void
