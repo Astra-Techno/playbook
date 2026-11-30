@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../MatchRoster.php';
+require_once __DIR__ . '/../Notify.php';
 
 class MatchController
 {
@@ -217,6 +218,17 @@ class MatchController
 
         if (MatchRoster::isFull((int)$match['players_needed'], $currentCount + 1)) {
             $this->db->prepare("UPDATE match_requests SET status='full' WHERE id=?")->execute([$id]);
+        }
+
+        // Tell the host. Once per player per game, so leaving and rejoining does not spam them.
+        $hostId = (int)$match['user_id'];
+        if ($hostId > 0 && $hostId !== $user_id) {
+            $notice = MatchRoster::joinNotice((string)($authUser['name'] ?? ''), (string)($match['title'] ?: $match['sport']), (int)$match['players_needed'], $currentCount + 1);
+            try {
+                Notify::once($this->db, $hostId, 'match_join', $notice['title'], $notice['body'], $match['court_id'] ? (int)$match['court_id'] : null, "match-join:$id:$user_id", ['match_id' => (string)$id]);
+            } catch (Throwable $e) {
+                // The join is saved; a failed notice must not undo it.
+            }
         }
 
         echo json_encode(['message' => 'Joined successfully']);
