@@ -11,6 +11,7 @@ final class StaffAccess
         self::MANAGER => [
             'calendar' => true,
             'bookings' => true,
+            'booking_changes' => true,
             'walk_in' => true,
             'attendance' => true,
             'blocks' => true,
@@ -22,6 +23,7 @@ final class StaffAccess
         self::VIEWER => [
             'calendar' => true,
             'bookings' => true,
+            'booking_changes' => false,
             'walk_in' => false,
             'attendance' => false,
             'blocks' => false,

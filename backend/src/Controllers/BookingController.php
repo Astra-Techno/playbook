@@ -10,6 +10,7 @@ require_once __DIR__ . '/../RefundService.php';
 require_once __DIR__ . '/../CollectionMethod.php';
 require_once __DIR__ . '/../Attendance.php';
 require_once __DIR__ . '/../WalkInBilling.php';
+require_once __DIR__ . '/../StaffAccess.php';
 
 class BookingController {
 
@@ -64,9 +65,7 @@ class BookingController {
         $isBookingOwner = (int)$b['user_id'] === $user_id;
         $isCourtOwner   = (int)$b['owner_id'] === $user_id;
         $isAdmin        = $authUser['role'] === 'admin';
-        $sc = $booking->conn->prepare("SELECT id FROM court_staff WHERE court_id = ? AND user_id = ? AND role = 'manager'");
-        $sc->execute([$b['court_id'], $user_id]);
-        $isStaff = (bool)$sc->fetch();
+        $isStaff = StaffAccess::canAtVenue($booking->conn, (int)$b['court_id'], $authUser, 'booking_changes');
 
         if (!$isBookingOwner && !$isCourtOwner && !$isStaff && !$isAdmin) {
             http_response_code(403); echo json_encode(["message" => "Not authorised to cancel this booking"]); return;
@@ -199,9 +198,7 @@ class BookingController {
         $isBookingOwner = (int)$booking['user_id'] === $userId;
         $isCourtOwner = (int)$booking['owner_id'] === $userId;
         $isAdmin = ($authUser['role'] ?? '') === 'admin';
-        $staff = $db->prepare("SELECT id FROM court_staff WHERE court_id = ? AND user_id = ? AND role = 'manager'");
-        $staff->execute([$booking['court_id'], $userId]);
-        $isStaff = (bool)$staff->fetch();
+        $isStaff = StaffAccess::canAtVenue($db, (int)$booking['court_id'], $authUser, 'booking_changes');
         if (!$isBookingOwner && !$isCourtOwner && !$isStaff && !$isAdmin) {
             http_response_code(403);
             echo json_encode(['message' => 'Not authorised to move this booking']);
@@ -282,15 +279,9 @@ class BookingController {
         $booking = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$booking) { http_response_code(404); echo json_encode(['message' => 'Booking not found']); return; }
 
-        // Only booking owner, court owner, or admin can view
+        // The booker, or anyone who may read bookings at this venue (owner, admin, manager, viewer)
         $canView = (int)$booking['user_id'] === $authId
-                || (int)$booking['owner_id'] === $authId
-                || $authUser['role'] === 'admin';
-        if (!$canView) {
-            $staff = $db->prepare("SELECT id FROM court_staff WHERE court_id = ? AND user_id = ? AND role = 'manager'");
-            $staff->execute([(int)$booking['court_id'], $authId]);
-            $canView = (bool)$staff->fetch();
-        }
+                || StaffAccess::canAtVenue($db, (int)$booking['court_id'], $authUser, 'bookings');
         if (!$canView) { http_response_code(403); echo json_encode(['message' => 'Forbidden']); return; }
 
         unset($booking['owner_id'], $booking['check_in_code']);
@@ -303,12 +294,7 @@ class BookingController {
     /** Owner, admin, or a manager at the venue may mark arrival. */
     private function canMarkArrival(PDO $db, array $booking, array $authUser): bool
     {
-        if ((int)$booking['owner_id'] === (int)$authUser['id'] || ($authUser['role'] ?? '') === 'admin') {
-            return true;
-        }
-        $staff = $db->prepare("SELECT id FROM court_staff WHERE court_id = ? AND user_id = ? AND role = 'manager'");
-        $staff->execute([(int)$booking['court_id'], (int)$authUser['id']]);
-        return (bool)$staff->fetch();
+        return StaffAccess::canAtVenue($db, (int)$booking['court_id'], $authUser, 'attendance');
     }
 
     // GET /bookings/:id/check-in-code — the pass QR for the booker or a squad player
@@ -608,9 +594,7 @@ class BookingController {
             $court = $stmt->fetch(PDO::FETCH_ASSOC);
 
             if ($isWalkIn) {
-                $staff = $db->prepare("SELECT id FROM court_staff WHERE court_id = ? AND user_id = ? AND role = 'manager'");
-                $staff->execute([$courtId, $authId]);
-                if (!$court || ((int)$court['owner_id'] !== $authId && ($authUser['role'] ?? '') !== 'admin' && !$staff->fetchColumn())) {
+                if (!$court || !StaffAccess::canAtVenue($db, $courtId, $authUser, 'walk_in')) {
                     http_response_code(403); echo json_encode(['message' => 'Only the venue owner or manager can record walk-ins']); return;
                 }
             }
@@ -820,9 +804,7 @@ class BookingController {
         $courtRow->execute([$court_id]);
         $court = $courtRow->fetch(PDO::FETCH_ASSOC) ?: [];
         if ($isWalkIn) {
-            $staff = $dbPeak->prepare("SELECT id FROM court_staff WHERE court_id = ? AND user_id = ? AND role = 'manager'");
-            $staff->execute([$court_id, $user_id]);
-            if (!$court || ((int)$court['owner_id'] !== $user_id && ($authUser['role'] ?? '') !== 'admin' && !$staff->fetchColumn())) {
+            if (!$court || !StaffAccess::canAtVenue($dbPeak, (int)$court_id, $authUser, 'walk_in')) {
                 http_response_code(403); echo json_encode(['message' => 'Only the venue owner or manager can record walk-ins']); return;
             }
             $collectionMethod = CollectionMethod::forWalkIn($data->collection_method ?? null);

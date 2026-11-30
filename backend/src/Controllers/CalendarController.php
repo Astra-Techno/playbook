@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../StaffAccess.php';
+
 class CalendarController
 {
     private PDO $db;
@@ -15,17 +17,10 @@ class CalendarController
         $authUser = Auth::require();
         $userId   = (int)$authUser['id'];
 
-        // Verify: owner or staff
-        $ok = $this->db->prepare("SELECT id FROM courts WHERE id=? AND owner_id=?");
-        $ok->execute([$courtId, $userId]);
-        if (!$ok->fetch()) {
-            $ok2 = $this->db->prepare("SELECT id FROM court_staff WHERE court_id=? AND user_id=?");
-            $ok2->execute([$courtId, $userId]);
-            if (!$ok2->fetch()) {
-                http_response_code(403);
-                echo json_encode(['message' => 'Forbidden']);
-                return;
-            }
+        if (!StaffAccess::canAtVenue($this->db, $courtId, $authUser, 'calendar')) {
+            http_response_code(403);
+            echo json_encode(['message' => 'Forbidden']);
+            return;
         }
 
         // Court info
