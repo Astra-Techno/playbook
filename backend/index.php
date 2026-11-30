@@ -1276,14 +1276,10 @@ if (isset($seg[0]) && $seg[0] === 'booking-players') {
             $g = $info->fetch(PDO::FETCH_ASSOC);
             $msg = BookingSquad::reminder((string)$g['booker_name'], (string)$g['court_name'], (string)$g['start_time'], BookingSquad::share((float)$g['total_price'], (int)$g['squad']));
             $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
-            // event_key is unique per user, so a second reminder the same day is a no-op.
-            $ins = $db->prepare('INSERT IGNORE INTO user_notifications (user_id, type, title, body, court_id, event_key) VALUES (?,?,?,?,?,?)');
-            $ins->execute([$pid, 'squad_payment', $msg['title'], $msg['body'], (int)$g['court_id'], "owe:$bid:$today"]);
-            if ($ins->rowCount()) {
-                require_once __DIR__ . '/src/Push.php';
-                Push::sendToUser($pid, $msg['title'], $msg['body'], ['type' => 'squad_payment', 'booking_id' => (string)$bid]);
-            }
-            echo json_encode(['sent' => $ins->rowCount() > 0, 'message' => $ins->rowCount() ? 'Reminder sent' : 'Already reminded today']);
+            // One reminder per player per day.
+            require_once __DIR__ . '/src/Notify.php';
+            $sent = Notify::once($db, $pid, 'squad_payment', $msg['title'], $msg['body'], (int)$g['court_id'], "owe:$bid:$today", ['booking_id' => (string)$bid]);
+            echo json_encode(['sent' => $sent, 'message' => $sent ? 'Reminder sent' : 'Already reminded today']);
             exit();
         }
         http_response_code(405); echo json_encode(['message' => 'Method not allowed']); exit();

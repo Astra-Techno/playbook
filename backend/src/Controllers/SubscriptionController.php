@@ -6,6 +6,7 @@ require_once __DIR__ . '/../AccountLookup.php';
 require_once __DIR__ . '/../StaffAccess.php';
 require_once __DIR__ . '/../MemberCheckIn.php';
 require_once __DIR__ . '/../MembershipCare.php';
+require_once __DIR__ . '/../Notify.php';
 
 class SubscriptionController {
 
@@ -378,18 +379,6 @@ class SubscriptionController {
         return (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
     }
 
-    /** In-app notification plus push, at most once per $eventKey. */
-    private static function tellMember(PDO $db, array $sub, string $type, string $title, string $body, string $eventKey): bool
-    {
-        $ins = $db->prepare('INSERT IGNORE INTO user_notifications (user_id, type, title, body, court_id, event_key) VALUES (?,?,?,?,?,?)');
-        $ins->execute([(int)$sub['user_id'], $type, $title, $body, (int)$sub['court_id'], $eventKey]);
-        if (!$ins->rowCount()) {
-            return false;
-        }
-        require_once __DIR__ . '/../Push.php';
-        Push::sendToUser((int)$sub['user_id'], $title, $body, ['type' => $type, 'subscription_id' => (string)$sub['id']]);
-        return true;
-    }
 
     // POST /subscriptions/:id/freeze { days } — owner or manager pauses a membership
     public function freeze(int $id): void
@@ -411,7 +400,7 @@ class SubscriptionController {
             http_response_code(409); echo json_encode(['message' => 'This membership just changed. Refresh and try again.']); return;
         }
         $until = (new DateTimeImmutable($plan['until']))->format('j M');
-        self::tellMember($db, $sub, 'membership', "Your {$sub['venue_name']} membership is paused", "Frozen until $until. Your end date moved to " . (new DateTimeImmutable($plan['end']))->format('j M') . '.', "freeze:$id:{$plan['from']}");
+        Notify::once($db, (int)$sub['user_id'], 'membership', "Your {$sub['venue_name']} membership is paused", "Frozen until $until. Your end date moved to " . (new DateTimeImmutable($plan['end']))->format('j M') . '.', (int)$sub['court_id'], "freeze:$id:{$plan['from']}", ['subscription_id' => (string)$id]);
         echo json_encode(['message' => $plan['message'], 'frozen_until' => $plan['until'], 'end_date' => $plan['end']]);
     }
 
@@ -446,7 +435,7 @@ class SubscriptionController {
         }
         $today = self::today();
         $msg = MembershipCare::reminder((string)$sub['venue_name'], (string)$sub['end_date'], $today);
-        $sent = self::tellMember($db, $sub, 'membership', $msg['title'], $msg['body'], "member:$id:$today");
+        $sent = Notify::once($db, (int)$sub['user_id'], 'membership', $msg['title'], $msg['body'], (int)$sub['court_id'], "member:$id:$today", ['subscription_id' => (string)$id]);
         echo json_encode(['sent' => $sent, 'kind' => $msg['kind'], 'message' => $sent ? 'Reminder sent' : 'Already reminded today']);
     }
 }

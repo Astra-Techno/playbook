@@ -1,6 +1,6 @@
 <?php
 
-require_once __DIR__ . '/TournamentCheckIn.php';
+require_once __DIR__ . '/PassCode.php';
 
 /**
  * Door check-in for members (gym, pool, any membership plan). The member's pass shows
@@ -13,24 +13,18 @@ final class MemberCheckIn
 
     public static function payload(int $subscriptionId, string $code): string
     {
-        return self::PREFIX . ':' . $subscriptionId . ':' . $code;
+        return PassCode::payload(self::PREFIX, $subscriptionId, $code);
     }
 
     /** @return array{id:int,code:string}|null */
     public static function parse(string $payload): ?array
     {
-        $parts = explode(':', trim($payload));
-        if (count($parts) !== 3 || $parts[0] !== self::PREFIX || !ctype_digit($parts[1]) || (int)$parts[1] <= 0) {
-            return null;
-        }
-        $code = TournamentCheckIn::codeValue($parts[2]);
-        return $code === false ? null : ['id' => (int)$parts[1], 'code' => $code];
+        return PassCode::parse(self::PREFIX, $payload);
     }
 
-    /** Stored code matches the scanned one, in constant time. */
     public static function matches(?string $stored, string $scanned): bool
     {
-        return $stored !== null && $stored !== '' && hash_equals($stored, $scanned);
+        return PassCode::matches($stored, $scanned);
     }
 
     /**
@@ -80,27 +74,9 @@ final class MemberCheckIn
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     }
 
-    /** Existing code, or a new unique one saved on the subscription. */
+    /** Existing code, or a new unique one saved on the row. */
     public static function ensureCode(PDO $db, int $subscriptionId, ?string $current): string
     {
-        if ($current !== null && $current !== '') {
-            return $current;
-        }
-        $save = $db->prepare('UPDATE user_subscriptions SET check_in_code = ? WHERE id = ? AND check_in_code IS NULL');
-        for ($attempt = 0; $attempt < 5; $attempt++) {
-            try {
-                $save->execute([TournamentCheckIn::code(), $subscriptionId]);
-            } catch (PDOException $e) {
-                continue; // unique collision; draw again
-            }
-            break;
-        }
-        $read = $db->prepare('SELECT check_in_code FROM user_subscriptions WHERE id = ?');
-        $read->execute([$subscriptionId]);
-        $stored = (string)$read->fetchColumn();
-        if ($stored === '') {
-            throw new RuntimeException('Could not create a member pass.');
-        }
-        return $stored;
+        return PassCode::ensure($db, 'user_subscriptions', $subscriptionId, $current);
     }
 }
