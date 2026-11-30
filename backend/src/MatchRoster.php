@@ -14,4 +14,15 @@ class MatchRoster
     {
         return self::spotsLeft($playersNeeded, $participantCount) === 0;
     }
+
+    /** What the host is told when someone joins their game. */
+    public static function joinNotice(string $joiner, string $game, int $playersNeeded, int $participantCount): array
+    {
+        $left = self::spotsLeft($playersNeeded, $participantCount);
+        $name = trim($joiner) === '' ? 'A player' : trim($joiner);
+        return [
+            'title' => "$name joined your game",
+            'body' => trim($game) . ' · ' . ($left === 0 ? 'Your game is full.' : ($left === 1 ? '1 spot left.' : "$left spots left.")),
+        ];
+    }
 }
