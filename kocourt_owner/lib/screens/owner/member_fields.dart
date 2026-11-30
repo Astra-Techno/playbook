@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show DateUtils;
 import 'package:kocourt_shared/kocourt_shared.dart';
 
 /// Owner list of peak-hour members. Phone numbers are dropped.
@@ -47,20 +48,13 @@ const memberFilterLabels = {
   MemberFilter.frozen: 'Frozen',
 };
 
-DateTime _day(DateTime t) => DateTime(t.year, t.month, t.day);
-
 /// The last frozen day when the membership is frozen today, else null.
-DateTime? memberFrozenUntil(Map<String, dynamic> m, {DateTime? now}) {
-  final from = DateTime.tryParse('${m['frozen_from'] ?? ''}');
-  final until = DateTime.tryParse('${m['frozen_until'] ?? ''}');
-  if (from == null || until == null) return null;
-  final today = _day(now ?? DateTime.now());
-  return !today.isBefore(_day(from)) && !today.isAfter(_day(until)) ? until : null;
-}
+DateTime? memberFrozenUntil(Map<String, dynamic> m, {DateTime? now}) =>
+    frozenUntil(m['frozen_from'], m['frozen_until'], now: now);
 
 /// Ending soon: 7 days or fewer left. Going quiet: no visit for 14 days (or never), not frozen.
 bool memberMatches(Map<String, dynamic> m, MemberFilter filter, {DateTime? now}) {
-  final today = _day(now ?? DateTime.now());
+  final today = DateUtils.dateOnly(now ?? DateTime.now());
   switch (filter) {
     case MemberFilter.all:
       return true;
@@ -68,11 +62,11 @@ bool memberMatches(Map<String, dynamic> m, MemberFilter filter, {DateTime? now})
       return memberFrozenUntil(m, now: now) != null;
     case MemberFilter.endingSoon:
       final ends = DateTime.tryParse('${m['end_date'] ?? ''}');
-      return ends != null && !_day(ends).isBefore(today) && _day(ends).difference(today).inDays < 7;
+      return ends != null && !DateUtils.dateOnly(ends).isBefore(today) && DateUtils.dateOnly(ends).difference(today).inDays < 7;
     case MemberFilter.goingQuiet:
       if (memberFrozenUntil(m, now: now) != null) return false;
       final last = DateTime.tryParse('${m['last_visit'] ?? ''}'.replaceFirst(' ', 'T'));
-      return last == null || today.difference(_day(last)).inDays >= 14;
+      return last == null || today.difference(DateUtils.dateOnly(last)).inDays >= 14;
   }
 }
 

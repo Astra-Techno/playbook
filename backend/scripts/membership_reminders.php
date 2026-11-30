@@ -13,7 +13,7 @@ if (PHP_SAPI !== 'cli') {
 require_once __DIR__ . '/../config/env.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../src/MembershipCare.php';
-require_once __DIR__ . '/../src/Push.php';
+require_once __DIR__ . '/../src/Notify.php';
 
 $db = Database::getConnection();
 MemberCheckIn::ensureSchema($db);
@@ -27,7 +27,6 @@ $stmt = $db->prepare("
     WHERE us.status = 'active' AND us.end_date IN (?, ?)
 ");
 $stmt->execute([$today, $soon]);
-$ins = $db->prepare('INSERT IGNORE INTO user_notifications (user_id, type, title, body, court_id, event_key) VALUES (?,?,?,?,?,?)');
 $sent = 0;
 foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $sub) {
     $end = substr((string)$sub['end_date'], 0, 10);
@@ -35,9 +34,8 @@ foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $sub) {
         continue;
     }
     $msg = MembershipCare::reminder((string)$sub['venue_name'], $end, $today);
-    $ins->execute([(int)$sub['user_id'], 'membership', $msg['title'], $msg['body'], (int)$sub['court_id'], "renew:{$sub['id']}:$end:" . MemberCheckIn::daysLeft($end, $today)]);
-    if ($ins->rowCount()) {
-        Push::sendToUser((int)$sub['user_id'], $msg['title'], $msg['body'], ['type' => 'membership', 'subscription_id' => (string)$sub['id']]);
+    $key = "renew:{$sub['id']}:$end:" . MemberCheckIn::daysLeft($end, $today);
+    if (Notify::once($db, (int)$sub['user_id'], 'membership', $msg['title'], $msg['body'], (int)$sub['court_id'], $key, ['subscription_id' => (string)$sub['id']])) {
         $sent++;
     }
 }
