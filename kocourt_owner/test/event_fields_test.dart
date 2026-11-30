@@ -147,4 +147,11 @@ void main() {
   test('picked day and time become the server clock format', () {
     expect(eventClock(DateTime(2026, 12, 7), 5, 30), '2026-12-07 05:30:00');
   });
+
+  test('prize goes on the draft; entry line names the captain and team', () {
+    expect(eventDraftBody(title: 'Cup', sport: 'cricket', prize: ' ₹15,000 ')?['prize'], '₹15,000');
+    expect(registrationLine({'captain_user_id': 4, 'captain_name': 'Arjun', 'team_name': 'Night Owls', 'state': 'confirmed', 'fee_amount': 1500}),
+        startsWith('Night Owls (Arjun) · '));
+    expect(registrationLine({'captain_user_id': 4, 'captain_name': 'Arjun', 'state': 'confirmed', 'fee_amount': 0}), startsWith('Arjun · '));
+  });
 }

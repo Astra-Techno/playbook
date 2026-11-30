@@ -22,7 +22,7 @@ final class TournamentController
         $stmt = $db->prepare("
             SELECT t.id, t.title, t.sport, t.court_id, t.start_time, t.end_time,
                    t.timezone, t.status, t.visibility, t.registration_deadline, t.created_by,
-                   t.kind, t.place, t.verified_at
+                   t.kind, t.place, t.prize, t.verified_at
             FROM tournaments t
             JOIN tournament_organizers o ON o.tournament_id = t.id
             WHERE o.user_id = ?
@@ -63,8 +63,8 @@ final class TournamentController
         try {
             $stmt = $db->prepare("
                 INSERT INTO tournaments
-                    (title, sport, court_id, start_time, end_time, timezone, status, visibility, source_type, registration_deadline, sponsor_name, kind, description, place, lat, lng, created_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (title, sport, court_id, start_time, end_time, timezone, status, visibility, source_type, registration_deadline, sponsor_name, kind, description, place, prize, lat, lng, created_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ");
             $stmt->execute([
                 $row['title'],
@@ -81,6 +81,7 @@ final class TournamentController
                 $row['kind'],
                 $row['description'],
                 $row['place'],
+                $row['prize'],
                 $row['lat'],
                 $row['lng'],
                 $row['created_by'],
@@ -201,10 +202,11 @@ final class TournamentController
             return;
         }
         $stmt = $db->prepare("
-            SELECT id, captain_user_id, state, fee_amount, idempotency_key, check_in_code, checked_in_at, created_at
-            FROM tournament_registrations
-            WHERE category_id = ?
-            ORDER BY id
+            SELECT r.id, r.captain_user_id, u.name AS captain_name, r.team_name, r.state, r.fee_amount, r.idempotency_key, r.check_in_code, r.checked_in_at, r.created_at
+            FROM tournament_registrations r
+            LEFT JOIN users u ON u.id = r.captain_user_id
+            WHERE r.category_id = ?
+            ORDER BY r.id
         ");
         $stmt->execute([$categoryId]);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -234,6 +236,12 @@ final class TournamentController
             $input = [];
         }
         $key = TournamentRegistration::idempotencyKey($input['idempotency_key'] ?? null);
+        $teamName = trim((string)($input['team_name'] ?? ''));
+        if (strlen($teamName) > 80) {
+            http_response_code(422);
+            echo json_encode(['message' => 'The team name is too long.']);
+            return;
+        }
         if ($key === false) {
             http_response_code(422);
             echo json_encode(['message' => 'idempotency_key must be 8 to 64 letters, numbers, _ or -.']);
@@ -313,15 +321,15 @@ final class TournamentController
             }
             $ins = $db->prepare("
                 INSERT INTO tournament_registrations
-                    (category_id, captain_user_id, state, fee_amount, idempotency_key, check_in_code)
-                VALUES (?, ?, ?, ?, ?, ?)
+                    (category_id, captain_user_id, state, fee_amount, idempotency_key, check_in_code, team_name)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
             ");
             $code = '';
             $registrationId = 0;
             for ($attempt = 0; $attempt < 5; $attempt++) {
                 $code = TournamentCheckIn::code();
                 try {
-                    $ins->execute([$categoryId, $userId, $decision['state'], $category['fee'], $key, $code]);
+                    $ins->execute([$categoryId, $userId, $decision['state'], $category['fee'], $key, $code, $teamName === '' ? null : $teamName]);
                     $registrationId = (int)$db->lastInsertId();
                     break;
                 } catch (PDOException $e) {
@@ -1101,7 +1109,7 @@ final class TournamentController
     /** Columns and joins for events players can see (shared by the list, the detail and admin review). */
     private const EVENT_COLUMNS = "
         SELECT t.id, t.title, t.kind, t.sport, t.start_time, t.end_time, t.registration_deadline,
-               t.place, t.cover_url, t.court_id, c.name AS venue_name, c.location AS venue_location,
+               t.place, t.prize, t.cover_url, t.court_id, c.name AS venue_name, c.location AS venue_location,
                COALESCE(t.lat, c.lat) AS lat, COALESCE(t.lng, c.lng) AS lng,
                (SELECT MIN(tc.fee) FROM tournament_categories tc WHERE tc.tournament_id = t.id) AS min_fee,
                (SELECT COUNT(*) FROM tournament_registrations r JOIN tournament_categories tc ON tc.id = r.category_id
