@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'home/home_screen.dart';
@@ -17,6 +19,26 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
   int _currentIndex = 0;
   late final List<AnimationController> _iconControllers;
+  bool _navVisible = true;
+  Timer? _navTimer;
+
+  void _setNav(bool visible) {
+    if (visible != _navVisible && mounted) setState(() => _navVisible = visible);
+  }
+
+  /// Like Facebook: hide while the page scrolls down, show on scroll up or when scrolling stops.
+  bool _onScroll(ScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    if (n is UserScrollNotification) {
+      _navTimer?.cancel();
+      if (n.direction == ScrollDirection.reverse) _setNav(false);
+      if (n.direction == ScrollDirection.forward) _setNav(true);
+    } else if (n is ScrollEndNotification) {
+      _navTimer?.cancel();
+      _navTimer = Timer(const Duration(milliseconds: 450), () => _setNav(true));
+    }
+    return false;
+  }
 
   static const _navItems = [
     _NavItem(icon: AppIcons.compass, label: 'Explore'),
@@ -43,6 +65,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     for (final c in _iconControllers) {
       c.dispose();
     }
+    _navTimer?.cancel();
     super.dispose();
   }
 
@@ -51,7 +74,10 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     HapticFeedback.selectionClick();
     _iconControllers[_currentIndex].reverse();
     _iconControllers[index].forward();
-    setState(() => _currentIndex = index);
+    setState(() {
+      _currentIndex = index;
+      _navVisible = true;
+    });
   }
 
   @override
@@ -62,7 +88,9 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
         ? Duration.zero
         : const Duration(milliseconds: 180);
     return Scaffold(
-      body: AnimatedSwitcher(
+      body: NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: AnimatedSwitcher(
         duration: tabMotion,
         switchInCurve: Curves.easeOut,
         switchOutCurve: Curves.easeIn,
@@ -80,8 +108,13 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
           ][_currentIndex],
         ),
       ),
+      ),
       extendBody: true,
-      bottomNavigationBar: Container(
+      bottomNavigationBar: AnimatedSlide(
+        offset: _navVisible ? Offset.zero : const Offset(0, 1.6),
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+        child: Container(
         margin: EdgeInsets.only(
           left: 16,
           right: 16,
@@ -130,6 +163,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
             ),
           ),
         ),
+      ),
       ),
     );
   }
