@@ -24,4 +24,13 @@ void main() {
     expect(eventFeeLabel(null), 'Free');
     expect(eventFeeLabel('1500'), '₹1,500');
   });
+
+  test('partner names and entry checks', () {
+    expect(entryPartners(' Ravi \nPriya\n\nravi, Sam '), ['Ravi', 'Priya', 'Sam']);
+    expect(entryProblem('doubles', ['Ravi']), isNull);
+    expect(entryProblem('doubles', []), isNotNull);
+    expect(entryProblem('team', ['A', 'B']), isNull);
+    expect(entryProblem('team', List.generate(13, (i) => 'P$i')), isNotNull);
+    expect(entryProblem('singles', []), isNull);
+  });
 }

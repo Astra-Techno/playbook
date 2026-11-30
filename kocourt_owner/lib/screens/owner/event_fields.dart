@@ -53,7 +53,9 @@ String registrationLabel(Object? state) {
 }
 
 String registrationLine(Map<String, dynamic> entry) {
-  var line = 'Player ${entry['captain_user_id']} · ${registrationLabel(entry['state'])} · fee ${entry['fee_amount'] ?? 0}';
+  final captain = '${entry['captain_name'] ?? ''}'.trim().isNotEmpty ? '${entry['captain_name']}' : 'Player ${entry['captain_user_id']}';
+  final team = '${entry['team_name'] ?? ''}'.trim();
+  var line = '${team.isEmpty ? captain : '$team ($captain)'} · ${registrationLabel(entry['state'])} · fee ${entry['fee_amount'] ?? 0}';
   final code = entry['check_in_code'];
   if (code != null && code.toString().trim().isNotEmpty) {
     line = '$line · $code';
@@ -153,6 +155,7 @@ Map<String, dynamic>? eventDraftBody({
   String kind = 'tournament',
   String description = '',
   String place = '',
+  String prize = '',
   String visibility = 'private',
   String courtId = '',
   String start = '',
@@ -199,6 +202,9 @@ Map<String, dynamic>? eventDraftBody({
   if (descriptionTrim.length > 2000 || placeTrim.length > 160) return null;
   if (descriptionTrim.isNotEmpty) body['description'] = descriptionTrim;
   if (placeTrim.isNotEmpty) body['place'] = placeTrim;
+  final prizeTrim = prize.trim();
+  if (prizeTrim.length > 160) return null;
+  if (prizeTrim.isNotEmpty) body['prize'] = prizeTrim;
   return body;
 }
 

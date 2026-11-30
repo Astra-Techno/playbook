@@ -38,6 +38,22 @@ String? eventSpotsLeft(Object? capacity, Object? taken) {
   return left <= 0 ? 'Full' : '$left left';
 }
 
+/// Partner names from a box with one name per line: trimmed, blanks and repeats dropped.
+List<String> entryPartners(String text) {
+  final seen = <String>{};
+  return [
+    for (final line in text.split(RegExp(r'[\n,]')))
+      if (line.trim().isNotEmpty && seen.add(line.trim().toLowerCase())) line.trim(),
+  ];
+}
+
+/// Why a doubles or team entry is not ready, or null when it is.
+String? entryProblem(String format, List<String> partners) {
+  if (format == 'doubles' && partners.length != 1) return "Add your partner's name.";
+  if (format == 'team' && (partners.isEmpty || partners.length > 12)) return 'Add 1 to 12 players besides you.';
+  return null;
+}
+
 /// "Free" or the lowest fee as rupees.
 String eventFeeLabel(Object? fee) {
   final amount = num.tryParse('${fee ?? ''}');

@@ -55,7 +55,8 @@ final class TournamentDraft
         }
         $description = trim((string)($input['description'] ?? ''));
         $place = trim((string)($input['place'] ?? ''));
-        if (strlen($description) > 2000 || strlen($place) > 160) {
+        $prize = trim((string)($input['prize'] ?? ''));
+        if (strlen($description) > 2000 || strlen($place) > 160 || strlen($prize) > 160) {
             return ['ok' => false, 'message' => 'The description or place is too long.'];
         }
         $lat = $input['lat'] ?? null;
@@ -82,6 +83,7 @@ final class TournamentDraft
                 'kind' => $kind,
                 'description' => $description === '' ? null : $description,
                 'place' => $place === '' ? null : $place,
+                'prize' => $prize === '' ? null : $prize,
                 'lat' => $hasPoint ? round((float)$lat, 7) : null,
                 'lng' => $hasPoint ? round((float)$lng, 7) : null,
                 'created_by' => $userId,

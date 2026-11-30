@@ -51,16 +51,75 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     return List.generate(24, (_) => 'abcdefghijklmnopqrstuvwxyz0123456789'[r.nextInt(36)]).join();
   }
 
+  /// Doubles and team entries name the other players first.
+  Future<Map<String, dynamic>?> _askTeam(String format) async {
+    final teamName = TextEditingController();
+    final players = TextEditingController();
+    String? problem;
+    final result = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheet) => StatefulBuilder(
+        builder: (sheet, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(sheet).bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(format == 'doubles' ? 'Your partner' : 'Your team', style: AppFonts.display(fontSize: 20)),
+            const SizedBox(height: 12),
+            if (format == 'team') ...[
+              TextField(controller: teamName, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Team name (optional)')),
+              const SizedBox(height: 12),
+            ],
+            TextField(
+              controller: players,
+              textCapitalization: TextCapitalization.words,
+              maxLines: format == 'doubles' ? 1 : 6,
+              decoration: InputDecoration(
+                labelText: format == 'doubles' ? "Partner's name" : 'Players besides you',
+                hintText: format == 'doubles' ? null : 'One name per line',
+                errorText: problem,
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () {
+                final partners = entryPartners(players.text);
+                final issue = entryProblem(format, partners);
+                if (issue != null) return setSheet(() => problem = issue);
+                Navigator.pop(sheet, {
+                  'members': [for (final name in partners) {'display_name': name}],
+                  if (teamName.text.trim().isNotEmpty) 'team_name': teamName.text.trim(),
+                });
+              },
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+              child: const Text('Continue'),
+            ),
+          ]),
+        ),
+      ),
+    );
+    teamName.dispose();
+    players.dispose();
+    return result;
+  }
+
   Future<void> _register() async {
     final categoryId = _categoryId;
     if (categoryId == null) return;
+    final category = _categories.firstWhere((c) => '${c['id']}' == '$categoryId', orElse: () => const {});
+    final format = '${category['format'] ?? 'singles'}';
+    Map<String, dynamic> extra = const {};
+    if (format == 'doubles' || format == 'team') {
+      final team = await _askTeam(format);
+      if (team == null || !mounted) return;
+      extra = team;
+    }
     setState(() => _saving = true);
     try {
       final res = await Api().post(
         '/tournaments/${widget.eventId}/categories/$categoryId/register',
-        data: {'idempotency_key': _entryKey()},
+        data: {'idempotency_key': _entryKey(), ...extra},
       );
-      final category = _categories.firstWhere((c) => '${c['id']}' == '$categoryId', orElse: () => const {});
       final message = eventEntryMessage(res.data['state'], fee: category['fee'], payAtEvent: '${category['pay_at_event']}' == '1');
       if (mounted) context.toastSuccess(message.isEmpty ? 'Entry saved.' : message);
       await _load();
@@ -137,6 +196,15 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               // 3. Organiser
               if ('${event['organizer_name'] ?? ''}'.isNotEmpty)
                 _box(child: Text('Organised by ${event['organizer_name']}', style: const TextStyle(fontWeight: FontWeight.w700))),
+              if ('${event['prize'] ?? ''}'.isNotEmpty)
+                _box(
+                  color: const Color(0xFFFFF4E5),
+                  child: Row(children: [
+                    const Icon(Icons.emoji_events_rounded, color: Color(0xFFB45309)),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text('${event['prize']}', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF5C2E05)))),
+                  ]),
+                ),
               // About
               if ('${event['description'] ?? ''}'.isNotEmpty)
                 _box(child: Text('${event['description']}', style: const TextStyle(height: 1.45))),
@@ -151,6 +219,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                         leading: Icon(_categoryId == int.tryParse('${c['id']}') ? Icons.radio_button_checked : Icons.radio_button_off, color: AppColors.primary),
                         title: Text('${c['name'] ?? 'Entry'}'),
                         subtitle: Text([
+                          if ('${c['format']}' == 'doubles') 'Pairs' else if ('${c['format']}' == 'team') 'Teams',
                           eventFeeLabel(c['fee']),
                           if ('${c['pay_at_event']}' == '1' && (num.tryParse('${c['fee']}') ?? 0) > 0) 'pay at the event',
                           ?eventSpotsLeft(c['capacity'], c['taken']),
