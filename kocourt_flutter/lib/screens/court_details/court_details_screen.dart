@@ -4,6 +4,7 @@ import '../home/home_logic.dart';
 import 'slot_block.dart';
 import 'slot_timeline.dart';
 import 'addons_sheet.dart';
+import 'venue_contact.dart';
 import '../bookings/booking_ticket.dart';
 import '../reviews/past_booking.dart';
 import '../home/widgets/venue_card.dart' show venuePhotoHeroTag;
@@ -566,6 +567,8 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                       ),
                     ],
                   ),
+                  // Landmark and one-tap contact: call, WhatsApp, directions
+                  VenueContact(court: _court!),
                   if (_court!['hourly_rate'] != null) ...[
                     const SizedBox(height: 16),
                     Container(
