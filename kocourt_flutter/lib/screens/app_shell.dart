@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'home/home_screen.dart';
-import 'feed/feed_screen.dart';
-import 'matches/matches_screen.dart';
+import 'play/play_screen.dart';
 import 'bookings/bookings_screen.dart';
 import 'profile/profile_screen.dart';
 
@@ -21,8 +20,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
 
   static const _navItems = [
     _NavItem(icon: AppIcons.compass, label: 'Explore'),
-    _NavItem(icon: AppIcons.rss, label: 'Feed'),
-    _NavItem(icon: AppIcons.users, label: 'Matches'),
+    _NavItem(icon: AppIcons.users, label: 'Play'),
     _NavItem(icon: AppIcons.calendarDays, label: 'Bookings'),
     _NavItem(icon: AppIcons.user, label: 'Profile'),
   ];
@@ -76,8 +74,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
           key: ValueKey(_currentIndex),
           child: [
             const HomeScreen(),
-            const FeedScreen(),
-            const MatchesScreen(),
+            const PlayScreen(),
             const BookingsScreen(),
             const ProfileScreen(),
           ][_currentIndex],
