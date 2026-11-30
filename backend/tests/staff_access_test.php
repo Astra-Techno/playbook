@@ -27,6 +27,8 @@ check(StaffAccess::allows('viewer', 'calendar', true) === true, 'a viewer can op
 check(StaffAccess::allows('viewer', 'bookings', true) === true, 'a viewer can read bookings at their venue');
 check(StaffAccess::allows('viewer', 'walk_in', true) === false, 'a viewer cannot record a walk-in');
 check(StaffAccess::allows('viewer', 'customers', true) === false, 'a viewer cannot open the customer directory');
+check(StaffAccess::allows('manager', 'booking_changes', true) === true, 'a manager can cancel or move a booking');
+check(StaffAccess::allows('viewer', 'booking_changes', true) === false, 'a viewer cannot cancel or move a booking');
 check(StaffAccess::allows('manager', 'members', true) === true, 'a manager can see members and sell a membership at the desk');
 check(StaffAccess::allows('manager', 'coaching', true) === true, 'a manager can run coaching classes');
 check(StaffAccess::allows('manager', 'equipment', true) === true, 'a manager can run equipment rentals');

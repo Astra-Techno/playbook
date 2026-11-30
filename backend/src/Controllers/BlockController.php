@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../StaffAccess.php';
+
 class BlockController
 {
     private PDO $db;
@@ -113,13 +115,8 @@ class BlockController
             http_response_code(400); echo json_encode(['message' => 'court_id required']); return;
         }
 
-        // Verify requester is owner or staff manager
-        $ok = $this->db->prepare("SELECT id FROM courts WHERE id=? AND owner_id=?");
-        $ok->execute([$court_id, $blocked_by]);
-        if (!$ok->fetch()) {
-            $ok2 = $this->db->prepare("SELECT id FROM court_staff WHERE court_id=? AND user_id=? AND role='manager'");
-            $ok2->execute([$court_id, $blocked_by]);
-            if (!$ok2->fetch()) { http_response_code(403); echo json_encode(['message' => 'Forbidden']); return; }
+        if (!StaffAccess::canAtVenue($this->db, (int)$court_id, $authUser, 'blocks')) {
+            http_response_code(403); echo json_encode(['message' => 'Forbidden']); return;
         }
 
         $created = [];
