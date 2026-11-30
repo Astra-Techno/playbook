@@ -87,6 +87,17 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  /// The player booked to pay at the venue; the desk records how they paid.
+  Future<void> _collect(String method) async {
+    try {
+      final res = await Api().post('/bookings/${widget.bookingId}/collect', data: {'method': method});
+      if (mounted) context.toastSuccess('${res.data['message'] ?? 'Marked paid'}');
+      _load();
+    } catch (error) {
+      if (mounted) context.toastError(Api.failureMessage(error));
+    }
+  }
+
   Future<void> _cancel() async {
     final confirm = await AppConfirmDialog.show(
       context,
@@ -318,6 +329,14 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
               Text(rupees(booking['total_price'] ?? 0), style: AppFonts.score(fontSize: 22, fontWeight: FontWeight.w900)),
             ],
           ),
+          if (booking['collection_method'] == 'pay_at_venue' && status != 'cancelled') ...[
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(child: OutlinedButton(onPressed: () => _collect('cash'), child: const Text('Collected · Cash'))),
+              const SizedBox(width: 8),
+              Expanded(child: OutlinedButton(onPressed: () => _collect('external_upi'), child: const Text('Collected · UPI'))),
+            ]),
+          ],
         ],
       ),
     );

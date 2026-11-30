@@ -28,6 +28,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
   final _descCtrl = TextEditingController();
   final _landmarkCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
+  bool _payAtVenue = false;
   String _type = 'shuttle';
   String? _imageUrl;
   List<Map<String, dynamic>> _photos = [];
@@ -65,6 +66,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
           _locationCtrl.text = c['location'] ?? '';
           _landmarkCtrl.text = '${c['landmark'] ?? ''}';
           _phoneCtrl.text = '${c['contact_phone'] ?? ''}';
+          _payAtVenue = '${c['pay_at_venue'] ?? 0}' == '1';
           _lat = double.tryParse('${c['lat']}');
           _lng = double.tryParse('${c['lng']}');
           _rateCtrl.text = '${c['hourly_rate'] ?? ''}';
@@ -176,6 +178,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
         'amenities': _amenities,
         'landmark': _landmarkCtrl.text.trim(),
         'contact_phone': phone,
+        'pay_at_venue': _payAtVenue,
       };
       if (isCreate) {
         await Api().post('/courts', data: data);
@@ -382,6 +385,13 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                     controller: _phoneCtrl,
                     keyboardType: TextInputType.phone,
                     decoration: const InputDecoration(labelText: 'Phone players can call (optional)', hintText: '10-digit mobile', prefixText: '+91 '),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _payAtVenue,
+                    onChanged: (v) => setState(() => _payAtVenue = v),
+                    title: const Text('Let players pay at the venue'),
+                    subtitle: const Text('They book now and pay cash or UPI at the desk. Mark each one collected in the booking.'),
                   ),
                   const SizedBox(height: 16),
                   _label('SPORT TYPE'),

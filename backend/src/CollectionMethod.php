@@ -14,4 +14,10 @@ class CollectionMethod
         $value = trim((string)$value);
         return in_array($value, self::ALLOWED, true) ? $value : false;
     }
+
+    /** A player booking may skip online checkout only when asked for and the venue has pay-at-venue on. */
+    public static function playerPaysAtVenue(bool $requested, ?array $court): bool
+    {
+        return $requested && $court !== null && (int)($court['pay_at_venue'] ?? 0) === 1;
+    }
 }

@@ -294,6 +294,33 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
     }
     if (!mounted) return;
 
+    // Venues that allow it: book now, pay cash or UPI at the desk. Add-ons stay online-only.
+    if ('${_court?['pay_at_venue'] ?? 0}' == '1' && addonCounts.isEmpty) {
+      final choice = await showModalBottomSheet<String>(
+        context: context,
+        showDragHandle: true,
+        builder: (sheet) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ListTile(
+              leading: const Icon(Icons.bolt_rounded, color: AppColors.primary),
+              title: const Text('Pay now'),
+              subtitle: const Text('UPI or card. Your pass is ready straight away.'),
+              onTap: () => Navigator.pop(sheet, 'now'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.storefront_rounded, color: AppColors.secondary),
+              title: const Text('Pay at the venue'),
+              subtitle: const Text('Book now, pay cash or UPI at the desk.'),
+              onTap: () => Navigator.pop(sheet, 'venue'),
+            ),
+            const SizedBox(height: 8),
+          ]),
+        ),
+      );
+      if (choice == null || !mounted) return;
+      if (choice == 'venue') return _bookPayAtVenue();
+    }
+
     setState(() => _bookingLoading = true);
 
     try {
@@ -347,6 +374,37 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
       }
     } finally {
       if (mounted) setState(() => _bookingLoading = false);
+    }
+  }
+
+  /// One booking per chosen hour, each marked "pay at the venue".
+  Future<void> _bookPayAtVenue() async {
+    setState(() => _bookingLoading = true);
+    final ids = <int>[];
+    final failed = <String>[];
+    for (final slotKey in _selectedSlots.toList()..sort()) {
+      final parts = slotKey.split('-');
+      try {
+        final res = await Api().post('/bookings', data: {
+          'court_id': widget.courtId,
+          if (_selectedSpaceId != null) 'sub_court_id': _selectedSpaceId,
+          'start_time': '$_selectedDate ${parts[0]}:00',
+          'end_time': '$_selectedDate ${parts[1]}:00',
+          'type': 'hourly',
+          'pay_at_venue': true,
+        });
+        final id = int.tryParse('${res.data['id']}');
+        if (id != null) ids.add(id);
+      } catch (error) {
+        failed.add('${parts[0]} (${Api.failureMessage(error, fallback: 'not booked')})');
+      }
+    }
+    if (!mounted) return;
+    setState(() => _bookingLoading = false);
+    if (failed.isNotEmpty) context.toastError('Not booked: ${failed.join(', ')}');
+    if (ids.isNotEmpty) {
+      HapticFeedback.heavyImpact();
+      context.go('/booking-confirmation/${ids.first}');
     }
   }
 

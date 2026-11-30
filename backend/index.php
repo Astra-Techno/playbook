@@ -621,6 +621,10 @@ if (isset($seg[0]) && $seg[0] === 'bookings') {
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($seg[1] ?? '') === 'check-in-scan' && !isset($seg[2])) {
         $bookingController->scanCheckIn(); exit();
     }
+    // POST /bookings/:id/collect — the desk records a pay-at-venue booking as paid
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($seg[1]) && ctype_digit((string)$seg[1]) && ($seg[2] ?? '') === 'collect' && !isset($seg[3])) {
+        $bookingController->collect((int)$seg[1]); exit();
+    }
     // GET /bookings/:id  — single booking detail (before generic index)
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($seg[1]) && is_numeric($seg[1])) {
         Auth::require(); $bookingController->show((int)$seg[1]); exit();

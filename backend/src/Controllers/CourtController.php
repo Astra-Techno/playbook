@@ -287,7 +287,7 @@ class CourtController {
 
     // POST /api/courts
     /**
-     * Saves the landmark and the phone players may call, when the request sends them.
+     * Saves the landmark, the phone players may call and pay-at-venue, when the request sends them.
      * Separate from the main save so an older app that does not send them never clears them.
      * @return string|null an error message, or null when saved or nothing to save
      */
@@ -307,6 +307,10 @@ class CourtController {
             if ($raw !== '' && $phone === '') return 'Enter a 10-digit mobile number for the venue phone.';
             $sets[] = 'contact_phone = ?';
             $vals[] = $phone === '' ? null : $phone;
+        }
+        if (is_object($data) && property_exists($data, 'pay_at_venue')) {
+            $sets[] = 'pay_at_venue = ?';
+            $vals[] = !empty($data->pay_at_venue) ? 1 : 0;
         }
         if ($sets) {
             $vals[] = $courtId;

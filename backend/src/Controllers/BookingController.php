@@ -291,6 +291,30 @@ class BookingController {
         echo json_encode(['booking' => $booking]);
     }
 
+    // POST /bookings/:id/collect { method: cash|external_upi } — the desk records the payment
+    public function collect(int $id): void
+    {
+        $authUser = Auth::require();
+        $data = json_decode(file_get_contents('php://input'));
+        $method = (string)($data->method ?? '');
+        if (!in_array($method, ['cash', 'external_upi'], true)) {
+            http_response_code(422); echo json_encode(['message' => 'method must be cash or external_upi']); return;
+        }
+        $db = Database::getConnection();
+        $stmt = $db->prepare('SELECT id, court_id, collection_method FROM bookings WHERE id = ?');
+        $stmt->execute([$id]);
+        $booking = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$booking || !StaffAccess::canAtVenue($db, (int)$booking['court_id'], $authUser, 'walk_in')) {
+            http_response_code(404); echo json_encode(['message' => 'Booking not found']); return;
+        }
+        $upd = $db->prepare("UPDATE bookings SET collection_method = ? WHERE id = ? AND collection_method = 'pay_at_venue'");
+        $upd->execute([$method, $id]);
+        if (!$upd->rowCount()) {
+            http_response_code(409); echo json_encode(['message' => 'Only a booking waiting for payment at the venue can be marked collected.']); return;
+        }
+        echo json_encode(['message' => $method === 'cash' ? 'Marked paid in cash.' : 'Marked paid by UPI.', 'collection_method' => $method]);
+    }
+
     /** Owner, admin, or a manager at the venue may mark arrival. */
     private function canMarkArrival(PDO $db, array $booking, array $authUser): bool
     {
@@ -600,6 +624,16 @@ class BookingController {
             }
 
             $collectionMethod = null;
+            // A player may skip online checkout only where the venue has switched pay-at-venue on.
+            $payAtVenue = !$isWalkIn && CollectionMethod::playerPaysAtVenue(!empty($data->pay_at_venue), $court ?: null);
+            if (!$isWalkIn && !empty($data->pay_at_venue) && !$payAtVenue) {
+                http_response_code(422);
+                echo json_encode(['message' => 'This venue takes payment online only.']);
+                return;
+            }
+            if ($payAtVenue) {
+                $collectionMethod = 'pay_at_venue';
+            }
             if ($isWalkIn) {
                 $collectionMethod = CollectionMethod::forWalkIn($data->collection_method ?? null);
                 if ($collectionMethod === false) {
@@ -655,7 +689,7 @@ class BookingController {
                 $policy = CommerceSettings::load($db, $courtId);
                 try { CommerceCheckout::validateTime($data->start_time, $data->end_time, $policy); }
                 catch (InvalidArgumentException $e) { http_response_code(422); echo json_encode(['message' => $e->getMessage()]); return; }
-                if (!$policy['checkout.enabled'] || $booking->total_price > 0 || $policy['fee.enabled'] || $policy['venue.gst_registered']) {
+                if (!$payAtVenue && (!$policy['checkout.enabled'] || $booking->total_price > 0 || $policy['fee.enabled'] || $policy['venue.gst_registered'])) {
                     http_response_code(409); echo json_encode(['message' => 'Use payment checkout to review the configured pricing and taxes']); return;
                 }
                 $booking->commerce_snapshot = ['version' => 1, 'policy' => $policy, 'price' => CommerceSettings::price((int)round($booking->total_price * 100), $policy)];
@@ -676,7 +710,7 @@ class BookingController {
                 }
                 $msg = $isWalkIn
                     ? ($attendance === 'checked_in' ? 'Walk-in saved for billing.' : 'Walk-in booking created.')
-                    : 'Booking confirmed.';
+                    : ($payAtVenue ? 'Booking confirmed. Pay at the venue.' : 'Booking confirmed.');
                 $payload = ['message' => $msg, 'id' => $newId];
                 if ($attendance !== null) {
                     $payload['attendance'] = $attendance;
