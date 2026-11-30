@@ -12,6 +12,9 @@ final class TournamentDraft
         'tournament_capacity_holds',
     ];
 
+    /** Kinds of event players can find: a tournament, a run, a camp, a selection trial, or anything else. */
+    public const KINDS = ['tournament', 'run', 'camp', 'trial', 'other'];
+
     /** @return array{ok:bool,message?:string,tournament?:array,organizer?:array} */
     public static function fromInput(array $input, int $userId): array
     {
@@ -46,6 +49,21 @@ final class TournamentDraft
         if (strlen($sponsor) > 120) {
             return ['ok' => false, 'message' => 'The sponsor name is too long.'];
         }
+        $kind = (string)($input['kind'] ?? 'tournament');
+        if (!in_array($kind, self::KINDS, true)) {
+            return ['ok' => false, 'message' => 'kind must be tournament, run, camp, trial or other.'];
+        }
+        $description = trim((string)($input['description'] ?? ''));
+        $place = trim((string)($input['place'] ?? ''));
+        if (strlen($description) > 2000 || strlen($place) > 160) {
+            return ['ok' => false, 'message' => 'The description or place is too long.'];
+        }
+        $lat = $input['lat'] ?? null;
+        $lng = $input['lng'] ?? null;
+        $hasPoint = $lat !== null && $lat !== '' && $lng !== null && $lng !== '';
+        if ($hasPoint && (!is_numeric($lat) || !is_numeric($lng) || abs((float)$lat) > 90 || abs((float)$lng) > 180)) {
+            return ['ok' => false, 'message' => 'The map point is not valid.'];
+        }
 
         return [
             'ok' => true,
@@ -61,6 +79,11 @@ final class TournamentDraft
                 'source_type' => 'internal',
                 'registration_deadline' => $deadline,
                 'sponsor_name' => $sponsor === '' ? null : $sponsor,
+                'kind' => $kind,
+                'description' => $description === '' ? null : $description,
+                'place' => $place === '' ? null : $place,
+                'lat' => $hasPoint ? round((float)$lat, 7) : null,
+                'lng' => $hasPoint ? round((float)$lng, 7) : null,
                 'created_by' => $userId,
             ],
             'organizer' => [

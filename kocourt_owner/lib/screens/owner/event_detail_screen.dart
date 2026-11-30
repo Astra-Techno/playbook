@@ -413,7 +413,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               children: [
                 if (_error != null) TabErrorBanner(message: _error!, onRetry: _load),
                 if (event != null) ...[
-                  Text(eventStatusLabel(event['status']), style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
+                  Text('${eventKindLabel(event['kind'])} · ${eventStatusLabel(event['status'])}', style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
+                  if (eventApprovalLabel(event) != null)
+                    Text(eventApprovalLabel(event)!, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.warningDark)),
+                  if ('${event['place'] ?? ''}'.isNotEmpty) Text('${event['place']}'),
                   const SizedBox(height: 8),
                   Text((event['sport'] ?? '').toString()),
                   if ((event['start_time'] ?? '').toString().isNotEmpty)

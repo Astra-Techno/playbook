@@ -37,6 +37,10 @@ final class TournamentCategory
         if ($approval === false) {
             return ['ok' => false, 'message' => 'approval must be true or false.'];
         }
+        $payAtEvent = self::flag($input['pay_at_event'] ?? false);
+        if ($payAtEvent === false) {
+            return ['ok' => false, 'message' => 'pay_at_event must be true or false.'];
+        }
 
         return [
             'ok' => true,
@@ -49,6 +53,7 @@ final class TournamentCategory
                 'capacity' => $capacity,
                 'waitlist' => $wait,
                 'approval' => $approval,
+                'pay_at_event' => $payAtEvent,
             ],
         ];
     }

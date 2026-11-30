@@ -1,6 +1,8 @@
 /// Bodies and labels for the organizer event screens.
 library;
 
+import 'package:kocourt_shared/kocourt_shared.dart';
+
 final _clock = RegExp(r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$');
 
 List<Map<String, dynamic>> eventRows(Object? data) {
@@ -131,9 +133,26 @@ String? eventAction(Object? status) {
   }
 }
 
+/// Shown on a public event that is live for the organiser but not yet approved for players.
+String? eventApprovalLabel(Map<String, dynamic> event) {
+  final waiting = '${event['status']}' == 'published' &&
+      '${event['visibility'] ?? 'public'}' == 'public' &&
+      '${event['verified_at'] ?? ''}'.isEmpty;
+  return waiting ? 'Waiting for KoCourt approval' : null;
+}
+
+/// "YYYY-MM-DD HH:MM:SS" for a picked day and time.
+String eventClock(DateTime day, int hour, int minute) {
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${day.year}-${two(day.month)}-${two(day.day)} ${two(hour)}:${two(minute)}:00';
+}
+
 Map<String, dynamic>? eventDraftBody({
   required String title,
   required String sport,
+  String kind = 'tournament',
+  String description = '',
+  String place = '',
   String visibility = 'private',
   String courtId = '',
   String start = '',
@@ -173,6 +192,13 @@ Map<String, dynamic>? eventDraftBody({
   final sponsorTrim = sponsor.trim();
   if (sponsorTrim.length > 120) return null;
   if (sponsorTrim.isNotEmpty) body['sponsor_name'] = sponsorTrim;
+  if (!eventKinds.containsKey(kind)) return null;
+  body['kind'] = kind;
+  final descriptionTrim = description.trim();
+  final placeTrim = place.trim();
+  if (descriptionTrim.length > 2000 || placeTrim.length > 160) return null;
+  if (descriptionTrim.isNotEmpty) body['description'] = descriptionTrim;
+  if (placeTrim.isNotEmpty) body['place'] = placeTrim;
   return body;
 }
 
@@ -183,6 +209,7 @@ Map<String, dynamic>? categoryBody({
   String capacity = '',
   bool waitlist = false,
   bool approval = false,
+  bool payAtEvent = false,
 }) {
   final trimmed = name.trim();
   if (trimmed.isEmpty || trimmed.length > 120) return null;
@@ -192,6 +219,7 @@ Map<String, dynamic>? categoryBody({
     'format': format,
     'waitlist': waitlist,
     'approval': approval,
+    'pay_at_event': payAtEvent,
   };
   if (fee.trim().isNotEmpty) {
     final amount = double.tryParse(fee.trim());

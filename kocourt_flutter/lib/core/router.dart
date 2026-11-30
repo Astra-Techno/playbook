@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../screens/events/event_detail_screen.dart';
+import '../screens/events/events_screen.dart';
 import '../screens/app_shell.dart';
 import '../screens/login/login_screen.dart';
 import '../screens/onboarding/onboarding_screen.dart';
@@ -87,6 +89,16 @@ GoRouter createRouter(AuthProvider auth) {
         pageBuilder: (_, state) => _slideFadePage(const LoginScreen(), state),
       ),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
+
+      // Events (runs, camps, trials, tournaments)
+      GoRoute(path: '/events', pageBuilder: (_, state) => _slideFadePage(const EventsScreen(), state)),
+      GoRoute(
+        path: '/events/:id',
+        pageBuilder: (_, state) => _slideFadePage(
+          EventDetailScreen(eventId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0),
+          state,
+        ),
+      ),
 
       // Court details
       GoRoute(

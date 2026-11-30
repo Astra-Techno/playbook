@@ -1,0 +1,211 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:kocourt_shared/kocourt_shared.dart';
+
+/// The shared event page: what and when, where, organiser, about, entry classes, who's going, one action.
+class EventDetailScreen extends StatefulWidget {
+  const EventDetailScreen({super.key, required this.eventId});
+  final int eventId;
+
+  @override
+  State<EventDetailScreen> createState() => _EventDetailScreenState();
+}
+
+class _EventDetailScreenState extends State<EventDetailScreen> {
+  Map<String, dynamic>? _event;
+  String? _error;
+  int? _categoryId;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  List<Map<String, dynamic>> get _categories {
+    final rows = _event?['categories'];
+    return rows is List ? rows.map((r) => Map<String, dynamic>.from(r as Map)).toList() : const [];
+  }
+
+  Future<void> _load() async {
+    try {
+      final res = await Api().get('/events/${widget.eventId}');
+      final event = Map<String, dynamic>.from(res.data['event'] as Map);
+      if (!mounted) return;
+      setState(() {
+        _event = event;
+        _error = null;
+        final open = _categories.where((c) => eventSpotsLeft(c['capacity'], c['taken']) != 'Full');
+        _categoryId ??= open.isEmpty ? null : int.tryParse('${open.first['id']}');
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = Api.failureMessage(error, fallback: 'Could not load this event.'));
+    }
+  }
+
+  /// A fresh key per tap, so a retry after a network drop does not create a second entry.
+  static String _entryKey() {
+    final r = Random.secure();
+    return List.generate(24, (_) => 'abcdefghijklmnopqrstuvwxyz0123456789'[r.nextInt(36)]).join();
+  }
+
+  Future<void> _register() async {
+    final categoryId = _categoryId;
+    if (categoryId == null) return;
+    setState(() => _saving = true);
+    try {
+      final res = await Api().post(
+        '/tournaments/${widget.eventId}/categories/$categoryId/register',
+        data: {'idempotency_key': _entryKey()},
+      );
+      final category = _categories.firstWhere((c) => '${c['id']}' == '$categoryId', orElse: () => const {});
+      final message = eventEntryMessage(res.data['state'], fee: category['fee'], payAtEvent: '${category['pay_at_event']}' == '1');
+      if (mounted) context.toastSuccess(message.isEmpty ? 'Entry saved.' : message);
+      await _load();
+    } catch (error) {
+      if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Could not register.'));
+    }
+    if (mounted) setState(() => _saving = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final event = _event;
+    if (event == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(child: _error != null ? Text(_error!) : const CircularProgressIndicator()),
+      );
+    }
+    final tint = sportTint(event['sport']);
+    final start = DateTime.tryParse('${event['start_time'] ?? ''}');
+    final end = DateTime.tryParse('${event['end_time'] ?? ''}');
+    final mine = event['my_entry'] is Map ? Map<String, dynamic>.from(event['my_entry'] as Map) : null;
+    final myCategory = mine == null ? null : _categories.firstWhere((c) => '${c['id']}' == '${mine['category_id']}', orElse: () => const {});
+    final chosen = _categories.firstWhere((c) => '${c['id']}' == '$_categoryId', orElse: () => const {});
+    final where = '${event['place'] ?? ''}'.isNotEmpty ? '${event['place']}' : '${event['venue_name'] ?? ''}';
+    final whereMore = '${event['place'] ?? ''}'.isNotEmpty ? '${event['venue_name'] ?? ''}' : '${event['venue_location'] ?? ''}';
+
+    return Scaffold(
+      backgroundColor: AppColors.surface,
+      body: CustomScrollView(
+        slivers: [
+          // 1. What and when, in the sport's colour
+          SliverAppBar(
+            pinned: true,
+            expandedHeight: 190,
+            backgroundColor: tint.fg,
+            foregroundColor: Colors.white,
+            flexibleSpace: FlexibleSpaceBar(
+              background: Container(
+                color: tint.fg,
+                padding: const EdgeInsets.fromLTRB(20, 88, 20, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Text(eventKindLabel(event['kind']).toUpperCase(), style: AppFonts.score(fontSize: 13, letterSpacing: 1.2, color: Colors.white70)),
+                    Text('${event['title'] ?? ''}', style: AppFonts.display(fontSize: 24, color: Colors.white), maxLines: 2),
+                    if (start != null)
+                      Text('${friendlyDay(start)} · ${end == null ? clock(start) : clockRange(start, end)}',
+                          style: AppFonts.score(fontSize: 22, color: Colors.white)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 120),
+            sliver: SliverList.list(children: [
+              // 2. Where, as a landmark
+              if (where.isNotEmpty)
+                _box(
+                  color: const Color(0xFFFFF4E5),
+                  child: Row(children: [
+                    const Icon(Icons.place_outlined, color: Color(0xFFB45309)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(where, style: const TextStyle(fontWeight: FontWeight.w800)),
+                        if (whereMore.isNotEmpty) Text(whereMore, style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                      ]),
+                    ),
+                  ]),
+                ),
+              // 3. Organiser
+              if ('${event['organizer_name'] ?? ''}'.isNotEmpty)
+                _box(child: Text('Organised by ${event['organizer_name']}', style: const TextStyle(fontWeight: FontWeight.w700))),
+              // About
+              if ('${event['description'] ?? ''}'.isNotEmpty)
+                _box(child: Text('${event['description']}', style: const TextStyle(height: 1.45))),
+              // 4. Entry classes
+              if (mine == null && _categories.isNotEmpty)
+                _box(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(_categories.length == 1 ? 'Entry' : 'Pick your entry', style: AppFonts.display(fontSize: 16)),
+                    for (final c in _categories)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(_categoryId == int.tryParse('${c['id']}') ? Icons.radio_button_checked : Icons.radio_button_off, color: AppColors.primary),
+                        title: Text('${c['name'] ?? 'Entry'}'),
+                        subtitle: Text([
+                          eventFeeLabel(c['fee']),
+                          if ('${c['pay_at_event']}' == '1' && (num.tryParse('${c['fee']}') ?? 0) > 0) 'pay at the event',
+                          ?eventSpotsLeft(c['capacity'], c['taken']),
+                        ].join(' · ')),
+                        enabled: eventSpotsLeft(c['capacity'], c['taken']) != 'Full',
+                        onTap: () => setState(() => _categoryId = int.tryParse('${c['id']}')),
+                      ),
+                  ]),
+                ),
+              // Your entry
+              if (mine != null)
+                _box(
+                  color: const Color(0xFFE7F8F0),
+                  child: Text(
+                    eventEntryMessage(mine['state'], fee: mine['fee_amount'], payAtEvent: '${myCategory?['pay_at_event']}' == '1'),
+                    style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF04603F)),
+                  ),
+                ),
+              // 5. Who's going
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                child: Text('${event['entries'] ?? 0} registered', style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
+              ),
+            ]),
+          ),
+        ],
+      ),
+      // 6. One big action
+      bottomNavigationBar: mine != null || _categories.isEmpty
+          ? null
+          : SafeArea(
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: AppColors.border))),
+                child: Row(children: [
+                  Text(eventFeeLabel(chosen['fee']), style: AppFonts.score(fontSize: 24)),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _saving || _categoryId == null ? null : _register,
+                      style: FilledButton.styleFrom(backgroundColor: tint.fg, minimumSize: const Size.fromHeight(52)),
+                      child: Text(_saving ? 'Registering…' : 'Register'),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+    );
+  }
+
+  Widget _box({required Widget child, Color color = Colors.white}) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
+        child: child,
+      );
+}
