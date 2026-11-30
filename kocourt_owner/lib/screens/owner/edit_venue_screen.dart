@@ -26,6 +26,8 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
   double? _lng;
   final _rateCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
+  final _landmarkCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
   String _type = 'shuttle';
   String? _imageUrl;
   List<Map<String, dynamic>> _photos = [];
@@ -61,6 +63,8 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
         if (_canManage) {
           _nameCtrl.text = c['name'] ?? '';
           _locationCtrl.text = c['location'] ?? '';
+          _landmarkCtrl.text = '${c['landmark'] ?? ''}';
+          _phoneCtrl.text = '${c['contact_phone'] ?? ''}';
           _lat = double.tryParse('${c['lat']}');
           _lng = double.tryParse('${c['lng']}');
           _rateCtrl.text = '${c['hourly_rate'] ?? ''}';
@@ -147,6 +151,43 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
     if (_nameCtrl.text.trim().isEmpty) return;
     if (!locationReady(_locationCtrl.text, _lat, _lng)) {
       context.toastError('Choose a location from search, or use current location.');
+      return;
+    }
+    final String phone;
+    try {
+      phone = normalizeIndianMobile(_phoneCtrl.text, required: false);
+    } on PhoneFieldError catch (error) {
+      context.toastError(error.message);
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final data = {
+        'name': _nameCtrl.text.trim(),
+        'location': _locationCtrl.text.trim(),
+        'lat': _lat,
+        'lng': _lng,
+        'type': _type,
+        'hourly_rate': _rateCtrl.text.trim(),
+        'description': _descCtrl.text.trim(),
+        'image_url': _imageUrl ?? '',
+        'open_time': _openTimeCtrl.text.trim(),
+        'close_time': _closeTimeCtrl.text.trim(),
+        'amenities': _amenities,
+        'landmark': _landmarkCtrl.text.trim(),
+        'contact_phone': phone,
+      };
+      if (isCreate) {
+        await Api().post('/courts', data: data);
+      } else {
+        await Api().put('/courts/${widget.courtId}', data: data);
+      }
+      if (mounted) {
+        context.toastSuccess(isCreate ? 'Venue added.' : 'Venue saved.');
+        Navigator.pop(context);
+      }
+    } catch (error) {
+      if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Save failed'));
     }
     if (mounted) setState(() => _saving = false);
   }
@@ -330,6 +371,17 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                         ),
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _landmarkCtrl,
+                    decoration: const InputDecoration(labelText: 'Landmark (optional)', hintText: 'Near the bus stand, opposite the petrol bunk'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(labelText: 'Phone players can call (optional)', hintText: '10-digit mobile', prefixText: '+91 '),
                   ),
                   const SizedBox(height: 16),
                   _label('SPORT TYPE'),

@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../AccountLookup.php';
+
 require_once __DIR__ . '/../Models/Court.php';
 require_once __DIR__ . '/../Models/Booking.php';
 
@@ -284,6 +286,35 @@ class CourtController {
     }
 
     // POST /api/courts
+    /**
+     * Saves the landmark and the phone players may call, when the request sends them.
+     * Separate from the main save so an older app that does not send them never clears them.
+     * @return string|null an error message, or null when saved or nothing to save
+     */
+    private function saveContact(PDO $db, int $courtId, $data): ?string
+    {
+        $sets = [];
+        $vals = [];
+        if (is_object($data) && property_exists($data, 'landmark')) {
+            $landmark = trim((string)$data->landmark);
+            if (strlen($landmark) > 160) return 'The landmark is too long.';
+            $sets[] = 'landmark = ?';
+            $vals[] = $landmark === '' ? null : $landmark;
+        }
+        if (is_object($data) && property_exists($data, 'contact_phone')) {
+            $raw = trim((string)$data->contact_phone);
+            $phone = $raw === '' ? '' : AccountLookup::normalize($raw);
+            if ($raw !== '' && $phone === '') return 'Enter a 10-digit mobile number for the venue phone.';
+            $sets[] = 'contact_phone = ?';
+            $vals[] = $phone === '' ? null : $phone;
+        }
+        if ($sets) {
+            $vals[] = $courtId;
+            $db->prepare('UPDATE courts SET ' . implode(', ', $sets) . ' WHERE id = ?')->execute($vals);
+        }
+        return null;
+    }
+
     public function create() {
         $authUser = Auth::require();
         $data     = json_decode(file_get_contents("php://input"));
@@ -313,6 +344,9 @@ class CourtController {
                 $newId = (int)$db->lastInsertId();
                 if ($newId && $court->lat && $court->lng) {
                     $this->autoLinkPlace($newId, (float)$court->lat, (float)$court->lng, (string)$court->name, $db);
+                }
+                if ($newId) {
+                    $this->saveContact($db, $newId, $data); // a bad phone here is dropped; the edit form says why
                 }
                 http_response_code(201);
                 echo json_encode(["message" => "Court was created.", "id" => $newId]);
@@ -561,6 +595,8 @@ class CourtController {
         $chk  = $db->prepare("SELECT id FROM courts WHERE id=? AND owner_id=?");
         $chk->execute([$id, $owner_id]);
         if (!$chk->fetch()) { http_response_code(403); echo json_encode(['message' => 'Not authorised']); return; }
+        $contactError = $this->saveContact($db, (int)$id, $data);
+        if ($contactError !== null) { http_response_code(422); echo json_encode(['message' => $contactError]); return; }
         $db->prepare("UPDATE courts SET
             name=?, type=?, description=?, location=?, hourly_rate=?, image_url=?,
             lat=?, lng=?, open_time=?, close_time=?,
