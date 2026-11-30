@@ -21,7 +21,8 @@ final class TournamentController
         $db = Database::getConnection();
         $stmt = $db->prepare("
             SELECT t.id, t.title, t.sport, t.court_id, t.start_time, t.end_time,
-                   t.timezone, t.status, t.visibility, t.registration_deadline, t.created_by
+                   t.timezone, t.status, t.visibility, t.registration_deadline, t.created_by,
+                   t.kind, t.place, t.verified_at
             FROM tournaments t
             JOIN tournament_organizers o ON o.tournament_id = t.id
             WHERE o.user_id = ?
@@ -62,8 +63,8 @@ final class TournamentController
         try {
             $stmt = $db->prepare("
                 INSERT INTO tournaments
-                    (title, sport, court_id, start_time, end_time, timezone, status, visibility, source_type, registration_deadline, sponsor_name, created_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (title, sport, court_id, start_time, end_time, timezone, status, visibility, source_type, registration_deadline, sponsor_name, kind, description, place, lat, lng, created_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ");
             $stmt->execute([
                 $row['title'],
@@ -77,6 +78,11 @@ final class TournamentController
                 $row['source_type'],
                 $row['registration_deadline'],
                 $row['sponsor_name'],
+                $row['kind'],
+                $row['description'],
+                $row['place'],
+                $row['lat'],
+                $row['lng'],
                 $row['created_by'],
             ]);
             $id = (int)$db->lastInsertId();
@@ -138,8 +144,8 @@ final class TournamentController
         $row = $draft['category'];
         $stmt = $db->prepare("
             INSERT INTO tournament_categories
-                (tournament_id, name, format, eligibility, fee, capacity, waitlist, approval)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                (tournament_id, name, format, eligibility, fee, capacity, waitlist, approval, pay_at_event)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
         $stmt->execute([
             $row['tournament_id'],
@@ -150,6 +156,7 @@ final class TournamentController
             $row['capacity'],
             $row['waitlist'],
             $row['approval'],
+            $row['pay_at_event'],
         ]);
         http_response_code(201);
         echo json_encode([
@@ -269,7 +276,7 @@ final class TournamentController
         $now = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:i:s');
         $db->beginTransaction();
         try {
-            $cat = $db->prepare('SELECT id, tournament_id, format, fee, capacity, waitlist, approval FROM tournament_categories WHERE id = ? FOR UPDATE');
+            $cat = $db->prepare('SELECT id, tournament_id, format, fee, capacity, waitlist, approval, pay_at_event FROM tournament_categories WHERE id = ? FOR UPDATE');
             $cat->execute([$categoryId]);
             $category = $cat->fetch(PDO::FETCH_ASSOC);
             if (!$category || (int)$category['tournament_id'] !== $tournamentId) {
@@ -295,7 +302,8 @@ final class TournamentController
                 (int)$category['waitlist'] === 1,
                 (float)$category['fee'],
                 $already,
-                (int)$category['approval'] === 1
+                (int)$category['approval'] === 1,
+                (int)$category['pay_at_event'] === 1
             );
             if (!$decision['ok']) {
                 $db->rollBack();
@@ -486,9 +494,17 @@ final class TournamentController
             }
         }
 
+        // Venue owners are already checked by KoCourt; other organisers wait for approval.
+        $trust = $db->prepare('UPDATE tournaments t JOIN courts c ON c.id = t.court_id SET t.verified_at = NOW() WHERE t.id = ? AND c.owner_id = ? AND t.verified_at IS NULL');
+        $trust->execute([$id, $userId]);
+        $approved = $db->prepare('SELECT verified_at IS NOT NULL FROM tournaments WHERE id = ?');
+        $approved->execute([$id]);
+        $isApproved = (bool)$approved->fetchColumn();
+
         http_response_code(200);
         echo json_encode([
             'status' => 'published',
+            'approved' => $isApproved,
             'block_id' => $blockId,
             'message' => $blockId ? 'Event published. The venue is closed for these times.' : 'Event published.',
         ]);
@@ -1080,5 +1096,102 @@ final class TournamentController
             return (int)$value;
         }
         return null;
+    }
+
+    /** Columns and joins for events players can see (shared by the list, the detail and admin review). */
+    private const EVENT_COLUMNS = "
+        SELECT t.id, t.title, t.kind, t.sport, t.start_time, t.end_time, t.registration_deadline,
+               t.place, t.cover_url, t.court_id, c.name AS venue_name, c.location AS venue_location,
+               COALESCE(t.lat, c.lat) AS lat, COALESCE(t.lng, c.lng) AS lng,
+               (SELECT MIN(tc.fee) FROM tournament_categories tc WHERE tc.tournament_id = t.id) AS min_fee,
+               (SELECT COUNT(*) FROM tournament_registrations r JOIN tournament_categories tc ON tc.id = r.category_id
+                 WHERE tc.tournament_id = t.id AND r.state <> 'cancelled') AS entries";
+    private const EVENT_FROM = "
+        FROM tournaments t
+        LEFT JOIN courts c ON c.id = t.court_id
+        LEFT JOIN users u ON u.id = t.created_by";
+
+    // GET /events?kind=run — public: approved, published, public events that are not over yet
+    public function publicList(): void
+    {
+        $db = Database::getConnection();
+        $sql = self::EVENT_COLUMNS . self::EVENT_FROM . "
+            WHERE t.status = 'published' AND t.visibility = 'public' AND t.verified_at IS NOT NULL
+              AND t.start_time IS NOT NULL AND COALESCE(t.end_time, t.start_time) >= NOW()";
+        $params = [];
+        $kind = (string)($_GET['kind'] ?? '');
+        if (in_array($kind, TournamentDraft::KINDS, true)) {
+            $sql .= ' AND t.kind = ?';
+            $params[] = $kind;
+        }
+        $stmt = $db->prepare($sql . ' ORDER BY t.start_time ASC LIMIT 100');
+        $stmt->execute($params);
+        echo json_encode(['events' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+    }
+
+    // GET /events/:id — public detail with entry classes; adds "my_entry" when signed in
+    public function publicShow(int $id): void
+    {
+        $db = Database::getConnection();
+        $viewer = Auth::user();
+        $stmt = $db->prepare(self::EVENT_COLUMNS . ', t.status, t.visibility, t.verified_at, t.description, u.name AS organizer_name'
+            . self::EVENT_FROM . ' WHERE t.id = ?');
+        $stmt->execute([$id]);
+        $event = $stmt->fetch(PDO::FETCH_ASSOC);
+        $listed = $event && $event['status'] === 'published' && $event['visibility'] === 'public' && $event['verified_at'] !== null;
+        $isOrganizer = false;
+        if ($event && $viewer) {
+            $org = $db->prepare('SELECT 1 FROM tournament_organizers WHERE tournament_id = ? AND user_id = ?');
+            $org->execute([$id, (int)$viewer['id']]);
+            $isOrganizer = (bool)$org->fetchColumn() || ($viewer['role'] ?? '') === 'admin';
+        }
+        if (!$event || (!$listed && !$isOrganizer)) {
+            http_response_code(404);
+            echo json_encode(['message' => 'Event not found']);
+            return;
+        }
+        unset($event['visibility']);
+        $cats = $db->prepare("
+            SELECT tc.id, tc.name, tc.format, tc.fee, tc.capacity, tc.pay_at_event,
+                   (SELECT COUNT(*) FROM tournament_registrations r WHERE r.category_id = tc.id AND r.state IN ('confirmed','pending_approval')) AS taken
+            FROM tournament_categories tc WHERE tc.tournament_id = ? ORDER BY tc.id
+        ");
+        $cats->execute([$id]);
+        $event['categories'] = $cats->fetchAll(PDO::FETCH_ASSOC);
+        $event['my_entry'] = null;
+        if ($viewer) {
+            $mine = $db->prepare("
+                SELECT r.id, r.state, r.category_id, r.check_in_code, r.fee_amount
+                FROM tournament_registrations r JOIN tournament_categories tc ON tc.id = r.category_id
+                WHERE tc.tournament_id = ? AND r.captain_user_id = ? AND r.state <> 'cancelled'
+                ORDER BY r.id DESC LIMIT 1
+            ");
+            $mine->execute([$id, (int)$viewer['id']]);
+            $event['my_entry'] = $mine->fetch(PDO::FETCH_ASSOC) ?: null;
+        }
+        echo json_encode(['event' => $event]);
+    }
+
+    // GET /tournaments/pending-review — admin: published public events waiting for approval
+    public function pendingReview(): void
+    {
+        $db = Database::getConnection();
+        $stmt = $db->query(self::EVENT_COLUMNS . ', t.description, u.name AS organizer_name, u.phone AS organizer_phone'
+            . self::EVENT_FROM . " WHERE t.status = 'published' AND t.visibility = 'public' AND t.verified_at IS NULL ORDER BY t.id");
+        echo json_encode(['events' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+    }
+
+    // POST /tournaments/:id/verify — admin approves a public event so players can find it
+    public function verify(int $id): void
+    {
+        $db = Database::getConnection();
+        $upd = $db->prepare("UPDATE tournaments SET verified_at = NOW() WHERE id = ? AND status = 'published' AND verified_at IS NULL");
+        $upd->execute([$id]);
+        if (!$upd->rowCount()) {
+            http_response_code(409);
+            echo json_encode(['message' => 'Only a published event waiting for approval can be approved.']);
+            return;
+        }
+        echo json_encode(['message' => 'Event approved. Players can find it now.']);
     }
 }

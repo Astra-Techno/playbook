@@ -507,6 +507,23 @@ if (isset($seg[0]) && $seg[0] === 'notifications' && $_SERVER['REQUEST_METHOD'] 
     exit();
 }
 
+// Public events (runs, camps, trials, tournaments) players can find
+if (isset($seg[0]) && $seg[0] === 'events' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    require_once __DIR__ . '/src/Controllers/TournamentController.php';
+    $tournamentController = new TournamentController();
+    if (!isset($seg[1])) { $tournamentController->publicList(); exit(); }
+    if (ctype_digit((string)$seg[1]) && !isset($seg[2])) { $tournamentController->publicShow((int)$seg[1]); exit(); }
+}
+// Admin approval of public events
+if (isset($seg[0]) && $seg[0] === 'tournaments' && ($seg[1] ?? '') === 'pending-review' && !isset($seg[2]) && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    require_once __DIR__ . '/src/Controllers/TournamentController.php';
+    Auth::requireAdmin(); (new TournamentController())->pendingReview(); exit();
+}
+if (isset($seg[0]) && $seg[0] === 'tournaments' && isset($seg[1]) && ctype_digit((string)$seg[1]) && ($seg[2] ?? '') === 'verify' && !isset($seg[3]) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_once __DIR__ . '/src/Controllers/TournamentController.php';
+    Auth::requireAdmin(); (new TournamentController())->verify((int)$seg[1]); exit();
+}
+
 // Tournament drafts. Court time is still a blocked slot, added separately.
 if (isset($seg[0]) && $seg[0] === 'tournaments' && !isset($seg[1])) {
     require_once __DIR__ . '/src/Controllers/TournamentController.php';

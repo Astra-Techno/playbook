@@ -32,7 +32,7 @@ final class TournamentRegistration
     }
 
     /** @return array{ok:bool,message?:string,state?:string,hold?:bool} */
-    public static function decide(int $capacity, int $seatsTaken, bool $waitlist, float $fee, bool $alreadyEntered, bool $approval = false): array
+    public static function decide(int $capacity, int $seatsTaken, bool $waitlist, float $fee, bool $alreadyEntered, bool $approval = false, bool $payAtEvent = false): array
     {
         if ($alreadyEntered) {
             return ['ok' => false, 'message' => 'You are already entered in this category.'];
@@ -46,6 +46,10 @@ final class TournamentRegistration
         }
         if (!$open) {
             return ['ok' => true, 'state' => 'waitlisted', 'hold' => false];
+        }
+        if ($fee > 0 && $payAtEvent) {
+            // Paid in cash at the event: the organiser confirms the entry once paid.
+            return ['ok' => true, 'state' => 'pending_approval', 'hold' => false];
         }
         if ($fee > 0) {
             return ['ok' => true, 'state' => 'pending', 'hold' => true];

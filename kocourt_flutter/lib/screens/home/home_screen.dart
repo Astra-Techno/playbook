@@ -19,6 +19,7 @@ import 'widgets/free_now_stack.dart';
 import 'widgets/play_time_chips.dart';
 import 'widgets/crew_card.dart';
 import 'home_logic.dart';
+import '../events/events_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -566,6 +567,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
+            const SliverToBoxAdapter(child: EventsStrip()),
             SliverToBoxAdapter(child: SportChips()),
             SliverToBoxAdapter(child: _buildDiscovery()),
             _buildVenueList(),

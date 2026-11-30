@@ -40,6 +40,11 @@ check($review['state'] === 'pending_approval' && $review['hold'] === false, 'a f
 $payFirst = TournamentRegistration::decide(2, 0, false, 100, false, true);
 check($payFirst['state'] === 'pending' && $payFirst['hold'] === true, 'a paid entry pays before approval');
 
+$cashEntry = TournamentRegistration::decide(100, 10, false, 200.0, false, false, true);
+check($cashEntry['ok'] && $cashEntry['state'] === 'pending_approval' && $cashEntry['hold'] === false, 'a fee paid at the event waits for the organiser, with no payment hold');
+check(TournamentRegistration::decide(100, 10, false, 200.0, false)['state'] === 'pending', 'an online fee still holds a seat for payment');
+check(TournamentRegistration::decide(100, 100, true, 200.0, false, false, true)['state'] === 'waitlisted', 'a full class still waitlists');
+
 if ($failed > 0) {
     fwrite(STDERR, "$failed failed\n");
     exit(1);

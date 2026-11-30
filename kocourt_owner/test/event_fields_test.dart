@@ -29,6 +29,7 @@ void main() {
       'court_id': 4,
       'start_time': '2026-12-01 09:00:00',
       'end_time': '2026-12-01 18:00:00',
+      'kind': 'tournament',
     });
     expect(
       eventDraftBody(title: 'City Open', sport: 'tennis', start: '2026-12-01 18:00:00', end: '2026-12-01 09:00:00'),
@@ -47,7 +48,7 @@ void main() {
     expect(categoryBody(name: ' '), isNull);
     expect(
       categoryBody(name: 'Open singles', format: 'singles', fee: '500', capacity: '16', waitlist: true),
-      {'name': 'Open singles', 'format': 'singles', 'waitlist': true, 'approval': false, 'fee': 500, 'capacity': 16},
+      {'name': 'Open singles', 'format': 'singles', 'waitlist': true, 'approval': false, 'pay_at_event': false, 'fee': 500, 'capacity': 16},
     );
     expect(categoryBody(name: 'Open singles', fee: '-1'), isNull);
   });
@@ -111,5 +112,39 @@ void main() {
     expect(bracketChampion({'champion_registration_id': 4}), 4);
     expect(championLine(4), 'Entry 4 wins the category');
     expect(bracketChampion({'matches': []}), isNull);
+  });
+
+  test('a run carries its kind, place and description', () {
+    final body = eventDraftBody(
+      title: 'Sivakasi 5K',
+      sport: 'running',
+      kind: 'run',
+      place: ' Bus stand ',
+      description: ' T-shirt and medal ',
+      visibility: 'public',
+      start: '2026-12-07 05:30:00',
+      end: '2026-12-07 08:00:00',
+    );
+    expect(body?['kind'], 'run');
+    expect(body?['place'], 'Bus stand');
+    expect(body?['description'], 'T-shirt and medal');
+    expect(eventDraftBody(title: 'X', sport: 'cricket', kind: 'party'), isNull);
+    expect(eventDraftBody(title: 'X', sport: 'cricket')?['kind'], 'tournament');
+  });
+
+  test('entry fee can be collected at the event', () {
+    expect(categoryBody(name: 'Entry', fee: '200', payAtEvent: true)?['pay_at_event'], isTrue);
+    expect(categoryBody(name: 'Entry')?['pay_at_event'], isFalse);
+  });
+
+  test('approval label only for a published public event not yet approved', () {
+    expect(eventApprovalLabel({'status': 'published', 'visibility': 'public', 'verified_at': null}), 'Waiting for KoCourt approval');
+    expect(eventApprovalLabel({'status': 'published', 'visibility': 'public', 'verified_at': '2026-11-30 10:00:00'}), isNull);
+    expect(eventApprovalLabel({'status': 'draft', 'visibility': 'public', 'verified_at': null}), isNull);
+    expect(eventApprovalLabel({'status': 'published', 'visibility': 'private', 'verified_at': null}), isNull);
+  });
+
+  test('picked day and time become the server clock format', () {
+    expect(eventClock(DateTime(2026, 12, 7), 5, 30), '2026-12-07 05:30:00');
   });
 }

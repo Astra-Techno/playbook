@@ -8,6 +8,7 @@ export 'core/theme.dart';
 export 'core/fonts.dart';
 export 'core/format.dart';
 export 'core/membership.dart';
+export 'core/events.dart';
 export 'core/constants.dart';
 export 'core/icons.dart';
 export 'core/phone_fields.dart';

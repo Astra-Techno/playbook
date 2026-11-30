@@ -35,6 +35,10 @@ check(TournamentCategory::fromInput(['name' => 'Open', 'format' => 'mixed'], 3)[
 check(TournamentCategory::fromInput(['name' => 'Open', 'fee' => -1], 3)['ok'] === false, 'a negative fee is rejected');
 check(TournamentCategory::fromInput(['name' => 'Open', 'capacity' => 1.5], 3)['ok'] === false, 'a fractional capacity is rejected');
 
+$cash = TournamentCategory::fromInput(['name' => 'Entry', 'fee' => 200, 'pay_at_event' => true], 3);
+check($cash['ok'] && $cash['category']['pay_at_event'] === 1, 'a fee can be collected at the event');
+check(TournamentCategory::fromInput(['name' => 'Entry'], 3)['category']['pay_at_event'] === 0, 'pay at event is off by default');
+
 if ($failed > 0) {
     fwrite(STDERR, "$failed failed\n");
     exit(1);
