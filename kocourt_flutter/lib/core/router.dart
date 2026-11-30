@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../screens/feed/feed_screen.dart';
 import '../screens/events/event_detail_screen.dart';
 import '../screens/events/events_screen.dart';
 import '../screens/app_shell.dart';
@@ -132,6 +133,7 @@ GoRouter createRouter(AuthProvider auth) {
           state,
         ),
       ),
+      GoRoute(path: '/feed', pageBuilder: (_, state) => _slideFadePage(const FeedScreen(), state)),
       GoRoute(path: '/post/create', pageBuilder: (_, state) => _slideFadePage(const CreatePostScreen(), state)),
 
       // Player

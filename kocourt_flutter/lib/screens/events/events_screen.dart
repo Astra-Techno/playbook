@@ -82,7 +82,9 @@ class _EventsStripState extends State<EventsStrip> {
 
 /// All upcoming events, filtered by kind.
 class EventsScreen extends StatefulWidget {
-  const EventsScreen({super.key});
+  /// Inside the Play tab: no app bar of its own.
+  final bool embedded;
+  const EventsScreen({super.key, this.embedded = false});
 
   @override
   State<EventsScreen> createState() => _EventsScreenState();
@@ -125,7 +127,7 @@ class _EventsScreenState extends State<EventsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: AppBar(title: const Text('Events')),
+      appBar: widget.embedded ? null : AppBar(title: const Text('Events')),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(

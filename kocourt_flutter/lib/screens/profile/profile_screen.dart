@@ -125,6 +125,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     _MenuSection(
                       children: [
                         _MenuItem(icon: AppIcons.user, label: 'Edit profile', onTap: () => ProfileEditSheet.show(context)),
+                        _MenuItem(icon: AppIcons.rss, label: 'Community feed', onTap: () => context.push('/feed')),
                         _MenuItem(
                           icon: AppIcons.award,
                           label: 'Memberships',

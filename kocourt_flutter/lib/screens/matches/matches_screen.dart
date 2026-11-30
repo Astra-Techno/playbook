@@ -7,7 +7,9 @@ import 'match_roster.dart';
 
 
 class MatchesScreen extends StatefulWidget {
-  const MatchesScreen({super.key});
+  /// Inside the Play tab: no app bar of its own.
+  final bool embedded;
+  const MatchesScreen({super.key, this.embedded = false});
 
   @override
   State<MatchesScreen> createState() => _MatchesScreenState();
@@ -100,36 +102,8 @@ class _MatchesScreenState extends State<MatchesScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.surface,
-      appBar: AppBar(
-        title: const Text('Find a game'),
-        centerTitle: false,
-        actions: [
-          GestureDetector(
-            onTap: _showCreateSheet,
-            child: Container(
-              margin: const EdgeInsets.only(right: 16),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(AppIcons.plus, size: 14, color: Colors.white),
-                  SizedBox(width: 4),
-                  Text('Create', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-      body: _loading
+  Widget _body() {
+    return _loading
           ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
           : _matches.isEmpty
               ? Center(
@@ -170,7 +144,57 @@ class _MatchesScreenState extends State<MatchesScreen> {
                     itemCount: _matches.length,
                     itemBuilder: (_, i) => _buildMatchCard(_matches[i]),
                   ),
-                ),
+                );
+  }
+
+  Widget _createPill() {
+    return GestureDetector(
+            onTap: _showCreateSheet,
+            child: Container(
+              margin: const EdgeInsets.only(right: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(AppIcons.plus, size: 14, color: Colors.white),
+                  SizedBox(width: 4),
+                  Text('Create', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
+                ],
+              ),
+            ),
+          );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final body = _body();
+    return Scaffold(
+      backgroundColor: AppColors.surface,
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+        title: const Text('Find a game'),
+        centerTitle: false,
+        actions: [
+          _createPill(),
+        ],
+      ),
+      body: widget.embedded
+          ? Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 4, 0),
+                child: Row(children: [
+                  Expanded(child: Text('Open games near you', style: AppFonts.display(fontSize: 17))),
+                  _createPill(),
+                ]),
+              ),
+              Expanded(child: body),
+            ])
+          : body,
     );
   }
 
