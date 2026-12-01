@@ -32,6 +32,11 @@ check(CoachingSession::attendance('scheduled', 'enrolled', null, 'present')['att
 check(CoachingSession::attendance('scheduled', 'enrolled', 'present', 'absent')['ok'] === false, 'a second mark is refused');
 check(CoachingSession::attendance('cancelled', 'enrolled', null, 'present')['ok'] === false, 'a cancelled class does not take attendance');
 
+$paidClass = CoachingSession::plan('Yoga', 'Asha', 12, '2026-12-01 06:00:00', '2026-12-01 07:00:00', true, 300);
+check($paidClass['ok'] && $paidClass['fee'] === 300.0, 'a class can carry a fee');
+check(CoachingSession::plan('Yoga', 'Asha', 12, '2026-12-01 06:00:00', '2026-12-01 07:00:00', true)['fee'] === 0.0, 'the fee defaults to free');
+check(CoachingSession::plan('Yoga', 'Asha', 12, '2026-12-01 06:00:00', '2026-12-01 07:00:00', true, -5)['ok'] === false, 'a negative fee is refused');
+
 if ($failed > 0) {
     fwrite(STDERR, "$failed failed\n");
     exit(1);

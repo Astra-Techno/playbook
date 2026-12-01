@@ -19,6 +19,7 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
   final _title = TextEditingController();
   final _instructor = TextEditingController();
   final _capacity = TextEditingController(text: '8');
+  final _fee = TextEditingController();
   final _start = TextEditingController();
   final _end = TextEditingController();
   final _player = TextEditingController();
@@ -34,6 +35,7 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
     _title.dispose();
     _instructor.dispose();
     _capacity.dispose();
+    _fee.dispose();
     _start.dispose();
     _end.dispose();
     _player.dispose();
@@ -82,6 +84,7 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
       capacity: _capacity.text,
       start: _start.text,
       end: _end.text,
+      fee: _fee.text,
     );
     if (body == null) {
       context.toastError('Add a name, an instructor, a capacity, and a start before the end.');
@@ -170,6 +173,7 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
                   TextField(controller: _title, decoration: const InputDecoration(labelText: 'Class name')),
                   TextField(controller: _instructor, decoration: const InputDecoration(labelText: 'Instructor')),
                   TextField(controller: _capacity, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Capacity')),
+                  TextField(controller: _fee, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Fee per player (optional)', prefixText: '\u20B9 ', hintText: 'Paid at the class')),
                   TextField(controller: _start, readOnly: true, onTap: () => _pickWhen(_start), decoration: const InputDecoration(labelText: 'Start date and time', suffixIcon: Icon(Icons.event))),
                   TextField(controller: _end, readOnly: true, onTap: () => _pickWhen(_end), decoration: const InputDecoration(labelText: 'End date and time', suffixIcon: Icon(Icons.event))),
                   Align(
@@ -204,6 +208,15 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
                               '${player['display_name']}${player['attendance'] == null ? '' : ' · ${player['attendance']}'}',
                             ),
                           ),
+                            if (classFeeLabel(player) != null)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 4),
+                                child: Text(classFeeLabel(player)!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: player['paid_method'] == null ? AppColors.warningDark : AppColors.secondary)),
+                              ),
+                            if (classFeeLabel(player) != null && player['paid_method'] == null) ...[
+                              TextButton(onPressed: _acting ? null : () => _paid(_id(session), _id(player), 'cash'), child: const Text('Cash')),
+                              TextButton(onPressed: _acting ? null : () => _paid(_id(session), _id(player), 'external_upi'), child: const Text('UPI')),
+                            ],
                             if (session['status'] == 'scheduled' && player['attendance'] == null) ...[
                               TextButton(onPressed: _acting ? null : () => _mark(_id(session), _id(player), 'present'), child: const Text('Present')),
                               TextButton(onPressed: _acting ? null : () => _mark(_id(session), _id(player), 'absent'), child: const Text('Absent')),
@@ -230,4 +243,16 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
   }
 
   int _id(Map row) => int.tryParse('${row['id']}') ?? 0;
+
+  Future<void> _paid(int sessionId, int enrollmentId, String method) async {
+    setState(() => _acting = true);
+    try {
+      await Api().post('/coaching-sessions/$sessionId/enrollments/$enrollmentId/paid', data: {'method': method});
+      await _load();
+    } catch (error) {
+      if (mounted) context.toastError(Api.failureMessage(error));
+    } finally {
+      if (mounted) setState(() => _acting = false);
+    }
+  }
 }

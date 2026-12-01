@@ -4,8 +4,11 @@
 final class CoachingSession
 {
     /** @return array{ok:bool,message?:string,title?:string,instructor?:string,capacity?:int,start?:string,end?:string} */
-    public static function plan(string $title, string $instructor, int $capacity, string $start, string $end, bool $slotFree): array
+    public static function plan(string $title, string $instructor, int $capacity, string $start, string $end, bool $slotFree, float $fee = 0): array
     {
+        if ($fee < 0 || $fee > 100000) {
+            return ['ok' => false, 'message' => 'The fee must be from 0 to 1,00,000.'];
+        }
         $title = trim($title);
         $instructor = trim($instructor);
         if ($title === '' || strlen($title) > 120) {
@@ -33,6 +36,7 @@ final class CoachingSession
             'capacity' => $capacity,
             'start' => $start,
             'end' => $end,
+            'fee' => round($fee, 2),
         ];
     }
 

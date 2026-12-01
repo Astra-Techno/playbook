@@ -1,3 +1,5 @@
+import 'package:kocourt_shared/kocourt_shared.dart';
+
 /// A venue coaching class. The instructor is a name. Court time is closed by the server.
 List<Map<String, dynamic>> coachingRows(Object? data) {
   if (data is! Map) return const [];
@@ -14,6 +16,7 @@ List<Map<String, dynamic>> coachingRows(Object? data) {
           'start_time': row['start_time'],
           'end_time': row['end_time'],
           'status': row['status'],
+          'fee': row['fee'],
           'enrollments': [
             for (final player in (row['enrollments'] is List ? row['enrollments'] as List : const []))
               if (player is Map)
@@ -22,6 +25,8 @@ List<Map<String, dynamic>> coachingRows(Object? data) {
                   'display_name': player['display_name'],
                   'attendance': player['attendance'],
                   'state': player['state'],
+                  'fee_amount': player['fee_amount'],
+                  'paid_method': player['paid_method'],
                 },
           ],
         },
@@ -36,8 +41,12 @@ Map<String, dynamic>? coachingBody({
   required String capacity,
   required String start,
   required String end,
+  String fee = '',
 }) {
   final name = title.trim();
+  final feeText = fee.trim();
+  final amount = feeText.isEmpty ? 0.0 : double.tryParse(feeText);
+  if (amount == null || amount < 0) return null;
   final coach = instructor.trim();
   final seats = int.tryParse(capacity.trim());
   final startTrim = start.trim();
@@ -51,7 +60,18 @@ Map<String, dynamic>? coachingBody({
     'capacity': seats,
     'start_time': startTrim,
     'end_time': endTrim,
+    'fee': amount,
   };
+}
+
+/// "Paid · cash", "₹300 due", or null for a free class.
+String? classFeeLabel(Map player) {
+  final fee = double.tryParse('${player['fee_amount'] ?? 0}') ?? 0;
+  if (fee <= 0) return null;
+  final method = '${player['paid_method'] ?? ''}';
+  if (method == 'cash') return 'Paid · cash';
+  if (method == 'external_upi') return 'Paid · UPI';
+  return '${rupees(fee)} due';
 }
 
 Map<String, String>? enrollmentBody(String name) {
@@ -69,5 +89,6 @@ String coachingLine(Map<String, dynamic> row) {
   final seats = int.tryParse('${row['capacity']}') ?? 0;
   final players = row['enrollments'] is List ? (row['enrollments'] as List).length : 0;
   final status = row['status'] == 'cancelled' ? 'Cancelled' : 'Scheduled';
-  return '$status · ${row['instructor_name']} · $players of $seats · ${row['start_time']}';
+  final fee = double.tryParse('${row['fee'] ?? 0}') ?? 0;
+  return '$status · ${row['instructor_name']} · $players of $seats · ${fee > 0 ? '${rupees(fee)} · ' : ''}${row['start_time']}';
 }
