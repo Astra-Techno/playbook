@@ -8,7 +8,11 @@ class ToastItem {
   final ToastType type;
   final String id;
 
-  ToastItem({required this.message, required this.type})
+  /// Optional button on the toast, e.g. "Select".
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  ToastItem({required this.message, required this.type, this.actionLabel, this.onAction})
       : id = DateTime.now().millisecondsSinceEpoch.toString();
 }
 
@@ -16,14 +20,15 @@ class ToastProvider extends ChangeNotifier {
   final List<ToastItem> _toasts = [];
   List<ToastItem> get toasts => List.unmodifiable(_toasts);
 
-  void show(String message, {ToastType type = ToastType.info}) {
+  void show(String message, {ToastType type = ToastType.info, String? actionLabel, VoidCallback? onAction}) {
     // The API interceptor and the calling screen often report the same failure.
     if (_toasts.any((t) => t.message == message && t.type == type)) return;
-    final toast = ToastItem(message: message, type: type);
+    final toast = ToastItem(message: message, type: type, actionLabel: actionLabel, onAction: onAction);
     _toasts.add(toast);
     notifyListeners();
 
-    Timer(const Duration(milliseconds: 3500), () {
+    // A toast with a button stays a little longer so there is time to tap it.
+    Timer(Duration(milliseconds: onAction == null ? 3500 : 6000), () {
       _toasts.removeWhere((t) => t.id == toast.id);
       notifyListeners();
     });
