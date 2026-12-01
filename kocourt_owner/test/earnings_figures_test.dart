@@ -44,4 +44,23 @@ void main() {
     ]).single['amount'], 400);
     expect(payoutRows(null), isEmpty);
   });
+
+  test('desk takings stay separate from online and are added only for the day total', () {
+    final summary = {
+      'total_earned': 1000, 'today': 80, 'this_week': 240,
+      'desk': {'today': 600, 'this_week': 1800, 'this_month': 5400},
+    };
+    final desk = deskCollected(summary);
+    expect([desk.today, desk.week, desk.month], [600, 1800, 5400]);
+    final day = dayCollected(summary)!;
+    expect(day.today, 80, reason: 'online stays online');
+    expect(day.allToday, 680);
+    expect(day.allWeek, 2040);
+    expect(moneySplit({...summary, 'total_paid_out': 0})!.collected, 1000, reason: 'payouts ignore the desk');
+  });
+
+  test('older servers without desk figures read as zero', () {
+    expect(deskCollected({'total_earned': 1}).today, 0);
+    expect(dayCollected({'total_earned': 1, 'today': 5, 'this_week': 9})!.allToday, 5);
+  });
 }

@@ -35,7 +35,21 @@ class DayCollected {
   final double today;
   final double thisWeek;
 
-  const DayCollected({required this.today, required this.thisWeek});
+  /// Cash and UPI taken at the desk (not part of payouts).
+  final double deskToday;
+  final double deskWeek;
+
+  const DayCollected({required this.today, required this.thisWeek, this.deskToday = 0, this.deskWeek = 0});
+
+  double get allToday => today + deskToday;
+  double get allWeek => thisWeek + deskWeek;
+}
+
+/// Desk takings from `summary.desk`: today, this week, this month. Zeros when the server has none.
+({double today, double week, double month}) deskCollected(Map<String, dynamic> summary) {
+  final desk = summary['desk'];
+  if (desk is! Map) return (today: 0, week: 0, month: 0);
+  return (today: _money(desk['today']), week: _money(desk['this_week']), month: _money(desk['this_month']));
 }
 
 DayCollected? dayCollected(Map<String, dynamic> summary) {
@@ -44,9 +58,12 @@ DayCollected? dayCollected(Map<String, dynamic> summary) {
       !summary.containsKey('this_week')) {
     return null;
   }
+  final desk = deskCollected(summary);
   return DayCollected(
     today: _money(summary['today']),
     thisWeek: _money(summary['this_week']),
+    deskToday: desk.today,
+    deskWeek: desk.week,
   );
 }
 

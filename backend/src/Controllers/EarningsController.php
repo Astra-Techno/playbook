@@ -33,6 +33,12 @@ class EarningsController {
         $thisWeek     = $this->sumEarnings($db, $owner_id, $weekStart, null);
         $thisMonth    = $this->sumEarnings($db, $owner_id, $monthStart, null);
         $todayEarned  = $this->sumEarnings($db, $owner_id, $today, null);
+        // Cash and UPI taken at the desk: already with the owner, so never part of payouts.
+        $desk = [
+            'today'      => $this->sumDesk($db, $owner_id, $today),
+            'this_week'  => $this->sumDesk($db, $owner_id, $weekStart),
+            'this_month' => $this->sumDesk($db, $owner_id, $monthStart),
+        ];
 
         // Total paid out
         $stmt = $db->prepare("SELECT COALESCE(SUM(amount),0) FROM payouts WHERE owner_id = ?");
@@ -61,6 +67,7 @@ class EarningsController {
                 'total_paid_out'   => $totalPaidOut,
                 'not_yet_paid_out' => $notYetPaidOut,
                 'pending_payout'   => $notYetPaidOut,
+                'desk'             => $desk,
             ],
             'transactions' => $transactions,
             'payouts'      => $payouts,
@@ -424,6 +431,19 @@ class EarningsController {
     }
 
     // ── Private helpers ────────────────────────────────────────────────────────
+
+    /** Confirmed bookings marked paid at the desk (cash or UPI) since $from, by when they were collected. */
+    private function sumDesk(PDO $db, int $ownerId, string $from): float {
+        $stmt = $db->prepare("
+            SELECT COALESCE(SUM(b.total_price), 0)
+            FROM bookings b JOIN courts c ON c.id = b.court_id
+            WHERE c.owner_id = ? AND b.status = 'confirmed'
+              AND b.collection_method IN ('cash', 'external_upi')
+              AND COALESCE(b.collected_at, b.start_time) >= ?
+        ");
+        $stmt->execute([$ownerId, $from]);
+        return (float)$stmt->fetchColumn();
+    }
 
     private function sumEarnings($db, int $owner_id, ?string $from, ?string $to): float {
         $p1 = [$owner_id];
