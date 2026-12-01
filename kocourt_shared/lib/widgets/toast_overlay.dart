@@ -154,6 +154,14 @@ class _ToastCardState extends State<_ToastCard> with SingleTickerProviderStateMi
                               ),
                             ),
                           ),
+                          if (widget.toast.actionLabel != null && widget.toast.onAction != null)
+                            TextButton(
+                              onPressed: () {
+                                widget.toast.onAction!();
+                                context.read<ToastProvider>().dismiss(widget.toast.id);
+                              },
+                              child: Text(widget.toast.actionLabel!, style: const TextStyle(fontWeight: FontWeight.w800)),
+                            ),
                           IconButton(
                             visualDensity: VisualDensity.compact,
                             onPressed: () => context.read<ToastProvider>().dismiss(widget.toast.id),

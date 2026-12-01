@@ -1068,7 +1068,9 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
       if (slot['booked'] == true || slot['blocked'] == true || past) continue;
       final key = '${slot['key']}';
       final label = '${slot['start'] ?? key}';
-      context.toastInfo('Next free slot is $label');
+      context.toastInfo('Next free slot is $label', actionLabel: 'Select', onAction: () {
+        if (mounted) setState(() => _selectedSlots.add(key));
+      });
       return;
     }
     context.toastInfo('No later slot is free today. Try another date.');
