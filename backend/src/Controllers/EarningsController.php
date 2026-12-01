@@ -432,7 +432,7 @@ class EarningsController {
 
     // ── Private helpers ────────────────────────────────────────────────────────
 
-    /** Confirmed bookings marked paid at the desk (cash or UPI) since $from, by when they were collected. */
+    /** Bookings and class fees marked paid at the desk (cash or UPI) since $from, by when they were collected. */
     private function sumDesk(PDO $db, int $ownerId, string $from): float {
         $stmt = $db->prepare("
             SELECT COALESCE(SUM(b.total_price), 0)
@@ -442,7 +442,20 @@ class EarningsController {
               AND COALESCE(b.collected_at, b.start_time) >= ?
         ");
         $stmt->execute([$ownerId, $from]);
-        return (float)$stmt->fetchColumn();
+        $bookings = (float)$stmt->fetchColumn();
+        try {
+            $classes = $db->prepare("
+                SELECT COALESCE(SUM(e.fee_amount), 0)
+                FROM coaching_enrollments e
+                JOIN coaching_sessions s ON s.id = e.session_id
+                JOIN courts c ON c.id = s.court_id
+                WHERE c.owner_id = ? AND e.paid_at IS NOT NULL AND e.paid_at >= ?
+            ");
+            $classes->execute([$ownerId, $from]);
+            return $bookings + (float)$classes->fetchColumn();
+        } catch (PDOException $e) {
+            return $bookings; // coaching tables not created yet
+        }
     }
 
     private function sumEarnings($db, int $owner_id, ?string $from, ?string $to): float {

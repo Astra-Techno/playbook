@@ -38,4 +38,14 @@ void main() {
     expect(attendanceBody('present'), {'attendance': 'present'});
     expect(attendanceBody('late'), isNull);
   });
+
+  test('a class fee goes on the body and shows per player', () {
+    final body = coachingBody(title: 'Yoga', instructor: 'Asha', capacity: '12', start: '2026-12-01 06:00:00', end: '2026-12-01 07:00:00', fee: '300');
+    expect(body?['fee'], 300);
+    expect(coachingBody(title: 'Yoga', instructor: 'Asha', capacity: '12', start: '2026-12-01 06:00:00', end: '2026-12-01 07:00:00')?['fee'], 0);
+    expect(coachingBody(title: 'Yoga', instructor: 'Asha', capacity: '12', start: '2026-12-01 06:00:00', end: '2026-12-01 07:00:00', fee: '-1'), isNull);
+    expect(classFeeLabel({'fee_amount': 300, 'paid_method': null}), '₹300 due');
+    expect(classFeeLabel({'fee_amount': 300, 'paid_method': 'cash'}), 'Paid · cash');
+    expect(classFeeLabel({'fee_amount': 0}), isNull);
+  });
 }

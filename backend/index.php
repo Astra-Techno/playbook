@@ -855,6 +855,11 @@ if (isset($seg[0]) && $seg[0] === 'analytics') {
 }
 
 // Coaching class routes
+// The desk marks a class fee paid
+if (isset($seg[0]) && $seg[0] === 'coaching-sessions' && isset($seg[1]) && is_numeric($seg[1]) && ($seg[2] ?? '') === 'enrollments' && isset($seg[3]) && is_numeric($seg[3]) && ($seg[4] ?? '') === 'paid' && !isset($seg[5]) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_once __DIR__ . '/src/Controllers/CoachingController.php';
+    (new CoachingController())->paid((int)$seg[1], (int)$seg[3]); exit();
+}
 // Players: browse upcoming classes, join or leave one
 if (isset($seg[0]) && $seg[0] === 'coaching' && !isset($seg[1]) && $_SERVER['REQUEST_METHOD'] === 'GET') {
     require_once __DIR__ . '/src/Controllers/CoachingController.php';

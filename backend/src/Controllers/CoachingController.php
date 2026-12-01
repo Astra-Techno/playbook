@@ -16,7 +16,7 @@ class CoachingController
             return;
         }
         $stmt = $db->prepare('
-            SELECT id, title, instructor_name, capacity, start_time, end_time, status, sub_court_id
+            SELECT id, title, instructor_name, capacity, start_time, end_time, status, sub_court_id, fee
             FROM coaching_sessions
             WHERE court_id = ?
             ORDER BY start_time DESC
@@ -29,7 +29,7 @@ class CoachingController
         if ($ids) {
             $in = implode(',', $ids);
             $players = $db->query("
-                SELECT id, session_id, display_name, user_id, state, attendance
+                SELECT id, session_id, display_name, user_id, state, attendance, fee_amount, paid_method
                 FROM coaching_enrollments
                 WHERE session_id IN ($in)
                 ORDER BY id
@@ -41,6 +41,8 @@ class CoachingController
                     'user_id' => $player['user_id'] !== null ? (int)$player['user_id'] : null,
                     'state' => (string)$player['state'],
                     'attendance' => $player['attendance'],
+                    'fee_amount' => (float)$player['fee_amount'],
+                    'paid_method' => $player['paid_method'],
                 ];
             }
         }
@@ -93,7 +95,8 @@ class CoachingController
                 (int)($this->whole($input['capacity'] ?? null) ?? 0),
                 $start,
                 $end,
-                $slotFree
+                $slotFree,
+                (float)($input['fee'] ?? 0)
             );
             if (!$plan['ok']) {
                 http_response_code(422);
@@ -103,10 +106,10 @@ class CoachingController
             $db->beginTransaction();
             $ins = $db->prepare('
                 INSERT INTO coaching_sessions
-                    (court_id, sub_court_id, title, instructor_name, capacity, start_time, end_time, status, created_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, \'scheduled\', ?)
+                    (court_id, sub_court_id, title, instructor_name, capacity, start_time, end_time, status, created_by, fee)
+                VALUES (?, ?, ?, ?, ?, ?, ?, \'scheduled\', ?, ?)
             ');
-            $ins->execute([$courtId, $spaceId, $plan['title'], $plan['instructor'], $plan['capacity'], $plan['start'], $plan['end'], $userId]);
+            $ins->execute([$courtId, $spaceId, $plan['title'], $plan['instructor'], $plan['capacity'], $plan['start'], $plan['end'], $userId, $plan['fee']]);
             $sessionId = (int)$db->lastInsertId();
             $reason = function_exists('mb_substr') ? mb_substr($plan['title'], 0, 255) : substr($plan['title'], 0, 255);
             $block = $db->prepare('
@@ -155,6 +158,27 @@ class CoachingController
         echo json_encode(['status' => 'cancelled']);
     }
 
+    // POST /coaching-sessions/:id/enrollments/:eid/paid { method: cash|external_upi } — the desk records a class fee
+    public function paid(int $sessionId, int $enrollmentId): void
+    {
+        $authUser = Auth::require();
+        $db = Database::getConnection();
+        $this->ensure($db);
+        $method = (string)((json_decode(file_get_contents('php://input'), true) ?: [])['method'] ?? '');
+        if (!in_array($method, ['cash', 'external_upi'], true)) {
+            http_response_code(422); echo json_encode(['message' => 'method must be cash or external_upi']); return;
+        }
+        if ($this->session($db, $sessionId, $authUser) === null) {
+            return;
+        }
+        $upd = $db->prepare("UPDATE coaching_enrollments SET paid_method = ?, paid_at = NOW() WHERE id = ? AND session_id = ? AND fee_amount > 0 AND paid_method IS NULL");
+        $upd->execute([$method, $enrollmentId, $sessionId]);
+        if (!$upd->rowCount()) {
+            http_response_code(409); echo json_encode(['message' => 'Only an unpaid entry with a fee can be marked paid.']); return;
+        }
+        echo json_encode(['message' => $method === 'cash' ? 'Marked paid in cash.' : 'Marked paid by UPI.']);
+    }
+
     // GET /coaching[?court_id=] — public: upcoming classes at listed venues; "mine" when signed in
     public function publicList(): void
     {
@@ -162,7 +186,7 @@ class CoachingController
         $this->ensure($db);
         $viewer = Auth::user();
         $sql = "
-            SELECT s.id, s.title, s.instructor_name, s.capacity, s.start_time, s.end_time, s.court_id,
+            SELECT s.id, s.title, s.instructor_name, s.capacity, s.start_time, s.end_time, s.court_id, s.fee,
                    c.name AS venue_name, c.location AS venue_location, c.landmark,
                    COALESCE(sc.sport, c.type) AS sport, sc.name AS space_name,
                    (SELECT COUNT(*) FROM coaching_enrollments e WHERE e.session_id = s.id AND e.state = 'enrolled') AS taken
@@ -199,7 +223,7 @@ class CoachingController
         $authUser = Auth::require();
         $db = Database::getConnection();
         $this->ensure($db);
-        $stmt = $db->prepare('SELECT s.id, s.title, s.status, s.capacity, s.court_id, s.start_time, c.owner_id FROM coaching_sessions s JOIN courts c ON c.id = s.court_id WHERE s.id = ?');
+        $stmt = $db->prepare('SELECT s.id, s.title, s.status, s.capacity, s.court_id, s.start_time, s.fee, c.owner_id FROM coaching_sessions s JOIN courts c ON c.id = s.court_id WHERE s.id = ?');
         $stmt->execute([$sessionId]);
         $session = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$session) {
@@ -222,8 +246,8 @@ class CoachingController
             $db->rollBack();
             http_response_code(422); echo json_encode(['message' => $plan['message']]); return;
         }
-        $db->prepare("INSERT INTO coaching_enrollments (session_id, user_id, display_name, state) VALUES (?, ?, ?, 'enrolled')")
-            ->execute([$sessionId, $plan['user_id'], $plan['name']]);
+        $db->prepare("INSERT INTO coaching_enrollments (session_id, user_id, display_name, state, fee_amount) VALUES (?, ?, ?, 'enrolled', ?)")
+            ->execute([$sessionId, $plan['user_id'], $plan['name'], (float)$session['fee']]);
         $db->commit();
         try {
             Notify::once($db, (int)$session['owner_id'], 'coaching', "{$plan['name']} joined {$session['title']}",
@@ -232,7 +256,8 @@ class CoachingController
         } catch (Throwable $e) {
             // The spot is saved; a failed notice must not undo it.
         }
-        echo json_encode(['message' => "You're in.", 'state' => 'enrolled']);
+        $fee = (float)$session['fee'];
+        echo json_encode(['message' => $fee > 0 ? "You're in. Pay ₹" . rtrim(rtrim(number_format($fee, 2, '.', ''), '0'), '.') . ' at the class.' : "You're in.", 'state' => 'enrolled']);
     }
 
     // POST /coaching-sessions/:id/leave — a player gives their spot back
@@ -278,8 +303,8 @@ class CoachingController
             echo json_encode(['message' => $plan['message']]);
             return;
         }
-        $ins = $db->prepare('INSERT INTO coaching_enrollments (session_id, user_id, display_name, state) VALUES (?, ?, ?, \'enrolled\')');
-        $ins->execute([$sessionId, $plan['user_id'], $plan['name']]);
+        $ins = $db->prepare('INSERT INTO coaching_enrollments (session_id, user_id, display_name, state, fee_amount) VALUES (?, ?, ?, \'enrolled\', ?)');
+        $ins->execute([$sessionId, $plan['user_id'], $plan['name'], (float)($session['fee'] ?? 0)]);
         echo json_encode(['id' => (int)$db->lastInsertId(), 'state' => 'enrolled']);
     }
 
@@ -388,7 +413,7 @@ class CoachingController
      */
     private function session(PDO $db, int $sessionId, array $authUser): ?array
     {
-        $stmt = $db->prepare('SELECT id, court_id, status, capacity FROM coaching_sessions WHERE id = ?');
+        $stmt = $db->prepare('SELECT id, court_id, status, capacity, fee FROM coaching_sessions WHERE id = ?');
         $stmt->execute([$sessionId]);
         $session = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$session) {

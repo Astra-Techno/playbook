@@ -87,7 +87,11 @@ class _ClassesScreenState extends State<ClassesScreen> {
         sport: c['sport'],
         kicker: ['Class', if (start != null) '${friendlyDay(start)} ${end == null ? clock(start) : clockRange(start, end)}'].join(' · '),
         title: '${c['title'] ?? ''}',
-        meta: [c['venue_name'], if ('${c['instructor_name'] ?? ''}'.isNotEmpty) 'Coach ${c['instructor_name']}'].where((v) => '${v ?? ''}'.isNotEmpty).join(' · '),
+        meta: [
+          c['venue_name'],
+          if ('${c['instructor_name'] ?? ''}'.isNotEmpty) 'Coach ${c['instructor_name']}',
+          (num.tryParse('${c['fee'] ?? 0}') ?? 0) > 0 ? '${eventFeeLabel(c['fee'])} · pay at the class' : 'Free',
+        ].where((v) => '${v ?? ''}'.isNotEmpty).join(' · '),
         badge: joined ? "You're in" : (left ?? 'Open'),
         actionLabel: _busyId == int.tryParse('${c['id']}') ? '…' : (joined ? 'Give spot back' : (full ? null : 'Join class')),
         secondaryAction: joined,
