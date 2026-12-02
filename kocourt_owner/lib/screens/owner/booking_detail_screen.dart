@@ -319,7 +319,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
             runSpacing: 6,
             children: [
               StatusTag.forBooking(status),
-              StatusTag.forBooking('${booking['payment_status'] ?? ''}'),
+              if (booking['collection_method'] != 'pay_at_venue') StatusTag.forBooking('${booking['payment_status'] ?? ''}'),
               if (collection != null) StatusTag(collection, tone: TagTone.muted),
               if (arrival != null) StatusTag(arrival, tone: TagTone.brand),
             ],

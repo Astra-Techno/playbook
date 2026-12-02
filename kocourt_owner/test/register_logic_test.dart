@@ -26,7 +26,8 @@ void main() {
       booking('18:00', '19:00', method: 'pay_at_venue', pay: 'paid', price: 100),
       booking('19:00', '20:00', pay: 'paid', status: 'cancelled', price: 900),
     ]);
-    expect([till.cash, till.upi, till.online, till.toCollect], [400, 400, 500, 350]);
+    // Pay at venue counts as due until the desk marks it collected (cash or UPI), whatever payment_status says.
+    expect([till.cash, till.upi, till.online, till.toCollect], [300, 400, 500, 450]);
   });
 
   test('court tile: in play, ending, collect, free, closed', () {
@@ -41,6 +42,10 @@ void main() {
 
     final collect = courtTile(bookings: [booking('14:30', '15:30', space: 1, method: 'pay_at_venue')], blocks: const [], spaceId: 1, now: now);
     expect(collect.kind, TileKind.collect);
+    final stored = courtTile(bookings: [booking('14:30', '15:30', space: 1, method: 'pay_at_venue', pay: 'paid')], blocks: const [], spaceId: 1, now: now);
+    expect(stored.kind, TileKind.collect, reason: 'the server stores payment_status paid on every row');
+    final collected = courtTile(bookings: [booking('14:30', '15:30', space: 1, method: 'cash', pay: 'paid')], blocks: const [], spaceId: 1, now: now);
+    expect(collected.kind, TileKind.inPlay);
 
     final free = courtTile(bookings: [booking('17:00', '18:00', space: 1), booking('15:00', '16:00', space: 2)], blocks: const [], spaceId: 1, now: now);
     expect(free.kind, TileKind.free);
