@@ -123,16 +123,18 @@ class _OwnerAppShellState extends State<OwnerAppShell> with TickerProviderStateM
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
                   label,
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: active ? FontWeight.w800 : FontWeight.w500,
                     color: active ? context.brandPrimary : AppColors.textMuted,
                   ),
+                ),
                 ),
               ],
             ),

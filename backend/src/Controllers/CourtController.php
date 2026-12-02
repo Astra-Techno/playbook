@@ -66,6 +66,10 @@ class CourtController {
             if ($adminList) {
                 $item["claim_status"] = $row["claim_status"] ?? null;
             }
+            if ($owner_id !== null || $adminList) {
+                // The owner's own list shows which venues are switched off.
+                $item["accepting_bookings"] = (int)($row["accepting_bookings"] ?? 1);
+            }
             $courts_arr["records"][] = $item;
         }
         http_response_code(200);
@@ -323,6 +327,11 @@ class CourtController {
         $authUser = Auth::require();
         $data     = json_decode(file_get_contents("php://input"));
 
+        if (isset($data->hourly_rate) && (!is_numeric($data->hourly_rate) || (float)$data->hourly_rate <= 0)) {
+            http_response_code(422);
+            echo json_encode(['message' => 'The hourly rate must be a number above zero.']);
+            return;
+        }
         if (!empty($data->name) && !empty($data->hourly_rate)) {
             $court = new Court();
             $court->owner_id    = (int)$authUser['id']; // always from token
@@ -599,6 +608,12 @@ class CourtController {
         $chk  = $db->prepare("SELECT id FROM courts WHERE id=? AND owner_id=?");
         $chk->execute([$id, $owner_id]);
         if (!$chk->fetch()) { http_response_code(403); echo json_encode(['message' => 'Not authorised']); return; }
+        if (trim((string)($data->name ?? '')) === '') {
+            http_response_code(422); echo json_encode(['message' => 'Enter the venue name.']); return;
+        }
+        if (!is_numeric($data->hourly_rate ?? null) || (float)$data->hourly_rate <= 0) {
+            http_response_code(422); echo json_encode(['message' => 'The hourly rate must be a number above zero.']); return;
+        }
         $contactError = $this->saveContact($db, (int)$id, $data);
         if ($contactError !== null) { http_response_code(422); echo json_encode(['message' => $contactError]); return; }
         $db->prepare("UPDATE courts SET

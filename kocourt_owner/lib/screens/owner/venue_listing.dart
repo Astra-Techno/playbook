@@ -8,6 +8,9 @@ int? asVenueId(dynamic raw) {
   return int.tryParse('$raw');
 }
 
+/// False when the owner switched the venue to Unavailable. Missing means available.
+bool venueTakingBookings(Map<String, dynamic> court) => '${court['accepting_bookings'] ?? 1}' != '0';
+
 bool venueOwnedBy(Map<String, dynamic> court, int? userId) {
   if (userId == null) return false;
   return asVenueId(court['owner_id']) == userId;

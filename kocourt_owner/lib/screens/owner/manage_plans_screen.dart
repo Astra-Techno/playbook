@@ -32,6 +32,7 @@ class _ManagePlansScreenState extends State<ManagePlansScreen> {
 
   Future<void> _addPlan() async {
     final nameCtrl = TextEditingController();
+    String? nameError;
     final priceCtrl = TextEditingController();
     final durationCtrl = TextEditingController(text: '30');
     final detailCtrl = TextEditingController();
@@ -46,7 +47,7 @@ class _ManagePlansScreenState extends State<ManagePlansScreen> {
           child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: nameCtrl, decoration: const InputDecoration(hintText: 'Plan name (e.g. Monthly Pro)')),
+            TextField(controller: nameCtrl, decoration: InputDecoration(hintText: 'Plan name (e.g. Monthly Pro)', errorText: nameError)),
             const SizedBox(height: 12),
             TextField(controller: detailCtrl, decoration: const InputDecoration(hintText: 'Benefits and description')),
             const SizedBox(height: 12),
@@ -66,7 +67,9 @@ class _ManagePlansScreenState extends State<ManagePlansScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           TextButton(
-            onPressed: () => Navigator.pop(ctx, {
+            onPressed: () => nameCtrl.text.trim().isEmpty
+                ? setDialog(() => nameError = 'Enter a plan name')
+                : Navigator.pop(ctx, {
               'name': nameCtrl.text.trim(),
               'description': detailCtrl.text.trim(),
               'benefits': detailCtrl.text.trim(),

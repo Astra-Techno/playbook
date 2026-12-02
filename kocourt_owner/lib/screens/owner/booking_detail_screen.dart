@@ -5,6 +5,7 @@ import '../chat/chat_screen.dart';
 import 'schedule_fields.dart';
 import 'walk_in_fields.dart';
 import 'attendance_fields.dart';
+import 'register_logic.dart' show checkInOpen;
 
 class BookingDetailScreen extends StatefulWidget {
   final int bookingId;
@@ -257,7 +258,9 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
           ],
           if (attendanceUnmarked(booking) && !_busy) ...[
             const SizedBox(height: 8),
-            OutlinedButton(onPressed: () => _mark('check_in'), child: const Text('Check in')),
+            checkInOpen(booking, DateTime.now())
+                ? OutlinedButton(onPressed: () => _mark('check_in'), child: const Text('Check in'))
+                : const OutlinedButton(onPressed: null, child: Text('Check-in opens 30 min before')),
             const SizedBox(height: 8),
             OutlinedButton(onPressed: () => _mark('no_show'), child: const Text('No-show')),
           ],
@@ -274,7 +277,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
         ? '${booking['start_time'] ?? ''}'
         : '${friendlyDay(start)} · ${end == null ? clock(start) : clockRange(start, end)}';
     final collection = collectionLabel(booking['collection_method']);
-    final arrival = recordedAfterPlayLabel(booking) ?? attendanceLabel(booking['attendance']);
+    final arrival = status == 'cancelled' ? null : recordedAfterPlayLabel(booking) ?? attendanceLabel(booking['attendance']);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -316,7 +319,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
             runSpacing: 6,
             children: [
               StatusTag.forBooking(status),
-              StatusTag.forBooking('${booking['payment_status'] ?? ''}'),
+              if (booking['collection_method'] != 'pay_at_venue') StatusTag.forBooking('${booking['payment_status'] ?? ''}'),
               if (collection != null) StatusTag(collection, tone: TagTone.muted),
               if (arrival != null) StatusTag(arrival, tone: TagTone.brand),
             ],

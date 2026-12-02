@@ -9,9 +9,9 @@ bool _confirmed(Map<String, dynamic> b) => '${b['status'] ?? 'confirmed'}' == 'c
 
 bool _blank(Object? v) => v == null || '$v'.trim().isEmpty;
 
-/// Pay at venue and not yet marked paid.
-bool paymentDue(Map<String, dynamic> b) =>
-    b['collection_method'] == 'pay_at_venue' && b['payment_status'] != 'paid';
+/// Pay at venue and not yet marked collected. Collecting changes the method to cash or UPI;
+/// payment_status cannot be used, because the server stores 'paid' on every booking row.
+bool paymentDue(Map<String, dynamic> b) => b['collection_method'] == 'pay_at_venue';
 
 String playerName(Map<String, dynamic> b) {
   for (final key in ['user_name', 'guest_name']) {
@@ -39,7 +39,7 @@ TillTotals tillTotals(List<Map<String, dynamic>> bookings) {
       case 'external_upi':
         upi += price;
       case 'pay_at_venue':
-        b['payment_status'] == 'paid' ? cash += price : due += price;
+        due += price;
       default:
         if (b['payment_status'] == 'paid') online += price;
     }

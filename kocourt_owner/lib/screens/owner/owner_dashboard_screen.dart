@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'dashboard_load.dart';
 import 'venue_access.dart';
+import 'venue_listing.dart' show venueTakingBookings;
 import 'venue_detail_screen.dart';
 import 'edit_venue_screen.dart';
 import 'earnings_figures.dart';
@@ -81,6 +83,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       }(),
       ghosts: () async {
         try {
+          if (!await _placeForClaims(venues)) return null;
           await venues.fetchGhostPlaces(userId: ownerId);
           return venues.ghostPlaces;
         } catch (_) {
@@ -156,6 +159,34 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     });
   }
 
+  /// Unclaimed venues are found around a point: the phone's location, else the owner's first venue.
+  /// The owner app never set one before, so "Claim your venue" could not appear.
+  Future<bool> _placeForClaims(VenueProvider venues) async {
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.whileInUse || permission == LocationPermission.always) {
+        final here = await Geolocator.getLastKnownPosition() ??
+            await Geolocator.getCurrentPosition(
+              locationSettings: const LocationSettings(accuracy: LocationAccuracy.low, timeLimit: Duration(seconds: 6)),
+            );
+        venues.setLocation(here.latitude, here.longitude);
+        return true;
+      }
+    } catch (_) {
+      // No location service: fall back to a venue the owner already has.
+    }
+    for (final v in _owned) {
+      final lat = double.tryParse('${v['lat'] ?? ''}');
+      final lng = double.tryParse('${v['lng'] ?? ''}');
+      if (lat != null && lng != null) {
+        venues.setLocation(lat, lng);
+        return true;
+      }
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -163,10 +194,10 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       appBar: AppBar(
         title: const Text('My venues', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
-          IconButton(
-            tooltip: 'Scan a booking pass',
+          TextButton.icon(
             onPressed: () => context.push('/scan'),
             icon: Icon(Icons.qr_code_scanner_rounded, color: context.brand.primary),
+            label: Text('Scan', style: TextStyle(color: context.brand.primary, fontWeight: FontWeight.w700)),
           ),
           GestureDetector(
             onTap: () => Navigator.push(context, MaterialPageRoute(
@@ -318,7 +349,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     return KoCard(
       kicker: 'Today',
       title: collected != null ? '${rupees(collected.allToday)} collected' : '$bookings booking${bookings == 1 ? '' : 's'} today',
-      meta: ownedCount > 0 && assignedCount > 0
+      meta: assignedCount > 0
           ? '$ownedCount owned · $assignedCount assigned'
           : collected != null
               ? (collected.deskToday > 0
@@ -328,7 +359,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       stats: [
         if (collected != null) KoStat(rupees(collected.allWeek), 'This week'),
         KoStat('$bookings', 'Bookings'),
-        KoStat('$total', total == 1 ? 'Venue' : 'Venues'),
+        KoStat('${_listings.where((v) => venueTakingBookings(v.court)).length}/$total', 'Taking bookings'),
       ],
     );
   }
@@ -341,7 +372,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: KoCard(
         sport: c['type'],
-        kicker: venue.accessLabel,
+        kicker: venueTakingBookings(c) ? venue.accessLabel : 'Not taking bookings · ${venue.accessLabel}',
         title: '${c['name'] ?? ''}',
         meta: '${c['location'] ?? ''}',
         stats: [
