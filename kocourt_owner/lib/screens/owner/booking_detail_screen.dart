@@ -188,6 +188,9 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
       ),
     );
     if (saved == true) {
+      // KC-127: the screen used to close silently, which read as "nothing happened".
+      final from = DateTime(when.year, when.month, when.day, hour);
+      if (mounted) context.toastSuccess('Booking moved to ${friendlyDay(from)} · ${clockRange(from, from.add(const Duration(hours: 1)))}');
       await _load();
       if (mounted) Navigator.pop(context, true);
     }
