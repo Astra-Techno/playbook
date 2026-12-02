@@ -226,7 +226,7 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     StatusTag.forBooking(status),
-                    if (b['attendance'] == 'checked_in') ...[
+                    if (b['attendance'] == 'checked_in' && status != 'cancelled') ...[
                       const SizedBox(height: 6),
                       const StatusTag('Checked in', tone: TagTone.brand),
                     ],

@@ -29,4 +29,11 @@ void main() {
       throwsArgumentError,
     );
   });
+
+  test('a venue switched to unavailable is not taking bookings', () {
+    expect(venueTakingBookings({'accepting_bookings': 0}), isFalse);
+    expect(venueTakingBookings({'accepting_bookings': '0'}), isFalse);
+    expect(venueTakingBookings({'accepting_bookings': 1}), isTrue);
+    expect(venueTakingBookings({}), isTrue, reason: 'older servers send no flag');
+  });
 }

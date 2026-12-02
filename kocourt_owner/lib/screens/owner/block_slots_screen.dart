@@ -16,6 +16,7 @@ class BlockSlotsScreen extends StatefulWidget {
 
 class _BlockSlotsScreenState extends State<BlockSlotsScreen> {
   List<Map<String, dynamic>> _blocked = [];
+  List<Map<String, dynamic>> _spaces = const [];
   bool _loading = true;
   String? _error;
 
@@ -23,6 +24,20 @@ class _BlockSlotsScreenState extends State<BlockSlotsScreen> {
   void initState() {
     super.initState();
     _load();
+    if (widget.spaceId == null) _loadSpaces();
+  }
+
+  /// Opened from the venue: offer each space too, so one court can be closed alone.
+  Future<void> _loadSpaces() async {
+    try {
+      final res = await Api().get('/sub-courts', params: {'court_id': widget.courtId});
+      final rows = res.data is Map ? (res.data['sub_courts'] ?? res.data['records']) : res.data;
+      if (rows is List && mounted) {
+        setState(() => _spaces = rows.whereType<Map>().map((r) => Map<String, dynamic>.from(r)).toList());
+      }
+    } catch (_) {
+      // Without the list the closure covers the whole venue, as before.
+    }
   }
 
   Future<void> _load() async {
@@ -53,6 +68,7 @@ class _BlockSlotsScreenState extends State<BlockSlotsScreen> {
     final reasonCtrl = TextEditingController();
     var kind = 'maintenance';
     var repeat = false;
+    int? spaceId = widget.spaceId;
 
     final saved = await showDialog<bool>(
       context: context,
@@ -64,8 +80,21 @@ class _BlockSlotsScreenState extends State<BlockSlotsScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (widget.spaceId == null && _spaces.isNotEmpty) ...[
+                  DropdownButtonFormField<int?>(
+                    initialValue: spaceId,
+                    decoration: const InputDecoration(labelText: 'Close'),
+                    items: [
+                      const DropdownMenuItem<int?>(value: null, child: Text('The whole venue')),
+                      for (final s in _spaces)
+                        DropdownMenuItem<int?>(value: int.tryParse('${s['id']}'), child: Text('${s['name'] ?? 'Space'}')),
+                    ],
+                    onChanged: (value) => setDialogState(() => spaceId = value),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 Text(
-                  widget.spaceId == null
+                  spaceId == null
                       ? 'This closes every space. Bookings already on the calendar stay until they are cancelled.'
                       : 'This closes this space. A whole-venue closure still applies here. Existing bookings stay.',
                   style: const TextStyle(fontSize: 12, height: 1.4),
@@ -101,7 +130,7 @@ class _BlockSlotsScreenState extends State<BlockSlotsScreen> {
                 try {
                   final body = blockRangeBody(
                     courtId: widget.courtId,
-                    spaceId: widget.spaceId,
+                    spaceId: spaceId,
                     start: start,
                     end: end,
                     reason: reasonCtrl.text,
@@ -148,6 +177,9 @@ class _BlockSlotsScreenState extends State<BlockSlotsScreen> {
   }
 
   Future<void> _removeBlock(int id) async {
+    final ok = await AppConfirmDialog.show(context,
+        title: 'Reopen this time?', body: 'Players can book these hours again.', confirmLabel: 'Reopen', cancelLabel: 'Keep closed');
+    if (ok != true || !mounted) return;
     try {
       await Api().delete('/blocked-slots/$id');
       _load();

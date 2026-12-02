@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:dio/dio.dart';
@@ -150,7 +151,15 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
   }
 
   Future<void> _save() async {
-    if (_nameCtrl.text.trim().isEmpty) return;
+    if (_nameCtrl.text.trim().isEmpty) {
+      context.toastError('Enter the venue name.');
+      return;
+    }
+    final rate = double.tryParse(_rateCtrl.text.trim());
+    if (rate == null || rate <= 0) {
+      context.toastError('Enter the hourly rate as a number, like 500.');
+      return;
+    }
     if (!locationReady(_locationCtrl.text, _lat, _lng)) {
       context.toastError('Choose a location from search, or use current location.');
       return;
@@ -422,7 +431,12 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                   ),
                   const SizedBox(height: 16),
                   _label('HOURLY RATE (\u20B9)'),
-                  TextField(controller: _rateCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(hintText: 'e.g. 500')),
+                  TextField(
+                    controller: _rateCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                    decoration: const InputDecoration(hintText: 'e.g. 500'),
+                  ),
                   const SizedBox(height: 16),
                   _label('DESCRIPTION'),
                   TextField(controller: _descCtrl, maxLines: 3, decoration: const InputDecoration(hintText: 'Facilities, parking, etc.')),

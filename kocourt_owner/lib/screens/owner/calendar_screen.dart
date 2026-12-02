@@ -175,7 +175,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 final isBusy = _busyDays.contains(day);
                 final isToday = day == now.day && _selectedDate.month == now.month && _selectedDate.year == now.year;
                 return GestureDetector(
-                  onTap: () => _changeDate(DateTime(_selectedDate.year, _selectedDate.month, day)),
+                  onTap: () {
+                    // A tapped day always opens that day, even from the week list.
+                    if (_week) setState(() => _week = false);
+                    _changeDate(DateTime(_selectedDate.year, _selectedDate.month, day));
+                  },
                   child: Container(
                     margin: const EdgeInsets.all(2),
                     decoration: BoxDecoration(

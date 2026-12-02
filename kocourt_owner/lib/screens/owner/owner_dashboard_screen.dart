@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'dashboard_load.dart';
 import 'venue_access.dart';
+import 'venue_listing.dart' show venueTakingBookings;
 import 'venue_detail_screen.dart';
 import 'edit_venue_screen.dart';
 import 'earnings_figures.dart';
@@ -341,7 +342,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: KoCard(
         sport: c['type'],
-        kicker: venue.accessLabel,
+        kicker: venueTakingBookings(c) ? venue.accessLabel : 'Not taking bookings · ${venue.accessLabel}',
         title: '${c['name'] ?? ''}',
         meta: '${c['location'] ?? ''}',
         stats: [

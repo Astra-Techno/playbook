@@ -180,6 +180,9 @@ class _PricingScreenState extends State<PricingScreen> {
   }
 
   Future<void> _deleteRule(int id) async {
+    final ok = await AppConfirmDialog.show(context,
+        title: 'Delete this price rule?', body: 'New bookings will use the venue rate for these hours.', confirmLabel: 'Delete', cancelLabel: 'Keep');
+    if (ok != true || !mounted) return;
     try {
       await Api().delete('/pricing-rules/$id');
       _load();
