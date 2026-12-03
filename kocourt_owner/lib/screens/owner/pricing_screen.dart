@@ -108,6 +108,7 @@ class _PricingScreenState extends State<PricingScreen> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   initialValue: dayType,
                   items: [
                     for (final day in pricingDayTypes)
@@ -170,6 +171,7 @@ class _PricingScreenState extends State<PricingScreen> {
   Widget _hourField(String label, int value, ValueChanged<int> onChanged, {bool until = false}) {
     final hours = until ? [for (var hour = 1; hour <= 24; hour++) hour] : [for (var hour = 0; hour <= 23; hour++) hour];
     return DropdownButtonFormField<int>(
+      borderRadius: BorderRadius.circular(AppRadius.md),
       initialValue: hours.contains(value) ? value : hours.first,
       items: [for (final hour in hours) DropdownMenuItem(value: hour, child: Text('$hour:00'))],
       onChanged: (next) {
@@ -273,6 +275,7 @@ class _PricingScreenState extends State<PricingScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: DropdownButtonFormField<int>(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   initialValue: _previewHour,
                   items: [for (var hour = 0; hour <= 23; hour++) DropdownMenuItem(value: hour, child: Text('$hour:00'))],
                   onChanged: (value) {
