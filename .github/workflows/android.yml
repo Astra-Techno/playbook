@@ -83,11 +83,11 @@ jobs:
           echo "signed=true" >> "$GITHUB_OUTPUT"
 
       - name: Build app bundle
-        run: flutter build appbundle --release --dart-define="API_BASE_URL=$API_BASE_URL" --dart-define="FIREBASE_API_KEY=$FIREBASE_API_KEY" --dart-define="FIREBASE_APP_ID=$FIREBASE_APP_ID" --dart-define="FIREBASE_SENDER_ID=$FIREBASE_SENDER_ID" --dart-define="FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID"
+        run: flutter build appbundle --release --build-number=${{ github.run_number }} --dart-define="API_BASE_URL=$API_BASE_URL" --dart-define="FIREBASE_API_KEY=$FIREBASE_API_KEY" --dart-define="FIREBASE_APP_ID=$FIREBASE_APP_ID" --dart-define="FIREBASE_SENDER_ID=$FIREBASE_SENDER_ID" --dart-define="FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID"
         working-directory: ${{ matrix.app }}
 
       - name: Build release APK (same upload key, for direct installs)
-        run: flutter build apk --release --dart-define="API_BASE_URL=$API_BASE_URL" --dart-define="FIREBASE_API_KEY=$FIREBASE_API_KEY" --dart-define="FIREBASE_APP_ID=$FIREBASE_APP_ID" --dart-define="FIREBASE_SENDER_ID=$FIREBASE_SENDER_ID" --dart-define="FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID"
+        run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define="API_BASE_URL=$API_BASE_URL" --dart-define="FIREBASE_API_KEY=$FIREBASE_API_KEY" --dart-define="FIREBASE_APP_ID=$FIREBASE_APP_ID" --dart-define="FIREBASE_SENDER_ID=$FIREBASE_SENDER_ID" --dart-define="FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID"
         working-directory: ${{ matrix.app }}
 
       - name: Rename AAB and APK
