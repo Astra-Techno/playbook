@@ -33,4 +33,13 @@ void main() {
     expect(entryProblem('team', List.generate(13, (i) => 'P$i')), isNotNull);
     expect(entryProblem('singles', []), isNull);
   });
+
+  test('entries close at the deadline, or at the start when there is none', () {
+    final now = DateTime(2026, 12, 3, 10);
+    expect(eventEntriesClosed({'start_time': '2026-12-05 07:00:00'}, now), isNull);
+    expect(eventEntriesClosed({'start_time': '2026-12-05 07:00:00', 'registration_deadline': '2026-12-02 23:59:00'}, now), 'Registration closed');
+    expect(eventEntriesClosed({'start_time': '2026-12-03 08:00:00', 'end_time': '2026-12-03 18:00:00'}, now), 'Registration closed');
+    expect(eventEntriesClosed({'start_time': '2026-12-01 08:00:00', 'end_time': '2026-12-01 18:00:00'}, now), 'This event is over');
+    expect(eventEntriesClosed({}, now), isNull);
+  });
 }

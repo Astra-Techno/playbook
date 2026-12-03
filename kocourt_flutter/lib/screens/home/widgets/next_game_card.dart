@@ -106,7 +106,7 @@ class _PlayersWantedTileState extends State<PlayersWantedTile> {
       final rows = List<Map<String, dynamic>>.from(
         (res.data['requests'] ?? []).map((e) => Map<String, dynamic>.from(e)),
       );
-      if (mounted) setState(() => _count = gamesNeedingPlayers(rows));
+      if (mounted) setState(() => _count = gamesNeedingPlayers(rows, DateTime.now()));
     } catch (_) {
       // Shows a dash when matches cannot be loaded.
     }

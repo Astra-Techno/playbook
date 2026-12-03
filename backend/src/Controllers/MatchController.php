@@ -201,6 +201,9 @@ class MatchController
         $mr->execute([$id]);
         $match = $mr->fetch(PDO::FETCH_ASSOC);
         if (!$match) { http_response_code(404); echo json_encode(['message' => 'Match not found or not open']); return; }
+        if ("{$match['date']} {$match['start_time']}" <= (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:i:s')) {
+            http_response_code(422); echo json_encode(['message' => 'This game has already started.']); return;
+        }
 
         $already = $this->db->prepare("SELECT id FROM match_participants WHERE match_id=? AND user_id=?");
         $already->execute([$id, $user_id]);

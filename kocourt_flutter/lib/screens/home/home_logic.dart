@@ -1,6 +1,6 @@
 // Pure helpers behind the Home "next game" card and open-now labels.
 import 'package:flutter/foundation.dart' show ValueNotifier;
-import '../matches/match_roster.dart' show matchSpotsLeft;
+import '../matches/match_roster.dart' show matchExpired, matchSpotsLeft;
 
 /// Earliest confirmed booking that has not started yet, or null.
 Map<String, dynamic>? nextUpcomingBooking(List<Map<String, dynamic>> rows, DateTime now) {
@@ -53,9 +53,10 @@ String clockLabel(Object? hhmmss) {
 }
 
 /// Open games that still need players (same spot rule as the Matches tab).
-int gamesNeedingPlayers(List<Map<String, dynamic>> requests) {
+int gamesNeedingPlayers(List<Map<String, dynamic>> requests, DateTime now) {
   var count = 0;
   for (final m in requests) {
+    if (matchExpired(m, now)) continue;
     final needed = int.tryParse('${m['slots_needed'] ?? m['players_needed'] ?? 1}') ?? 1;
     final participants = m['participants'] is List ? (m['participants'] as List).length : 0;
     final joined = int.tryParse('${m['joined_count'] ?? participants}') ?? participants;

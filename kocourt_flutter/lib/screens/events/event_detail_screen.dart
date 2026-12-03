@@ -131,6 +131,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final tint = sportTint(event['sport']);
     final start = DateTime.tryParse('${event['start_time'] ?? ''}');
     final end = DateTime.tryParse('${event['end_time'] ?? ''}');
+    final closed = eventEntriesClosed(event, DateTime.now());
     final mine = event['my_entry'] is Map ? Map<String, dynamic>.from(event['my_entry'] as Map) : null;
     final myCategory = mine == null ? null : _categories.firstWhere((c) => '${c['id']}' == '${mine['category_id']}', orElse: () => const {});
     final chosen = _categories.firstWhere((c) => '${c['id']}' == '$_categoryId', orElse: () => const {});
@@ -249,9 +250,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   const SizedBox(width: 16),
                   Expanded(
                     child: FilledButton(
-                      onPressed: _saving || _categoryId == null ? null : _register,
+                      onPressed: _saving || _categoryId == null || closed != null ? null : _register,
                       style: FilledButton.styleFrom(backgroundColor: tint.fg, minimumSize: const Size.fromHeight(52)),
-                      child: Text(_saving ? 'Registering…' : 'Register'),
+                      child: Text(closed ?? (_saving ? 'Registering…' : 'Register')),
                     ),
                   ),
                 ]),

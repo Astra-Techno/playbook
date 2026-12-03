@@ -249,9 +249,10 @@ final class TournamentController
         }
 
         $db = Database::getConnection();
-        $event = $db->prepare('SELECT status FROM tournaments WHERE id = ?');
+        $event = $db->prepare('SELECT status, start_time, registration_deadline FROM tournaments WHERE id = ?');
         $event->execute([$tournamentId]);
-        $eventStatus = $event->fetchColumn();
+        $eventRow = $event->fetch(PDO::FETCH_ASSOC);
+        $eventStatus = $eventRow ? $eventRow['status'] : false;
         if ($eventStatus === false) {
             http_response_code(404);
             echo json_encode(['message' => 'Event not found']);
@@ -260,6 +261,13 @@ final class TournamentController
         if ($eventStatus === 'cancelled') {
             http_response_code(422);
             echo json_encode(['message' => 'This event is not taking entries.']);
+            return;
+        }
+        // Entries close at the deadline, or at the start when there is none (the app shows the same).
+        $cutoff = $eventRow['registration_deadline'] ?: $eventRow['start_time'];
+        if ($cutoff && (string)$cutoff <= (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:i:s')) {
+            http_response_code(422);
+            echo json_encode(['message' => 'Registration for this event has closed.']);
             return;
         }
 

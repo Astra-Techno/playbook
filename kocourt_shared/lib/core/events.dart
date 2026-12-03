@@ -59,3 +59,14 @@ String eventFeeLabel(Object? fee) {
   final amount = num.tryParse('${fee ?? ''}');
   return amount == null || amount <= 0 ? 'Free' : rupees(amount);
 }
+
+/// Why an event no longer takes entries, or null while it does. Entries close at the
+/// registration deadline, or at the start when there is none (the server checks the same).
+String? eventEntriesClosed(Map<String, dynamic> event, DateTime now) {
+  DateTime? at(Object? value) => DateTime.tryParse('${value ?? ''}');
+  final end = at(event['end_time']) ?? at(event['start_time']);
+  if (end != null && !end.isAfter(now)) return 'This event is over';
+  final cutoff = at(event['registration_deadline']) ?? at(event['start_time']);
+  if (cutoff != null && !cutoff.isAfter(now)) return 'Registration closed';
+  return null;
+}
