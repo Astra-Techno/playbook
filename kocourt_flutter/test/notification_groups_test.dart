@@ -36,5 +36,8 @@ void main() {
     expect(notificationRoute({'type': 'membership', 'court_id': 3}), '/subscriptions');
     expect(notificationRoute({'type': 'venue_live', 'court_id': '7'}), '/courts/7');
     expect(notificationRoute({'type': 'info'}), isNull);
+    expect(notificationRoute({'type': 'chat_message', 'group_id': '9'}), '/chats/9', reason: 'push data opens the chat itself');
+    expect(notificationRoute({'type': 'message', 'booking_id': '12'}), '/chat/12');
+    expect(notificationRoute({'type': 'message'}), '/messages');
   });
 }

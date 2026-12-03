@@ -13,7 +13,7 @@ final class Notify
         if (!$ins->rowCount()) {
             return false;
         }
-        Push::sendToUser($userId, $title, $body, ['type' => $type] + $data);
+        Push::sendToUser($userId, $title, $body, ['type' => $type, 'court_id' => $courtId] + $data);
         return true;
     }
 }
