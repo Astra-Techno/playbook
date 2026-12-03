@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 
 /// One event as a KoCard: kind and time, title, where, fee.
 class EventCard extends StatelessWidget {
-  const EventCard({super.key, required this.event});
+  const EventCard({super.key, required this.event, this.badge});
   final Map<String, dynamic> event;
+
+  /// Replaces the fee, e.g. "You're in" on the player's own entries.
+  final String? badge;
 
   @override
   Widget build(BuildContext context) {
@@ -16,14 +20,21 @@ class EventCard extends StatelessWidget {
       kicker: [eventKindLabel(event['kind']), if (start != null) '${friendlyDay(start)} ${clock(start)}'].join(' · '),
       title: '${event['title'] ?? ''}',
       meta: where,
-      badge: eventFeeLabel(event['min_fee']),
+      badge: badge ?? eventFeeLabel(event['min_fee']),
       onTap: () => context.push('/events/${event['id']}'),
     );
   }
 }
 
-Future<List<Map<String, dynamic>>> fetchEvents({String? kind}) async {
-  final res = await Api().get('/events', params: {'kind': ?kind});
+/// Short label for the player's own entry on an event card.
+String entryBadge(Object? state) => switch ('${state ?? ''}') {
+      'confirmed' => "You're in",
+      'waitlisted' => 'Waitlist',
+      _ => 'Pending',
+    };
+
+Future<List<Map<String, dynamic>>> fetchEvents({String? kind, bool mine = false}) async {
+  final res = await Api().get(mine ? '/events/mine' : '/events', params: {'kind': ?kind});
   final rows = res.data is Map ? res.data['events'] : null;
   return rows is List ? rows.map((r) => Map<String, dynamic>.from(r as Map)).toList() : const [];
 }
@@ -93,6 +104,7 @@ class EventsScreen extends StatefulWidget {
 class _EventsScreenState extends State<EventsScreen> {
   String? _kind;
   List<Map<String, dynamic>> _events = const [];
+  List<Map<String, dynamic>> _mine = const [];
   bool _loading = true;
   String? _error;
 
@@ -104,6 +116,12 @@ class _EventsScreenState extends State<EventsScreen> {
 
   Future<void> _load() async {
     setState(() => _loading = true);
+    if (context.read<AuthProvider>().isLoggedIn) {
+      // Entries are a bonus row; the list still works if they fail to load.
+      fetchEvents(mine: true).then((rows) {
+        if (mounted) setState(() => _mine = rows);
+      }).catchError((_) {});
+    }
     try {
       final rows = await fetchEvents(kind: _kind);
       if (mounted) {
@@ -133,6 +151,15 @@ class _EventsScreenState extends State<EventsScreen> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            if (_mine.isNotEmpty) ...[
+              Text('Your entries', style: AppFonts.display(fontSize: 18)),
+              const SizedBox(height: 10),
+              for (final e in _mine)
+                Padding(padding: const EdgeInsets.only(bottom: 12), child: EventCard(event: e, badge: entryBadge(e['my_state']))),
+              const SizedBox(height: 8),
+              Text('All events', style: AppFonts.display(fontSize: 18)),
+              const SizedBox(height: 10),
+            ],
             Wrap(spacing: 8, runSpacing: 8, children: [
               ChoiceChip(label: const Text('All'), selected: _kind == null, onSelected: (_) => _pick(null)),
               for (final k in eventKinds.entries)

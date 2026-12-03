@@ -69,8 +69,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
       } else {
         _filtered = _allConnected.where((u) {
           final name = (u['name'] ?? '').toString().toLowerCase();
-          final phone = (u['phone'] ?? '').toString().toLowerCase();
-          return name.contains(query) || phone.contains(query);
+          return name.contains(query);
         }).toList();
       }
     });
@@ -205,7 +204,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
               controller: _searchCtrl,
               onChanged: _onSearchChanged,
               decoration: InputDecoration(
-                hintText: 'Filter by name or phone...',
+                hintText: 'Search by name',
                 prefixIcon: const Icon(Icons.search_rounded, size: 20),
                 filled: true,
                 fillColor: AppColors.surface,
@@ -278,9 +277,6 @@ class _NewChatScreenState extends State<NewChatScreen> {
                                       : null,
                                 ),
                                 title: Text(user['name'] ?? 'User', style: const TextStyle(fontWeight: FontWeight.w600)),
-                                subtitle: user['phone'] != null
-                                    ? Text(user['phone'], style: TextStyle(fontSize: 12, color: AppColors.textSecondary))
-                                    : null,
                                 trailing: isSelected
                                     ? const Icon(Icons.check_circle_rounded, color: AppColors.primary)
                                     : Icon(Icons.circle_outlined, color: AppColors.textDisabled),

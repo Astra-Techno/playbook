@@ -182,6 +182,37 @@ class ReviewController {
     }
 
     // PUT /api/reviews/:id/reply  { reply }
+    /** The author's own review, or null (after sending 404). */
+    private function ownReview(PDO $db, int $id, int $userId): ?array {
+        $stmt = $db->prepare('SELECT id, court_id FROM reviews WHERE id = ? AND user_id = ?');
+        $stmt->execute([$id, $userId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) { http_response_code(404); echo json_encode(['message' => 'Review not found']); return null; }
+        return $row;
+    }
+
+    // PUT /reviews/:id  { rating, comment }
+    public function update($id) {
+        $authUser = Auth::require();
+        $db  = Database::getConnection();
+        $row = $this->ownReview($db, (int)$id, (int)$authUser['id']);
+        if (!$row) return;
+        $body = json_decode(file_get_contents('php://input'), true) ?: [];
+        $review = ReviewSubmission::fromBody(['court_id' => $row['court_id']] + $body);
+        if (!$review['ok']) { http_response_code(400); echo json_encode(['message' => 'Pick 1 to 5 stars']); return; }
+        $db->prepare('UPDATE reviews SET rating = ?, comment = ? WHERE id = ?')->execute([$review['rating'], $review['comment'], (int)$id]);
+        echo json_encode(['message' => 'Review updated']);
+    }
+
+    // DELETE /reviews/:id
+    public function destroy($id) {
+        $authUser = Auth::require();
+        $db = Database::getConnection();
+        if (!$this->ownReview($db, (int)$id, (int)$authUser['id'])) return;
+        $db->prepare('DELETE FROM reviews WHERE id = ?')->execute([(int)$id]);
+        echo json_encode(['message' => 'Review deleted']);
+    }
+
     public function reply($id) {
         $authUser = Auth::require();
         $owner_id = (int)$authUser['id'];

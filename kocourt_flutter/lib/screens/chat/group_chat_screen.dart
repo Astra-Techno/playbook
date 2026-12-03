@@ -222,6 +222,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
         actions: [
           if (!isDm)
             IconButton(
+              tooltip: 'Group info',
               icon: const Icon(Icons.info_outline_rounded, size: 22),
               onPressed: () {
                 Navigator.push(context, MaterialPageRoute(

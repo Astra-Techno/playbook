@@ -1230,7 +1230,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
               if (r['comment'] != null && r['comment'].toString().isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Text(
-                  r['comment'],
+                  plainText(r['comment']),
                   style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.5),
                 ),
               ],

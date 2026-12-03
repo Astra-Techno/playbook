@@ -73,3 +73,12 @@ String timeAgo(Object? when, {DateTime? now}) {
   if (d.inDays < 7) return '${d.inDays}d';
   return friendlyDay(t, now: n);
 }
+
+/// Undoes the server's HTML escaping (review comments are stored escaped) for plain display.
+String plainText(Object? value) => '${value ?? ''}'
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#039;', "'")
+    .replaceAll('&#39;', "'")
+    .replaceAll('&amp;', '&');
