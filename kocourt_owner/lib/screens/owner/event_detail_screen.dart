@@ -230,14 +230,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     }
     var home = int.tryParse('${confirmed.first['id']}') ?? 0;
     var away = int.tryParse('${confirmed[1]['id']}') ?? 0;
-    final picked = await showDialog<Map<String, int>>(
+    final picked = await showAppSheet<Map<String, int>>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialog) => AlertDialog(
-          title: const Text('Add match', style: TextStyle(fontWeight: FontWeight.w800)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+        builder: (ctx, setDialog) => FormSheet(
+          title: 'Add match',
+          submitLabel: 'Add',
+          onSubmit: () => Navigator.pop(ctx, {'home': home, 'away': away}),
+          children: [
               DropdownButtonFormField<int>(
                 borderRadius: BorderRadius.circular(AppRadius.md),
                 initialValue: home,
@@ -256,11 +256,6 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 ],
                 onChanged: (value) => setDialog(() => away = value ?? away),
               ),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            TextButton(onPressed: () => Navigator.pop(ctx, {'home': home, 'away': away}), child: const Text('Add')),
           ],
         ),
       ),
@@ -303,24 +298,17 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Future<void> _recordResult(Map<String, dynamic> category, Map<String, dynamic> match) async {
     final homeScore = TextEditingController();
     final awayScore = TextEditingController();
-    final picked = await showDialog<Map<String, String>>(
+    final picked = await showAppSheet<Map<String, String>>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Score', style: TextStyle(fontWeight: FontWeight.w800)),
-        content: FormGap(
+      builder: (ctx) => FormSheet(
+          title: 'Score',
+          submitLabel: 'Save',
+          onSubmit: () => Navigator.pop(ctx, {'home': homeScore.text, 'away': awayScore.text}),
           children: [
             TextField(controller: homeScore, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Home score')),
             TextField(controller: awayScore, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Away score')),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, {'home': homeScore.text, 'away': awayScore.text}),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
     );
     if (picked == null || !mounted) return;
     final body = resultBody(

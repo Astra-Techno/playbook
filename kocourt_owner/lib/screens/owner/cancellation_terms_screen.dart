@@ -80,10 +80,10 @@ class _CancellationTermsScreenState extends State<CancellationTermsScreen> {
                 if (_error != null) Text(_error!, style: const TextStyle(color: AppColors.error)),
                 const Text('Players see these windows when they cancel a booking at this venue.'),
                 const SizedBox(height: 16),
-                _field(_full, 'Full refund if they cancel at least this many hours before play'),
-                _field(_partial, 'Partial refund if they cancel at least this many hours before play'),
-                _field(_partialPercent, 'Partial refund percent'),
-                _field(_latePercent, 'Refund percent after the partial window'),
+                _field(_full, 'Full refund window (hours)', 'Full refund if they cancel at least this many hours before play'),
+                _field(_partial, 'Partial refund window (hours)', 'Partial refund if they cancel at least this many hours before play'),
+                _field(_partialPercent, 'Partial refund (%)', 'Share of the price refunded inside the partial window'),
+                _field(_latePercent, 'Late refund (%)', 'Refunded after the partial window; 0 for none'),
                 const SizedBox(height: 20),
                 FilledButton(
                   onPressed: _saving ? null : _save,
@@ -94,14 +94,14 @@ class _CancellationTermsScreenState extends State<CancellationTermsScreen> {
     );
   }
 
-  Widget _field(TextEditingController controller, String label) {
+  Widget _field(TextEditingController controller, String label, String help) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 16),
       child: TextField(
         controller: controller,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-        decoration: InputDecoration(labelText: label),
+        decoration: InputDecoration(labelText: label, helperText: help, helperMaxLines: 2),
       ),
     );
   }

@@ -56,22 +56,26 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final teamName = TextEditingController();
     final players = TextEditingController();
     String? problem;
-    final result = await showModalBottomSheet<Map<String, dynamic>>(
+    final result = await showAppSheet<Map<String, dynamic>>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
       builder: (sheet) => StatefulBuilder(
-        builder: (sheet, setSheet) => Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(sheet).bottom),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(format == 'doubles' ? 'Your partner' : 'Your team', style: AppFonts.display(fontSize: 20)),
-            const SizedBox(height: 12),
-            if (format == 'team') ...[
-              TextField(controller: teamName, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Team name (optional)')),
-              const SizedBox(height: 12),
-            ],
+        builder: (sheet, setSheet) => FormSheet(
+          title: format == 'doubles' ? 'Your partner' : 'Your team',
+          submitLabel: 'Continue',
+          onSubmit: () {
+            final partners = entryPartners(players.text);
+            final issue = entryProblem(format, partners);
+            if (issue != null) return setSheet(() => problem = issue);
+            Navigator.pop(sheet, {
+              'members': [for (final name in partners) {'display_name': name}],
+              if (teamName.text.trim().isNotEmpty) 'team_name': teamName.text.trim(),
+            });
+          },
+          children: [
+            if (format == 'team') AppTextField(controller: teamName, label: 'Team name (optional)'),
             TextField(
               controller: players,
+              autofocus: true,
               textCapitalization: TextCapitalization.words,
               maxLines: format == 'doubles' ? 1 : 6,
               decoration: InputDecoration(
@@ -80,21 +84,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 errorText: problem,
               ),
             ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () {
-                final partners = entryPartners(players.text);
-                final issue = entryProblem(format, partners);
-                if (issue != null) return setSheet(() => problem = issue);
-                Navigator.pop(sheet, {
-                  'members': [for (final name in partners) {'display_name': name}],
-                  if (teamName.text.trim().isNotEmpty) 'team_name': teamName.text.trim(),
-                });
-              },
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-              child: const Text('Continue'),
-            ),
-          ]),
+          ],
         ),
       ),
     );

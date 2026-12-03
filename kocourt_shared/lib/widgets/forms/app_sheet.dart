@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme.dart';
+import 'form_gap.dart';
 
 /// Shared bottom-sheet chrome: drag handle + padded body.
 class AppSheetScaffold extends StatelessWidget {
@@ -68,4 +69,63 @@ Future<T?> showAppSheet<T>({
     backgroundColor: Colors.transparent,
     builder: (ctx) => AppSheetScaffold(child: builder(ctx)),
   );
+}
+
+/// A form in a bottom sheet: title, fields with even gaps, then Cancel and the main action.
+/// Open it with [showAppSheet]; it scrolls when the fields are taller than the screen.
+class FormSheet extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final List<Widget?> children;
+  final String submitLabel;
+  final VoidCallback? onSubmit;
+  final String cancelLabel;
+  final bool destructive;
+
+  const FormSheet({
+    super.key,
+    required this.title,
+    required this.children,
+    required this.submitLabel,
+    required this.onSubmit,
+    this.subtitle,
+    this.cancelLabel = 'Cancel',
+    this.destructive = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Flexible(
+      child: SingleChildScrollView(
+        child: FormGap(
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: context.brand.ink)),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 4),
+                  Text(subtitle!, style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.textSecondary)),
+                ],
+              ],
+            ),
+            ...children,
+            Row(
+              children: [
+                Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(cancelLabel))),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: onSubmit,
+                    style: destructive ? FilledButton.styleFrom(backgroundColor: AppColors.error) : null,
+                    child: Text(submitLabel),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

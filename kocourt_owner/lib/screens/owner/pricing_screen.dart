@@ -85,59 +85,13 @@ class _PricingScreenState extends State<PricingScreen> {
     var startHour = 18;
     var endHour = 22;
 
-    final saved = await showDialog<bool>(
+    final saved = await showAppSheet<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Add pricing rule', style: TextStyle(fontWeight: FontWeight.w800)),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'A space rule is used before a venue rule. Inside one list, the higher priority wins, then the newest rule. Saved bookings keep the price already stored on them.',
-                  style: TextStyle(fontSize: 12, height: 1.4),
-                ),
-                const SizedBox(height: 12),
-                TextField(controller: nameCtrl, decoration: const InputDecoration(hintText: 'Name, such as Weekend peak')),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: priceCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(hintText: 'Price per hour (₹)'),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  initialValue: dayType,
-                  items: [
-                    for (final day in pricingDayTypes)
-                      DropdownMenuItem(value: day, child: Text(pricingDayLabel(day))),
-                  ],
-                  onChanged: (value) => setDialogState(() => dayType = value ?? 'all'),
-                  decoration: const InputDecoration(labelText: 'Days'),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(child: _hourField('From', startHour, (value) => setDialogState(() => startHour = value))),
-                    const SizedBox(width: 8),
-                    Expanded(child: _hourField('Until', endHour, (value) => setDialogState(() => endHour = value), until: true)),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: priorityCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Priority'),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            TextButton(
-              onPressed: () async {
+        builder: (ctx, setDialogState) => FormSheet(
+          title: 'Add pricing rule',
+          submitLabel: 'Add',
+          onSubmit: () async {
                 try {
                   final body = pricingRuleBody(
                     courtId: widget.courtId,
@@ -159,8 +113,39 @@ class _PricingScreenState extends State<PricingScreen> {
                   ctx.toastError(message);
                 }
               },
-              child: const Text('Add', style: TextStyle(fontWeight: FontWeight.w700)),
-            ),
+          children: [
+                const Text(
+                  'A space rule is used before a venue rule. Inside one list, the higher priority wins, then the newest rule. Saved bookings keep the price already stored on them.',
+                  style: TextStyle(fontSize: 12, height: 1.4),
+                ),
+                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Name', hintText: 'e.g. Weekend peak')),
+                TextField(
+                  controller: priceCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Price per hour', prefixText: '₹ '),
+                ),
+                DropdownButtonFormField<String>(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  initialValue: dayType,
+                  items: [
+                    for (final day in pricingDayTypes)
+                      DropdownMenuItem(value: day, child: Text(pricingDayLabel(day))),
+                  ],
+                  onChanged: (value) => setDialogState(() => dayType = value ?? 'all'),
+                  decoration: const InputDecoration(labelText: 'Days'),
+                ),
+                Row(
+                  children: [
+                    Expanded(child: _hourField('From', startHour, (value) => setDialogState(() => startHour = value))),
+                    const SizedBox(width: 8),
+                    Expanded(child: _hourField('Until', endHour, (value) => setDialogState(() => endHour = value), until: true)),
+                  ],
+                ),
+                TextField(
+                  controller: priorityCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Priority'),
+                ),
           ],
         ),
       ),

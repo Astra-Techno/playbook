@@ -163,13 +163,8 @@ class _NewChatScreenState extends State<NewChatScreen> {
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
               child: TextField(
                 controller: _nameCtrl,
-                decoration: InputDecoration(
-                  hintText: 'Group name',
-                  filled: true,
-                  fillColor: AppColors.surface,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                ),
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Group name'),
               ),
             ),
 

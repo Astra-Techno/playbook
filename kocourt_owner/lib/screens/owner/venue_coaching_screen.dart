@@ -75,9 +75,25 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
     final body = await showAppSheet<Map<String, dynamic>>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => FormGap(
+        builder: (ctx, setSheet) => FormSheet(
+          title: 'Add class',
+          submitLabel: 'Add class',
+          onSubmit: () {
+            final body = coachingBody(
+              title: title.text,
+              instructor: instructor.text,
+              capacity: capacity.text,
+              start: start,
+              end: end,
+              fee: fee.text,
+            );
+            if (body == null) {
+              ctx.toastError('Add a name, an instructor, a capacity, and a start before the end.');
+              return;
+            }
+            Navigator.pop(ctx, body);
+          },
           children: [
-            Text('Add class', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ctx.brand.ink)),
             AppTextField(controller: title, label: 'Class name', hint: 'e.g. Morning drills', autofocus: true),
             AppTextField(controller: instructor, label: 'Instructor'),
             Row(
@@ -123,32 +139,6 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
                 if (picked != null) setSheet(() => endText.text = _whenLabel(end = picked));
               },
             ),
-            Row(
-              children: [
-                Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel'))),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () {
-                      final body = coachingBody(
-                        title: title.text,
-                        instructor: instructor.text,
-                        capacity: capacity.text,
-                        start: start,
-                        end: end,
-                        fee: fee.text,
-                      );
-                      if (body == null) {
-                        ctx.toastError('Add a name, an instructor, a capacity, and a start before the end.');
-                        return;
-                      }
-                      Navigator.pop(ctx, body);
-                    },
-                    child: const Text('Add class'),
-                  ),
-                ),
-              ],
-            ),
           ],
         ),
       ),
@@ -167,29 +157,19 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
     final name = TextEditingController();
     final body = await showAppSheet<Map<String, String>>(
       context: context,
-      builder: (ctx) => FormGap(
+      builder: (ctx) => FormSheet(
+        title: 'Add player',
+        submitLabel: 'Add',
+        onSubmit: () {
+          final body = enrollmentBody(name.text);
+          if (body == null) {
+            ctx.toastError('Add the player name.');
+            return;
+          }
+          Navigator.pop(ctx, body);
+        },
         children: [
-          Text('Add player', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ctx.brand.ink)),
           AppTextField(controller: name, label: 'Player name', autofocus: true),
-          Row(
-            children: [
-              Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel'))),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton(
-                  onPressed: () {
-                    final body = enrollmentBody(name.text);
-                    if (body == null) {
-                      ctx.toastError('Add the player name.');
-                      return;
-                    }
-                    Navigator.pop(ctx, body);
-                  },
-                  child: const Text('Add'),
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );
