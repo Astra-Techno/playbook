@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../StaffAccess.php';
 require_once __DIR__ . '/../AccountLookup.php';
+require_once __DIR__ . '/../Models/User.php';
 
 class StaffController
 {
@@ -60,7 +61,7 @@ class StaffController
         echo json_encode(['staff' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
     }
 
-    // POST /court-staff  { court_id, phone, role? }
+    // POST /court-staff  { court_id, phone, name?, role? } — name creates the account when the number is new
     public function add(): void
     {
         $authUser = Auth::require();
@@ -96,9 +97,28 @@ class StaffController
 
         $user = AccountLookup::byPhone($this->db, $phone);
         if (!$user) {
-            http_response_code(404);
-            echo json_encode(['message' => 'No KoCourt account for this number. They must sign in to KoCourt once with this phone first.']);
-            return;
+            // New to KoCourt: create the account here. They sign in later with this number and an OTP.
+            $name = trim((string)($data->name ?? ''));
+            if ($name === '' || mb_strlen($name) > 100) {
+                http_response_code(422);
+                echo json_encode(['message' => "Enter the staff member's name"]);
+                return;
+            }
+            $account = new User();
+            $account->name  = $name;
+            $account->phone = AccountLookup::normalize($phone); // login looks up the bare 10 digits
+            $account->role  = 'user';
+            try {
+                $created = $account->create();
+            } catch (PDOException $e) {
+                $created = false;
+            }
+            $user = $created ? AccountLookup::byPhone($this->db, $phone) : null;
+            if (!$user) {
+                http_response_code(500);
+                echo json_encode(['message' => 'Could not create the staff account']);
+                return;
+            }
         }
 
         if ((int)$user['id'] === $owner_id) {

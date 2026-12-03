@@ -41,6 +41,7 @@ class _StaffScreenState extends State<StaffScreen> {
 
   Future<void> _addStaff() async {
     final phoneCtrl = TextEditingController();
+    final nameCtrl = TextEditingController();
     var role = 'viewer';
     final result = await showAppSheet<Map<String, String>>(
       context: context,
@@ -51,11 +52,16 @@ class _StaffScreenState extends State<StaffScreen> {
               'Add staff',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ctx.brand.ink),
             ),
+            AppTextField(
+              controller: nameCtrl,
+              label: 'Staff name',
+              autofocus: true,
+              maxLength: 100,
+            ),
             PhoneField(
               controller: phoneCtrl,
               label: 'Staff mobile',
-              helperText: 'They must already have signed in to KoCourt with this number',
-              autofocus: true,
+              helperText: 'They sign in to the KoCourt Owner app with this number',
             ),
             SegmentedButton<String>(
               segments: const [
@@ -78,6 +84,10 @@ class _StaffScreenState extends State<StaffScreen> {
                 Expanded(
                   child: FilledButton(
                     onPressed: () {
+                      if (nameCtrl.text.trim().isEmpty) {
+                        ctx.toastError("Enter the staff member's name");
+                        return;
+                      }
                       if (!isTenDigitMobile(phoneCtrl.text)) {
                         ctx.toastError('Enter a 10-digit mobile number');
                         return;
@@ -85,6 +95,7 @@ class _StaffScreenState extends State<StaffScreen> {
                       try {
                         Navigator.pop(ctx, {
                           'phone': normalizeIndianMobile(phoneCtrl.text),
+                          'name': nameCtrl.text.trim(),
                           'role': role,
                         });
                       } on PhoneFieldError catch (e) {
@@ -101,11 +112,13 @@ class _StaffScreenState extends State<StaffScreen> {
       ),
     );
     phoneCtrl.dispose();
+    nameCtrl.dispose();
     if (result == null || (result['phone'] ?? '').isEmpty) return;
     try {
       await Api().post('/court-staff', data: staffInviteBody(
         courtId: widget.courtId,
         phone: result['phone']!,
+        name: result['name'] ?? '',
         role: result['role'] ?? 'viewer',
       ));
       _load();
@@ -171,7 +184,7 @@ class _StaffScreenState extends State<StaffScreen> {
                       child: TabEmptyMessage(
                         icon: AppIcons.users,
                         title: 'No staff members',
-                        subtitle: 'Add a manager or a viewer by their KoCourt phone number',
+                        subtitle: 'Add a manager or a viewer with their name and mobile number',
                       ),
                     ),
                   for (final member in _staff)
