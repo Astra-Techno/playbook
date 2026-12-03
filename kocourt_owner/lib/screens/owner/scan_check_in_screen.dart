@@ -130,33 +130,15 @@ class _ScanCheckInScreenState extends State<ScanCheckInScreen> {
   Future<void> _enterCode() async {
     final number = TextEditingController();
     final code = TextEditingController();
-    final payload = await showDialog<String>(
+    final payload = await showAppSheet<String>(
       context: context,
       builder: (dialog) {
         String? problem;
         return StatefulBuilder(
-          builder: (dialog, setDialog) => AlertDialog(
-            title: const Text('Enter pass code'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: number,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Booking number', prefixText: '#'),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: code,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: InputDecoration(labelText: 'Check-in code (8 letters)', errorText: problem),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancel')),
-              ElevatedButton(
-                onPressed: () {
+          builder: (dialog, setDialog) => FormSheet(
+          title: 'Enter pass code',
+          submitLabel: 'Check in',
+          onSubmit: () {
                   final built = manualCheckInPayload(number.text, code.text);
                   if (built == null) {
                     setDialog(() => problem = 'Check the booking number and the 8-letter code.');
@@ -164,10 +146,19 @@ class _ScanCheckInScreenState extends State<ScanCheckInScreen> {
                   }
                   Navigator.pop(dialog, built);
                 },
-                child: const Text('Check in'),
-              ),
-            ],
-          ),
+          children: [
+                TextField(
+                  controller: number,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Booking number', prefixText: '#'),
+                ),
+                TextField(
+                  controller: code,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: InputDecoration(labelText: 'Check-in code (8 letters)', errorText: problem),
+                ),
+          ],
+        ),
         );
       },
     );

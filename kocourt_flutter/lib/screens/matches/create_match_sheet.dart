@@ -139,7 +139,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
               ),
             ),
             const SizedBox(height: 20),
-            const Text('Create Match', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const Text('Create a game', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
             Text('Find players for your game', style: TextStyle(color: AppColors.textSecondary, fontSize: 14)),
             const SizedBox(height: 24),
@@ -154,12 +154,10 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
                   )
                 : Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceDim,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(AppRadius.md), border: Border.all(color: AppColors.border)),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
+                        borderRadius: BorderRadius.circular(AppRadius.md),
                         value: _selectedCourt == null ? null : '${_selectedCourt!['id']}',
                         hint: const Text('Select venue'),
                         isExpanded: true,
@@ -185,10 +183,6 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
               controller: _titleController,
               decoration: InputDecoration(
                 hintText: 'Looking for players',
-                filled: true,
-                fillColor: AppColors.surfaceDim,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
               ),
             ),
             const SizedBox(height: 16),
@@ -234,7 +228,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
             const SizedBox(height: 16),
 
             // Date & Time
-            const Text('Date & Time', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            const Text('Date and time', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
             const SizedBox(height: 8),
             Column(
               children: [
@@ -243,7 +237,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
                   child: Container(
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                    decoration: BoxDecoration(color: AppColors.surfaceDim, borderRadius: BorderRadius.circular(14)),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(AppRadius.md), border: Border.all(color: AppColors.border)),
                     child: Row(
                       children: [
                         Icon(AppIcons.calendarDays, size: 16, color: AppColors.textSecondary),
@@ -264,7 +258,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
                         onTap: () => _pickTime(true),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                          decoration: BoxDecoration(color: AppColors.surfaceDim, borderRadius: BorderRadius.circular(14)),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(AppRadius.md), border: Border.all(color: AppColors.border)),
                           alignment: Alignment.center,
                           child: Text(_startTime.format(context), style: const TextStyle(fontWeight: FontWeight.w600)),
                         ),
@@ -279,7 +273,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
                         onTap: () => _pickTime(false),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                          decoration: BoxDecoration(color: AppColors.surfaceDim, borderRadius: BorderRadius.circular(14)),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(AppRadius.md), border: Border.all(color: AppColors.border)),
                           alignment: Alignment.center,
                           child: Text(_endTime.format(context), style: const TextStyle(fontWeight: FontWeight.w600)),
                         ),
@@ -292,7 +286,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
             const SizedBox(height: 16),
 
             // Players needed
-            const Text('Players Needed', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            const Text('Players needed', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -302,7 +296,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
                   },
                   child: Container(
                     width: 40, height: 40,
-                    decoration: BoxDecoration(color: AppColors.surfaceDim, borderRadius: BorderRadius.circular(12)),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(AppRadius.md), border: Border.all(color: AppColors.border)),
                     child: const Icon(AppIcons.minus, size: 18),
                   ),
                 ),
@@ -316,7 +310,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
                   },
                   child: Container(
                     width: 40, height: 40,
-                    decoration: BoxDecoration(color: AppColors.surfaceDim, borderRadius: BorderRadius.circular(12)),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(AppRadius.md), border: Border.all(color: AppColors.border)),
                     child: const Icon(AppIcons.plus, size: 18),
                   ),
                 ),
@@ -332,10 +326,6 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
               maxLines: 2,
               decoration: InputDecoration(
                 hintText: 'Skill level, rules, etc.',
-                filled: true,
-                fillColor: AppColors.surfaceDim,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
               ),
             ),
             const SizedBox(height: 24),
@@ -344,17 +334,11 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
             SizedBox(
               width: double.infinity,
               height: 52,
-              child: ElevatedButton(
+              child: FilledButton(
                 onPressed: _submitting ? null : _submit,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-                  disabledBackgroundColor: AppColors.textDisabled,
-                ),
                 child: _submitting
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Text('Create Match', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                    : const Text('Create game', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               ),
             ),
           ],

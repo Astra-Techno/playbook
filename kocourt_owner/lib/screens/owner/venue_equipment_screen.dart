@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../../widgets/tab_status.dart';
 import 'equipment_fields.dart';
@@ -16,28 +17,13 @@ class _VenueEquipmentScreenState extends State<VenueEquipmentScreen> {
   bool _acting = false;
   String? _error;
   List<Map<String, dynamic>> _items = const [];
-  final _name = TextEditingController();
-  final _quantity = TextEditingController(text: '1');
-  final _deposit = TextEditingController(text: '0');
-  final _rental = TextEditingController(text: '0');
-  final _player = TextEditingController();
-  final _rentQuantity = TextEditingController(text: '1');
+
+  static final _digits = [FilteringTextInputFormatter.digitsOnly];
 
   @override
   void initState() {
     super.initState();
     _load();
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _quantity.dispose();
-    _deposit.dispose();
-    _rental.dispose();
-    _player.dispose();
-    _rentQuantity.dispose();
-    super.dispose();
   }
 
   Future<void> _load() async {
@@ -57,140 +43,166 @@ class _VenueEquipmentScreenState extends State<VenueEquipmentScreen> {
     });
   }
 
-  Future<void> _create() async {
-    final body = equipmentBody(name: _name.text, quantity: _quantity.text, deposit: _deposit.text, rental: _rental.text);
-    if (body == null) {
-      context.toastError('Add a name, a quantity from 1 to 200, and a deposit.');
-      return;
+  Future<void> _addItem() async {
+    final name = TextEditingController();
+    final quantity = TextEditingController(text: '1');
+    final deposit = TextEditingController(text: '0');
+    final rental = TextEditingController(text: '0');
+    final body = await showAppSheet<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => FormSheet(
+        title: 'Add item',
+        subtitle: 'A rental does not create a booking or a payment.',
+        submitLabel: 'Add item',
+        onSubmit: () {
+          final body = equipmentBody(name: name.text, quantity: quantity.text, deposit: deposit.text, rental: rental.text);
+          if (body == null) {
+            ctx.toastError('Add a name, a quantity from 1 to 200, and a deposit.');
+            return;
+          }
+          Navigator.pop(ctx, body);
+        },
+        children: [
+          AppTextField(controller: name, label: 'Item name', hint: 'e.g. Racket', autofocus: true),
+          Row(
+            children: [
+              Expanded(child: AppTextField(controller: quantity, label: 'Quantity on hand', keyboardType: TextInputType.number, inputFormatters: _digits)),
+              const SizedBox(width: 12),
+              Expanded(child: AppTextField(controller: deposit, label: 'Deposit (₹)', keyboardType: TextInputType.number, inputFormatters: _digits)),
+            ],
+          ),
+          AppTextField(
+            controller: rental,
+            label: 'Rent per booking (₹)',
+            helperText: 'Above 0: players can add it when booking',
+            keyboardType: TextInputType.number,
+            inputFormatters: _digits,
+          ),
+        ],
+      ),
+    );
+    for (final c in [name, quantity, deposit, rental]) {
+      c.dispose();
     }
-    setState(() => _acting = true);
-    try {
-      await Api().post('/courts/${widget.courtId}/equipment', data: body);
-      _name.clear();
-      await _load();
-    } catch (caught) {
-      if (mounted) {
-        context.toastError(Api.failureMessage(caught, fallback: 'The item could not be saved.'));
-      }
-    } finally {
-      if (mounted) setState(() => _acting = false);
-    }
+    if (body == null) return;
+    await _run(() => Api().post('/courts/${widget.courtId}/equipment', data: body), 'The item could not be saved.');
   }
 
-  Future<void> _rent(int itemId) async {
-    final body = rentalBody(_player.text, _rentQuantity.text);
-    if (body == null) {
-      context.toastError('Add the player name and a quantity.');
-      return;
-    }
-    setState(() => _acting = true);
-    try {
-      await Api().post('/equipment/$itemId/rentals', data: body);
-      _player.clear();
-      await _load();
-    } catch (caught) {
-      if (mounted) {
-        context.toastError(Api.failureMessage(caught, fallback: 'The rental could not be saved.'));
-      }
-    } finally {
-      if (mounted) setState(() => _acting = false);
-    }
+  Future<void> _rent(Map item) async {
+    final player = TextEditingController();
+    final quantity = TextEditingController(text: '1');
+    final body = await showAppSheet<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => FormSheet(
+        title: 'Rent out ${item['name'] ?? ''}',
+        submitLabel: 'Rent out',
+        onSubmit: () {
+          final body = rentalBody(player.text, quantity.text);
+          if (body == null) {
+            ctx.toastError('Add the player name and a quantity.');
+            return;
+          }
+          Navigator.pop(ctx, body);
+        },
+        children: [
+          AppTextField(controller: player, label: 'Player name', autofocus: true),
+          AppTextField(controller: quantity, label: 'Quantity', keyboardType: TextInputType.number, inputFormatters: _digits),
+        ],
+      ),
+    );
+    player.dispose();
+    quantity.dispose();
+    if (body == null) return;
+    await _run(() => Api().post('/equipment/${_id(item)}/rentals', data: body), 'The rental could not be saved.');
   }
 
   Future<void> _return(int rentalId, String depositStatus) async {
     final body = returnBody(depositStatus);
     if (body == null) return;
+    await _run(() => Api().post('/equipment-rentals/$rentalId/return', data: body), 'The return could not be saved.');
+  }
+
+  /// One action at a time, then reload the list.
+  Future<void> _run(Future<Object?> Function() call, String fallback) async {
     setState(() => _acting = true);
     try {
-      await Api().post('/equipment-rentals/$rentalId/return', data: body);
+      await call();
       await _load();
     } catch (caught) {
-      if (mounted) {
-        context.toastError(Api.failureMessage(caught, fallback: 'The return could not be saved.'));
-      }
+      if (mounted) context.toastError(Api.failureMessage(caught, fallback: fallback));
     } finally {
       if (mounted) setState(() => _acting = false);
     }
   }
 
+  int _id(Map row) => int.tryParse('${row['id']}') ?? 0;
+
   @override
   Widget build(BuildContext context) {
+    final brand = context.brand;
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(title: const Text('Equipment', style: TextStyle(fontWeight: FontWeight.w800))),
+      appBar: AppBar(
+        title: const Text('Equipment', style: TextStyle(fontWeight: FontWeight.w800)),
+        actions: [IconButton(tooltip: 'Add item', onPressed: _acting ? null : _addItem, icon: const Icon(AppIcons.plus))],
+      ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? Center(child: CircularProgressIndicator(color: brand.primary))
           : RefreshIndicator(
               onRefresh: _load,
-              color: AppColors.primary,
+              color: brand.primary,
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(20),
                 children: [
                   if (_error != null) TabErrorBanner(message: _error!, onRetry: _load),
-                  FormGap(
-                    children: [
-                      TextField(controller: _name, decoration: const InputDecoration(labelText: 'Item name')),
-                      TextField(controller: _quantity, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Quantity on hand')),
-                      TextField(controller: _deposit, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Deposit, rupees')),
-                      TextField(
-                        controller: _rental,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Rent per booking, rupees', helperText: 'Above 0: players can add it when booking'),
-                      ),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: FilledButton(
-                          onPressed: _acting ? null : _create,
-                          style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-                          child: const Text('Add item'),
-                        ),
-                      ),
-                      Text('A rental does not create a booking or a payment.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
                   if (_error == null && _items.isEmpty)
                     const Padding(
-                      padding: EdgeInsets.only(top: 24),
+                      padding: EdgeInsets.only(top: 80),
                       child: TabEmptyMessage(
                         icon: AppIcons.layoutGrid,
                         title: 'No equipment yet',
-                        subtitle: 'Add an item with a quantity and a deposit',
+                        subtitle: 'Tap + to add an item with a quantity and a deposit',
                       ),
                     ),
-                  for (final item in _items) ...[
-                    Text((item['name'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
-                    Text(equipmentLine(item)),
-                    for (final rental in (item['rentals'] as List? ?? const []))
-                      if (rental is Map)
-                        Row(
-                          children: [
-                            Expanded(child: Text('${rental['display_name']} · ${rental['quantity']} · Deposit held')),
-                            TextButton(onPressed: _acting ? null : () => _return(_id(rental), 'returned'), child: const Text('Return deposit')),
-                            TextButton(onPressed: _acting ? null : () => _return(_id(rental), 'kept'), child: const Text('Keep deposit')),
-                          ],
-                        ),
-                    if (item['status'] == 'active') ...[
-                      const SizedBox(height: 8),
-                      FormGap(
-                        children: [
-                          TextField(controller: _player, decoration: const InputDecoration(labelText: 'Player name')),
-                          TextField(controller: _rentQuantity, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Quantity')),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton(onPressed: _acting ? null : () => _rent(_id(item)), child: const Text('Rent out')),
-                          ),
-                        ],
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                  ],
+                  for (final item in _items) _itemCard(item),
                 ],
               ),
             ),
     );
   }
 
-  int _id(Map row) => int.tryParse('${row['id']}') ?? 0;
+  Widget _itemCard(Map<String, dynamic> item) {
+    final rentals = (item['rentals'] as List? ?? const []).whereType<Map>();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(AppRadius.md), border: Border.all(color: AppColors.border)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('${item['name'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+          const SizedBox(height: 2),
+          Text(equipmentLine(item), style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.3)),
+          if (rentals.isNotEmpty) const Divider(height: 20),
+          for (final rental in rentals)
+            Row(
+              children: [
+                Expanded(
+                  child: Text('${rental['display_name']} · ${rental['quantity']} · Deposit held', style: const TextStyle(fontWeight: FontWeight.w600)),
+                ),
+                TextButton(onPressed: _acting ? null : () => _return(_id(rental), 'returned'), child: const Text('Return deposit')),
+                TextButton(onPressed: _acting ? null : () => _return(_id(rental), 'kept'), child: const Text('Keep')),
+              ],
+            ),
+          if (item['status'] == 'active')
+            TextButton.icon(
+              onPressed: _acting ? null : () => _rent(item),
+              icon: const Icon(AppIcons.plus, size: 16),
+              label: const Text('Rent out'),
+            ),
+        ],
+      ),
+    );
+  }
 }

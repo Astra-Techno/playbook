@@ -311,6 +311,7 @@ class _PostEventScreenState extends State<_PostEventScreen> {
           _label('Where'),
           if (_venues.isNotEmpty) ...[
             DropdownButtonFormField<int?>(
+              borderRadius: BorderRadius.circular(AppRadius.md),
               initialValue: _venueId,
               decoration: const InputDecoration(labelText: 'At one of your venues (optional)'),
               items: [

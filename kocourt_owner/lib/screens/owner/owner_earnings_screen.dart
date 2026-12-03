@@ -317,74 +317,46 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
   Future<void> _askPayout(double waiting) async {
     final amount = TextEditingController(text: waiting.toStringAsFixed(2));
     final note = TextEditingController();
-    final sent = await showModalBottomSheet<bool>(
+    var sending = false;
+    String? error;
+    final sent = await showAppSheet<bool>(
       context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) {
-        var sending = false;
-        String? error;
-        return StatefulBuilder(
-          builder: (sheetContext, setSheet) {
-            return Padding(
-              padding: EdgeInsets.only(
-                left: 20,
-                right: 20,
-                top: 16,
-                bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text('Request payout', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: amount,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'Amount'),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: note,
-                    decoration: const InputDecoration(labelText: 'Note, optional'),
-                  ),
-                  if (error != null) ...[
-                    const SizedBox(height: 8),
-                    Text(error!, style: const TextStyle(color: AppColors.error)),
-                  ],
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: sending
-                          ? null
-                          : () async {
-                              setSheet(() {
-                                sending = true;
-                                error = null;
-                              });
-                              try {
-                                final body = payoutRequestBody(amountText: amount.text, note: note.text);
-                                await Api().post('/payout-requests', data: body);
-                                if (sheetContext.mounted) Navigator.pop(sheetContext, true);
-                              } catch (caught) {
-                                setSheet(() {
-                                  sending = false;
-                                  error = caught is PayoutRequestError
-                                      ? caught.message
-                                      : Api.failureMessage(caught, fallback: 'Could not send this request.');
-                                });
-                              }
-                            },
-                      child: const Text('Send request', style: TextStyle(fontWeight: FontWeight.w700)),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) => FormSheet(
+          title: 'Request payout',
+          submitLabel: sending ? 'Sending…' : 'Send request',
+          onSubmit: sending
+              ? null
+              : () async {
+                  setSheet(() {
+                    sending = true;
+                    error = null;
+                  });
+                  try {
+                    final body = payoutRequestBody(amountText: amount.text, note: note.text);
+                    await Api().post('/payout-requests', data: body);
+                    if (sheetContext.mounted) Navigator.pop(sheetContext, true);
+                  } catch (caught) {
+                    setSheet(() {
+                      sending = false;
+                      error = caught is PayoutRequestError
+                          ? caught.message
+                          : Api.failureMessage(caught, fallback: 'Could not send this request.');
+                    });
+                  }
+                },
+          children: [
+            AppTextField(
+              controller: amount,
+              label: 'Amount',
+              prefix: const Padding(padding: EdgeInsets.all(14), child: Text('₹')),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              errorText: error,
+            ),
+            AppTextField(controller: note, label: 'Note (optional)'),
+          ],
+        ),
+      ),
     );
     amount.dispose();
     note.dispose();

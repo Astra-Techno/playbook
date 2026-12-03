@@ -158,38 +158,28 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
   Future<void> _setUpi() async {
     final ctrl = TextEditingController(text: _upiId ?? '');
     String? problem;
-    final saved = await showDialog<String>(
+    final saved = await showAppSheet<String>(
       context: context,
       builder: (dialog) => StatefulBuilder(
-        builder: (dialog, setDialog) => AlertDialog(
-          title: const Text('Your UPI ID'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Added as a "pay me" link when you invite your squad. Saved on this phone only.',
-                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-              const SizedBox(height: 12),
-              TextField(
-                controller: ctrl,
-                autofocus: true,
-                keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(labelText: 'e.g. name@okaxis', errorText: problem),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: () {
+        builder: (dialog, setDialog) => FormSheet(
+          title: 'Your UPI ID',
+          submitLabel: 'Save',
+          onSubmit: () {
                 if (!isUpiId(ctrl.text)) {
                   setDialog(() => problem = 'Enter a UPI ID like name@bank');
                   return;
                 }
                 Navigator.pop(dialog, ctrl.text.trim());
               },
-              child: const Text('Save'),
-            ),
+          children: [
+              const Text('Added as a "pay me" link when you invite your squad. Saved on this phone only.',
+                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                keyboardType: TextInputType.emailAddress,
+                decoration: InputDecoration(labelText: 'UPI ID', hintText: 'e.g. name@okaxis', errorText: problem),
+              ),
           ],
         ),
       ),
@@ -321,10 +311,8 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     final phone = TextEditingController();
     String? problem;
     var busy = false;
-    await showModalBottomSheet<void>(
+    await showAppSheet<void>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
       builder: (sheet) => StatefulBuilder(
         builder: (sheet, setSheet) {
           Future<void> submit() async {
@@ -357,35 +345,20 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
             }
           }
 
-          return Padding(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(sheet).viewInsets.bottom + 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Add to your squad', style: Theme.of(sheet).textTheme.titleLarge),
-                const SizedBox(height: 4),
-                const Text('They get a notification with the game time.', style: TextStyle(color: AppColors.textSecondary)),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: phone,
-                  autofocus: true,
-                  keyboardType: TextInputType.phone,
-                  decoration: InputDecoration(labelText: 'Their KoCourt mobile number', errorText: problem),
-                  onSubmitted: (_) => busy ? null : submit(),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: busy ? null : submit,
-                    child: busy
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                        : const Text('Add player'),
-                  ),
-                ),
-              ],
-            ),
+          return FormSheet(
+            title: 'Add to your squad',
+            subtitle: 'They get a notification with the game time.',
+            submitLabel: busy ? 'Adding…' : 'Add player',
+            onSubmit: busy ? null : submit,
+            children: [
+              PhoneField(
+                controller: phone,
+                label: 'Their KoCourt mobile number',
+                autofocus: true,
+                errorText: problem,
+                onSubmitted: (_) => busy ? null : submit(),
+              ),
+            ],
           );
         },
       ),

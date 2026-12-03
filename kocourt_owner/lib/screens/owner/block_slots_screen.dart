@@ -70,63 +70,13 @@ class _BlockSlotsScreenState extends State<BlockSlotsScreen> {
     var repeat = false;
     int? spaceId = widget.spaceId;
 
-    final saved = await showDialog<bool>(
+    final saved = await showAppSheet<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Close a time', style: TextStyle(fontWeight: FontWeight.w800)),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (widget.spaceId == null && _spaces.isNotEmpty) ...[
-                  DropdownButtonFormField<int?>(
-                    initialValue: spaceId,
-                    decoration: const InputDecoration(labelText: 'Close'),
-                    items: [
-                      const DropdownMenuItem<int?>(value: null, child: Text('The whole venue')),
-                      for (final s in _spaces)
-                        DropdownMenuItem<int?>(value: int.tryParse('${s['id']}'), child: Text('${s['name'] ?? 'Space'}')),
-                    ],
-                    onChanged: (value) => setDialogState(() => spaceId = value),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                Text(
-                  spaceId == null
-                      ? 'This closes every space. Bookings already on the calendar stay until they are cancelled.'
-                      : 'This closes this space. A whole-venue closure still applies here. Existing bookings stay.',
-                  style: const TextStyle(fontSize: 12, height: 1.4),
-                ),
-                const SizedBox(height: 12),
-                _whenTile(ctx, 'Starts', start, (value) => setDialogState(() => start = value)),
-                _whenTile(ctx, 'Ends', end, (value) => setDialogState(() => end = value)),
-                const SizedBox(height: 8),
-                TextField(controller: reasonCtrl, decoration: const InputDecoration(hintText: 'Reason (optional)')),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: kind,
-                  items: [
-                    for (final item in blockKinds)
-                      DropdownMenuItem(value: item, child: Text(blockKindLabel(item))),
-                  ],
-                  onChanged: (value) => setDialogState(() => kind = value ?? 'other'),
-                  decoration: const InputDecoration(labelText: 'Kind'),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Repeat every year'),
-                  value: repeat,
-                  onChanged: (value) => setDialogState(() => repeat = value),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            TextButton(
-              onPressed: () async {
+        builder: (ctx, setDialogState) => FormSheet(
+          title: 'Close a time',
+          submitLabel: 'Close',
+          onSubmit: () async {
                 try {
                   final body = blockRangeBody(
                     courtId: widget.courtId,
@@ -147,8 +97,45 @@ class _BlockSlotsScreenState extends State<BlockSlotsScreen> {
                   ctx.toastError(message);
                 }
               },
-              child: const Text('Close', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.error)),
-            ),
+          children: [
+                if (widget.spaceId == null && _spaces.isNotEmpty) ...[
+                  DropdownButtonFormField<int?>(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    initialValue: spaceId,
+                    decoration: const InputDecoration(labelText: 'Close'),
+                    items: [
+                      const DropdownMenuItem<int?>(value: null, child: Text('The whole venue')),
+                      for (final s in _spaces)
+                        DropdownMenuItem<int?>(value: int.tryParse('${s['id']}'), child: Text('${s['name'] ?? 'Space'}')),
+                    ],
+                    onChanged: (value) => setDialogState(() => spaceId = value),
+                  ),
+                ],
+                Text(
+                  spaceId == null
+                      ? 'This closes every space. Bookings already on the calendar stay until they are cancelled.'
+                      : 'This closes this space. A whole-venue closure still applies here. Existing bookings stay.',
+                  style: const TextStyle(fontSize: 12, height: 1.4),
+                ),
+                _whenTile(ctx, 'Starts', start, (value) => setDialogState(() => start = value)),
+                _whenTile(ctx, 'Ends', end, (value) => setDialogState(() => end = value)),
+                TextField(controller: reasonCtrl, decoration: const InputDecoration(labelText: 'Reason (optional)')),
+                DropdownButtonFormField<String>(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  initialValue: kind,
+                  items: [
+                    for (final item in blockKinds)
+                      DropdownMenuItem(value: item, child: Text(blockKindLabel(item))),
+                  ],
+                  onChanged: (value) => setDialogState(() => kind = value ?? 'other'),
+                  decoration: const InputDecoration(labelText: 'Kind'),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Repeat every year'),
+                  value: repeat,
+                  onChanged: (value) => setDialogState(() => repeat = value),
+                ),
           ],
         ),
       ),

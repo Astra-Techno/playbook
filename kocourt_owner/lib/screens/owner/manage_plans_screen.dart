@@ -38,56 +38,51 @@ class _ManagePlansScreenState extends State<ManagePlansScreen> {
     final detailCtrl = TextEditingController();
     var active = true;
 
-    final result = await showDialog<Map<String, dynamic>>(
+    final result = await showAppSheet<Map<String, dynamic>>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialog) => AlertDialog(
-        title: const Text('Create Plan', style: TextStyle(fontWeight: FontWeight.w800)),
-        content: SingleChildScrollView(
-          child: Column(
-          mainAxisSize: MainAxisSize.min,
+        builder: (ctx, setDialog) => FormSheet(
+          title: 'Create plan',
+          submitLabel: 'Create',
+          onSubmit: () => nameCtrl.text.trim().isEmpty
+              ? setDialog(() => nameError = 'Enter a plan name')
+              : Navigator.pop(ctx, {
+                  'name': nameCtrl.text.trim(),
+                  'description': detailCtrl.text.trim(),
+                  'benefits': detailCtrl.text.trim(),
+                  'price': priceCtrl.text.trim(),
+                  'duration_days': int.tryParse(durationCtrl.text.trim()) ?? 30,
+                  'is_active': active,
+                }),
           children: [
-            TextField(controller: nameCtrl, decoration: InputDecoration(hintText: 'Plan name (e.g. Monthly Pro)', errorText: nameError)),
-            const SizedBox(height: 12),
-            TextField(controller: detailCtrl, decoration: const InputDecoration(hintText: 'Benefits and description')),
-            const SizedBox(height: 12),
-            TextField(controller: priceCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(hintText: 'Price (\u20B9)')),
-            const SizedBox(height: 12),
-            TextField(controller: durationCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(hintText: 'Duration (days)')),
+            AppTextField(controller: nameCtrl, label: 'Plan name', hint: 'e.g. Monthly Pro', errorText: nameError, autofocus: true),
+            AppTextField(controller: detailCtrl, label: 'Benefits and description', maxLines: 2),
+            Row(
+              children: [
+                Expanded(child: AppTextField(controller: priceCtrl, label: 'Price', prefix: const Padding(padding: EdgeInsets.all(14), child: Text('₹')), keyboardType: TextInputType.number)),
+                const SizedBox(width: 12),
+                Expanded(child: AppTextField(controller: durationCtrl, label: 'Duration (days)', keyboardType: TextInputType.number)),
+              ],
+            ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Active'),
+              subtitle: const Text('Players can buy this plan'),
               value: active,
               activeThumbColor: AppColors.primary,
               onChanged: (value) => setDialog(() => active = value),
             ),
           ],
         ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () => nameCtrl.text.trim().isEmpty
-                ? setDialog(() => nameError = 'Enter a plan name')
-                : Navigator.pop(ctx, {
-              'name': nameCtrl.text.trim(),
-              'description': detailCtrl.text.trim(),
-              'benefits': detailCtrl.text.trim(),
-              'price': priceCtrl.text.trim(),
-              'duration_days': int.tryParse(durationCtrl.text.trim()) ?? 30,
-              'is_active': active,
-            }),
-            child: const Text('Create', style: TextStyle(fontWeight: FontWeight.w700)),
-          ),
-        ],
-      ),
       ),
     );
     if (result == null || result['name'].toString().isEmpty) return;
     try {
       await Api().post('/plans', data: {...result, 'court_id': widget.courtId});
       _load();
-    } catch (_) {}
+    } catch (caught) {
+      if (mounted) context.toastError(Api.failureMessage(caught, fallback: 'Could not create the plan.'));
+    }
   }
 
   Future<void> _deletePlan(int id) async {

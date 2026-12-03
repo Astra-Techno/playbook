@@ -65,7 +65,7 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
       }
     } else {
       if (_upiCtrl.text.trim().isEmpty) {
-        _showError('Please enter your UPI VPA');
+        _showError('Enter your UPI ID');
         return;
       }
     }
@@ -105,7 +105,7 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Payout Settings', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('Payout settings', style: TextStyle(fontWeight: FontWeight.w800)),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
       ),
@@ -179,7 +179,7 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
                   ),
 
                   // Account type toggle
-                  const Text('Payout Method', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                  const Text('Payout method', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -201,7 +201,7 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
                                 Icon(Icons.account_balance_rounded,
                                     color: _accountType == 'bank_account' ? AppColors.primary : AppColors.textMuted, size: 28),
                                 const SizedBox(height: 6),
-                                Text('Bank Account',
+                                Text('Bank account',
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
                                       fontSize: 12,
@@ -248,20 +248,20 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
                   const SizedBox(height: 24),
 
                   // Account holder name (always shown)
-                  _buildField('Account Holder Name', _holderCtrl, 'Full name as per bank/UPI'),
+                  _buildField('Account holder name', _holderCtrl, 'Full name as per bank/UPI'),
 
                   // Bank fields
                   if (_accountType == 'bank_account') ...[
-                    _buildField('Account Number', _accountCtrl, 'Enter account number', keyboard: TextInputType.number),
-                    _buildField('IFSC Code', _ifscCtrl, 'e.g. SBIN0001234'),
+                    _buildField('Account number', _accountCtrl, 'Enter account number', keyboard: TextInputType.number),
+                    _buildField('IFSC code', _ifscCtrl, 'e.g. SBIN0001234'),
                   ],
 
                   // UPI field
                   if (_accountType == 'upi')
-                    _buildField('UPI VPA', _upiCtrl, 'e.g. yourname@upi'),
+                    _buildField('UPI ID', _upiCtrl, 'e.g. yourname@upi'),
 
                   // PAN (optional)
-                  _buildField('PAN Number (optional)', _panCtrl, 'For tax purposes'),
+                  _buildField('PAN number (optional)', _panCtrl, 'For tax purposes'),
 
                   const SizedBox(height: 32),
 
@@ -269,17 +269,11 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
                   SizedBox(
                     width: double.infinity,
                     height: 52,
-                    child: ElevatedButton(
+                    child: FilledButton(
                       onPressed: _saving ? null : _save,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        elevation: 0,
-                      ),
                       child: _saving
                           ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                          : const Text('Save & Verify', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                          : const Text('Save and verify', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                     ),
                   ),
                 ],
@@ -291,24 +285,7 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
   Widget _buildField(String label, TextEditingController ctrl, String hint, {TextInputType? keyboard}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-          const SizedBox(height: 6),
-          TextField(
-            controller: ctrl,
-            keyboardType: keyboard,
-            decoration: InputDecoration(
-              hintText: hint,
-              filled: true,
-              fillColor: AppColors.surface,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            ),
-          ),
-        ],
-      ),
+      child: AppTextField(controller: ctrl, label: label, hint: hint, keyboardType: keyboard),
     );
   }
 }

@@ -20,7 +20,7 @@ void main() {
       ],
     });
     expect(rows, hasLength(1));
-    expect(coachingLine(rows.first), 'Scheduled · Ada · 1 of 2 · 2026-12-01 06:00:00');
+    expect(coachingLine(rows.first, now: DateTime(2026, 11, 20)), 'Scheduled · Ada · 1 of 2 · Tue 1 Dec · 6–7 AM');
     final players = rows.first['enrollments'] as List;
     expect((players.first as Map).containsKey('phone'), isFalse);
     expect(

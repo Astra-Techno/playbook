@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../../core/phone_fields.dart';
-import '../../widgets/form_gap.dart';
 import '../../widgets/phone_field.dart';
 import '../../widgets/tab_status.dart';
 import 'member_fields.dart';
@@ -73,16 +72,36 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
     }
     final phone = TextEditingController();
     var planId = plans.first['id'].toString();
-    final saved = await showDialog<bool>(
+    final saved = await showAppSheet<bool>(
       context: context,
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (context, setDialog) {
-            return AlertDialog(
-              title: const Text('Membership at the desk'),
-              content: FormGap(
-                children: [
+            return FormSheet(
+          title: 'Membership at the desk',
+          submitLabel: 'Add member',
+          onSubmit: () async {
+                    try {
+                      final mobile = normalizeIndianMobile(phone.text);
+                      await Api().post(
+                        '/subscriptions/desk',
+                        data: {'plan_id': int.parse(planId), 'phone': mobile},
+                      );
+                      if (dialogContext.mounted) {
+                        Navigator.pop(dialogContext, true);
+                      }
+                    } catch (error) {
+                      if (!dialogContext.mounted) return;
+                      dialogContext.toastError(
+                        error is PhoneFieldError
+                            ? error.message
+                            : Api.failureMessage(error),
+                      );
+                    }
+                  },
+          children: [
                   DropdownButtonFormField<String>(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                     initialValue: planId,
                     decoration: const InputDecoration(labelText: 'Plan'),
                     items: [
@@ -103,37 +122,8 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
                         'They must already have signed in to KoCourt with this number',
                     autofocus: true,
                   ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: const Text('Cancel'),
-                ),
-                FilledButton(
-                  onPressed: () async {
-                    try {
-                      final mobile = normalizeIndianMobile(phone.text);
-                      await Api().post(
-                        '/subscriptions/desk',
-                        data: {'plan_id': int.parse(planId), 'phone': mobile},
-                      );
-                      if (dialogContext.mounted) {
-                        Navigator.pop(dialogContext, true);
-                      }
-                    } catch (error) {
-                      if (!dialogContext.mounted) return;
-                      dialogContext.toastError(
-                        error is PhoneFieldError
-                            ? error.message
-                            : Api.failureMessage(error),
-                      );
-                    }
-                  },
-                  child: const Text('Add member'),
-                ),
-              ],
-            );
+          ],
+        );
           },
         );
       },
