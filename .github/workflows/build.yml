@@ -104,6 +104,7 @@ jobs:
           php backend/tests/squad_match_test.php
           php backend/tests/player_stats_test.php
           php backend/tests/account_deletion_test.php
+          php backend/tests/push_test.php
 
   maestro:
     name: Maestro E2E tests

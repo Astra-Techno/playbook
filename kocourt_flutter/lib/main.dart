@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import 'core/push.dart';
 import 'core/router.dart';
 import 'screens/onboarding/onboarding_screen.dart' show onboardingSeenKey;
 
@@ -50,6 +51,12 @@ class KoCourtApp extends StatefulWidget {
 
 class _KoCourtAppState extends State<KoCourtApp> {
   late final _router = createRouter(widget.authProvider, showOnboarding: widget.showOnboarding);
+
+  @override
+  void initState() {
+    super.initState();
+    PlayerPush.start(_router, widget.authProvider);
+  }
 
   @override
   Widget build(BuildContext context) {

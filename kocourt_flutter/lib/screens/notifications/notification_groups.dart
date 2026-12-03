@@ -43,24 +43,34 @@ String groupDayLabel(String day, DateTime now) {
 }
 
 /// Where tapping a notification takes the player, or null when there is nowhere to go.
+/// Works for the notifications list and for push data (which may carry a group or booking id).
 String? notificationRoute(Map<String, dynamic> n) {
+  int? id(String key) {
+    final v = int.tryParse('${n[key] ?? ''}');
+    return v != null && v > 0 ? v : null;
+  }
+
   switch ('${n['type'] ?? ''}') {
     case 'booking':
     case 'cancellation':
     case 'invite':
+    case 'booking_invite':
+    case 'slot_chat':
       return '/bookings';
     case 'match_join':
       return '/games';
     case 'chat':
-      return '/chats';
+    case 'chat_group':
+    case 'chat_message':
+      return id('group_id') != null ? '/chats/${id('group_id')}' : '/chats';
     case 'message':
-      return '/messages';
+      return id('booking_id') != null ? '/chat/${id('booking_id')}' : '/messages';
     case 'tournament':
       return '/events';
     case 'membership':
     case 'subscription':
       return '/subscriptions';
   }
-  final court = int.tryParse('${n['court_id'] ?? ''}');
-  return court != null && court > 0 ? '/courts/$court' : null;
+  final court = id('court_id');
+  return court != null ? '/courts/$court' : null;
 }

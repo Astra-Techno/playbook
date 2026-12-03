@@ -34,6 +34,11 @@ jobs:
             key: OWNER
     env:
       API_BASE_URL: ${{ inputs.api_base_url || 'https://www.kocourt.com/api' }}
+      # Player push (Firebase). Leave the secrets unset and the app builds with push off.
+      FIREBASE_API_KEY: ${{ secrets.PLAYER_FIREBASE_API_KEY }}
+      FIREBASE_APP_ID: ${{ secrets.PLAYER_FIREBASE_APP_ID }}
+      FIREBASE_SENDER_ID: ${{ secrets.PLAYER_FIREBASE_SENDER_ID }}
+      FIREBASE_PROJECT_ID: ${{ secrets.PLAYER_FIREBASE_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v4
 
@@ -78,11 +83,11 @@ jobs:
           echo "signed=true" >> "$GITHUB_OUTPUT"
 
       - name: Build app bundle
-        run: flutter build appbundle --release --dart-define="API_BASE_URL=$API_BASE_URL"
+        run: flutter build appbundle --release --dart-define="API_BASE_URL=$API_BASE_URL" --dart-define="FIREBASE_API_KEY=$FIREBASE_API_KEY" --dart-define="FIREBASE_APP_ID=$FIREBASE_APP_ID" --dart-define="FIREBASE_SENDER_ID=$FIREBASE_SENDER_ID" --dart-define="FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID"
         working-directory: ${{ matrix.app }}
 
       - name: Build release APK (same upload key, for direct installs)
-        run: flutter build apk --release --dart-define="API_BASE_URL=$API_BASE_URL"
+        run: flutter build apk --release --dart-define="API_BASE_URL=$API_BASE_URL" --dart-define="FIREBASE_API_KEY=$FIREBASE_API_KEY" --dart-define="FIREBASE_APP_ID=$FIREBASE_APP_ID" --dart-define="FIREBASE_SENDER_ID=$FIREBASE_SENDER_ID" --dart-define="FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID"
         working-directory: ${{ matrix.app }}
 
       - name: Rename AAB and APK
