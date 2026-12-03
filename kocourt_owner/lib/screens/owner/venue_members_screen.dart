@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../../core/phone_fields.dart';
 import '../../widgets/phone_field.dart';
@@ -71,7 +72,10 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
       return;
     }
     final phone = TextEditingController();
+    final name = TextEditingController();
     var planId = plans.first['id'].toString();
+    final today = DateUtils.dateOnly(DateTime.now());
+    var start = today;
     final saved = await showAppSheet<bool>(
       context: context,
       builder: (dialogContext) {
@@ -85,7 +89,12 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
                       final mobile = normalizeIndianMobile(phone.text);
                       await Api().post(
                         '/subscriptions/desk',
-                        data: {'plan_id': int.parse(planId), 'phone': mobile},
+                        data: {
+                          'plan_id': int.parse(planId),
+                          'phone': mobile,
+                          if (name.text.trim().isNotEmpty) 'name': name.text.trim(),
+                          'start_date': DateFormat('yyyy-MM-dd').format(start),
+                        },
                       );
                       if (dialogContext.mounted) {
                         Navigator.pop(dialogContext, true);
@@ -118,9 +127,29 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
                   PhoneField(
                     controller: phone,
                     label: 'Player mobile',
-                    helperText:
-                        'They must already have signed in to KoCourt with this number',
                     autofocus: true,
+                  ),
+                  AppTextField(
+                    controller: name,
+                    label: 'Name',
+                    helperText: 'Needed only if they are new to KoCourt',
+                    maxLength: 100,
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.event_outlined),
+                    title: const Text('Starts'),
+                    subtitle: Text(friendlyDay(start)),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: start,
+                        firstDate: today.subtract(const Duration(days: 30)),
+                        lastDate: today.add(const Duration(days: 90)),
+                      );
+                      if (picked != null) setDialog(() => start = picked);
+                    },
                   ),
           ],
         );
@@ -129,6 +158,7 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
       },
     );
     phone.dispose();
+    name.dispose();
     if (saved == true) _load();
   }
 

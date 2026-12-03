@@ -1,8 +1,10 @@
 <?php
 require_once __DIR__ . '/../Models/Subscription.php';
+require_once __DIR__ . '/../Models/User.php';
 require_once __DIR__ . '/../Models/Plan.php';
 require_once __DIR__ . '/../MembershipDirectory.php';
 require_once __DIR__ . '/../AccountLookup.php';
+require_once __DIR__ . '/../DeskMembership.php';
 require_once __DIR__ . '/../StaffAccess.php';
 require_once __DIR__ . '/../MemberCheckIn.php';
 require_once __DIR__ . '/../MembershipCare.php';
@@ -221,16 +223,24 @@ class SubscriptionController {
         }
     }
 
-    // POST /subscriptions/desk { plan_id, phone }
+    // POST /subscriptions/desk { plan_id, phone, name?, start_date? }
     // The venue records a membership for someone standing at the desk. No online checkout.
+    // A number with no KoCourt account gets one (name required); signing in later with it opens that account.
     public function desk() {
         $authUser = Auth::require();
         $data = json_decode(file_get_contents('php://input'));
         $planId = (int)($data->plan_id ?? 0);
         $phone = trim((string)($data->phone ?? ''));
+        $name = trim((string)($data->name ?? ''));
         if (!$planId || $phone === '') {
             http_response_code(400);
             echo json_encode(['message' => 'plan_id and phone are required']);
+            return;
+        }
+        $start = DeskMembership::startDate($data->start_date ?? null, date('Y-m-d'));
+        if ($start === null) {
+            http_response_code(422);
+            echo json_encode(['message' => 'Pick a start date from 30 days ago to 90 days ahead']);
             return;
         }
         $db = Database::getConnection();
@@ -249,9 +259,27 @@ class SubscriptionController {
         }
         $player = AccountLookup::byPhone($db, $phone);
         if (!$player) {
-            http_response_code(404);
-            echo json_encode(['message' => 'No KoCourt account for this number. They must sign in to KoCourt once with this phone first.']);
-            return;
+            $mobile = AccountLookup::normalize($phone);
+            if ($mobile === '') {
+                http_response_code(422);
+                echo json_encode(['message' => 'Enter a 10-digit mobile number']);
+                return;
+            }
+            if ($name === '') {
+                http_response_code(404);
+                echo json_encode(['new_customer' => true, 'message' => 'New to KoCourt. Add their name to create the membership.']);
+                return;
+            }
+            $user = new User();
+            $user->name = mb_substr($name, 0, 100);
+            $user->phone = $mobile;
+            $user->role = 'user';
+            if (!$user->create() || !$user->phoneExists()) {
+                http_response_code(503);
+                echo json_encode(['message' => 'Could not create an account for this number']);
+                return;
+            }
+            $player = ['id' => $user->id, 'name' => $user->name];
         }
         $sub = new Subscription();
         $userId = (int)$player['id'];
@@ -261,7 +289,7 @@ class SubscriptionController {
             echo json_encode(['message' => 'This player already has an active membership covering these slots']);
             return;
         }
-        if ($sub->create($userId, $planId, (int)$planRow['court_id'], $planRow['slot_type'], (int)$planRow['duration_days'])) {
+        if ($sub->create($userId, $planId, (int)$planRow['court_id'], $planRow['slot_type'], (int)$planRow['duration_days'], $start)) {
             http_response_code(201);
             echo json_encode(['message' => $player['name'] . ' is now a member']);
             return;
