@@ -25,6 +25,10 @@ void main() {
       {'court_id': 9, 'phone': '9999900000', 'role': 'manager'},
     );
     expect(
+      staffInviteBody(courtId: 9, phone: '9999900000', role: 'viewer', name: ' Ravi '),
+      {'court_id': 9, 'phone': '9999900000', 'name': 'Ravi', 'role': 'viewer'},
+    );
+    expect(
       () => staffInviteBody(courtId: 9, phone: '9999', role: 'viewer'),
       throwsA(isA<StaffFieldError>()),
     );

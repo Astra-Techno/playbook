@@ -39,10 +39,12 @@ String? staffRole(Object? value) {
   return null;
 }
 
-Map<String, dynamic> staffInviteBody({required int courtId, required String phone, required String role}) {
+/// [name] creates the KoCourt account when the number has none; an existing account keeps its own name.
+Map<String, dynamic> staffInviteBody({required int courtId, required String phone, required String role, String name = ''}) {
   return {
     'court_id': courtId,
     'phone': normalizeStaffPhone(phone),
+    if (name.trim().isNotEmpty) 'name': name.trim(),
     'role': staffRole(role) ?? 'viewer',
   };
 }
