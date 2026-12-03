@@ -216,6 +216,8 @@ class AuthController {
         $token    = trim($data->token ?? '');
         if (!$token) { http_response_code(400); echo json_encode(['message' => 'token required']); return; }
         $db = Database::getConnection();
+        // One phone, one account: whoever signed in last on it gets its pushes.
+        $db->prepare("UPDATE users SET fcm_token = NULL WHERE fcm_token = ? AND id <> ?")->execute([$token, (int)$authUser['id']]);
         $db->prepare("UPDATE users SET fcm_token = ? WHERE id = ?")->execute([$token, (int)$authUser['id']]);
         echo json_encode(['success' => true]);
     }
