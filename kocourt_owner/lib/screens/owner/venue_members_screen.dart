@@ -83,6 +83,7 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
               content: FormGap(
                 children: [
                   DropdownButtonFormField<String>(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                     initialValue: planId,
                     decoration: const InputDecoration(labelText: 'Plan'),
                     items: [

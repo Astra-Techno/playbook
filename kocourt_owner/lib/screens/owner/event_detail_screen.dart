@@ -239,6 +239,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<int>(
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 initialValue: home,
                 items: [
                   for (final entry in confirmed)
@@ -247,6 +248,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 onChanged: (value) => setDialog(() => home = value ?? home),
               ),
               DropdownButtonFormField<int>(
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 initialValue: away,
                 items: [
                   for (final entry in confirmed)
@@ -498,6 +500,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       children: [
                         TextField(controller: _name, decoration: const InputDecoration(labelText: 'Category name')),
                         DropdownButtonFormField<String>(
+                          borderRadius: BorderRadius.circular(AppRadius.md),
                           initialValue: _format,
                           decoration: const InputDecoration(labelText: 'Format'),
                           items: const [

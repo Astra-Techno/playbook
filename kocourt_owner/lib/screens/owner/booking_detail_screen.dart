@@ -157,6 +157,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                 },
               ),
               DropdownButtonFormField<int>(
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 initialValue: hour,
                 items: [for (var value = 0; value <= 23; value++) DropdownMenuItem(value: value, child: Text('${value.toString().padLeft(2, '0')}:00'))],
                 onChanged: (value) {

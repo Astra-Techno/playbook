@@ -82,6 +82,7 @@ class _BlockSlotsScreenState extends State<BlockSlotsScreen> {
               children: [
                 if (widget.spaceId == null && _spaces.isNotEmpty) ...[
                   DropdownButtonFormField<int?>(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                     initialValue: spaceId,
                     decoration: const InputDecoration(labelText: 'Close'),
                     items: [
@@ -106,6 +107,7 @@ class _BlockSlotsScreenState extends State<BlockSlotsScreen> {
                 TextField(controller: reasonCtrl, decoration: const InputDecoration(hintText: 'Reason (optional)')),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   initialValue: kind,
                   items: [
                     for (final item in blockKinds)

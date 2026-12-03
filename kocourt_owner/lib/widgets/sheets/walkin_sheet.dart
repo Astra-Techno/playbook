@@ -179,6 +179,7 @@ class _WalkInSheetState extends State<WalkInSheet> {
             children: [
               if (widget.spaces.isNotEmpty)
                 DropdownButtonFormField<int>(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   initialValue: _spaceId,
                   decoration: const InputDecoration(labelText: 'Space'),
                   items: [
@@ -189,6 +190,7 @@ class _WalkInSheetState extends State<WalkInSheet> {
                   onChanged: (value) => setState(() => _spaceId = value),
                 ),
               DropdownButtonFormField<String>(
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 initialValue: _collectionMethod,
                 decoration: const InputDecoration(labelText: 'How the price is taken'),
                 items: [
@@ -200,6 +202,7 @@ class _WalkInSheetState extends State<WalkInSheet> {
                 },
               ),
               DropdownButtonFormField<int>(
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 initialValue: _hour,
                 decoration: const InputDecoration(labelText: 'Hour'),
                 items: [for (var hour = 0; hour <= 23; hour++) DropdownMenuItem(value: hour, child: Text('${hour.toString().padLeft(2, '0')}:00'))],
@@ -227,6 +230,7 @@ class _WalkInSheetState extends State<WalkInSheet> {
                 ),
                 if (_weekly)
                   DropdownButtonFormField<int>(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                     initialValue: _weeks,
                     decoration: const InputDecoration(labelText: 'For how many weeks'),
                     items: [for (var w = 2; w <= 12; w++) DropdownMenuItem(value: w, child: Text('$w weeks'))],

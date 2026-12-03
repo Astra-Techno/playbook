@@ -137,6 +137,7 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
             maxLines: 2,
           ),
           DropdownButtonFormField<String>(
+            borderRadius: BorderRadius.circular(AppRadius.md),
             value: _skillLevel,
             decoration: const InputDecoration(labelText: 'Skill level'),
             items: _skillLevels

@@ -160,6 +160,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
                     ),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
+                        borderRadius: BorderRadius.circular(AppRadius.md),
                         value: _selectedCourt == null ? null : '${_selectedCourt!['id']}',
                         hint: const Text('Select venue'),
                         isExpanded: true,
