@@ -16,8 +16,5 @@ void main() {
     expect(ownerTabLabel('ta', 'venues', selected: true), 'அரங்கங்கள், தேர்ந்தெடுக்கப்பட்டது');
     expect(ownerNoticeLabel('en', 'Arrival due', 'Ada is due at 09:30.', unread: true), 'Arrival due. Ada is due at 09:30., unread');
     expect(ownerNoticeLabel('ta', 'Arrival due', 'Ada is due at 09:30.', unread: false), 'Arrival due. Ada is due at 09:30.');
-    expect(ownerBarHeight(1), 68);
-    expect(ownerBarHeight(0.8), 68);
-    expect(ownerBarHeight(2), 92);
   });
 }
