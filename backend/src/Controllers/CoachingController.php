@@ -229,6 +229,9 @@ class CoachingController
         if (!$session) {
             http_response_code(404); echo json_encode(['message' => 'Class not found']); return;
         }
+        if ((string)$session['start_time'] <= (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:i:s')) {
+            http_response_code(422); echo json_encode(['message' => 'This class has already started.']); return;
+        }
         $db->beginTransaction();
         $takenStmt = $db->prepare("SELECT user_id FROM coaching_enrollments WHERE session_id = ? AND state = 'enrolled' FOR UPDATE");
         $takenStmt->execute([$sessionId]);

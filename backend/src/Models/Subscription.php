@@ -50,13 +50,17 @@ class Subscription {
 
     public function listByUser($user_id) {
         $stmt = $this->conn->prepare(
-            "SELECT us.*, p.name as plan_name, p.slot_type, c.name as court_name
+            "SELECT us.*, p.name as plan_name, p.slot_type, c.name as court_name,
+                    -- Past its end date it is over, even before anything marks it so.
+                    CASE WHEN us.status = 'active' AND us.end_date < ? THEN 'expired' ELSE us.status END AS status,
+                    CASE WHEN us.status = 'active' AND us.end_date >= ? THEN DATEDIFF(us.end_date, ?) END AS days_remaining
              FROM {$this->table} us
              JOIN plans p  ON us.plan_id  = p.id
              JOIN courts c ON us.court_id = c.id
              WHERE us.user_id=? ORDER BY us.created_at DESC"
         );
-        $stmt->execute([$user_id]);
+        $today = date('Y-m-d');
+        $stmt->execute([$today, $today, $today, $user_id]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 }

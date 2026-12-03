@@ -34,8 +34,9 @@ void main() {
       {'slots_needed': 2, 'participants': [{}, {}]},
       {'slots_needed': 1, 'participants': [{}, {}]},
       {'players_needed': 3, 'joined_count': 1},
-    ]), 2);
-    expect(gamesNeedingPlayers(const []), 0);
+      {'players_needed': 3, 'date': '2026-12-01', 'start_time': '18:00:00'},
+    ], DateTime(2026, 12, 3)), 2, reason: 'a game that already happened needs nobody');
+    expect(gamesNeedingPlayers(const [], DateTime(2026, 12, 3)), 0);
   });
 
   test('free label reads the free hour', () {

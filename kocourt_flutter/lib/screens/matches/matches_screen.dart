@@ -30,8 +30,9 @@ class _MatchesScreenState extends State<MatchesScreen> {
       final res = await Api().get('/match-requests');
       if (mounted) {
         setState(() {
-          _matches = List<Map<String, dynamic>>.from(
-            (res.data['requests'] ?? []).map((e) => Map<String, dynamic>.from(e)),
+          _matches = sortMatches(
+            List<Map<String, dynamic>>.from((res.data['requests'] ?? []).map((e) => Map<String, dynamic>.from(e))),
+            DateTime.now(),
           );
           _loading = false;
         });
@@ -48,7 +49,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
       if (mounted) context.read<ToastProvider>().success('Joined match!');
       _loadMatches();
     } catch (e) {
-      if (mounted) context.read<ToastProvider>().error('Could not join match');
+      if (mounted) context.read<ToastProvider>().error(Api.failureMessage(e, fallback: 'Could not join match'));
     }
   }
 
@@ -211,6 +212,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
     final joinedCount = int.tryParse('${match['joined_count'] ?? participants.length}') ?? participants.length;
     final spotsLeft = matchSpotsLeft(slotsNeeded, joinedCount > participants.length ? joinedCount : participants.length);
     final isFull = spotsLeft == 0;
+    final expired = matchExpired(match, DateTime.now());
     final id = matchId(match['id']);
     final sport = (match['sport'] ?? match['sport_type'] ?? '').toString();
     final day = DateTime.tryParse('${match['date'] ?? ''}');
@@ -231,7 +233,9 @@ class _MatchesScreenState extends State<MatchesScreen> {
     String? action;
     VoidCallback? onAction;
     var secondary = false;
-    if (!isCreator && hasJoined && id != null) {
+    if (expired) {
+      // Past games are history: nothing to join, leave or cancel.
+    } else if (!isCreator && hasJoined && id != null) {
       action = "You're in · Leave";
       secondary = true;
       onAction = () => _leaveMatch(id);
@@ -247,7 +251,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
         kicker: sport.isEmpty ? 'Open game' : sportLabel(sport),
         title: title,
         meta: [if (day != null) friendlyDay(day), clockRange(match['start_time'], match['end_time']), host].where((t) => t.isNotEmpty).join(' · '),
-        badge: isFull ? 'Full' : 'Need $spotsLeft',
+        badge: expired ? 'Expired' : (isFull ? 'Full' : 'Need $spotsLeft'),
         middle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -257,15 +261,15 @@ class _MatchesScreenState extends State<MatchesScreen> {
             ],
             JerseyRow(
               names: names,
-              open: spotsLeft,
+              open: expired ? 0 : spotsLeft,
               tone: sportTint(sport).fg,
-              note: isFull ? 'Game is full' : '$spotsLeft spot${spotsLeft == 1 ? '' : 's'} left',
+              note: expired ? 'This game has passed' : isFull ? 'Game is full' : '$spotsLeft spot${spotsLeft == 1 ? '' : 's'} left',
             ),
             if (notes.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(notes, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
             ],
-            if (isCreator && id != null)
+            if (isCreator && id != null && !expired)
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(
