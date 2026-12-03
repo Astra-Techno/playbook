@@ -106,8 +106,11 @@ class _NewChatScreenState extends State<NewChatScreen> {
         });
         final groupId = res.data['group_id'];
         if (mounted) Navigator.pop(context, groupId);
-      } catch (_) {
-        if (mounted) setState(() => _creating = false);
+      } catch (error) {
+        if (mounted) {
+          setState(() => _creating = false);
+          context.toastError(Api.failureMessage(error, fallback: 'Could not start the chat.'));
+        }
       }
       return;
     }
@@ -127,8 +130,11 @@ class _NewChatScreenState extends State<NewChatScreen> {
       });
       final groupId = res.data['group_id'];
       if (mounted) Navigator.pop(context, groupId);
-    } catch (_) {
-      if (mounted) setState(() => _creating = false);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _creating = false);
+        context.toastError(Api.failureMessage(error, fallback: 'Could not create the group.'));
+      }
     }
   }
 

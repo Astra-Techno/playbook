@@ -89,7 +89,13 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
       _clearReply();
       await _loadMessages();
       _scrollToBottom();
-    } catch (_) {}
+    } catch (error) {
+      // Give the message back so a failed send never loses what they typed.
+      if (mounted) {
+        if (_controller.text.isEmpty) _controller.text = text;
+        context.toastError(Api.failureMessage(error, fallback: 'Message not sent. Try again.'));
+      }
+    }
 
     if (mounted) setState(() => _sending = false);
   }

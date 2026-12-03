@@ -18,6 +18,7 @@ class MatchesScreen extends StatefulWidget {
 class _MatchesScreenState extends State<MatchesScreen> {
   List<Map<String, dynamic>> _matches = [];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -35,10 +36,16 @@ class _MatchesScreenState extends State<MatchesScreen> {
             DateTime.now(),
           );
           _loading = false;
+          _error = null;
         });
       }
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = Api.failureMessage(error, fallback: 'Could not load games. Check your connection.');
+        });
+      }
     }
   }
 
@@ -60,7 +67,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
       if (mounted) context.read<ToastProvider>().show('Left match', type: ToastType.info);
       _loadMatches();
     } catch (e) {
-      if (mounted) context.read<ToastProvider>().error('Could not leave match');
+      if (mounted) context.read<ToastProvider>().error(Api.failureMessage(e, fallback: 'Could not leave match'));
     }
   }
 
@@ -81,7 +88,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
       if (mounted) context.read<ToastProvider>().show('Match cancelled', type: ToastType.info);
       _loadMatches();
     } catch (e) {
-      if (mounted) context.read<ToastProvider>().error('Could not cancel match');
+      if (mounted) context.read<ToastProvider>().error(Api.failureMessage(e, fallback: 'Could not cancel match'));
     }
   }
 
@@ -106,7 +113,12 @@ class _MatchesScreenState extends State<MatchesScreen> {
   Widget _body() {
     return _loading
           ? const AppLoader()
-          : _matches.isEmpty
+          : _error != null && _matches.isEmpty
+              ? LoadError(message: _error!, onRetry: () {
+                  setState(() => _loading = true);
+                  _loadMatches();
+                })
+              : _matches.isEmpty
               ? Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,

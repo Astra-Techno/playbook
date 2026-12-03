@@ -14,6 +14,7 @@ class SlotGroupsScreen extends StatefulWidget {
 class _SlotGroupsScreenState extends State<SlotGroupsScreen> {
   List<Map<String, dynamic>> _groups = [];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -27,7 +28,10 @@ class _SlotGroupsScreenState extends State<SlotGroupsScreen> {
       _groups = List<Map<String, dynamic>>.from(
         (res.data['groups'] ?? []).map((e) => Map<String, dynamic>.from(e)),
       );
-    } catch (_) {}
+      _error = null;
+    } catch (error) {
+      _error = Api.failureMessage(error, fallback: 'Could not load. Check your connection.');
+    }
     if (mounted) setState(() => _loading = false);
   }
 
@@ -66,7 +70,12 @@ class _SlotGroupsScreenState extends State<SlotGroupsScreen> {
           ? const Center(child: Text('Login to see your slot groups'))
           : _loading
               ? const AppLoader()
-              : _groups.isEmpty
+              : _error != null && _groups.isEmpty
+                  ? LoadError(message: _error!, onRetry: () {
+                      setState(() => _loading = true);
+                      _loadGroups();
+                    })
+                  : _groups.isEmpty
                   ? Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,

@@ -14,6 +14,7 @@ import '../screens/feed/create_post_screen.dart';
 import '../screens/feed/post_detail_screen.dart';
 import '../screens/notifications/notifications_screen.dart';
 import '../screens/subscriptions/subscriptions_screen.dart';
+import '../screens/matches/matches_screen.dart';
 import '../screens/search/find_courts_screen.dart';
 import '../screens/reviews/reviews_screen.dart';
 import '../screens/map/map_screen.dart';
@@ -144,6 +145,7 @@ GoRouter createRouter(AuthProvider auth) {
       GoRoute(path: '/reviews', pageBuilder: (_, state) => _slideFadePage(const ReviewsScreen(), state)),
 
       // Map
+      GoRoute(path: '/games', pageBuilder: (_, state) => _slideFadePage(const MatchesScreen(), state)),
       GoRoute(path: '/map', pageBuilder: (_, state) => _slideFadePage(const MapScreen(), state)),
 
       // Chat (new system)

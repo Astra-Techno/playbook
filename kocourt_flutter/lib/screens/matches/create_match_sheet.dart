@@ -82,6 +82,11 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
       context.read<ToastProvider>().error('Select a venue');
       return;
     }
+    final problem = gameTimeProblem(_selectedDate, _startTime, _endTime, DateTime.now());
+    if (problem != null) {
+      context.read<ToastProvider>().error(problem);
+      return;
+    }
     setState(() => _submitting = true);
     try {
       final date = '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}';
@@ -105,7 +110,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
         widget.onCreated();
       }
     } catch (e) {
-      if (mounted) context.read<ToastProvider>().error('Failed to create match');
+      if (mounted) context.read<ToastProvider>().error(Api.failureMessage(e, fallback: 'Failed to create match'));
     }
     if (mounted) setState(() => _submitting = false);
   }
@@ -346,4 +351,12 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
       ),
     );
   }
+}
+
+/// Why a new game's time cannot be posted, or null when it can.
+String? gameTimeProblem(DateTime day, TimeOfDay start, TimeOfDay end, DateTime now) {
+  final begins = DateTime(day.year, day.month, day.day, start.hour, start.minute);
+  if (!begins.isAfter(now)) return 'Pick a start time that has not passed yet.';
+  if (end.hour * 60 + end.minute <= start.hour * 60 + start.minute) return 'The game must end after it starts.';
+  return null;
 }

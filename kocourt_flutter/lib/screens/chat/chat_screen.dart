@@ -108,6 +108,7 @@ class _ChatScreenState extends State<ChatScreen> {
     // Resolve receiver if not known yet
     await _resolveReceiver();
     if (_receiverId == null) {
+      if (mounted) context.toastError('Could not reach the venue right now. Try again.');
       return;
     }
 
@@ -123,7 +124,13 @@ class _ChatScreenState extends State<ChatScreen> {
       HapticFeedback.lightImpact();
       await _loadMessages();
       _scrollToBottom();
-    } catch (_) {}
+    } catch (error) {
+      // Give the message back so a failed send never loses what they typed.
+      if (mounted) {
+        if (_controller.text.isEmpty) _controller.text = text;
+        context.toastError(Api.failureMessage(error, fallback: 'Message not sent. Try again.'));
+      }
+    }
 
     if (mounted) setState(() => _sending = false);
   }

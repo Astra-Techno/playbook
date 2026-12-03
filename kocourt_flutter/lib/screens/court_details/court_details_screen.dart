@@ -380,7 +380,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
       }
     } catch (e) {
       if (mounted) {
-        context.toastError('Booking failed: ${e.toString()}');
+        context.toastError(Api.failureMessage(e, fallback: 'Booking failed. Please try again.'));
       }
     } finally {
       if (mounted) setState(() => _bookingLoading = false);

@@ -41,3 +41,26 @@ String groupDayLabel(String day, DateTime now) {
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   return '${days[d.weekday - 1]} ${d.day} ${months[d.month - 1]}';
 }
+
+/// Where tapping a notification takes the player, or null when there is nowhere to go.
+String? notificationRoute(Map<String, dynamic> n) {
+  switch ('${n['type'] ?? ''}') {
+    case 'booking':
+    case 'cancellation':
+    case 'invite':
+      return '/bookings';
+    case 'match_join':
+      return '/games';
+    case 'chat':
+      return '/chats';
+    case 'message':
+      return '/messages';
+    case 'tournament':
+      return '/events';
+    case 'membership':
+    case 'subscription':
+      return '/subscriptions';
+  }
+  final court = int.tryParse('${n['court_id'] ?? ''}');
+  return court != null && court > 0 ? '/courts/$court' : null;
+}

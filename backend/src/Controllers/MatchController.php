@@ -168,6 +168,12 @@ class MatchController
         if (!$date || !$start_time) {
             http_response_code(400); echo json_encode(['message' => 'date/play_time required']); return;
         }
+        if ("$date $start_time" <= (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:i:s')) {
+            http_response_code(422); echo json_encode(['message' => 'Pick a start time that has not passed yet.']); return;
+        }
+        if (empty($data->play_time) && $end_time <= $start_time) { // play_time adds 1h and may roll past midnight
+            http_response_code(422); echo json_encode(['message' => 'The game must end after it starts.']); return;
+        }
 
         $ins = $this->db->prepare("
             INSERT INTO match_requests (court_id, user_id, title, sport, date, start_time, end_time, players_needed, notes)

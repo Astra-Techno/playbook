@@ -13,6 +13,7 @@ class SubscriptionsScreen extends StatefulWidget {
 class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
   List<Map<String, dynamic>> _subs = [];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -32,7 +33,10 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
       _subs = List<Map<String, dynamic>>.from(
         (res.data['records'] ?? []).map((e) => Map<String, dynamic>.from(e)),
       );
-    } catch (_) {}
+      _error = null;
+    } catch (error) {
+      _error = Api.failureMessage(error, fallback: 'Could not load. Check your connection.');
+    }
     if (mounted) setState(() => _loading = false);
   }
 
@@ -120,7 +124,12 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
       appBar: AppBar(title: const Text('My Memberships', style: TextStyle(fontWeight: FontWeight.w800))),
       body: _loading
           ? const AppLoader()
-          : _subs.isEmpty
+          : _error != null && _subs.isEmpty
+              ? LoadError(message: _error!, onRetry: () {
+                  setState(() => _loading = true);
+                  _load();
+                })
+              : _subs.isEmpty
               ? Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,

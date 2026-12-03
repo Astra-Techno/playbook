@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'notification_groups.dart';
 
@@ -13,6 +14,7 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   List<Map<String, dynamic>> _notifications = [];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -26,7 +28,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       _notifications = List<Map<String, dynamic>>.from(
         (res.data['notifications'] ?? []).map((e) => Map<String, dynamic>.from(e)),
       );
-    } catch (_) {}
+      _error = null;
+    } catch (error) {
+      _error = Api.failureMessage(error, fallback: 'Could not load. Check your connection.');
+    }
     if (mounted) setState(() => _loading = false);
   }
 
@@ -65,7 +70,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       appBar: AppBar(title: const Text('Notifications')),
       body: _loading
           ? const AppLoader()
-          : _notifications.isEmpty
+          : _error != null && _notifications.isEmpty
+              ? LoadError(message: _error!, onRetry: () {
+                  setState(() => _loading = true);
+                  _load();
+                })
+              : _notifications.isEmpty
               ? Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -153,6 +163,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           HapticFeedback.lightImpact();
           _markRead(n['id']);
         }
+        final route = notificationRoute(n);
+        if (route != null) context.push(route);
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
