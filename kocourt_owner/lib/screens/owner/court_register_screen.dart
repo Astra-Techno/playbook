@@ -143,7 +143,7 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
         label: const Text('Walk-in'),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const AppLoader()
           : _error != null
               ? Center(
                   child: Column(

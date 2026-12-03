@@ -107,7 +107,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
         title: const Text('Payments and refunds'),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const AppLoader()
           : _payments.isEmpty
               ? Center(
                   child: Column(

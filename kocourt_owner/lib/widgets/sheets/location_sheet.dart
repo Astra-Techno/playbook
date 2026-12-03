@@ -165,7 +165,7 @@ class _LocationSheetState extends State<LocationSheet> {
                 suffixIcon: _searching
                     ? const Padding(
                         padding: EdgeInsets.all(14),
-                        child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary)),
+                        child: AppSpinner(size: 18),
                       )
                     : null,
                 filled: true,
@@ -185,7 +185,7 @@ class _LocationSheetState extends State<LocationSheet> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: _locating
-                    ? const Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary))
+                    ? const Padding(padding: EdgeInsets.all(8), child: AppSpinner())
                     : const Icon(Icons.my_location, size: 18, color: AppColors.primary),
               ),
               title: const Text('Current location', style: TextStyle(fontWeight: FontWeight.w700)),

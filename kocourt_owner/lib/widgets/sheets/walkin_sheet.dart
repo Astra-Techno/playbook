@@ -245,7 +245,7 @@ class _WalkInSheetState extends State<WalkInSheet> {
                 child: ElevatedButton(
                   onPressed: _submitting ? null : _submit,
                   child: _submitting
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                      ? const AppSpinner(color: Colors.white)
                       : Text(
                           walkInStartHasPassed(widget.date, _hour) ? 'Save for billing' : 'Add booking',
                           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),

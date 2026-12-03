@@ -60,7 +60,7 @@ class _EventsScreenState extends State<EventsScreen> {
         label: const Text('New draft'),
       ),
       body: phase == TabPhase.loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const AppLoader()
           : RefreshIndicator(
               onRefresh: _load,
               color: AppColors.primary,

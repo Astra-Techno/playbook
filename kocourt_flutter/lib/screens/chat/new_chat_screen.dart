@@ -147,7 +147,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
             TextButton(
               onPressed: _creating ? null : _create,
               child: _creating
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary))
+                  ? const AppSpinner()
                   : Text(
                       widget.pickOnly ? 'Add (${_selected.length})' : (_isGroup ? 'Create' : 'Chat'),
                       style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
@@ -228,7 +228,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
           // Results
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+                ? const AppLoader()
                 : _allConnected.isEmpty
                     ? Center(
                         child: Padding(

@@ -234,7 +234,7 @@ class _ScanCheckInScreenState extends State<ScanCheckInScreen> {
                           ? const Padding(
                               key: ValueKey('busy'),
                               padding: EdgeInsets.all(24),
-                              child: CircularProgressIndicator(color: Colors.white),
+                              child: AppSpinner(color: Colors.white),
                             )
                           : Column(
                               key: const ValueKey('hint'),

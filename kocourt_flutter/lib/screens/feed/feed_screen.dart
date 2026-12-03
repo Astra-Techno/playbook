@@ -137,7 +137,7 @@ class _FeedScreenState extends State<FeedScreen> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const AppLoader()
           : _posts.isEmpty
               ? Center(
                   child: Column(

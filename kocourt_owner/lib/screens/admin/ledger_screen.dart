@@ -34,7 +34,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
       backgroundColor: Colors.white,
       appBar: AppBar(title: const Text('Ledger', style: TextStyle(fontWeight: FontWeight.w800))),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const AppLoader()
           : _entries.isEmpty
               ? Center(child: Text('No entries', style: TextStyle(color: AppColors.textMuted)))
               : RefreshIndicator(

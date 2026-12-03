@@ -230,7 +230,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         suffixIcon: searching
                             ? const Padding(
                                 padding: EdgeInsets.all(14),
-                                child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary)),
+                                child: AppSpinner(size: 18),
                               )
                             : null,
                         filled: true,

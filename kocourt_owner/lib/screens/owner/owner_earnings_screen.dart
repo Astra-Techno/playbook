@@ -108,7 +108,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
       hasData: summary != null,
     );
     if (phase == TabPhase.loading) {
-      return const Center(child: CircularProgressIndicator(color: AppColors.primary));
+      return const AppLoader();
     }
 
     return RefreshIndicator(

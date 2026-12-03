@@ -166,7 +166,7 @@ class _ChatScreenState extends State<ChatScreen> {
         children: [
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+                ? const AppLoader()
                 : _messages.isEmpty
                     ? Center(
                         child: Column(
@@ -251,7 +251,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     child: _sending
                         ? const Padding(
                             padding: EdgeInsets.all(12),
-                            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                            child: AppSpinner(color: Colors.white),
                           )
                         : const Icon(Icons.send_rounded, color: Colors.white, size: 20),
                   ),

@@ -51,7 +51,7 @@ class _VenueReportScreenState extends State<VenueReportScreen> {
       backgroundColor: Colors.white,
       appBar: AppBar(title: const Text('Report', style: TextStyle(fontWeight: FontWeight.w800))),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const AppLoader()
           : RefreshIndicator(
               onRefresh: _load,
               color: AppColors.primary,

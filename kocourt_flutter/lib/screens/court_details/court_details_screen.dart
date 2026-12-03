@@ -422,7 +422,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
   Widget build(BuildContext context) {
     if (_loading) {
       return const Scaffold(
-        body: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+        body: AppLoader(),
       );
     }
 
@@ -867,7 +867,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                           ? const SizedBox(
                               width: 20,
                               height: 20,
-                              child: CircularProgressIndicator(color: AppColors.primary, strokeWidth: 2.5),
+                              child: AppSpinner(),
                             )
                           : const FittedBox(
                               fit: BoxFit.scaleDown,
@@ -983,7 +983,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
     if (_slotsLoading && _slots.isEmpty) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 40),
-        child: Center(child: CircularProgressIndicator(color: AppColors.primary, strokeWidth: 2.5)),
+        child: AppLoader(),
       );
     }
     if (_slots.isEmpty) {

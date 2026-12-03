@@ -125,7 +125,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     if (event == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: Center(child: _error != null ? Text(_error!) : const CircularProgressIndicator()),
+        body: _error != null ? Center(child: Text(_error!)) : const AppLoader(),
       );
     }
     final tint = sportTint(event['sport']);

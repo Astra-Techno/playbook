@@ -106,7 +106,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
               const Divider(height: 1),
               Expanded(
                 child: _loading
-                    ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+                    ? const AppLoader()
                     : _error != null
                         ? Center(child: TextButton(onPressed: _load, child: Text('$_error Try again')))
                         : _comments.isEmpty
@@ -166,7 +166,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
                         tooltip: 'Send comment',
                         onPressed: _sending ? null : _send,
                         icon: _sending
-                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                            ? const AppSpinner(size: 18)
                             : const Icon(Icons.send_rounded, color: AppColors.primary),
                       ),
                     ],

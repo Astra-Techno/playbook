@@ -57,7 +57,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return const AppLoader();
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(

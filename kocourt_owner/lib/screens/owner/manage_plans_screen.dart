@@ -110,7 +110,7 @@ class _ManagePlansScreenState extends State<ManagePlansScreen> {
         actions: [IconButton(onPressed: _addPlan, icon: const Icon(AppIcons.plus))],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const AppLoader()
           : _plans.isEmpty
               ? Center(
                   child: Column(

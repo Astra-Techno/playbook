@@ -227,7 +227,7 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
         actions: [IconButton(tooltip: 'Add class', onPressed: _acting ? null : _addClass, icon: const Icon(AppIcons.plus))],
       ),
       body: _loading
-          ? Center(child: CircularProgressIndicator(color: brand.primary))
+          ? AppLoader()
           : RefreshIndicator(
               onRefresh: _load,
               color: brand.primary,

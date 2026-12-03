@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../app_loader.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'dart:io';
@@ -153,7 +154,7 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
             child: ElevatedButton(
               onPressed: _saving ? null : _save,
               child: _saving
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                  ? const AppSpinner(color: Colors.white)
                   : const Text('Save changes', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
             ),
           ),

@@ -147,7 +147,7 @@ class _VenueEquipmentScreenState extends State<VenueEquipmentScreen> {
         actions: [IconButton(tooltip: 'Add item', onPressed: _acting ? null : _addItem, icon: const Icon(AppIcons.plus))],
       ),
       body: _loading
-          ? Center(child: CircularProgressIndicator(color: brand.primary))
+          ? AppLoader()
           : RefreshIndicator(
               onRefresh: _load,
               color: brand.primary,

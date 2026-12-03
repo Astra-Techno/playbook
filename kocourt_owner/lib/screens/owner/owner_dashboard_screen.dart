@@ -223,7 +223,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const AppLoader()
           : RefreshIndicator(
               onRefresh: _load,
               color: AppColors.primary,

@@ -110,7 +110,7 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
         surfaceTintColor: Colors.transparent,
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const AppLoader()
           : SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -272,7 +272,7 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
                     child: FilledButton(
                       onPressed: _saving ? null : _save,
                       child: _saving
-                          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          ? const AppSpinner(size: 22, color: Colors.white)
                           : const Text('Save and verify', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                     ),
                   ),

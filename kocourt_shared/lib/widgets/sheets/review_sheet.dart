@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../app_loader.dart';
 import 'package:flutter/services.dart';
 import '../../core/api.dart';
 import '../../core/theme.dart';
@@ -128,7 +129,7 @@ class _ReviewSheetState extends State<ReviewSheet> {
             child: ElevatedButton(
               onPressed: _rating == 0 || _submitting ? null : _submit,
               child: _submitting
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                  ? const AppSpinner(color: Colors.white)
                   : const Text('Submit review', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
             ),
           ),

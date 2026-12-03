@@ -65,7 +65,7 @@ class _SlotGroupsScreenState extends State<SlotGroupsScreen> {
       body: !auth.isLoggedIn
           ? const Center(child: Text('Login to see your slot groups'))
           : _loading
-              ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+              ? const AppLoader()
               : _groups.isEmpty
                   ? Center(
                       child: Column(

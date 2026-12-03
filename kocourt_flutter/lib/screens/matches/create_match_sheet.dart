@@ -150,7 +150,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
             _loadingCourts
                 ? const Padding(
                     padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))),
+                    child: Center(child: AppSpinner()),
                   )
                 : Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -337,7 +337,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
               child: FilledButton(
                 onPressed: _submitting ? null : _submit,
                 child: _submitting
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? const AppSpinner(color: Colors.white)
                     : const Text('Create game', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               ),
             ),

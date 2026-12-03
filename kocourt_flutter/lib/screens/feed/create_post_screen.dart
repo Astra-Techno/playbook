@@ -72,7 +72,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           TextButton(
             onPressed: _posting ? null : _post,
             child: _posting
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const AppSpinner(size: 18)
                 : const Text('Post', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
           ),
         ],

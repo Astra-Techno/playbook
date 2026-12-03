@@ -222,9 +222,7 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
         ],
       ),
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.primary),
-            )
+          ? const AppLoader()
           : _error != null
           ? ListView(
               physics: const AlwaysScrollableScrollPhysics(),

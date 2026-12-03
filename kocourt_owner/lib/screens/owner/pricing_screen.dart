@@ -189,7 +189,7 @@ class _PricingScreenState extends State<PricingScreen> {
         actions: [IconButton(onPressed: _addRule, icon: const Icon(AppIcons.plus))],
       ),
       body: phase == TabPhase.loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const AppLoader()
           : phase == TabPhase.failed
               ? Center(child: Padding(padding: const EdgeInsets.all(24), child: TabErrorBanner(message: _error!, onRetry: _load)))
               : RefreshIndicator(

@@ -77,7 +77,7 @@ class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
       hasData: _threads.isNotEmpty,
     );
     if (phase == TabPhase.loading) {
-      return const Center(child: CircularProgressIndicator(color: AppColors.primary));
+      return const AppLoader();
     }
 
     return RefreshIndicator(
