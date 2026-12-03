@@ -17,7 +17,6 @@ import '../screens/subscriptions/subscriptions_screen.dart';
 import '../screens/matches/matches_screen.dart';
 import '../screens/search/find_courts_screen.dart';
 import '../screens/reviews/reviews_screen.dart';
-import '../screens/map/map_screen.dart';
 import '../screens/chat/chat_screen.dart';
 import '../screens/chat/chat_threads_screen.dart';
 import '../screens/chat/chat_list_screen.dart';
@@ -51,10 +50,11 @@ CustomTransitionPage<void> _ticketPage(Widget child, GoRouterState state) {
   );
 }
 
-GoRouter createRouter(AuthProvider auth) {
+/// [showOnboarding]: first launch, so a signed-out player sees the intro once.
+GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
-    initialLocation: '/',
+    initialLocation: showOnboarding && !auth.isLoggedIn ? '/onboarding' : '/',
     refreshListenable: auth,
     redirect: (context, state) {
       final loggedIn = auth.isLoggedIn;
@@ -146,7 +146,6 @@ GoRouter createRouter(AuthProvider auth) {
 
       // Map
       GoRoute(path: '/games', pageBuilder: (_, state) => _slideFadePage(const MatchesScreen(), state)),
-      GoRoute(path: '/map', pageBuilder: (_, state) => _slideFadePage(const MapScreen(), state)),
 
       // Chat (new system)
       GoRoute(path: '/chats', pageBuilder: (_, state) => _slideFadePage(const ChatListScreen(), state)),

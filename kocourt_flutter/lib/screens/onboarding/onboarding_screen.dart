@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../login/login_screen.dart';
 import '../home/widgets/day_strip.dart';
+
+/// Set once the intro has been seen, so it shows on first launch only.
+const onboardingSeenKey = 'onboarding_seen';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -17,7 +21,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   static const _pages = [
     {'title': 'Find courts near you', 'desc': 'Football, badminton, cricket, tennis and more, sorted by how close they are.'},
     {'title': 'See free hours at a glance', 'desc': 'Every venue shows its day. Pick an hour, pay, and your pass is ready.'},
-    {'title': 'Play with your crew', 'desc': 'Add your squad, fill open spots from Matches, and rebook in one tap.'},
+    {'title': 'Play with your crew', 'desc': 'Add your squad, fill open spots from Play, and rebook in one tap.'},
   ];
 
   /// Each slide previews the real feature it describes.
@@ -73,6 +77,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void _goToLogin() {
+    SharedPreferences.getInstance().then((prefs) => prefs.setBool(onboardingSeenKey, true));
     Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
   }
 

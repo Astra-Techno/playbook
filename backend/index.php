@@ -280,6 +280,15 @@ if (isset($seg[0]) && $seg[0] === 'auth') {
     if (isset($seg[1]) && $seg[1] === 'fcm-token' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $authController->saveFcmToken(); exit();
     }
+    // DELETE /auth/account — the signed-in player deletes their own account
+    if (($seg[1] ?? '') === 'account' && !isset($seg[2]) && $_SERVER['REQUEST_METHOD'] === 'DELETE') {
+        $authUser = Auth::require();
+        require_once __DIR__ . '/src/AccountDeletion.php';
+        $result = AccountDeletion::run(Database::getConnection(), (int)$authUser['id']);
+        if (!$result['ok']) http_response_code(409);
+        echo json_encode(['message' => $result['message']]);
+        exit();
+    }
 }
 
 // Court Routes
