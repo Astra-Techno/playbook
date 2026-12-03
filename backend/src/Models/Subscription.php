@@ -31,9 +31,9 @@ class Subscription {
         return $sub_slot_type === $requested;
     }
 
-    public function create($user_id, $plan_id, $court_id, $slot_type, $duration_days) {
-        $start = date('Y-m-d');
-        $end   = date('Y-m-d', strtotime("+{$duration_days} days"));
+    public function create($user_id, $plan_id, $court_id, $slot_type, $duration_days, ?string $start = null) {
+        $start = $start ?? date('Y-m-d');
+        $end   = date('Y-m-d', strtotime("+{$duration_days} days", strtotime($start)));
         $stmt  = $this->conn->prepare(
             "INSERT INTO {$this->table}
              SET user_id=:uid, plan_id=:pid, court_id=:cid,
