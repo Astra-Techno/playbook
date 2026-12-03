@@ -27,12 +27,6 @@ String ownerNoticeLabel(String? language, String title, String body, {required b
   return '$line, ${ownerPhrase(language, 'unread')}';
 }
 
-/// The shell bar stays 68px at normal text size and grows when the system text size is larger.
-double ownerBarHeight(double textScale) {
-  if (textScale <= 1) return 68;
-  return 68 + (textScale - 1) * 24;
-}
-
 Future<void> loadOwnerLanguage() async {
   final prefs = await SharedPreferences.getInstance();
   ownerLanguage.value = ownerLanguageCode(prefs.getString(ownerLanguageKey));
