@@ -146,7 +146,19 @@ class _StaffScreenState extends State<StaffScreen> {
     }
   }
 
-  Future<void> _removeStaff(int id) async {
+  Future<void> _removeStaff(Map<String, dynamic> member) async {
+    final name = '${member['name'] ?? member['phone'] ?? 'this person'}';
+    final ok = await AppConfirmDialog.show(
+      context,
+      title: 'Remove $name?',
+      body: 'They lose access to this venue straight away. You can add them again later.',
+      cancelLabel: 'Keep',
+      confirmLabel: 'Remove',
+      destructive: true,
+      icon: Icons.person_remove_outlined,
+    );
+    if (ok != true || !mounted) return;
+    final id = int.tryParse('${member['id']}') ?? 0;
     try {
       await Api().delete('/court-staff/$id');
       _load();
@@ -215,7 +227,8 @@ class _StaffScreenState extends State<StaffScreen> {
                             child: Text(staffRoleLabel(member['role'])),
                           ),
                           IconButton(
-                            onPressed: () => _removeStaff(int.tryParse('${member['id']}') ?? 0),
+                            onPressed: () => _removeStaff(member),
+                            tooltip: 'Remove',
                             icon: Icon(Icons.close, size: 18, color: AppColors.textMuted),
                           ),
                         ],

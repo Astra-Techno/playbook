@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import '../../core/phone_fields.dart';
 import '../../core/theme.dart';
 
 /// 10-digit Indian mobile with a +91 prefix. Digits only.
@@ -35,10 +35,7 @@ class PhoneField extends StatelessWidget {
         letterSpacing: 0.4,
         fontSize: 16,
       ),
-      inputFormatters: [
-        FilteringTextInputFormatter.digitsOnly,
-        LengthLimitingTextInputFormatter(10),
-      ],
+      inputFormatters: const [IndianMobileFormatter()],
       onChanged: onChanged,
       onSubmitted: onSubmitted,
       decoration: InputDecoration(

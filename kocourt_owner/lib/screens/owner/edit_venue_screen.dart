@@ -393,6 +393,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                   TextField(
                     controller: _phoneCtrl,
                     keyboardType: TextInputType.phone,
+                    inputFormatters: const [IndianMobileFormatter()],
                     decoration: const InputDecoration(labelText: 'Phone players can call (optional)', hintText: '10-digit mobile', prefixText: '+91 '),
                   ),
                   SwitchListTile(

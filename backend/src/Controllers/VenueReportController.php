@@ -25,7 +25,8 @@ class VenueReportController
         $zone = new DateTimeZone('Asia/Kolkata');
         $today = new DateTime('now', $zone);
         $from = $this->day($_GET['from'] ?? null, $today->modify('-29 days')->format('Y-m-d'));
-        $to = $this->day($_GET['to'] ?? null, (new DateTime('now', $zone))->format('Y-m-d'));
+        // Cancellations are of games still to come, so the window reaches ahead too.
+        $to = $this->day($_GET['to'] ?? null, (new DateTime('now', $zone))->modify('+30 days')->format('Y-m-d'));
         if ($from === null || $to === null || $from > $to) {
             http_response_code(400);
             echo json_encode(['message' => 'from and to must be dates, with from on or before to']);

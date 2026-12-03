@@ -208,7 +208,7 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                       Navigator.push(context, MaterialPageRoute(builder: (_) => BlockSlotsScreen(courtId: widget.courtId)));
                     }),
                     if (can.settings)
-                    _menuItem(Icons.trending_up, 'Booking prices', 'Confirmed booking prices for this venue', () {
+                    _menuItem(Icons.trending_up, 'Venue earnings', 'Booking prices, with CSV export', () {
                       Navigator.push(context, MaterialPageRoute(builder: (_) => VenueEarningsScreen(courtId: widget.courtId)));
                     }),
                     if (can.settings)

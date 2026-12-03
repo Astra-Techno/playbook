@@ -353,7 +353,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               errorText: error,
             ),
-            AppTextField(controller: note, label: 'Note (optional)'),
+            AppTextField(controller: note, label: 'Note (optional)', maxLength: 200),
           ],
         ),
       ),
