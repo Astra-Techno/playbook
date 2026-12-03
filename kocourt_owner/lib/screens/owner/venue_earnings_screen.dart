@@ -94,12 +94,12 @@ class _VenueEarningsScreenState extends State<VenueEarningsScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const Text('Booking prices', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('Venue earnings', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (_summary != null)
             TextButton(
               onPressed: _exporting ? null : _export,
-              child: Text(_exporting ? 'Exporting' : 'Export'),
+              child: Text(_exporting ? 'Exporting' : 'Export CSV'),
             ),
         ],
       ),

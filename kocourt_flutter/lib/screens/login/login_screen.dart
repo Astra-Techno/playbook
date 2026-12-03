@@ -235,10 +235,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                         child: TextField(
                         controller: _phoneController,
                         keyboardType: TextInputType.phone,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(10),
-                        ],
+                        inputFormatters: const [IndianMobileFormatter()],
                         style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w700,

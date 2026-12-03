@@ -83,8 +83,13 @@ class AuthController {
             echo json_encode(["message" => "Phone number required"]);
             return;
         }
+        if (!preg_match('/^\d{10}$/', (string)$data->phone)) {
+            http_response_code(422);
+            echo json_encode(["message" => "Enter your 10-digit mobile number"]);
+            return;
+        }
 
-        $demo = !PING4SMS_KEY || !PING4SMS_TEMPLATE_ID;
+        $demo =!PING4SMS_KEY || !PING4SMS_TEMPLATE_ID;
         $sent = $this->generateAndSendOtp($data->phone);
 
         if ($sent) {

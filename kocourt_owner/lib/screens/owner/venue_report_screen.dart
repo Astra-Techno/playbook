@@ -61,11 +61,11 @@ class _VenueReportScreenState extends State<VenueReportScreen> {
                 children: [
                   if (_error != null) TabErrorBanner(message: _error!, onRetry: _load),
                   if (report != null) ...[
-                    Text('${report.from} to ${report.to}', style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w700)),
+                    Text('Games from ${report.from} to ${report.to}', style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 16),
                     _figure('Booking prices', reportMoney(report.bookingGross), 'Confirmed booking prices, including walk-ins'),
                     _figure('Collected', reportMoney(report.collected), 'Paid booking and membership payments, after successful refunds'),
-                    _figure('Confirmed', '${report.confirmedCount}', 'Bookings in this window'),
+                    _figure('Confirmed', '${report.confirmedCount}', 'Bookings for games in this window, past and upcoming'),
                     _figure('Cancelled', '${report.cancelledCount}', '${report.cancelRate}% of confirmed and cancelled bookings'),
                     _figure('Players', '${report.uniquePlayers}', '${report.repeatPlayers} booked more than once'),
                   ],
