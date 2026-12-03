@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../../widgets/tab_status.dart';
 import 'coaching_fields.dart';
@@ -16,30 +17,11 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
   bool _acting = false;
   String? _error;
   List<Map<String, dynamic>> _sessions = const [];
-  final _title = TextEditingController();
-  final _instructor = TextEditingController();
-  final _capacity = TextEditingController(text: '8');
-  final _fee = TextEditingController();
-  final _start = TextEditingController();
-  final _end = TextEditingController();
-  final _player = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _load();
-  }
-
-  @override
-  void dispose() {
-    _title.dispose();
-    _instructor.dispose();
-    _capacity.dispose();
-    _fee.dispose();
-    _start.dispose();
-    _end.dispose();
-    _player.dispose();
-    super.dispose();
   }
 
   Future<void> _load() async {
@@ -59,200 +41,294 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
     });
   }
 
-  /// Date then time picker; writes the `YYYY-MM-DD HH:MM:00` form the API expects.
-  Future<void> _pickWhen(TextEditingController field) async {
+  /// Date then time picker. Returns the `YYYY-MM-DD HH:MM:00` form the API expects.
+  Future<String?> _pickWhen(String current, String fallback) async {
     final now = DateTime.now();
-    final current = DateTime.tryParse(field.text) ?? DateTime.tryParse(_start.text) ?? now;
+    final seed = DateTime.tryParse(current) ?? DateTime.tryParse(fallback) ?? now;
     final date = await showDatePicker(
       context: context,
       firstDate: now,
       lastDate: now.add(const Duration(days: 365)),
-      initialDate: current.isBefore(now) ? now : current,
+      initialDate: seed.isBefore(now) ? now : seed,
     );
-    if (date == null || !mounted) return;
-    final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(current));
-    if (time == null) return;
+    if (date == null || !mounted) return null;
+    final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(seed));
+    if (time == null) return null;
     String two(int n) => n.toString().padLeft(2, '0');
-    setState(() => field.text =
-        '${date.year}-${two(date.month)}-${two(date.day)} ${two(time.hour)}:${two(time.minute)}:00');
+    return '${date.year}-${two(date.month)}-${two(date.day)} ${two(time.hour)}:${two(time.minute)}:00';
   }
 
-  Future<void> _create() async {
-    final body = coachingBody(
-      title: _title.text,
-      instructor: _instructor.text,
-      capacity: _capacity.text,
-      start: _start.text,
-      end: _end.text,
-      fee: _fee.text,
+  String _whenLabel(String value) {
+    final when = DateTime.tryParse(value);
+    return when == null ? '' : '${friendlyDay(when)} · ${clock(when)}';
+  }
+
+  Future<void> _addClass() async {
+    final title = TextEditingController();
+    final instructor = TextEditingController();
+    final capacity = TextEditingController(text: '8');
+    final fee = TextEditingController();
+    final startText = TextEditingController();
+    final endText = TextEditingController();
+    var start = '';
+    var end = '';
+    final body = await showAppSheet<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => FormGap(
+          children: [
+            Text('Add class', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ctx.brand.ink)),
+            AppTextField(controller: title, label: 'Class name', hint: 'e.g. Morning drills', autofocus: true),
+            AppTextField(controller: instructor, label: 'Instructor'),
+            Row(
+              children: [
+                Expanded(
+                  child: AppTextField(
+                    controller: capacity,
+                    label: 'Capacity',
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: AppTextField(
+                    controller: fee,
+                    label: 'Fee per player',
+                    hint: 'Free',
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  ),
+                ),
+              ],
+            ),
+            AppTextField(
+              controller: startText,
+              label: 'Starts',
+              readOnly: true,
+              suffix: const Icon(Icons.event),
+              onTap: () async {
+                final picked = await _pickWhen(start, end);
+                if (picked != null) setSheet(() => startText.text = _whenLabel(start = picked));
+              },
+            ),
+            AppTextField(
+              controller: endText,
+              label: 'Ends',
+              readOnly: true,
+              suffix: const Icon(Icons.event),
+              helperText: 'Saving a class closes that court time. A fee is paid at the class.',
+              onTap: () async {
+                final picked = await _pickWhen(end, start);
+                if (picked != null) setSheet(() => endText.text = _whenLabel(end = picked));
+              },
+            ),
+            Row(
+              children: [
+                Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel'))),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () {
+                      final body = coachingBody(
+                        title: title.text,
+                        instructor: instructor.text,
+                        capacity: capacity.text,
+                        start: start,
+                        end: end,
+                        fee: fee.text,
+                      );
+                      if (body == null) {
+                        ctx.toastError('Add a name, an instructor, a capacity, and a start before the end.');
+                        return;
+                      }
+                      Navigator.pop(ctx, body);
+                    },
+                    child: const Text('Add class'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
-    if (body == null) {
-      context.toastError('Add a name, an instructor, a capacity, and a start before the end.');
-      return;
+    for (final c in [title, instructor, capacity, fee, startText, endText]) {
+      c.dispose();
     }
-    setState(() => _acting = true);
-    try {
-      await Api().post('/courts/${widget.courtId}/coaching', data: body);
-      _title.clear();
-      _instructor.clear();
-      await _load();
-    } catch (caught) {
-      if (mounted) {
-        context.toastError(Api.failureMessage(caught, fallback: 'The class could not be saved.'));
-      }
-    } finally {
-      if (mounted) setState(() => _acting = false);
-    }
+    if (body == null) return;
+    await _run(
+      () => Api().post('/courts/${widget.courtId}/coaching', data: body),
+      'The class could not be saved.',
+    );
   }
 
-  Future<void> _enroll(int sessionId) async {
-    final body = enrollmentBody(_player.text);
-    if (body == null) {
-      context.toastError('Add the player name.');
-      return;
-    }
-    setState(() => _acting = true);
-    try {
-      await Api().post('/coaching-sessions/$sessionId/enrollments', data: body);
-      _player.clear();
-      await _load();
-    } catch (caught) {
-      if (mounted) {
-        context.toastError(Api.failureMessage(caught, fallback: 'The player could not be added.'));
-      }
-    } finally {
-      if (mounted) setState(() => _acting = false);
-    }
+  Future<void> _addPlayer(int sessionId) async {
+    final name = TextEditingController();
+    final body = await showAppSheet<Map<String, String>>(
+      context: context,
+      builder: (ctx) => FormGap(
+        children: [
+          Text('Add player', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ctx.brand.ink)),
+          AppTextField(controller: name, label: 'Player name', autofocus: true),
+          Row(
+            children: [
+              Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel'))),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () {
+                    final body = enrollmentBody(name.text);
+                    if (body == null) {
+                      ctx.toastError('Add the player name.');
+                      return;
+                    }
+                    Navigator.pop(ctx, body);
+                  },
+                  child: const Text('Add'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    name.dispose();
+    if (body == null) return;
+    await _run(
+      () => Api().post('/coaching-sessions/$sessionId/enrollments', data: body),
+      'The player could not be added.',
+    );
+  }
+
+  Future<void> _cancel(int sessionId) async {
+    final ok = await AppConfirmDialog.show(context,
+        title: 'Cancel this class?', body: 'The court time opens again for bookings.', confirmLabel: 'Cancel class', cancelLabel: 'Keep');
+    if (ok != true || !mounted) return;
+    await _run(() => Api().post('/coaching-sessions/$sessionId/cancel'), 'The class could not be cancelled.');
   }
 
   Future<void> _mark(int sessionId, int enrollmentId, String mark) async {
     final body = attendanceBody(mark);
     if (body == null) return;
+    await _run(
+      () => Api().post('/coaching-sessions/$sessionId/enrollments/$enrollmentId/attendance', data: body),
+      'Attendance could not be saved.',
+    );
+  }
+
+  Future<void> _paid(int sessionId, int enrollmentId, String method) => _run(
+        () => Api().post('/coaching-sessions/$sessionId/enrollments/$enrollmentId/paid', data: {'method': method}),
+        'The payment could not be saved.',
+      );
+
+  /// One action at a time, then reload the list.
+  Future<void> _run(Future<Object?> Function() call, String fallback) async {
     setState(() => _acting = true);
     try {
-      await Api().post('/coaching-sessions/$sessionId/enrollments/$enrollmentId/attendance', data: body);
+      await call();
       await _load();
     } catch (caught) {
-      if (mounted) {
-        context.toastError(Api.failureMessage(caught, fallback: 'Attendance could not be saved.'));
-      }
+      if (mounted) context.toastError(Api.failureMessage(caught, fallback: fallback));
     } finally {
       if (mounted) setState(() => _acting = false);
     }
   }
 
-  Future<void> _cancel(int sessionId) async {
-    setState(() => _acting = true);
-    try {
-      await Api().post('/coaching-sessions/$sessionId/cancel');
-      await _load();
-    } catch (caught) {
-      if (mounted) {
-        context.toastError(Api.failureMessage(caught, fallback: 'The class could not be cancelled.'));
-      }
-    } finally {
-      if (mounted) setState(() => _acting = false);
-    }
-  }
+  int _id(Map row) => int.tryParse('${row['id']}') ?? 0;
 
   @override
   Widget build(BuildContext context) {
+    final brand = context.brand;
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(title: const Text('Coaching', style: TextStyle(fontWeight: FontWeight.w800))),
+      appBar: AppBar(
+        title: const Text('Coaching', style: TextStyle(fontWeight: FontWeight.w800)),
+        actions: [IconButton(tooltip: 'Add class', onPressed: _acting ? null : _addClass, icon: const Icon(AppIcons.plus))],
+      ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? Center(child: CircularProgressIndicator(color: brand.primary))
           : RefreshIndicator(
               onRefresh: _load,
-              color: AppColors.primary,
+              color: brand.primary,
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(20),
                 children: [
                   if (_error != null) TabErrorBanner(message: _error!, onRetry: _load),
-                  TextField(controller: _title, decoration: const InputDecoration(labelText: 'Class name')),
-                  TextField(controller: _instructor, decoration: const InputDecoration(labelText: 'Instructor')),
-                  TextField(controller: _capacity, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Capacity')),
-                  TextField(controller: _fee, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Fee per player (optional)', prefixText: '\u20B9 ', hintText: 'Paid at the class')),
-                  TextField(controller: _start, readOnly: true, onTap: () => _pickWhen(_start), decoration: const InputDecoration(labelText: 'Start date and time', suffixIcon: Icon(Icons.event))),
-                  TextField(controller: _end, readOnly: true, onTap: () => _pickWhen(_end), decoration: const InputDecoration(labelText: 'End date and time', suffixIcon: Icon(Icons.event))),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: FilledButton(
-                      onPressed: _acting ? null : _create,
-                      style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-                      child: const Text('Add class'),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text('Saving a class closes that court time.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                  const SizedBox(height: 20),
                   if (_error == null && _sessions.isEmpty)
                     const Padding(
-                      padding: EdgeInsets.only(top: 24),
+                      padding: EdgeInsets.only(top: 80),
                       child: TabEmptyMessage(
                         icon: AppIcons.users,
                         title: 'No classes yet',
-                        subtitle: 'Add a class with an instructor and a capacity',
+                        subtitle: 'Tap + to add a class with an instructor and a capacity',
                       ),
                     ),
-                  for (final session in _sessions) ...[
-                    Text((session['title'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
-                    Text(coachingLine(session)),
-                    for (final player in (session['enrollments'] as List? ?? const []))
-                      if (player is Map)
-                        Row(
-                          children: [
-                          Expanded(
-                            child: Text(
-                              '${player['display_name']}${player['attendance'] == null ? '' : ' · ${player['attendance']}'}',
-                            ),
-                          ),
-                            if (classFeeLabel(player) != null)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 4),
-                                child: Text(classFeeLabel(player)!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: player['paid_method'] == null ? AppColors.warningDark : AppColors.secondary)),
-                              ),
-                            if (classFeeLabel(player) != null && player['paid_method'] == null) ...[
-                              TextButton(onPressed: _acting ? null : () => _paid(_id(session), _id(player), 'cash'), child: const Text('Cash')),
-                              TextButton(onPressed: _acting ? null : () => _paid(_id(session), _id(player), 'external_upi'), child: const Text('UPI')),
-                            ],
-                            if (session['status'] == 'scheduled' && player['attendance'] == null) ...[
-                              TextButton(onPressed: _acting ? null : () => _mark(_id(session), _id(player), 'present'), child: const Text('Present')),
-                              TextButton(onPressed: _acting ? null : () => _mark(_id(session), _id(player), 'absent'), child: const Text('Absent')),
-                            ],
-                          ],
-                        ),
-                    if (session['status'] == 'scheduled') ...[
-                      TextField(controller: _player, decoration: const InputDecoration(labelText: 'Player name')),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton(onPressed: _acting ? null : () => _enroll(_id(session)), child: const Text('Add player')),
-                      ),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton(onPressed: _acting ? null : () => _cancel(_id(session)), child: const Text('Cancel class')),
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                  ],
+                  for (final session in _sessions) _sessionCard(session),
                 ],
               ),
             ),
     );
   }
 
-  int _id(Map row) => int.tryParse('${row['id']}') ?? 0;
-
-  Future<void> _paid(int sessionId, int enrollmentId, String method) async {
-    setState(() => _acting = true);
-    try {
-      await Api().post('/coaching-sessions/$sessionId/enrollments/$enrollmentId/paid', data: {'method': method});
-      await _load();
-    } catch (error) {
-      if (mounted) context.toastError(Api.failureMessage(error));
-    } finally {
-      if (mounted) setState(() => _acting = false);
-    }
+  Widget _sessionCard(Map<String, dynamic> session) {
+    final scheduled = session['status'] == 'scheduled';
+    final players = (session['enrollments'] as List? ?? const []).whereType<Map>();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(AppRadius.md), border: Border.all(color: AppColors.border)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('${session['title'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+          const SizedBox(height: 2),
+          Text(coachingLine(session), style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.3)),
+          if (players.isNotEmpty) const Divider(height: 20),
+          for (final player in players)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${player['display_name']}${player['attendance'] == null ? '' : ' · ${player['attendance']}'}',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                if (classFeeLabel(player) != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: Text(classFeeLabel(player)!,
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: player['paid_method'] == null ? AppColors.warningDark : AppColors.secondary)),
+                  ),
+                if (classFeeLabel(player) != null && player['paid_method'] == null) ...[
+                  TextButton(onPressed: _acting ? null : () => _paid(_id(session), _id(player), 'cash'), child: const Text('Cash')),
+                  TextButton(onPressed: _acting ? null : () => _paid(_id(session), _id(player), 'external_upi'), child: const Text('UPI')),
+                ],
+                if (scheduled && player['attendance'] == null) ...[
+                  TextButton(onPressed: _acting ? null : () => _mark(_id(session), _id(player), 'present'), child: const Text('Present')),
+                  TextButton(onPressed: _acting ? null : () => _mark(_id(session), _id(player), 'absent'), child: const Text('Absent')),
+                ],
+              ],
+            ),
+          if (scheduled)
+            Row(
+              children: [
+                TextButton.icon(
+                  onPressed: _acting ? null : () => _addPlayer(_id(session)),
+                  icon: const Icon(AppIcons.plus, size: 16),
+                  label: const Text('Add player'),
+                ),
+                const Spacer(),
+                TextButton(
+                  onPressed: _acting ? null : () => _cancel(_id(session)),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                  child: const Text('Cancel class'),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
   }
 }

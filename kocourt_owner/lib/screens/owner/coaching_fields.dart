@@ -85,10 +85,13 @@ Map<String, String>? attendanceBody(String mark) {
   return {'attendance': mark};
 }
 
-String coachingLine(Map<String, dynamic> row) {
+/// "Scheduled · Ada · 1 of 8 · ₹300 · Tue 1 Dec · 6–7 AM"
+String coachingLine(Map<String, dynamic> row, {DateTime? now}) {
   final seats = int.tryParse('${row['capacity']}') ?? 0;
   final players = row['enrollments'] is List ? (row['enrollments'] as List).length : 0;
   final status = row['status'] == 'cancelled' ? 'Cancelled' : 'Scheduled';
   final fee = double.tryParse('${row['fee'] ?? 0}') ?? 0;
-  return '$status · ${row['instructor_name']} · $players of $seats · ${fee > 0 ? '${rupees(fee)} · ' : ''}${row['start_time']}';
+  final start = DateTime.tryParse('${row['start_time']}');
+  final when = start == null ? '${row['start_time']}' : '${friendlyDay(start, now: now)} · ${clockRange(row['start_time'], row['end_time'])}';
+  return '$status · ${row['instructor_name']} · $players of $seats · ${fee > 0 ? '${rupees(fee)} · ' : ''}$when';
 }
