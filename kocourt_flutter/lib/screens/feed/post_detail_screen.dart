@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'post_images.dart';
+import 'post_menu.dart';
 
 class PostDetailScreen extends StatefulWidget {
   final int postId;
@@ -65,7 +66,10 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(title: const Text('Post', style: TextStyle(fontWeight: FontWeight.w800))),
+      appBar: AppBar(
+        title: const Text('Post', style: TextStyle(fontWeight: FontWeight.w800)),
+        actions: [PostMenu(post: _post!, onRemoved: () => Navigator.of(context).maybePop())],
+      ),
       body: Column(
         children: [
           Expanded(
@@ -176,7 +180,8 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                     ),
                   ),
                 ),
-                IconButton(onPressed: _comment, icon: const Icon(Icons.send_rounded, color: AppColors.primary)),
+                IconButton(
+                  tooltip: 'Send comment',onPressed: _comment, icon: const Icon(Icons.send_rounded, color: AppColors.primary)),
               ],
             ),
           ),

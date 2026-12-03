@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../app_loader.dart';
 import 'package:flutter/services.dart';
 import '../../core/api.dart';
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../reviews/review_body.dart';
 import '../forms/app_sheet.dart';
@@ -14,14 +15,18 @@ class ReviewSheet extends StatefulWidget {
   final String? courtName;
   final int? bookingId;
 
-  const ReviewSheet({super.key, required this.courtId, required this.userId, this.courtName, this.bookingId});
+  /// Set to edit an existing review instead of adding one.
+  final Map<String, dynamic>? existing;
 
-  static Future<bool?> show(BuildContext context, {required int courtId, required int userId, String? courtName, int? bookingId}) {
+  const ReviewSheet({super.key, required this.courtId, required this.userId, this.courtName, this.bookingId, this.existing});
+
+  static Future<bool?> show(BuildContext context,
+      {required int courtId, required int userId, String? courtName, int? bookingId, Map<String, dynamic>? existing}) {
     return showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => ReviewSheet(courtId: courtId, userId: userId, courtName: courtName, bookingId: bookingId),
+      builder: (_) => ReviewSheet(courtId: courtId, userId: userId, courtName: courtName, bookingId: bookingId, existing: existing),
     );
   }
 
@@ -34,6 +39,16 @@ class _ReviewSheetState extends State<ReviewSheet> {
   final _commentController = TextEditingController();
   bool _submitting = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existing;
+    if (existing != null) {
+      _rating = (int.tryParse('${existing['rating'] ?? 0}') ?? 0).clamp(0, 5);
+      _commentController.text = plainText(existing['comment']);
+    }
+  }
 
   @override
   void dispose() {
@@ -55,13 +70,18 @@ class _ReviewSheetState extends State<ReviewSheet> {
       _error = null;
     });
     try {
-      await Api().post('/reviews', data: reviewRequestBody(
-        courtId: courtId,
-        rating: _rating,
-        comment: _commentController.text,
-        bookingId: positiveId(widget.bookingId),
-        userId: positiveId(widget.userId),
-      ));
+      final existingId = positiveId(widget.existing?['id']);
+      if (existingId != null) {
+        await Api().put('/reviews/$existingId', data: {'rating': _rating, 'comment': _commentController.text});
+      } else {
+        await Api().post('/reviews', data: reviewRequestBody(
+          courtId: courtId,
+          rating: _rating,
+          comment: _commentController.text,
+          bookingId: positiveId(widget.bookingId),
+          userId: positiveId(widget.userId),
+        ));
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
@@ -130,7 +150,7 @@ class _ReviewSheetState extends State<ReviewSheet> {
               onPressed: _rating == 0 || _submitting ? null : _submit,
               child: _submitting
                   ? const AppSpinner(color: Colors.white)
-                  : const Text('Submit review', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                  : Text(widget.existing != null ? 'Save review' : 'Submit review', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
             ),
           ),
         ],

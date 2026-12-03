@@ -64,7 +64,7 @@ class ChatGroupController {
             $group['member_count'] = (int)$group['member_count'];
             if ($group['type'] === 'dm') {
                 $other = $db->prepare("
-                    SELECT u.id, u.name, u.avatar_url, u.phone
+                    SELECT u.id, u.name, u.avatar_url
                     FROM chat_members cm
                     JOIN users u ON u.id = cm.user_id
                     WHERE cm.group_id = ? AND cm.user_id != ?
@@ -202,7 +202,7 @@ class ChatGroupController {
 
         // Members
         $members = $db->prepare("
-            SELECT u.id, u.name, u.avatar_url, u.phone, cm.role, cm.muted, cm.joined_at
+            SELECT u.id, u.name, u.avatar_url, cm.role, cm.muted, cm.joined_at
             FROM chat_members cm
             JOIN users u ON u.id = cm.user_id
             WHERE cm.group_id = ?
@@ -373,6 +373,7 @@ class ChatGroupController {
     /**
      * GET /api/chat/users/search?q=name_or_phone
      * Search users the caller is connected to (co-players, venue mates, post interactions, match partners).
+     * Never returns phone numbers: connections include strangers. A known number still finds the person.
      */
     public function searchUsers() {
         $authUser = Auth::require();
@@ -403,7 +404,7 @@ class ChatGroupController {
         }
 
         $stmt = $db->prepare("
-            SELECT u.id, u.name, u.avatar_url, u.phone
+            SELECT u.id, u.name, u.avatar_url
             FROM users u
             WHERE $where
             ORDER BY u.name ASC

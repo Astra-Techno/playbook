@@ -74,7 +74,7 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
               decoration: InputDecoration(
                 hintText: 'Search venues or areas',
                 prefixIcon: const Icon(AppIcons.search, size: 18),
-                suffixIcon: IconButton(onPressed: _search, icon: const Icon(AppIcons.compass, size: 18)),
+                suffixIcon: IconButton(tooltip: 'Search', onPressed: _search, icon: const Icon(Icons.arrow_forward_rounded, size: 18)),
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none),

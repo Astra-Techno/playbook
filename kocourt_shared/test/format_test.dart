@@ -38,4 +38,10 @@ void main() {
     expect(timeAgo('2026-11-10 10:00:00', now: now), 'Tue 10 Nov');
     expect(timeAgo(null), '');
   });
+
+  test('review text escaped by the server reads normally', () {
+    expect(plainText('Don&#039;t miss it &amp; bring &quot;water&quot;'), "Don't miss it & bring \"water\"");
+    expect(plainText('&amp;lt;'), '&lt;', reason: 'decoded once, not twice');
+    expect(plainText(null), '');
+  });
 }

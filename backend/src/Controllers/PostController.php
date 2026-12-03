@@ -40,6 +40,35 @@ class PostController {
             FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )");
+        // Players report posts; a reported post leaves the reporter's feed, and everyone's at HIDE_AFTER reports.
+        $this->db->exec("CREATE TABLE IF NOT EXISTS post_reports (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            post_id INT NOT NULL,
+            user_id INT NOT NULL,
+            reason VARCHAR(40) NOT NULL DEFAULT 'other',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_report (post_id, user_id),
+            FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )");
+    }
+
+    const HIDE_AFTER = 3;
+    const REPORT_REASONS = ['spam', 'abuse', 'inappropriate', 'other'];
+
+    // POST /posts/:id/report  { reason }
+    public function report($id) {
+        $authUser = Auth::require();
+        $userId   = (int)$authUser['id'];
+        $data     = json_decode(file_get_contents('php://input'), true) ?: [];
+        $reason   = in_array($data['reason'] ?? '', self::REPORT_REASONS, true) ? $data['reason'] : 'other';
+        $owner = $this->db->prepare('SELECT user_id FROM posts WHERE id = ?');
+        $owner->execute([(int)$id]);
+        $author = $owner->fetchColumn();
+        if ($author === false) { http_response_code(404); echo json_encode(['message' => 'Post not found']); return; }
+        if ((int)$author === $userId) { http_response_code(422); echo json_encode(['message' => 'You can delete your own post instead.']); return; }
+        $this->db->prepare('INSERT IGNORE INTO post_reports (post_id, user_id, reason) VALUES (?, ?, ?)')->execute([(int)$id, $userId, $reason]);
+        echo json_encode(['message' => "Thanks for reporting. You won't see this post again."]);
     }
 
     // GET /posts  (viewer_id for is_liked check, from token if logged in)
@@ -66,6 +95,10 @@ class PostController {
                     AND p.tags IS NOT NULL
                     AND p.tags LIKE :tag_pattern)
             )
+            AND (p.user_id = :viewer_self OR (
+                NOT EXISTS (SELECT 1 FROM post_reports r WHERE r.post_id = p.id AND r.user_id = :viewer_report)
+                AND (SELECT COUNT(*) FROM post_reports r2 WHERE r2.post_id = p.id) < " . self::HIDE_AFTER . "
+            ))
             ORDER BY p.created_at DESC
             LIMIT 50
         ");
@@ -74,6 +107,8 @@ class PostController {
             ':viewer_liked' => $viewer_id,
             ':viewer_author' => $viewer_id,
             ':tag_pattern' => $tagPattern,
+            ':viewer_self' => $viewer_id,
+            ':viewer_report' => $viewer_id,
         ]);
         $posts = $stmt->fetchAll(PDO::FETCH_ASSOC);
         foreach ($posts as &$p) {
@@ -107,6 +142,14 @@ class PostController {
         $stmt->execute([':id' => $id, ':viewer' => $viewer_id]);
         $p = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$p) { http_response_code(404); echo json_encode(['message' => 'Post not found']); return; }
+        if ((int)$p['user_id'] !== $viewer_id) {
+            $hidden = $this->db->prepare('SELECT COUNT(*) AS total, SUM(user_id = ?) AS mine FROM post_reports WHERE post_id = ?');
+            $hidden->execute([$viewer_id, (int)$id]);
+            $r = $hidden->fetch(PDO::FETCH_ASSOC);
+            if ((int)$r['mine'] > 0 || (int)$r['total'] >= self::HIDE_AFTER) {
+                http_response_code(404); echo json_encode(['message' => 'Post not found']); return;
+            }
+        }
         $p['likes_count'] = (int)$p['likes_count'];
         $p['is_liked']    = (bool)$p['is_liked'];
         if (!empty($p['images']))    $p['images'] = json_decode($p['images'], true) ?: [];

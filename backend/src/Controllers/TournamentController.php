@@ -1145,6 +1145,21 @@ final class TournamentController
         echo json_encode(['events' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
     }
 
+    // GET /events/mine — events the signed-in player has entered that are not over yet
+    public function publicMine(): void
+    {
+        $viewer = Auth::require();
+        $db = Database::getConnection();
+        $stmt = $db->prepare(self::EVENT_COLUMNS . ", r.state AS my_state, r.check_in_code AS my_check_in_code" . self::EVENT_FROM . "
+            JOIN tournament_categories mc ON mc.tournament_id = t.id
+            JOIN tournament_registrations r ON r.category_id = mc.id
+            WHERE r.captain_user_id = ? AND r.state <> 'cancelled'
+              AND t.start_time IS NOT NULL AND COALESCE(t.end_time, t.start_time) >= NOW()
+            ORDER BY t.start_time ASC LIMIT 50");
+        $stmt->execute([(int)$viewer['id']]);
+        echo json_encode(['events' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+    }
+
     // GET /events/:id — public detail with entry classes; adds "my_entry" when signed in
     public function publicShow(int $id): void
     {

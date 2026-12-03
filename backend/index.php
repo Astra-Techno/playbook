@@ -521,6 +521,7 @@ if (isset($seg[0]) && $seg[0] === 'events' && $_SERVER['REQUEST_METHOD'] === 'GE
     require_once __DIR__ . '/src/Controllers/TournamentController.php';
     $tournamentController = new TournamentController();
     if (!isset($seg[1])) { $tournamentController->publicList(); exit(); }
+    if ($seg[1] === 'mine' && !isset($seg[2])) { $tournamentController->publicMine(); exit(); }
     if (ctype_digit((string)$seg[1]) && !isset($seg[2])) { $tournamentController->publicShow((int)$seg[1]); exit(); }
 }
 // Admin approval of public events
@@ -700,6 +701,11 @@ if (isset($seg[0]) && $seg[0] === 'reviews') {
     if ($_SERVER['REQUEST_METHOD'] === 'PUT' && isset($seg[1]) && isset($seg[2]) && $seg[2] === 'reply') {
         Auth::requireOwner(); $reviewController->reply((int)$seg[1]); exit();
     }
+    // PUT /reviews/:id and DELETE /reviews/:id — the author changes or removes their review
+    if (in_array($_SERVER['REQUEST_METHOD'], ['PUT', 'DELETE'], true) && isset($seg[1]) && ctype_digit((string)$seg[1]) && !isset($seg[2])) {
+        $_SERVER['REQUEST_METHOD'] === 'PUT' ? $reviewController->update((int)$seg[1]) : $reviewController->destroy((int)$seg[1]);
+        exit();
+    }
 }
 
 // Favorites Routes
@@ -721,6 +727,9 @@ if (isset($seg[0]) && $seg[0] === 'posts') {
     if ($_SERVER['REQUEST_METHOD'] === 'DELETE' && isset($seg[1]) && !isset($seg[2])) { Auth::require(); $postController->delete((int)$seg[1]); exit(); }
     if ($_SERVER['REQUEST_METHOD'] === 'POST'  && isset($seg[1]) && isset($seg[2]) && $seg[2] === 'like') {
         Auth::require(); $postController->like((int)$seg[1]); exit();
+    }
+    if ($_SERVER['REQUEST_METHOD'] === 'POST'  && isset($seg[1]) && is_numeric($seg[1]) && ($seg[2] ?? '') === 'report' && !isset($seg[3])) {
+        $postController->report((int)$seg[1]); exit();
     }
     if ($_SERVER['REQUEST_METHOD'] === 'POST'  && isset($seg[1]) && isset($seg[2]) && $seg[2] === 'comment') {
         Auth::require(); $postController->addComment((int)$seg[1]); exit();

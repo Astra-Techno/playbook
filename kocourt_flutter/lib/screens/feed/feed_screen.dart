@@ -7,6 +7,7 @@ import 'create_post_screen.dart';
 import 'package:share_plus/share_plus.dart';
 import 'comments_sheet.dart';
 import 'post_images.dart';
+import 'post_menu.dart';
 
 class FeedScreen extends StatefulWidget {
   const FeedScreen({super.key});
@@ -245,6 +246,7 @@ class _FeedScreenState extends State<FeedScreen> {
                   ],
                 ),
               ),
+              PostMenu(post: post, onRemoved: () => setState(() => _posts.remove(post))),
             ],
           ),
           const SizedBox(height: 14),

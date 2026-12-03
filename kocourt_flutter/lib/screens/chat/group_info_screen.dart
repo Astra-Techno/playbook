@@ -199,7 +199,8 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         surfaceTintColor: Colors.transparent,
         actions: [
           if (isAdmin && !isDm)
-            IconButton(icon: const Icon(Icons.edit_rounded, size: 20), onPressed: _editGroup),
+            IconButton(
+              tooltip: 'Edit group',icon: const Icon(Icons.edit_rounded, size: 20), onPressed: _editGroup),
         ],
       ),
       body: _loading
@@ -296,9 +297,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                           ],
                         ],
                       ),
-                      subtitle: m['phone'] != null ? Text(m['phone'], style: TextStyle(fontSize: 12, color: AppColors.textSecondary)) : null,
                       trailing: isAdmin && !isMe
                           ? IconButton(
+                            tooltip: 'Remove member',
                               icon: Icon(Icons.remove_circle_outline_rounded, color: AppColors.error, size: 20),
                               onPressed: () => _removeMember(m['id'], m['name'] ?? 'User'),
                             )

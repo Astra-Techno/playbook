@@ -48,11 +48,45 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
+  Future<void> _edit(Map<String, dynamic> r) async {
+    final saved = await ReviewSheet.show(
+      context,
+      courtId: int.tryParse('${r['court_id']}') ?? 0,
+      userId: context.read<AuthProvider>().userId ?? 0,
+      courtName: r['court_name']?.toString(),
+      existing: r,
+    );
+    if (saved == true) {
+      if (mounted) context.toastSuccess('Review updated');
+      _load();
+    }
+  }
+
+  Future<void> _delete(Map<String, dynamic> r) async {
+    final ok = await AppConfirmDialog.show(
+      context,
+      title: 'Delete this review?',
+      body: 'It is removed from ${r['court_name'] ?? 'the venue'} and its rating.',
+      cancelLabel: 'Keep',
+      confirmLabel: 'Delete',
+      destructive: true,
+      icon: Icons.delete_outline_rounded,
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await Api().delete('/reviews/${r['id']}');
+      if (mounted) context.toastSuccess('Review deleted');
+      _load();
+    } catch (error) {
+      if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Could not delete the review.'));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(title: Text(widget.courtId != null && widget.courtId! > 0 ? 'Reviews' : 'My Reviews', style: const TextStyle(fontWeight: FontWeight.w800))),
+      appBar: AppBar(title: Text(widget.courtId != null && widget.courtId! > 0 ? 'Reviews' : 'Your reviews', style: const TextStyle(fontWeight: FontWeight.w800))),
       body: _loading
           ? const AppLoader()
           : _error != null && _reviews.isEmpty
@@ -105,7 +139,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
                               Text(r['court_name'], style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                             ],
                             const SizedBox(height: 8),
-                            Text(r['comment'] ?? '', style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.4)),
+                            Text(plainText(r['comment']), style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.4)),
                             if (r['reply'] != null && r['reply'].toString().isNotEmpty) ...[
                               const SizedBox(height: 8),
                               Container(
@@ -120,11 +154,23 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
                                   children: [
                                     const Text('Owner Reply', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
                                     const SizedBox(height: 4),
-                                    Text(r['reply'], style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                                    Text(plainText(r['reply']), style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
                                   ],
                                 ),
                               ),
                             ],
+                            if (widget.courtId == null)
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  TextButton(onPressed: () => _edit(r), child: const Text('Edit')),
+                                  TextButton(
+                                    onPressed: () => _delete(r),
+                                    style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                                    child: const Text('Delete'),
+                                  ),
+                                ],
+                              ),
                           ],
                         ),
                       );
