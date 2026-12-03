@@ -335,7 +335,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
             const SizedBox(height: 16),
             ListTile(
               leading: const Icon(Icons.chat_bubble_outline_rounded),
-              title: const Text('Chat with Owner', style: TextStyle(fontWeight: FontWeight.w600)),
+              title: const Text('Chat with the venue', style: TextStyle(fontWeight: FontWeight.w600)),
               onTap: () {
                 Navigator.pop(context);
                 Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(bookingId: booking['id'])));
@@ -343,7 +343,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.forum_rounded, color: AppColors.secondary),
-              title: const Text('Slot Group Chat', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.secondary)),
+              title: const Text('Slot group chat', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.secondary)),
               subtitle: const Text('Chat with players in your time slot', style: TextStyle(fontSize: 11)),
               onTap: () {
                 Navigator.pop(context);
@@ -352,7 +352,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.cancel_outlined, color: AppColors.error),
-              title: const Text('Cancel Booking', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.error)),
+              title: const Text('Cancel booking', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.error)),
               onTap: () {
                 Navigator.pop(context);
                 _cancelBooking(booking['id']);
@@ -590,10 +590,11 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 ],
                 const Spacer(),
                 if (upcoming)
+                  // Chat with the owner, the slot group chat and cancelling live here.
                   TextButton(
-                    onPressed: () => _cancelBooking(booking['id']),
-                    style: TextButton.styleFrom(foregroundColor: AppColors.error, visualDensity: VisualDensity.compact),
-                    child: const Text('Cancel booking'),
+                    onPressed: () => _showBookingActions(booking),
+                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                    child: const Text('Manage'),
                   ),
               ],
             ),

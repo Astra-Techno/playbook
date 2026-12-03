@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'core/router.dart';
+import 'screens/onboarding/onboarding_screen.dart' show onboardingSeenKey;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,6 +24,8 @@ void main() async {
     if (authProvider.isLoggedIn) await authProvider.logout();
   };
 
+  final showOnboarding = !((await SharedPreferences.getInstance()).getBool(onboardingSeenKey) ?? false);
+
   runApp(
     MultiProvider(
       providers: [
@@ -30,21 +34,22 @@ void main() async {
         ChangeNotifierProvider(create: (_) => ToastProvider()),
         ChangeNotifierProvider(create: (_) => NotificationsProvider()),
       ],
-      child: KoCourtApp(authProvider: authProvider),
+      child: KoCourtApp(authProvider: authProvider, showOnboarding: showOnboarding),
     ),
   );
 }
 
 class KoCourtApp extends StatefulWidget {
   final AuthProvider authProvider;
-  const KoCourtApp({super.key, required this.authProvider});
+  final bool showOnboarding;
+  const KoCourtApp({super.key, required this.authProvider, this.showOnboarding = false});
 
   @override
   State<KoCourtApp> createState() => _KoCourtAppState();
 }
 
 class _KoCourtAppState extends State<KoCourtApp> {
-  late final _router = createRouter(widget.authProvider);
+  late final _router = createRouter(widget.authProvider, showOnboarding: widget.showOnboarding);
 
   @override
   Widget build(BuildContext context) {
