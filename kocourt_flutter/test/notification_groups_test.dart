@@ -29,4 +29,12 @@ void main() {
     expect(groupDayLabel('2026-11-24', now), 'Tue 24 Nov');
     expect(groupDayLabel('', now), '');
   });
+
+  test('tapping a notification opens what it is about', () {
+    expect(notificationRoute({'type': 'booking', 'court_id': 3}), '/bookings');
+    expect(notificationRoute({'type': 'match_join'}), '/games');
+    expect(notificationRoute({'type': 'membership', 'court_id': 3}), '/subscriptions');
+    expect(notificationRoute({'type': 'venue_live', 'court_id': '7'}), '/courts/7');
+    expect(notificationRoute({'type': 'info'}), isNull);
+  });
 }

@@ -90,7 +90,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       try {
         await Api().put('/chat/groups/${widget.groupId}', data: result);
         _load();
-      } catch (_) {}
+      } catch (error) {
+        if (mounted) context.toastError(Api.failureMessage(error));
+      }
     }
   }
 
@@ -103,7 +105,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       try {
         await Api().post('/chat/groups/${widget.groupId}/members', data: {'user_ids': result});
         _load();
-      } catch (_) {}
+      } catch (error) {
+        if (mounted) context.toastError(Api.failureMessage(error));
+      }
     }
   }
 
@@ -120,7 +124,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       try {
         await Api().delete('/chat/groups/${widget.groupId}/members/$userId');
         _load();
-      } catch (_) {}
+      } catch (error) {
+        if (mounted) context.toastError(Api.failureMessage(error));
+      }
     }
   }
 
@@ -141,7 +147,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           Navigator.pop(context);
           Navigator.pop(context);
         }
-      } catch (_) {}
+      } catch (error) {
+        if (mounted) context.toastError(Api.failureMessage(error));
+      }
     }
   }
 
@@ -150,7 +158,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       await Api().put('/chat/groups/${widget.groupId}/mute', data: {'muted': !_isMuted});
       if (mounted) setState(() => _isMuted = !_isMuted);
       HapticFeedback.selectionClick();
-    } catch (_) {}
+    } catch (error) {
+        if (mounted) context.toastError(Api.failureMessage(error));
+      }
   }
 
   Future<void> _deleteGroup() async {
@@ -169,7 +179,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           Navigator.pop(context);
           Navigator.pop(context);
         }
-      } catch (_) {}
+      } catch (error) {
+        if (mounted) context.toastError(Api.failureMessage(error));
+      }
     }
   }
 

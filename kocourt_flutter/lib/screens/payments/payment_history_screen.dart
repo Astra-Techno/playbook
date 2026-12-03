@@ -13,6 +13,7 @@ class PaymentHistoryScreen extends StatefulWidget {
 class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
   List<Map<String, dynamic>> _payments = [];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -27,7 +28,10 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
       _payments = List<Map<String, dynamic>>.from(
         (res.data['records'] ?? []).map((e) => Map<String, dynamic>.from(e)),
       );
-    } catch (_) {}
+      _error = null;
+    } catch (error) {
+      _error = Api.failureMessage(error, fallback: 'Could not load. Check your connection.');
+    }
     if (mounted) setState(() => _loading = false);
   }
 
@@ -108,7 +112,12 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
       ),
       body: _loading
           ? const AppLoader()
-          : _payments.isEmpty
+          : _error != null && _payments.isEmpty
+              ? LoadError(message: _error!, onRetry: () {
+                  setState(() => _loading = true);
+                  _load();
+                })
+              : _payments.isEmpty
               ? Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,

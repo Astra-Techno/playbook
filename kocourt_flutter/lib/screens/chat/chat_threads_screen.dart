@@ -13,6 +13,7 @@ class ChatThreadsScreen extends StatefulWidget {
 class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
   List<Map<String, dynamic>> _threads = [];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -26,7 +27,10 @@ class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
       _threads = List<Map<String, dynamic>>.from(
         (res.data['threads'] ?? []).map((e) => Map<String, dynamic>.from(e)),
       );
-    } catch (_) {}
+      _error = null;
+    } catch (error) {
+      _error = Api.failureMessage(error, fallback: 'Could not load. Check your connection.');
+    }
     if (mounted) setState(() => _loading = false);
   }
 
@@ -44,7 +48,12 @@ class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
       ),
       body: _loading
           ? const AppLoader()
-          : _threads.isEmpty
+          : _error != null && _threads.isEmpty
+              ? LoadError(message: _error!, onRetry: () {
+                  setState(() => _loading = true);
+                  _loadThreads();
+                })
+              : _threads.isEmpty
               ? Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,

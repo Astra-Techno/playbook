@@ -14,6 +14,7 @@ class ChatListScreen extends StatefulWidget {
 class _ChatListScreenState extends State<ChatListScreen> {
   List<Map<String, dynamic>> _groups = [];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -27,7 +28,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
       _groups = List<Map<String, dynamic>>.from(
         (res.data['groups'] ?? []).map((e) => Map<String, dynamic>.from(e)),
       );
-    } catch (_) {}
+      _error = null;
+    } catch (error) {
+      _error = Api.failureMessage(error, fallback: 'Could not load. Check your connection.');
+    }
     if (mounted) setState(() => _loading = false);
   }
 
@@ -62,7 +66,12 @@ class _ChatListScreenState extends State<ChatListScreen> {
       ),
       body: _loading
           ? const AppLoader()
-          : _groups.isEmpty
+          : _error != null && _groups.isEmpty
+              ? LoadError(message: _error!, onRetry: () {
+                  setState(() => _loading = true);
+                  _load();
+                })
+              : _groups.isEmpty
               ? _buildEmpty()
               : RefreshIndicator(
                   onRefresh: _load,

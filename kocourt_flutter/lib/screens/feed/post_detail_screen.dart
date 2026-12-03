@@ -45,7 +45,9 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       });
       _commentCtrl.clear();
       _load();
-    } catch (_) {}
+    } catch (error) {
+      if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Comment not posted. Try again.'));
+    }
   }
 
   Future<void> _like() async {
