@@ -73,7 +73,7 @@ class _CancellationTermsScreenState extends State<CancellationTermsScreen> {
       backgroundColor: Colors.white,
       appBar: AppBar(title: const Text('Cancellation terms', style: TextStyle(fontWeight: FontWeight.w800))),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const AppLoader()
           : ListView(
               padding: const EdgeInsets.all(20),
               children: [

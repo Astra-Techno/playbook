@@ -54,7 +54,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
       backgroundColor: Colors.white,
       appBar: AppBar(title: Text(widget.courtId != null && widget.courtId! > 0 ? 'Reviews' : 'My Reviews', style: const TextStyle(fontWeight: FontWeight.w800))),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const AppLoader()
           : _error != null && _reviews.isEmpty
               ? Center(
                   child: Column(

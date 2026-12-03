@@ -217,7 +217,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           const SizedBox(height: 8),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+                ? const AppLoader()
                 : _week
                     ? _weekList()
                     : _dayError != null && _bookings.isEmpty && _blocks.isEmpty

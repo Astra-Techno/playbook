@@ -43,7 +43,7 @@ class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
         surfaceTintColor: Colors.transparent,
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const AppLoader()
           : _threads.isEmpty
               ? Center(
                   child: Column(

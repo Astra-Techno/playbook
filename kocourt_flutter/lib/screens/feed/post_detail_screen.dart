@@ -58,7 +58,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.primary)));
+    if (_loading) return const Scaffold(body: AppLoader());
     if (_post == null) return Scaffold(appBar: AppBar(), body: const Center(child: Text('Post not found')));
 
     return Scaffold(

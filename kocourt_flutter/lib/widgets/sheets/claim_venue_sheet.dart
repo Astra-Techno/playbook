@@ -101,7 +101,7 @@ class _ClaimVenueSheetState extends State<ClaimVenueSheet> {
                 border: Border.all(color: AppColors.border),
               ),
               child: _uploading
-                  ? Center(child: CircularProgressIndicator(color: context.brandPrimary))
+                  ? AppLoader()
                   : _proofImageUrl != null
                       ? ClipRRect(
                           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -122,7 +122,7 @@ class _ClaimVenueSheetState extends State<ClaimVenueSheet> {
             child: ElevatedButton(
               onPressed: _submitting ? null : _submit,
               child: _submitting
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                  ? const AppSpinner(color: Colors.white)
                   : const Text('Submit claim', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
             ),
           ),

@@ -45,7 +45,7 @@ class _VenueCustomersScreenState extends State<VenueCustomersScreen> {
       backgroundColor: Colors.white,
       appBar: AppBar(title: const Text('Customers', style: TextStyle(fontWeight: FontWeight.w800))),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const AppLoader()
           : RefreshIndicator(
               onRefresh: _load,
               color: AppColors.primary,

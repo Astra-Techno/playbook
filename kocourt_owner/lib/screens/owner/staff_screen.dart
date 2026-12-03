@@ -169,7 +169,7 @@ class _StaffScreenState extends State<StaffScreen> {
         ],
       ),
       body: _loading
-          ? Center(child: CircularProgressIndicator(color: brand.primary))
+          ? AppLoader()
           : RefreshIndicator(
               onRefresh: _load,
               color: brand.primary,

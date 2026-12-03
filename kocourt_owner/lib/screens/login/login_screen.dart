@@ -515,7 +515,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
             ? const SizedBox(
                 width: 22,
                 height: 22,
-                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
+                child: AppSpinner(color: Colors.white),
               )
             : Row(
                 mainAxisAlignment: MainAxisAlignment.center,

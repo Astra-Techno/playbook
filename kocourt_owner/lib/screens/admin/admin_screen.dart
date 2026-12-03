@@ -82,7 +82,7 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
         ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const AppLoader()
           : TabBarView(
               controller: _tabCtrl,
               children: [_buildClaims(), _buildUsers(), _buildPayoutRequests(), _buildEvents()],

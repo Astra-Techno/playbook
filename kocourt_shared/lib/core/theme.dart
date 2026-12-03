@@ -281,7 +281,7 @@ class AppTheme {
       scaffoldBackgroundColor: brand.surface,
       // Dropdown menus: white like the sheets, with the chosen row in the brand tint (not grey).
       canvasColor: Colors.white,
-      focusColor: brand.primaryLight,
+      focusColor: brand.primary.withValues(alpha: 0.08),
       extensions: [brand],
       // iOS keeps the native page so swipe-back still works.
       pageTransitionsTheme: const PageTransitionsTheme(builders: {

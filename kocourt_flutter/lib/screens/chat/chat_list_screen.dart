@@ -61,7 +61,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
         child: const Icon(Icons.edit_rounded, color: Colors.white),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const AppLoader()
           : _groups.isEmpty
               ? _buildEmpty()
               : RefreshIndicator(

@@ -119,7 +119,7 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
           // Results
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+                ? const AppLoader()
                 : _error != null
                     ? Center(
                         child: Padding(

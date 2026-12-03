@@ -38,6 +38,7 @@ export 'widgets/sheets/review_sheet.dart';
 export 'widgets/sheets/profile_edit_sheet.dart';
 export 'widgets/app_dialog.dart';
 export 'widgets/app_feedback.dart';
+export 'widgets/app_loader.dart';
 export 'widgets/forms/form_gap.dart';
 export 'widgets/forms/phone_field.dart';
 export 'widgets/forms/app_text_field.dart';

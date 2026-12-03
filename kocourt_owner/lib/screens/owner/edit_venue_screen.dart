@@ -218,7 +218,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
           TextButton(
             onPressed: _canSave ? _save : null,
             child: _saving
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const AppSpinner(size: 18)
                 : const Text('Save', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
           ),
         ],
@@ -233,7 +233,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                   child: ElevatedButton(
                     onPressed: _canSave ? _save : null,
                     child: _saving
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        ? const AppSpinner(size: 18, color: Colors.white)
                         : const Text('Save', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                   ),
                 ),
@@ -241,7 +241,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
             )
           : null,
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const AppLoader()
           : _loadError != null
               ? Center(child: Padding(
                   padding: const EdgeInsets.all(24),

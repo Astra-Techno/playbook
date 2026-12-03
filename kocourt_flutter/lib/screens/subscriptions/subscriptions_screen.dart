@@ -119,7 +119,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
       backgroundColor: Colors.white,
       appBar: AppBar(title: const Text('My Memberships', style: TextStyle(fontWeight: FontWeight.w800))),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const AppLoader()
           : _subs.isEmpty
               ? Center(
                   child: Column(

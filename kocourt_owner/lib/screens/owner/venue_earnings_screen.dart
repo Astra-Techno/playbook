@@ -104,7 +104,7 @@ class _VenueEarningsScreenState extends State<VenueEarningsScreen> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const AppLoader()
           : _summary == null
               ? Center(
                   child: Padding(

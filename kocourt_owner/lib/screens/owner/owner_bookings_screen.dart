@@ -136,7 +136,7 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
       hasData: _bookings.isNotEmpty,
     );
     if (phase == TabPhase.loading) {
-      return const Center(child: CircularProgressIndicator(color: AppColors.primary));
+      return const AppLoader();
     }
 
     return RefreshIndicator(

@@ -74,7 +74,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const AppLoader()
           : _notifications.isEmpty
               ? ValueListenableBuilder<String>(
                   valueListenable: ownerLanguage,

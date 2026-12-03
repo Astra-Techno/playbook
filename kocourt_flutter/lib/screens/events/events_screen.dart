@@ -140,7 +140,7 @@ class _EventsScreenState extends State<EventsScreen> {
             ]),
             const SizedBox(height: 16),
             if (_loading)
-              const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
+              const Padding(padding: EdgeInsets.all(40), child: AppLoader())
             else if (_error != null)
               Text(_error!, style: const TextStyle(color: AppColors.error))
             else if (_events.isEmpty)

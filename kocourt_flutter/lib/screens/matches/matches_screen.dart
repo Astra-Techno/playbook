@@ -104,7 +104,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
 
   Widget _body() {
     return _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const AppLoader()
           : _matches.isEmpty
               ? Center(
                   child: Column(
