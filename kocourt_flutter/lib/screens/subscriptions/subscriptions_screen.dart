@@ -43,13 +43,13 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
   Future<void> _renew(Map<String, dynamic> sub) async {
     final price = double.tryParse('${sub['plan_price'] ?? 0}') ?? 0;
     if (price <= 0) {
-      // Free plan or missing price — renew directly
+      // Free plan: the server renews it directly (paid plans must go through checkout)
       try {
         await Api().post('/subscriptions/renew', data: {'subscription_id': sub['id']});
         _load();
         if (mounted) context.toastSuccess('Renewed!');
-      } catch (_) {
-        if (mounted) context.toastError('Renewal failed');
+      } catch (error) {
+        if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Renewal failed'));
       }
       return;
     }

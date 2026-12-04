@@ -51,10 +51,13 @@ String? notificationRoute(Map<String, dynamic> n) {
   }
 
   switch ('${n['type'] ?? ''}') {
+    case 'booking_invite':
+    case 'squad_payment':
+      // Added to someone else's game: their booking is not in your list, so open its pass.
+      return id('booking_id') != null ? '/booking-confirmation/${id('booking_id')}' : '/bookings';
     case 'booking':
     case 'cancellation':
     case 'invite':
-    case 'booking_invite':
     case 'slot_chat':
       return '/bookings';
     case 'match_join':

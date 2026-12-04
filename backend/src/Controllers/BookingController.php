@@ -279,8 +279,10 @@ class BookingController {
         $booking = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$booking) { http_response_code(404); echo json_encode(['message' => 'Booking not found']); return; }
 
-        // The booker, or anyone who may read bookings at this venue (owner, admin, manager, viewer)
-        $canView = (int)$booking['user_id'] === $authId
+        // The booker, a player added to the squad (same people as the pass), or anyone who may
+        // read bookings at this venue (owner, admin, manager, viewer)
+        require_once __DIR__ . '/../BookingCheckIn.php';
+        $canView = BookingCheckIn::canShow((int)$booking['user_id'], $authId, $this->isSquadPlayer($db, (int)$booking['id'], $authId))
                 || StaffAccess::canAtVenue($db, (int)$booking['court_id'], $authUser, 'bookings');
         if (!$canView) { http_response_code(403); echo json_encode(['message' => 'Forbidden']); return; }
 
@@ -321,6 +323,17 @@ class BookingController {
         return StaffAccess::canAtVenue($db, (int)$booking['court_id'], $authUser, 'attendance');
     }
 
+    private function isSquadPlayer(PDO $db, int $bookingId, int $userId): bool
+    {
+        try {
+            $squad = $db->prepare('SELECT 1 FROM booking_players WHERE booking_id = ? AND user_id = ?');
+            $squad->execute([$bookingId, $userId]);
+            return (bool)$squad->fetchColumn();
+        } catch (PDOException $e) {
+            return false; // booking_players is created on first use
+        }
+    }
+
     // GET /bookings/:id/check-in-code — the pass QR for the booker or a squad player
     public function checkInCode(int $id): void
     {
@@ -333,14 +346,7 @@ class BookingController {
         $booking = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$booking) { http_response_code(404); echo json_encode(['message' => 'Booking not found']); return; }
 
-        $squad = $db->prepare('SELECT 1 FROM booking_players WHERE booking_id = ? AND user_id = ?');
-        try {
-            $squad->execute([$id, $uid]);
-            $isSquadPlayer = (bool)$squad->fetchColumn();
-        } catch (PDOException $e) {
-            $isSquadPlayer = false; // booking_players is created on first use
-        }
-        if (!BookingCheckIn::canShow((int)$booking['user_id'], $uid, $isSquadPlayer)) {
+        if (!BookingCheckIn::canShow((int)$booking['user_id'], $uid, $this->isSquadPlayer($db, $id, $uid))) {
             http_response_code(403); echo json_encode(['message' => 'Not your booking']); return;
         }
         if ($booking['status'] !== 'confirmed') {

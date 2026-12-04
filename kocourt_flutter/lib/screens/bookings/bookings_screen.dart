@@ -5,7 +5,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../court_details/court_details_screen.dart';
-import 'booking_ticket.dart' show passCountdown;
+import 'booking_ticket.dart' show passCountdown, paysAtVenue;
 import '../home/home_logic.dart' show kickoffIn;
 import '../court_details/slot_block.dart';
 import '../chat/chat_screen.dart';
@@ -577,7 +577,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
         stats: isPast && isConfirmed
             ? [
                 if (minutes > 0) KoStat('$minutes', 'minutes'),
-                if (price > 0) KoStat('₹${price.round()}', 'paid'),
+                if (price > 0) KoStat('₹${price.round()}', paysAtVenue(booking) ? 'to pay' : 'paid'),
               ]
             : const [],
         middle: Column(
@@ -671,7 +671,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
         stats: [
           if (left != null && !left.isNegative) KoStat(kickoffIn(left), 'to kick-off'),
           if (minutes > 0) KoStat('$minutes', 'minutes'),
-          if (price > 0) KoStat('₹${price.round()}', 'paid'),
+          if (price > 0) KoStat('₹${price.round()}', paysAtVenue(booking) ? 'to pay' : 'paid'),
         ],
         actionLabel: 'Show pass',
         onAction: showPass,

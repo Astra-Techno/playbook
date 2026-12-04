@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
 
-import '../../bookings/booking_ticket.dart' show bookingIdsFromVerify;
+import '../../bookings/booking_ticket.dart' show bookingIdsFromVerify, skippedSlotsNotice;
 import '../home_logic.dart';
 
 /// Matchday "Your crew": people you play with (GET /players/crew) and one-tap
@@ -60,7 +60,14 @@ class _CrewCardState extends State<CrewCard> {
           'total_price': 0,
         },
       );
-      if (!mounted || !result.success) return;
+      if (!mounted) return;
+      if (!result.success) {
+        // A closed review sheet needs no message; a taken slot or failed payment does.
+        if (result.error != 'Payment cancelled') context.toastError(result.error ?? 'This game was not booked.');
+        return;
+      }
+      final skipped = skippedSlotsNotice(result.verifyData);
+      if (skipped != null) context.toastInfo(skipped);
       final ids = bookingIdsFromVerify(result.verifyData);
       final bookingId = ids.isEmpty ? null : ids.first;
       if (bookingId == null) {

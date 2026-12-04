@@ -117,7 +117,9 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
       });
       await _loadMessages();
       _scrollToBottom();
-    } catch (_) {}
+    } catch (error) {
+      if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Photo not sent. Try again.'));
+    }
   }
 
   Future<void> _toggleReaction(int messageId, String emoji) async {

@@ -88,10 +88,11 @@ class _ChatScreenState extends State<ChatScreen> {
       final auth = context.read<AuthProvider>();
       final res = await Api().get('/bookings/${widget.bookingId}');
       final booking = res.data['booking'] ?? res.data;
-      final bookingUserId = booking['user_id'];
-      final ownerId = booking['owner_id'];
+      final bookingUserId = int.tryParse('${booking['user_id']}');
       if (bookingUserId == auth.userId) {
-        _receiverId = ownerId;
+        // GET /bookings/:id leaves out the venue owner; the venue itself lists them.
+        final court = await Api().get('/courts/${booking['court_id']}');
+        _receiverId = int.tryParse('${court.data['court']?['owner_id'] ?? ''}');
       } else {
         _receiverId = bookingUserId;
       }

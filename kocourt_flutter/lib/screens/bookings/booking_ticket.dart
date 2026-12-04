@@ -1,3 +1,4 @@
+import 'package:kocourt_shared/kocourt_shared.dart' show rupees;
 import '../home/home_logic.dart' show kickoffIn;
 
 /// Countdown line on the pass: before, during and after the game.
@@ -39,6 +40,29 @@ List<int> bookingIdsFromVerify(Map<String, dynamic>? data) {
     if (id > 0) ids.add(id);
   }
   return ids;
+}
+
+/// Paid slots the server could not book (taken meanwhile, members only) are refunded;
+/// the verify reply lists them under "skipped". Null when every slot was booked.
+String? skippedSlotsNotice(Map<String, dynamic>? data) {
+  final raw = data?['skipped'];
+  if (raw is! List || raw.isEmpty) return null;
+  // "2026-12-05 18:00:00 (members only)" reads "6:00 PM (members only)".
+  final items = [for (final s in raw) '$s'.replaceFirstMapped(RegExp(r'^\d{4}-\d{2}-\d{2} (\d{2}:\d{2}):\d{2}'), (m) => _clock(m[1]!))];
+  return 'Not booked: ${items.join(', ')}. That part of your payment is being refunded.';
+}
+
+/// A pay-at-the-venue booking the desk has not collected yet (it is then marked cash or UPI).
+bool paysAtVenue(Map<String, dynamic>? booking) => '${booking?['collection_method'] ?? ''}' == 'pay_at_venue';
+
+/// "Paid ₹1,200", "Pay ₹1,200 at the venue", "Payment pending".
+/// Pay-at-venue rows are stored with payment_status "paid", so collection_method decides first.
+String bookingPaymentLine(Map<String, dynamic> booking) {
+  final amount = rupees(booking['total_price']);
+  if (paysAtVenue(booking)) return amount.isEmpty ? 'Pay at the venue' : 'Pay $amount at the venue';
+  final status = '${booking['payment_status'] ?? 'paid'}';
+  if (status == 'paid' || status == 'demo') return amount.isEmpty ? 'Paid' : 'Paid $amount';
+  return amount.isEmpty ? 'Payment pending' : '$amount · payment pending';
 }
 
 String _clock(String raw) {
