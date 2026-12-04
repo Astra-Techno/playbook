@@ -15,6 +15,11 @@ final class MembershipDirectory
             'status' => (string)($row['status'] ?? ''),
             'start_date' => $row['start_date'] ?? null,
             'end_date' => $row['end_date'] ?? null,
+            // The desk list shows visits and freezes; without these, Frozen and "End the freeze" never appear.
+            'frozen_from' => $row['frozen_from'] ?? null,
+            'frozen_until' => $row['frozen_until'] ?? null,
+            'visits_this_month' => (int)($row['visits_this_month'] ?? 0),
+            'last_visit' => $row['last_visit'] ?? null,
         ];
     }
 }
