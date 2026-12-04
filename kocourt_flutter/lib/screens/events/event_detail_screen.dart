@@ -107,15 +107,39 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     setState(() => _saving = true);
     try {
       final res = await Api().post(
-        '/tournaments/${widget.eventId}/categories/$categoryId/register',
+        '/tournaments/${widget.eventId}/categories/$categoryId/registrations',
         data: {'idempotency_key': _entryKey(), ...extra},
       );
-      final message = eventEntryMessage(res.data['state'], fee: category['fee'], payAtEvent: '${category['pay_at_event']}' == '1');
-      if (mounted) context.toastSuccess(message.isEmpty ? 'Entry saved.' : message);
+      final data = res.data is Map ? res.data as Map : const {};
+      final message = eventEntryMessage(data['state'], fee: category['fee'], payAtEvent: '${category['pay_at_event']}' == '1');
+      // Only a reply that names the entry's state means it was saved.
+      if (message.isEmpty) throw const FormatException('Your entry was not saved. Try again.');
+      if (data['state'] == 'pending') {
+        await _pay(int.tryParse('${data['id']}'));
+      } else if (mounted) {
+        context.toastSuccess(message);
+      }
       await _load();
+    } on FormatException catch (error) {
+      if (mounted) context.toastError(error.message);
     } catch (error) {
       if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Could not register.'));
     }
+    if (mounted) setState(() => _saving = false);
+  }
+
+  /// Paid entries come back "pending" with the seat held; pay now to confirm it.
+  Future<void> _pay(int? registrationId) async {
+    if (registrationId == null) return;
+    setState(() => _saving = true);
+    final result = await PaymentService.payEntry(registrationId);
+    if (!mounted) return;
+    if (result.success) {
+      context.toastSuccess("Paid. You're in.");
+    } else {
+      context.toastError('${result.error ?? 'Payment failed'}. Your spot is held for a short while: tap Pay to try again.');
+    }
+    await _load();
     if (mounted) setState(() => _saving = false);
   }
 
@@ -229,6 +253,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       eventEntryMessage(mine['state'], fee: mine['fee_amount'], payAtEvent: '${myCategory?['pay_at_event']}' == '1'),
                       style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF04603F)),
                     ),
+                    if (mine['state'] == 'pending') ...[
+                      const SizedBox(height: 10),
+                      FilledButton(
+                        onPressed: _saving ? null : () => _pay(int.tryParse('${mine['id']}')),
+                        style: FilledButton.styleFrom(backgroundColor: tint.fg, minimumSize: const Size.fromHeight(48)),
+                        child: Text(_saving ? 'Paying…' : 'Pay ${eventFeeLabel(mine['fee_amount'])}'),
+                      ),
+                    ],
                     if ('${mine['check_in_code'] ?? ''}'.length == 8) ...[
                       const SizedBox(height: 10),
                       const Text('Entry code', style: TextStyle(fontSize: 11, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),

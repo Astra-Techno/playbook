@@ -1547,4 +1547,10 @@ if (isset($seg[0]) && $seg[0] === 'messages') {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') { Auth::require(); $msgCtrl->create(); exit(); }
 }
 
+// Anything unmatched is a 404, so a wrong path never looks like success to the apps.
+if ($seg) {
+    http_response_code(404);
+    echo json_encode(["message" => "Not found"]);
+    exit();
+}
 echo json_encode(["message" => "Welcome to Playbook API"]);
