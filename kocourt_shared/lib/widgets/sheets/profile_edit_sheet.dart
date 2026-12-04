@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../app_loader.dart';
+import '../app_feedback.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'dart:io';
@@ -60,9 +61,13 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
       final res = await Api().uploadFile('/upload', File(file.path));
       final url = res.data['url'] ?? res.data['file_url'];
       if (url != null) {
+        // The upload only stores the file; the profile keeps the photo once it is saved here.
+        await Api().put('/auth/profile', data: {'avatar_url': url});
         await auth.updateAvatar(url);
       }
-    } catch (_) {}
+    } catch (error) {
+      if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Photo not saved. Try again.'));
+    }
   }
 
   Future<void> _save() async {
@@ -80,8 +85,10 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
       });
       await auth.refreshUser();
       if (mounted) Navigator.pop(context, true);
-    } catch (_) {
+    } catch (error) {
+      if (!mounted) return;
       setState(() => _saving = false);
+      context.toastError(Api.failureMessage(error, fallback: 'Profile not saved. Try again.'));
     }
   }
 
