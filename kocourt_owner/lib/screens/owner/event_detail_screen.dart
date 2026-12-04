@@ -123,7 +123,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Future<void> _checkInCode() async {
     final body = checkInCodeBody(_door.text);
     if (body == null) {
-      context.toastInfo('Enter the 8-character entry code.');
+      // Codes skip 0, 1, I and O, so an 8-character code with them can't be a real one.
+      final typed = _door.text.trim();
+      if (typed.length == 8) {
+        context.toastError('That is not a valid entry code. Codes never use 0, 1, I or O; check it with the player.');
+      } else {
+        context.toastInfo('Enter the 8-character entry code.');
+      }
       return;
     }
     if (_acting) return;
@@ -407,6 +413,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   if (eventApprovalLabel(event) != null)
                     Text(eventApprovalLabel(event)!, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.warningDark)),
                   if ('${event['place'] ?? ''}'.isNotEmpty) Text('${event['place']}'),
+                  if ('${event['sponsor_name'] ?? ''}'.isNotEmpty) Text('Sponsored by ${event['sponsor_name']}'),
                   const SizedBox(height: 8),
                   Text((event['sport'] ?? '').toString()),
                   if ((event['start_time'] ?? '').toString().isNotEmpty)

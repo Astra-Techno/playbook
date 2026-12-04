@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 
 class PayoutSettingsScreen extends StatefulWidget {
@@ -14,6 +15,8 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
   String _accountType = 'bank_account'; // 'bank_account' or 'upi'
   double _commission = 10;
   String? _cfStatus;
+  String? _savedAccount; // masked, e.g. ********1234
+  String? _savedPan;
 
   final _holderCtrl  = TextEditingController();
   final _accountCtrl = TextEditingController();
@@ -48,9 +51,10 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
         _holderCtrl.text = profile['account_holder'] ?? '';
         _ifscCtrl.text = profile['ifsc_code'] ?? '';
         _upiCtrl.text = profile['upi_vpa'] ?? '';
-        _panCtrl.text = profile['pan_masked'] ?? '';
+        // The API only returns these masked; a blank field keeps the saved value.
+        _savedAccount = profile['account_number_masked'];
+        _savedPan = profile['pan_masked'];
         _cfStatus = profile['cf_vendor_status'];
-        // account_number is masked from API
       }
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
@@ -59,7 +63,7 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
   Future<void> _save() async {
     // Validate
     if (_accountType == 'bank_account') {
-      if (_holderCtrl.text.trim().isEmpty || _accountCtrl.text.trim().isEmpty || _ifscCtrl.text.trim().isEmpty) {
+      if (_holderCtrl.text.trim().isEmpty || (_accountCtrl.text.trim().isEmpty && _savedAccount == null) || _ifscCtrl.text.trim().isEmpty) {
         _showError('Please fill account holder, account number, and IFSC code');
         return;
       }
@@ -86,12 +90,17 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
         setState(() => _cfStatus = status);
         if (status == 'active') {
           context.toastSuccess('Payout account verified!');
+        } else if (status == 'error') {
+          context.toastError('Saved, but the bank could not verify it: ${res.data['cf_error'] ?? 'check the details'}');
         } else {
           context.toastWarning('Details saved. Verification pending.');
         }
       }
+      _accountCtrl.clear();
+      _panCtrl.clear();
+      _load();
     } catch (e) {
-      _showError('Failed to save. Please try again.');
+      _showError(Api.failureMessage(e, fallback: 'Failed to save. Please try again.'));
     }
     if (mounted) setState(() => _saving = false);
   }
@@ -252,7 +261,7 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
 
                   // Bank fields
                   if (_accountType == 'bank_account') ...[
-                    _buildField('Account number', _accountCtrl, 'Enter account number', keyboard: TextInputType.number),
+                    _buildField('Account number', _accountCtrl, _savedAccount == null ? '9 to 18 digits' : 'Saved $_savedAccount. Leave blank to keep it', keyboard: TextInputType.number, digits: 18),
                     _buildField('IFSC code', _ifscCtrl, 'e.g. SBIN0001234'),
                   ],
 
@@ -261,7 +270,7 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
                     _buildField('UPI ID', _upiCtrl, 'e.g. yourname@upi'),
 
                   // PAN (optional)
-                  _buildField('PAN number (optional)', _panCtrl, 'For tax purposes'),
+                  _buildField('PAN number (optional)', _panCtrl, _savedPan == null ? 'For tax purposes, like ABCDE1234F' : 'Saved $_savedPan. Leave blank to keep it'),
 
                   const SizedBox(height: 32),
 
@@ -282,10 +291,16 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
     );
   }
 
-  Widget _buildField(String label, TextEditingController ctrl, String hint, {TextInputType? keyboard}) {
+  Widget _buildField(String label, TextEditingController ctrl, String hint, {TextInputType? keyboard, int? digits}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: AppTextField(controller: ctrl, label: label, hint: hint, keyboardType: keyboard),
+      child: AppTextField(
+        controller: ctrl,
+        label: label,
+        hint: hint,
+        keyboardType: keyboard,
+        inputFormatters: digits == null ? null : [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(digits)],
+      ),
     );
   }
 }

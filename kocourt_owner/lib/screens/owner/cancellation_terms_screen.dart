@@ -37,32 +37,41 @@ class _CancellationTermsScreenState extends State<CancellationTermsScreen> {
   Future<void> _load() async {
     try {
       final res = await Api().get('/courts/${widget.courtId}/cancellation');
-      final data = res.data is Map ? Map<String, dynamic>.from(res.data) : <String, dynamic>{};
-      _full.text = '${data['full_hours'] ?? 12}';
-      _partial.text = '${data['partial_hours'] ?? 6}';
-      _partialPercent.text = '${data['partial_percent'] ?? 50}';
-      _latePercent.text = '${data['late_percent'] ?? 0}';
+      _fill(res.data);
       _error = null;
     } catch (error) {
-      _error = Api.failureMessage(error, fallback: 'Could not load cancellation terms.');
+      _error = error is FormatException ? error.message : Api.failureMessage(error, fallback: 'Could not load cancellation terms.');
     }
     if (mounted) setState(() => _loading = false);
+  }
+
+  /// Never falls back to defaults: a reply without the four values is an error, so a failed
+  /// load can't pass for "your terms were reset".
+  void _fill(Object? data) {
+    if (data is! Map || !data.containsKey('full_hours')) {
+      throw const FormatException('Could not read the saved cancellation terms. Pull down to try again.');
+    }
+    _full.text = '${data['full_hours']}';
+    _partial.text = '${data['partial_hours']}';
+    _partialPercent.text = '${data['partial_percent']}';
+    _latePercent.text = '${data['late_percent']}';
   }
 
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      await Api().post('/courts/${widget.courtId}/cancellation', data: {
+      final res = await Api().post('/courts/${widget.courtId}/cancellation', data: {
         'full_hours': num.tryParse(_full.text.trim()) ?? 0,
         'partial_hours': num.tryParse(_partial.text.trim()) ?? 0,
         'partial_percent': num.tryParse(_partialPercent.text.trim()) ?? 0,
         'late_percent': num.tryParse(_latePercent.text.trim()) ?? 0,
       });
       if (!mounted) return;
+      setState(() => _fill(res.data)); // show what the server stored, not what was typed
       context.toastSuccess('Cancellation terms saved');
     } catch (error) {
       if (!mounted) return;
-      context.toastError(Api.failureMessage(error));
+      context.toastError(error is FormatException ? error.message : Api.failureMessage(error));
     }
     if (mounted) setState(() => _saving = false);
   }
