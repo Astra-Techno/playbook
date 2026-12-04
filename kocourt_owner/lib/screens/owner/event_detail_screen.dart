@@ -124,7 +124,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final body = checkInCodeBody(_door.text);
     if (body == null) {
       // Codes skip 0, 1, I and O, so an 8-character code with them can't be a real one.
-      final typed = _door.text.trim();
+      final typed = _door.text.replaceAll(RegExp(r'[\s-]'), '');
       if (typed.length == 8) {
         context.toastError('That is not a valid entry code. Codes never use 0, 1, I or O; check it with the player.');
       } else {

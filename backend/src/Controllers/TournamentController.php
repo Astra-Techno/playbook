@@ -631,7 +631,7 @@ final class TournamentController
         $entry = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$entry) {
             http_response_code(404);
-            echo json_encode(['message' => 'Entry not found']);
+            echo json_encode(['message' => 'No entry in this event has that code. Check it with the player.']);
             return;
         }
         $this->applyCheckIn($db, $entry);
@@ -655,17 +655,18 @@ final class TournamentController
             return;
         }
         $stmt = $db->prepare("
-            SELECT r.id, r.state, r.checked_in_at, t.start_time, t.end_time
+            SELECT r.id, r.state, r.checked_in_at, t.start_time, t.end_time, COALESCE(NULLIF(r.team_name, ''), u.name) AS entrant
             FROM tournament_registrations r
             JOIN tournament_categories c ON c.id = r.category_id AND c.tournament_id = ?
             JOIN tournaments t ON t.id = c.tournament_id
+            LEFT JOIN users u ON u.id = r.captain_user_id
             WHERE r.check_in_code = ?
         ");
         $stmt->execute([$tournamentId, $code]);
         $entry = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$entry) {
             http_response_code(404);
-            echo json_encode(['message' => 'Entry not found']);
+            echo json_encode(['message' => 'No entry in this event has that code. Check it with the player.']);
             return;
         }
         $this->applyCheckIn($db, $entry);
@@ -690,10 +691,11 @@ final class TournamentController
         $upd->execute([$now, (int)$entry['id']]);
         if (!$upd->rowCount()) {
             http_response_code(409);
-            echo json_encode(['message' => 'This entry is already checked in.']);
+            echo json_encode(['message' => ($entry['entrant'] ?? '') !== '' ? $entry['entrant'] . ' is already checked in.' : 'This entry is already checked in.']);
             return;
         }
-        echo json_encode(['message' => 'Checked in.', 'checked_in_at' => $now, 'state' => 'confirmed']);
+        $who = trim((string)($entry['entrant'] ?? ''));
+        echo json_encode(['message' => $who === '' ? 'Checked in.' : "$who checked in.", 'checked_in_at' => $now, 'state' => 'confirmed']);
     }
 
     public function announcements(int $id): void
