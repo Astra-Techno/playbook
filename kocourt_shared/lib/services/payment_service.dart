@@ -156,37 +156,7 @@ class PaymentService {
         'quote_hash': quote['quote_hash'],
       });
 
-      final orderData = orderRes.data;
-      final orderId = orderData['order_id']?.toString() ?? '';
-      final isDemo = orderData['demo'] == true;
-
-      if (isDemo) {
-        return await _verifyPayment(orderId);
-      }
-
-      final sessionId = orderData['payment_session_id']?.toString() ?? '';
-      final env = (orderData['env'] ?? 'sandbox').toString().toLowerCase();
-      final cfEnv = env == 'production'
-          ? CFEnvironment.PRODUCTION
-          : CFEnvironment.SANDBOX;
-
-      final cfSession = CFSessionBuilder()
-          .setEnvironment(cfEnv)
-          .setOrderId(orderId)
-          .setPaymentSessionId(sessionId)
-          .build();
-
-      final cfPayment = CFWebCheckoutPaymentBuilder()
-          .setSession(cfSession)
-          .build();
-
-      final gatewayResult = await _openCashfreeCheckout(cfPayment);
-
-      if (!gatewayResult) {
-        return PaymentResult(success: false, orderId: orderId, error: 'Payment cancelled or failed');
-      }
-
-      return await _verifyPayment(orderId);
+      return await _checkout(Map<String, dynamic>.from(orderRes.data as Map));
     } on DioException catch (e) {
       final msg = _extractDioError(e);
       return PaymentResult(success: false, error: msg);
@@ -194,6 +164,52 @@ class PaymentService {
       debugPrint('PaymentService error: $e');
       return PaymentResult(success: false, error: e.toString());
     }
+  }
+
+  /// Pays a tournament or event entry that is waiting for payment (state "pending").
+  static Future<PaymentResult> payEntry(int registrationId) async {
+    try {
+      final orderRes = await Api().post('/payments/create-order', data: {'type': 'tournament', 'registration_id': registrationId});
+      return await _checkout(Map<String, dynamic>.from(orderRes.data as Map));
+    } on DioException catch (e) {
+      return PaymentResult(success: false, error: _extractDioError(e));
+    } catch (e) {
+      return PaymentResult(success: false, error: e.toString());
+    }
+  }
+
+  /// Opens Cashfree for a created order (demo orders skip it), then verifies the payment.
+  static Future<PaymentResult> _checkout(Map<String, dynamic> orderData) async {
+    final orderId = orderData['order_id']?.toString() ?? '';
+    final isDemo = orderData['demo'] == true;
+
+    if (isDemo) {
+      return await _verifyPayment(orderId);
+    }
+
+    final sessionId = orderData['payment_session_id']?.toString() ?? '';
+    final env = (orderData['env'] ?? 'sandbox').toString().toLowerCase();
+    final cfEnv = env == 'production'
+        ? CFEnvironment.PRODUCTION
+        : CFEnvironment.SANDBOX;
+
+    final cfSession = CFSessionBuilder()
+        .setEnvironment(cfEnv)
+        .setOrderId(orderId)
+        .setPaymentSessionId(sessionId)
+        .build();
+
+    final cfPayment = CFWebCheckoutPaymentBuilder()
+        .setSession(cfSession)
+        .build();
+
+    final gatewayResult = await _openCashfreeCheckout(cfPayment);
+
+    if (!gatewayResult) {
+      return PaymentResult(success: false, orderId: orderId, error: 'Payment cancelled or failed');
+    }
+
+    return await _verifyPayment(orderId);
   }
 
   static Future<bool> _openCashfreeCheckout(CFWebCheckoutPayment payment) async {
