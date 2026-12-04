@@ -24,6 +24,10 @@ check(CollectionMethod::playerPaysAtVenue(true, ['pay_at_venue' => '0']) === fal
 check(CollectionMethod::playerPaysAtVenue(false, ['pay_at_venue' => 1]) === false, 'only when the player asks for it');
 check(CollectionMethod::playerPaysAtVenue(true, null) === false, 'no venue, no skip');
 
+check(CollectionMethod::nothingPaid('pay_at_venue') === true, 'an uncollected pay-at-venue booking has nothing to refund');
+check(CollectionMethod::nothingPaid('cash') === false, 'cash taken at the desk was paid');
+check(CollectionMethod::nothingPaid(null) === false, 'an online booking was paid');
+
 if ($failed > 0) {
     fwrite(STDERR, "$failed failed\n");
     exit(1);
