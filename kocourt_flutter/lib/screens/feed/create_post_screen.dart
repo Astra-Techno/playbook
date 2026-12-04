@@ -35,7 +35,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       final formData = FormData.fromMap({'image': await MultipartFile.fromFile(file.path)});
       final res = await Api().dio.post('${Api.baseUrl}/upload', data: formData);
       if (mounted) setState(() => _imageUrl = res.data['url']);
-    } catch (_) {}
+    } catch (error) {
+      if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Photo could not be added.'));
+    }
   }
 
   Future<void> _post() async {
@@ -56,8 +58,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       if (!mounted) return;
       final data = res.data;
       Navigator.pop(context, data is Map ? Map<String, dynamic>.from(data) : true);
-    } catch (_) {
-      if (mounted) context.toastError('Failed to post');
+    } catch (error) {
+      if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Failed to post'));
     }
     if (mounted) setState(() => _posting = false);
   }

@@ -30,6 +30,8 @@ class EventCard extends StatelessWidget {
 String entryBadge(Object? state) => switch ('${state ?? ''}') {
       'confirmed' => "You're in",
       'waitlisted' => 'Waitlist',
+      'pending' => 'Payment due', // seat held until the entry fee is paid on the event page
+      'pending_approval' => 'Awaiting approval',
       _ => 'Pending',
     };
 
