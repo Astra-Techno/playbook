@@ -50,7 +50,7 @@ class Subscription {
 
     public function listByUser($user_id) {
         $stmt = $this->conn->prepare(
-            "SELECT us.*, p.name as plan_name, p.slot_type, c.name as court_name,
+            "SELECT us.*, p.name as plan_name, p.slot_type, p.price AS plan_price, p.duration_days, c.name as court_name,
                     -- Past its end date it is over, even before anything marks it so.
                     CASE WHEN us.status = 'active' AND us.end_date < ? THEN 'expired' ELSE us.status END AS status,
                     CASE WHEN us.status = 'active' AND us.end_date >= ? THEN DATEDIFF(us.end_date, ?) END AS days_remaining
