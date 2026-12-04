@@ -99,7 +99,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
           (rvRes.data['records'] ?? []).map((e) => Map<String, dynamic>.from(e)),
         );
         avgRating = double.tryParse('${rvRes.data['avg_rating'] ?? ''}');
-        reviewCount = rvRes.data['review_count'] ?? reviews.length;
+        reviewCount = int.tryParse('${rvRes.data['count'] ?? ''}') ?? reviews.length; // the list stops at 20
         _reviewsError = null;
       } catch (error) {
         _reviewsError = Api.failureMessage(error, fallback: 'Reviews could not be loaded.');
@@ -370,13 +370,15 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         HapticFeedback.heavyImpact();
         final bookingIds = bookingIdsFromVerify(result.verifyData);
         if (!mounted) return;
+        final skipped = skippedSlotsNotice(result.verifyData);
+        if (skipped != null) context.toastInfo(skipped);
         if (bookingIds.isNotEmpty) {
           context.go('/booking-confirmation/${bookingIds.first}');
         } else {
           context.go('/bookings');
         }
-        } else {
-        context.toastError('Payment did not go through. This booking was not confirmed.');
+      } else {
+        context.toastError(result.error ?? 'Payment did not go through. This booking was not confirmed.');
       }
     } catch (e) {
       if (mounted) {

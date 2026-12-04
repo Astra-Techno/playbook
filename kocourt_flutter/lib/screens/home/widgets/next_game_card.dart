@@ -6,6 +6,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
 
 import '../../matches/matches_screen.dart';
+import '../../bookings/booking_ticket.dart' show paysAtVenue;
 import '../home_logic.dart';
 
 
@@ -73,7 +74,7 @@ class _NextGameCardState extends State<NextGameCard> {
         stats: [
           KoStat(kickoffIn(left), 'to kick-off'),
           if (minutes != null && minutes > 0) KoStat('$minutes', 'minutes'),
-          if (price != null && price > 0) KoStat('₹${price.round()}', 'paid'),
+          if (price != null && price > 0) KoStat('₹${price.round()}', paysAtVenue(next) ? 'to pay' : 'paid'),
         ],
         actionLabel: 'Open pass',
         onAction: open,
