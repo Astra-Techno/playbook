@@ -71,6 +71,7 @@ void main() {
     );
     expect(checkInCodeBody(' abcd2345 '), {'code': 'ABCD2345'});
     expect(checkInCodeBody('ABCD234O'), isNull);
+    expect(checkInCodeBody('ABCD 2345'), {'code': 'ABCD2345'}, reason: 'typed as the player sees it');
     expect(announcementBody(title: ' Gates ', body: ' Use gate B. '), {'title': 'Gates', 'body': 'Use gate B.'});
     expect(announcementBody(title: '', body: 'Hello'), isNull);
     expect(announcementRows({'announcements': [{'id': 1, 'title': 'Gates', 'body': 'Use gate B.'}]}).first['title'], 'Gates');

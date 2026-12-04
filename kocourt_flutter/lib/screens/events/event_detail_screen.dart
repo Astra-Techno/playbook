@@ -224,10 +224,24 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               if (mine != null)
                 _box(
                   color: const Color(0xFFE7F8F0),
-                  child: Text(
-                    eventEntryMessage(mine['state'], fee: mine['fee_amount'], payAtEvent: '${myCategory?['pay_at_event']}' == '1'),
-                    style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF04603F)),
-                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(
+                      eventEntryMessage(mine['state'], fee: mine['fee_amount'], payAtEvent: '${myCategory?['pay_at_event']}' == '1'),
+                      style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF04603F)),
+                    ),
+                    if ('${mine['check_in_code'] ?? ''}'.length == 8) ...[
+                      const SizedBox(height: 10),
+                      const Text('Entry code', style: TextStyle(fontSize: 11, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
+                      SelectableText(
+                        '${'${mine['check_in_code']}'.substring(0, 4)} ${'${mine['check_in_code']}'.substring(4)}',
+                        style: AppFonts.display(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 1.5),
+                      ),
+                      Text(
+                        mine['state'] == 'confirmed' ? 'Show this to the organiser when you arrive.' : 'You can check in with it once the organiser confirms you.',
+                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.35),
+                      ),
+                    ],
+                  ]),
                 ),
               // 5. Who's going
               Padding(

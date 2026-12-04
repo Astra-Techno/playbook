@@ -72,7 +72,7 @@ String registrationLine(Map<String, dynamic> entry) {
 final _doorCode = RegExp(r'^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$');
 
 Map<String, dynamic>? checkInCodeBody(String code) {
-  final value = code.trim().toUpperCase();
+  final value = code.replaceAll(RegExp(r'[\s-]'), '').toUpperCase(); // players see it as "ABCD EFGH"
   if (!_doorCode.hasMatch(value)) return null;
   return {'code': value};
 }
