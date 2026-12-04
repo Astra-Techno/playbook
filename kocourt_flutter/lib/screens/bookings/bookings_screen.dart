@@ -391,6 +391,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
     for (final b in _bookings) {
       final status = b['status'] ?? '';
       if (status != 'confirmed') continue;
+      // One review per venue, so any past review of this venue counts, on any phone.
+      if ('${b['reviewed']}' == '1' || b['reviewed'] == true) continue;
       final endStr = b['end_time'] ?? '';
       try {
         final endDt = DateTime.parse(endStr);
