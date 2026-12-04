@@ -271,7 +271,7 @@ class SubscriptionController {
                 return;
             }
             $user = new User();
-            $user->name = mb_substr($name, 0, 100);
+            $user->name = preg_replace('/^(.{100}).+$/us', '$1', $name); // 100 characters, multibyte-safe without mbstring
             $user->phone = $mobile;
             $user->role = 'user';
             if (!$user->create() || !$user->phoneExists()) {

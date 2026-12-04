@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../PayoutDetails.php';
 
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../config/cashfree.php';
@@ -52,55 +53,34 @@ class VendorController {
         $data     = json_decode(file_get_contents('php://input'), true) ?: [];
         $db       = Database::getConnection();
 
-        $accountType = ($data['account_type'] ?? 'bank_account') === 'upi' ? 'upi' : 'bank_account';
-
-        // Validate
-        if ($accountType === 'bank_account') {
-            if (empty($data['account_holder']) || empty($data['account_number']) || empty($data['ifsc_code'])) {
-                http_response_code(400);
-                echo json_encode(['message' => 'Account holder, account number, and IFSC code are required']);
-                return;
-            }
-        } else {
-            if (empty($data['upi_vpa'])) {
-                http_response_code(400);
-                echo json_encode(['message' => 'UPI VPA is required']);
-                return;
-            }
-        }
-
-        // Upsert vendor profile locally
-        $existing = $db->prepare("SELECT id, cf_vendor_id FROM vendor_profiles WHERE user_id = ?");
+        $existing = $db->prepare("SELECT id, account_number FROM vendor_profiles WHERE user_id = ?");
         $existing->execute([$userId]);
         $row = $existing->fetch(PDO::FETCH_ASSOC);
 
+        $checked = PayoutDetails::check($data, $row && !empty($row['account_number']));
+        if ($checked['error'] !== null) {
+            http_response_code(422);
+            echo json_encode(['message' => $checked['error']]);
+            return;
+        }
+        $v = $checked['values'];
+
+        // A blank account number, IFSC, UPI ID or PAN keeps what is saved, so switching
+        // method or re-saving never wipes the other details.
         if ($row) {
             $db->prepare("UPDATE vendor_profiles SET
-                account_type = ?, account_holder = ?, account_number = ?,
-                ifsc_code = ?, upi_vpa = ?, pan_number = ?
+                account_type = ?, account_holder = ?,
+                account_number = COALESCE(NULLIF(?, ''), account_number),
+                ifsc_code = COALESCE(NULLIF(?, ''), ifsc_code),
+                upi_vpa = COALESCE(NULLIF(?, ''), upi_vpa),
+                pan_number = COALESCE(NULLIF(?, ''), pan_number)
                 WHERE user_id = ?")
-                ->execute([
-                    $accountType,
-                    $data['account_holder'] ?? null,
-                    $data['account_number'] ?? null,
-                    $data['ifsc_code'] ?? null,
-                    $data['upi_vpa'] ?? null,
-                    $data['pan_number'] ?? null,
-                    $userId,
-                ]);
+                ->execute([$v['account_type'], $v['account_holder'], $v['account_number'], $v['ifsc_code'], $v['upi_vpa'], $v['pan_number'], $userId]);
         } else {
             $db->prepare("INSERT INTO vendor_profiles
                 (user_id, account_type, account_holder, account_number, ifsc_code, upi_vpa, pan_number)
-                VALUES (?, ?, ?, ?, ?, ?, ?)")
-                ->execute([
-                    $userId,
-                    $accountType,
-                    $data['account_holder'] ?? null,
-                    $data['account_number'] ?? null,
-                    $data['ifsc_code'] ?? null,
-                    $data['upi_vpa'] ?? null,
-                    $data['pan_number'] ?? null,
-                ]);
+                VALUES (?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''))")
+                ->execute([$userId, $v['account_type'], $v['account_holder'], $v['account_number'], $v['ifsc_code'], $v['upi_vpa'], $v['pan_number']]);
         }
 
         // Register/update on Cashfree Easy Split

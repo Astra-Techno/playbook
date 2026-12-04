@@ -22,7 +22,7 @@ final class TournamentController
         $stmt = $db->prepare("
             SELECT t.id, t.title, t.sport, t.court_id, t.start_time, t.end_time,
                    t.timezone, t.status, t.visibility, t.registration_deadline, t.created_by,
-                   t.kind, t.place, t.prize, t.verified_at
+                   t.kind, t.place, t.prize, t.sponsor_name, t.verified_at
             FROM tournaments t
             JOIN tournament_organizers o ON o.tournament_id = t.id
             WHERE o.user_id = ?

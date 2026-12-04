@@ -119,17 +119,20 @@ class _VenueEquipmentScreenState extends State<VenueEquipmentScreen> {
   Future<void> _return(int rentalId, String depositStatus) async {
     final body = returnBody(depositStatus);
     if (body == null) return;
-    await _run(() => Api().post('/equipment-rentals/$rentalId/return', data: body), 'The return could not be saved.');
+    final ok = await _run(() => Api().post('/equipment-rentals/$rentalId/return', data: body), 'The return could not be saved.');
+    if (ok && mounted) context.toastSuccess(depositStatus == 'kept' ? 'Kit returned. Deposit kept.' : 'Kit returned. Deposit given back.');
   }
 
   /// One action at a time, then reload the list.
-  Future<void> _run(Future<Object?> Function() call, String fallback) async {
+  Future<bool> _run(Future<Object?> Function() call, String fallback) async {
     setState(() => _acting = true);
     try {
       await call();
       await _load();
+      return true;
     } catch (caught) {
       if (mounted) context.toastError(Api.failureMessage(caught, fallback: fallback));
+      return false;
     } finally {
       if (mounted) setState(() => _acting = false);
     }
@@ -191,8 +194,8 @@ class _VenueEquipmentScreenState extends State<VenueEquipmentScreen> {
                 Expanded(
                   child: Text('${rental['display_name']} · ${rental['quantity']} · Deposit held', style: const TextStyle(fontWeight: FontWeight.w600)),
                 ),
-                TextButton(onPressed: _acting ? null : () => _return(_id(rental), 'returned'), child: const Text('Return deposit')),
-                TextButton(onPressed: _acting ? null : () => _return(_id(rental), 'kept'), child: const Text('Keep')),
+                TextButton(onPressed: _acting ? null : () => _return(_id(rental), 'returned'), child: const Text('Give deposit back')),
+                TextButton(onPressed: _acting ? null : () => _return(_id(rental), 'kept'), child: const Text('Keep deposit')),
               ],
             ),
           if (item['status'] == 'active')

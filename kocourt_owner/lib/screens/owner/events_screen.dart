@@ -156,6 +156,7 @@ class _PostEventScreenState extends State<_PostEventScreen> {
   final _fee = TextEditingController();
   final _spots = TextEditingController();
   final _prize = TextEditingController();
+  final _sponsor = TextEditingController();
   String _kind = 'tournament';
   String _sport = 'cricket';
   DateTime? _day;
@@ -175,7 +176,7 @@ class _PostEventScreenState extends State<_PostEventScreen> {
 
   @override
   void dispose() {
-    for (final c in [_title, _description, _place, _fee, _spots, _prize]) {
+    for (final c in [_title, _description, _place, _fee, _spots, _prize, _sponsor]) {
       c.dispose();
     }
     super.dispose();
@@ -224,6 +225,7 @@ class _PostEventScreenState extends State<_PostEventScreen> {
       description: _description.text,
       place: _place.text,
       prize: _prize.text,
+      sponsor: _sponsor.text,
       visibility: _public ? 'public' : 'private',
       courtId: _venueId?.toString() ?? '',
       start: eventClock(day, _from.hour, _from.minute),
@@ -334,6 +336,7 @@ class _PostEventScreenState extends State<_PostEventScreen> {
           ]),
           const SizedBox(height: 8),
           TextField(controller: _prize, decoration: const InputDecoration(labelText: 'Prize (optional)', hintText: '₹15,000 first prize and trophy')),
+          TextField(controller: _sponsor, maxLength: 120, decoration: const InputDecoration(labelText: 'Sponsor (optional)', hintText: 'Who is backing this event')),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: _payAtEvent,
