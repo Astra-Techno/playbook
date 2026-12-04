@@ -5,6 +5,7 @@ import 'slot_block.dart';
 import 'slot_timeline.dart';
 import 'addons_sheet.dart';
 import 'venue_contact.dart';
+import '../subscriptions/subscriptions_screen.dart' show showMemberPass;
 import '../bookings/booking_ticket.dart';
 import '../reviews/past_booking.dart';
 import '../home/widgets/venue_card.dart' show venuePhotoHeroTag;
@@ -60,6 +61,9 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
   String? _reviewsError;
   List<Map<String, dynamic>> _plans = [];
   bool _subscribing = false;
+  /// The player's membership running here today, and its last day including renewals bought ahead.
+  Map<String, dynamic>? _membership;
+  String? _memberUntil;
   late TabController _tabController;
 
   @override
@@ -125,6 +129,8 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         );
       } catch (_) {}
 
+      await _loadMembership();
+      if (!mounted) return;
       setState(() {
         _court = court;
         _spaces = spaces;
@@ -783,6 +789,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                       children: [
                         _buildDatePicker(),
                         const SizedBox(height: 16),
+                        if (_peakNote != null) _peakBanner(_peakNote!),
                         _buildTimeline(),
                       ],
                     ),
@@ -981,6 +988,23 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
     );
   }
 
+  Widget _peakBanner(String note) {
+    final member = note.startsWith('Your membership');
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: member ? const Color(0xFFE7F8F0) : AppColors.warningLight, borderRadius: BorderRadius.circular(12)),
+      child: Row(children: [
+        Icon(member ? Icons.verified_rounded : Icons.bolt_rounded, size: 18, color: member ? const Color(0xFF04603F) : AppColors.warningDark),
+        const SizedBox(width: 8),
+        Expanded(child: Text(note, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: member ? const Color(0xFF04603F) : AppColors.warningDark))),
+        if (!member && _plans.isNotEmpty)
+          TextButton(onPressed: () => _tabController.animateTo(2), child: const Text('Plans')),
+      ]),
+    );
+  }
+
   Widget _buildTimeline() {
     if (_slotsLoading && _slots.isEmpty) {
       return const Padding(
@@ -1020,6 +1044,59 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
     );
   }
 
+  Future<void> _loadMembership() async {
+    if (!context.read<AuthProvider>().isLoggedIn) return;
+    try {
+      final res = await Api().get('/subscriptions', params: {'court_id': widget.courtId});
+      final active = res.data['active'];
+      _membership = active is Map ? Map<String, dynamic>.from(active) : null;
+      _memberUntil = res.data['until']?.toString() ?? _membership?['end_date']?.toString();
+    } catch (_) {
+      // Keep what we had; the venue page still works without it.
+    }
+  }
+
+  /// Members-only peak hours for the chosen space (a space can override the venue), with the player's cover.
+  String? get _peakNote {
+    final court = _court;
+    if (court == null) return null;
+    final space = _spaces.where((s) => courtIdFrom(s['id']) == _selectedSpaceId).firstOrNull;
+    final override = space?['peak_members_override'];
+    final membersOnly = override == null || '$override'.isEmpty ? '${court['peak_members_only']}' == '1' || court['peak_members_only'] == true : '$override' == '1';
+    return peakAccessNote(
+      membersOnly: membersOnly,
+      morning: clockRange(court['morning_peak_start'] ?? '05:00:00', court['morning_peak_end'] ?? '09:00:00'),
+      evening: clockRange(court['evening_peak_start'] ?? '17:00:00', court['evening_peak_end'] ?? '21:00:00'),
+      memberSlotType: _membership?['slot_type'],
+    );
+  }
+
+  Widget _memberCard() {
+    final m = _membership!;
+    final until = DateTime.tryParse('${_memberUntil ?? m['end_date'] ?? ''}');
+    final paused = frozenUntil(m['frozen_from'], m['frozen_until']);
+    final access = '${m['slot_type'] ?? 'full_day'}' == 'morning'
+        ? 'Morning peak'
+        : '${m['slot_type']}' == 'evening'
+            ? 'Evening peak'
+            : 'All day';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: KoCard(
+        sport: _court?['type'],
+        kicker: "You're a member",
+        title: '${m['plan_name'] ?? 'Membership'}',
+        meta: paused != null ? 'Paused until ${DateFormat('d MMM').format(paused)}' : null,
+        stats: [
+          if (until != null) KoStat(DateFormat('d MMM').format(until), 'until'),
+          KoStat(access, 'access'),
+        ],
+        actionLabel: 'Show my pass',
+        onAction: () => showMemberPass(context, {...m, 'court_name': _court?['name'] ?? ''}),
+      ),
+    );
+  }
+
   Future<void> _subscribeToPlan(Map<String, dynamic> plan) async {
     final auth = context.read<AuthProvider>();
     if (!auth.isLoggedIn) {
@@ -1049,7 +1126,10 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
 
       if (result.success) {
         HapticFeedback.heavyImpact();
-        context.toastSuccess('Membership active. Enjoy your games!');
+        final extending = '${_membership?['plan_id']}' == '${plan['id']}';
+        context.toastSuccess(extending ? 'Membership extended.' : 'Membership active. Enjoy your games!');
+        await _loadMembership();
+        if (mounted) setState(() {});
       } else {
         context.toastError(result.error ?? 'Subscription failed');
       }
@@ -1080,6 +1160,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
 
   Widget _buildPlans() {
     final plans = _plans.where((plan) => '${plan['is_active'] ?? 1}' != '0').toList();
+    if (plans.isEmpty && _membership != null) return _memberCard();
     if (plans.isEmpty) {
       return Center(
         child: Padding(
@@ -1097,7 +1178,9 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: plans.map((plan) {
+      children: [
+        if (_membership != null) _memberCard(),
+        ...plans.map((plan) {
         final price = double.tryParse('${plan['price'] ?? 0}') ?? 0;
         final days = int.tryParse('${plan['duration_days'] ?? 30}') ?? 30;
         final access = '${plan['slot_type'] ?? 'full_day'}'.replaceAll('_', ' ');
@@ -1115,11 +1198,14 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
               KoStat(access[0].toUpperCase() + access.substring(1), 'access'),
               if (price > 0 && days > 0) KoStat(rupees((price / days).ceil()), 'per day'),
             ],
-            actionLabel: _subscribing ? 'Processing…' : 'Join · ${rupees(price)}',
+            actionLabel: _subscribing
+                ? 'Processing…'
+                : '${'${_membership?['plan_id']}' == '${plan['id']}' ? 'Extend' : 'Join'} · ${rupees(price)}',
             onAction: _subscribing ? null : () => _subscribeToPlan(plan),
           ),
         );
-      }).toList(),
+      }),
+      ],
     );
   }
 

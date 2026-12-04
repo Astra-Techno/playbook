@@ -7,7 +7,7 @@ class FaqScreen extends StatelessWidget {
   static const _faqs = [
     {'q': 'How do I book a court?', 'a': 'Browse venues on the home screen, select a court, pick your date and time slot, then confirm your booking.'},
     {'q': 'Can I cancel a booking?', 'a': 'Yes, go to My Bookings, tap the booking you want to cancel, and hit Cancel. Cancellation is free if done 2+ hours before the slot.'},
-    {'q': 'How do memberships work?', 'a': 'Venue owners can create subscription plans. Subscribe to get priority access and discounted rates during peak hours.'},
+    {'q': 'How do memberships work?', 'a': 'Venues can sell membership plans from their page. Some venues keep peak hours for members; the venue page tells you which hours, and your plan says whether it covers morning, evening or all day. Members also get a door pass under Profile → Memberships.'},
     {'q': 'How do I list my venue?', 'a': 'Switch to owner mode from your profile, then tap "Add Venue" to list your sports facility on KoCourt.'},
     {'q': 'What payment methods are accepted?', 'a': 'We support UPI, credit/debit cards, and net banking through our payment partner.'},
     {'q': 'How do I contact support?', 'a': 'Reach us at support@kocourt.com or through the in-app feedback option in your profile.'},

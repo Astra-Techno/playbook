@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../config/cashfree.php';
 require_once __DIR__ . '/../PeakAccess.php';
+require_once __DIR__ . '/../Models/Subscription.php';
 require_once __DIR__ . '/../CommerceCheckout.php';
 require_once __DIR__ . '/../RefundService.php';
 require_once __DIR__ . '/../SlotLock.php';
@@ -174,6 +175,24 @@ class PaymentController {
             $holdSlots = PaymentHold::slots(is_array($quotedPayload) ? $quotedPayload : []);
             $holdCourtId = (int)($quotedPayload['court_id'] ?? 0);
             if ($holdSlots && $holdCourtId) {
+                // Members-only peak hours are refused before payment, not refunded after it.
+                $peakCourt = $db->prepare('SELECT * FROM courts WHERE id = ?');
+                $peakCourt->execute([$holdCourtId]);
+                $peakCourtRow = $peakCourt->fetch(PDO::FETCH_ASSOC) ?: [];
+                $peakSubRow = null;
+                if ($holdSlots[0]['sub_court_id'] !== null) {
+                    $peakSub = $db->prepare('SELECT * FROM sub_courts WHERE id = ? AND court_id = ?');
+                    $peakSub->execute([$holdSlots[0]['sub_court_id'], $holdCourtId]);
+                    $peakSubRow = $peakSub->fetch(PDO::FETCH_ASSOC) ?: null;
+                }
+                foreach ($holdSlots as $slot) {
+                    if (Subscription::peakBlocked($peakCourtRow, $peakSubRow, $slot['start'], $user_id) !== null) {
+                        http_response_code(403);
+                        $when = date('D j M, g A', strtotime($slot['start']));
+                        echo json_encode(['message' => "$when is in peak hours, which are for members of this venue. Nothing was charged.", 'requires_subscription' => true]);
+                        return;
+                    }
+                }
                 if (!SlotLock::hold($db, $holdCourtId)) {
                     http_response_code(409);
                     echo json_encode(['message' => 'This time is being booked. Try again.']);
@@ -407,16 +426,9 @@ class PaymentController {
                 }
 
                 // Peak guard per slot (court + optional space override)
-                if ($court && PeakAccess::peakMembersOnlyApplies($court, $subCourtRow)) {
-                    $peakType = PeakAccess::getPeakType($slot['start_time'], $court);
-                    if ($peakType !== null) {
-                        $sub    = new Subscription();
-                        $active = $sub->getActive((int)$payment['user_id'], (int)$payload['court_id']);
-                        if (!$active || !Subscription::coversSlot($active['slot_type'], $peakType)) {
-                            $takenSlots[] = $slot['start_time'] . ' (members only)';
-                            continue;
-                        }
-                    }
+                if ($court && Subscription::peakBlocked($court, $subCourtRow, $slot['start_time'], (int)$payment['user_id']) !== null) {
+                    $takenSlots[] = $slot['start_time'] . ' (members only)';
+                    continue;
                 }
 
                 $b = new Booking();
@@ -486,13 +498,16 @@ class PaymentController {
         } elseif ($payment['type'] === 'subscription') {
             require_once __DIR__ . '/../Models/Subscription.php';
             $sub = new Subscription();
+            // Buying the same plan again while it runs extends it instead of overlapping it.
+            $start = Subscription::startAfter($sub->latestEnd((int)$payment['user_id'], (int)$payload['court_id'], (int)$payload['plan_id']), date('Y-m-d'));
 
             if ($sub->create(
                 (int)$payment['user_id'], // trusted — set from token in createOrder
                 (int)$payload['plan_id'],
                 (int)$payload['court_id'],
                 $payload['slot_type'],
-                (int)$payload['duration_days']
+                (int)$payload['duration_days'],
+                $start
             )) {
                 $subId = $db->lastInsertId();
                 $db->prepare(

@@ -25,7 +25,8 @@ class SubscriptionController {
             // Check single court active subscription
             $active = $sub->getActive($user_id, $court_id);
             http_response_code(200);
-            echo json_encode(["active" => $active ?: null]);
+            // "until" includes renewals bought ahead, so the venue page shows the real last day.
+            echo json_encode(["active" => $active ?: null, "until" => $active ? $sub->latestEnd($user_id, $court_id) : null]);
         } else {
             $records = $sub->listByUser($user_id);
             http_response_code(200);
@@ -143,9 +144,8 @@ class SubscriptionController {
         }
         $duration = (int)$existing['duration_days'];
         $today    = date('Y-m-d');
-        // Start from end_date if still active and in the future, else from today
-        $endDate  = $existing['end_date'];
-        $startFrom = ($existing['status'] === 'active' && $endDate >= $today) ? $endDate : $today;
+        // Start the day after the plan's last active day (renewals included), else today
+        $startFrom = Subscription::startAfter((new Subscription())->latestEnd((int)$existing['user_id'], (int)$existing['court_id'], (int)$existing['plan_id']), $today);
         $newEnd   = date('Y-m-d', strtotime("+{$duration} days", strtotime($startFrom)));
 
         $ins = $db->prepare(
@@ -201,7 +201,7 @@ class SubscriptionController {
         $sub = new Subscription();
 
         // Check for duplicate active subscription
-        $existing = $sub->getActive($user_id, (int)$planRow['court_id']);
+        $existing = $sub->getActive($user_id, (int)$planRow['court_id'], true);
         if ($existing && Subscription::coversSlot($existing['slot_type'], $planRow['slot_type'])) {
             http_response_code(409);
             echo json_encode(["message" => "You already have an active subscription covering these slots"]);
@@ -283,7 +283,7 @@ class SubscriptionController {
         }
         $sub = new Subscription();
         $userId = (int)$player['id'];
-        $existing = $sub->getActive($userId, (int)$planRow['court_id']);
+        $existing = $sub->getActive($userId, (int)$planRow['court_id'], true);
         if ($existing && Subscription::coversSlot($existing['slot_type'], $planRow['slot_type'])) {
             http_response_code(409);
             echo json_encode(['message' => 'This player already has an active membership covering these slots']);

@@ -14,15 +14,48 @@ class Subscription {
      * that covers the given slot_type (morning/evening/full_day/unlimited).
      * Returns the subscription row or false.
      */
-    public function getActive($user_id, $court_id) {
+    public function getActive($user_id, $court_id, bool $includeUpcoming = false) {
         $today = date('Y-m-d');
+        // Running today by default: a membership that starts later does not open peak hours yet.
+        // Duplicate checks pass $includeUpcoming so a future-dated membership still counts.
         $stmt  = $this->conn->prepare(
-            "SELECT * FROM {$this->table}
-             WHERE user_id=? AND court_id=? AND status='active' AND end_date >= ?
-             ORDER BY end_date DESC LIMIT 1"
+            "SELECT us.*, p.name AS plan_name FROM {$this->table} us
+             LEFT JOIN plans p ON p.id = us.plan_id
+             WHERE us.user_id=? AND us.court_id=? AND us.status='active' AND (? OR us.start_date <= ?) AND us.end_date >= ?
+             ORDER BY us.end_date DESC LIMIT 1"
         );
-        $stmt->execute([$user_id, $court_id, $today]);
+        $stmt->execute([$user_id, $court_id, $includeUpcoming ? 1 : 0, $today, $today]);
         return $stmt->fetch(PDO::FETCH_ASSOC) ?: false;
+    }
+
+    /** Last day of the player's active memberships here (renewals included), or null. Optionally one plan only. */
+    public function latestEnd(int $userId, int $courtId, ?int $planId = null): ?string {
+        $sql = "SELECT MAX(end_date) FROM {$this->table} WHERE user_id=? AND court_id=? AND status='active' AND end_date >= ?";
+        $args = [$userId, $courtId, date('Y-m-d')];
+        if ($planId !== null) { $sql .= ' AND plan_id=?'; $args[] = $planId; }
+        $stmt = $this->conn->prepare($sql);
+        $stmt->execute($args);
+        $end = $stmt->fetchColumn();
+        return $end ? substr((string)$end, 0, 10) : null;
+    }
+
+    /** A renewal starts the day after the current membership ends (end_date is its last day), else today. */
+    public static function startAfter(?string $latestEnd, string $today): string {
+        if ($latestEnd === null || $latestEnd < $today) return $today;
+        return date('Y-m-d', strtotime($latestEnd . ' +1 day'));
+    }
+
+    /**
+     * The peak band ('morning'|'evening') this slot needs a membership for and the player lacks, else null.
+     * @param array|null $subCourt sub_courts row or null
+     */
+    public static function peakBlocked(array $court, ?array $subCourt, string $startTime, int $userId): ?string {
+        require_once __DIR__ . '/../PeakAccess.php';
+        if (!$court || !PeakAccess::peakMembersOnlyApplies($court, $subCourt)) return null;
+        $peakType = PeakAccess::getPeakType($startTime, $court);
+        if ($peakType === null) return null;
+        $active = (new self())->getActive($userId, (int)$court['id']);
+        return $active && self::coversSlot($active['slot_type'], $peakType) ? null : $peakType;
     }
 
     /** Returns true when the subscription slot_type covers the requested peak type */
