@@ -39,5 +39,8 @@ void main() {
     expect(notificationRoute({'type': 'chat_message', 'group_id': '9'}), '/chats/9', reason: 'push data opens the chat itself');
     expect(notificationRoute({'type': 'message', 'booking_id': '12'}), '/chat/12');
     expect(notificationRoute({'type': 'message'}), '/messages');
+    expect(notificationRoute({'type': 'booking_invite', 'booking_id': '44'}), '/booking-confirmation/44', reason: 'a squad invite opens that game');
+    expect(notificationRoute({'type': 'squad_payment', 'booking_id': '44', 'court_id': 3}), '/booking-confirmation/44');
+    expect(notificationRoute({'type': 'booking_invite', 'court_id': 3}), '/bookings', reason: 'list rows carry no booking id');
   });
 }
