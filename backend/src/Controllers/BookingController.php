@@ -23,16 +23,8 @@ class BookingController {
         if ($isWalkIn || !$court) {
             return null;
         }
-        if (!PeakAccess::peakMembersOnlyApplies($court, $subCourt)) {
-            return null;
-        }
-        $peakType = PeakAccess::getPeakType($startTime, $court);
+        $peakType = Subscription::peakBlocked($court, $subCourt, $startTime, $authId);
         if ($peakType === null) {
-            return null;
-        }
-        $sub    = new Subscription();
-        $active = $sub->getActive($authId, (int)$court['id']);
-        if ($active && Subscription::coversSlot($active['slot_type'], $peakType)) {
             return null;
         }
         return [
