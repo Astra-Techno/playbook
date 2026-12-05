@@ -14,6 +14,7 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   List<Map<String, dynamic>> _notifications = [];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -26,11 +27,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     try {
       await Api().post('/alerts/refresh');
     } catch (_) {}
+    String? error;
     try {
       final res = await Api().get('/notifications/list');
       _notifications = notificationRows(res.data);
-    } catch (_) {}
-    if (mounted) setState(() => _loading = false);
+    } catch (caught) {
+      // A failed load is not "all caught up".
+      error = Api.failureMessage(caught, fallback: 'Could not load notifications.');
+    }
+    if (mounted) {
+      setState(() {
+        _error = error;
+        _loading = false;
+      });
+    }
   }
 
   Future<void> _markRead(int id) async {
@@ -75,6 +85,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       ),
       body: _loading
           ? const AppLoader()
+          : _error != null && _notifications.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(_error!, textAlign: TextAlign.center),
+                      TextButton(
+                        onPressed: () {
+                          setState(() => _loading = true);
+                          _load();
+                        },
+                        child: const Text('Try again'),
+                      ),
+                    ]),
+                  ),
+                )
           : _notifications.isEmpty
               ? ValueListenableBuilder<String>(
                   valueListenable: ownerLanguage,
