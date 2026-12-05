@@ -1216,6 +1216,13 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
       context.go('/login');
       return;
     }
+    // One review per venue (the server refuses a second): open the player's own one to edit.
+    final mine = _myReview(userId);
+    if (mine != null) {
+      final saved = await ReviewSheet.show(context, courtId: widget.courtId, userId: userId, courtName: _court?['name'], existing: mine);
+      if (saved == true) _loadCourt();
+      return;
+    }
     int? bookingId;
     try {
       final res = await Api().get('/bookings', params: {'user_id': userId});
@@ -1235,7 +1242,11 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
     if (result == true) _loadCourt();
   }
 
+  Map<String, dynamic>? _myReview(int? userId) =>
+      userId == null ? null : _reviews.where((r) => '${r['user_id']}' == '$userId').firstOrNull;
+
   Widget _buildReviews() {
+    final hasMine = _myReview(context.watch<AuthProvider>().userId) != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1245,7 +1256,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
           child: OutlinedButton.icon(
             onPressed: _writeReview,
             icon: const Icon(Icons.rate_review_outlined, size: 16),
-            label: const Text('Write a review'),
+            label: Text(hasMine ? 'Edit your review' : 'Write a review'),
           ),
         ),
         const SizedBox(height: 16),
@@ -1286,7 +1297,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                     radius: 18,
                     backgroundColor: AppColors.surfaceMuted,
                     child: Text(
-                      (r['user_name'] ?? '?')[0].toUpperCase(),
+                      '${r['user_name'] ?? ''}'.isEmpty ? '?' : '${r['user_name']}'[0].toUpperCase(),
                       style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: AppColors.textSecondary),
                     ),
                   ),
@@ -1320,6 +1331,16 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                 Text(
                   plainText(r['comment']),
                   style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.5),
+                ),
+              ],
+              // The venue's answer, written in the owner app.
+              if ('${r['owner_reply'] ?? ''}'.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(AppRadius.sm)),
+                  child: Text('Venue reply: ${plainText(r['owner_reply'])}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4)),
                 ),
               ],
             ],

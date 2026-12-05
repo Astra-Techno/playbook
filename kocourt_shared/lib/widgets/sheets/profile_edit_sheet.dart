@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'dart:io';
 import '../../core/api.dart';
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../providers/auth_provider.dart';
 import '../forms/app_sheet.dart';
@@ -40,7 +41,8 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
     super.initState();
     final auth = context.read<AuthProvider>();
     _nameController.text = auth.userName;
-    _bioController.text = auth.userBio ?? '';
+    // The server stores the bio HTML-escaped; editing the raw text would escape it again on save.
+    _bioController.text = plainText(auth.userBio);
     _skillLevel = auth.skillLevel;
   }
 
