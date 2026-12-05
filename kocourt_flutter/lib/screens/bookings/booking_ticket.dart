@@ -1,4 +1,6 @@
-import 'package:kocourt_shared/kocourt_shared.dart' show rupees;
+import 'dart:convert';
+
+import 'package:kocourt_shared/kocourt_shared.dart' show PaymentService, rupees;
 import '../home/home_logic.dart' show kickoffIn;
 
 /// Countdown line on the pass: before, during and after the game.
@@ -54,6 +56,27 @@ String? skippedSlotsNotice(Map<String, dynamic>? data) {
 
 /// A pay-at-the-venue booking the desk has not collected yet (it is then marked cash or UPI).
 bool paysAtVenue(Map<String, dynamic>? booking) => '${booking?['collection_method'] ?? ''}' == 'pay_at_venue';
+
+/// Cancellation terms saved on the booking at checkout (commerce_snapshot.policy), or null.
+Map? bookingPolicy(Map<String, dynamic> booking) {
+  final raw = booking['commerce_snapshot'];
+  try {
+    final snapshot = raw is String && raw.isNotEmpty ? jsonDecode(raw) : raw;
+    final policy = snapshot is Map ? snapshot['policy'] : null;
+    return policy is Map ? policy : null;
+  } on FormatException {
+    return null;
+  }
+}
+
+/// Body of the cancel confirmation, or null when the venue does not let players cancel (the server refuses too).
+String? cancelTermsBody(Map<String, dynamic> booking) {
+  final policy = bookingPolicy(booking);
+  if (policy != null && policy['cancellation.enabled'] != true) return null;
+  if (paysAtVenue(booking)) return 'Nothing has been paid yet, so there is no refund.';
+  if (policy == null) return 'Any refund is reviewed after you cancel.';
+  return ['Refunds follow the terms you accepted:', ...PaymentService.refundTermLines(policy)].join('\n');
+}
 
 /// "Paid ₹1,200", "Pay ₹1,200 at the venue", "Payment pending".
 /// Pay-at-venue rows are stored with payment_status "paid", so collection_method decides first.
