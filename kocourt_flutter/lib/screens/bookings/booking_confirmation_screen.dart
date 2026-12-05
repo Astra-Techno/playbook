@@ -531,7 +531,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
       ('Date', ticket.date),
       ('Kick-off', times.first),
       ('Full time', times.length > 1 ? times.last : '—'),
-      ('Paid', ticket.amount.isEmpty ? '—' : ticket.amount),
+      (paysAtVenue(booking) ? 'To pay' : 'Paid', ticket.amount.isEmpty ? '—' : ticket.amount),
       ('Booking', ticket.id > 0 ? '#${ticket.id}' : '—'),
       ('Status', ticket.status[0].toUpperCase() + ticket.status.substring(1)),
     ];

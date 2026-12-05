@@ -70,6 +70,12 @@ class PlanController {
             !empty($data->duration_days)
         ) {
             if (!$this->authorizeCourt((int)$data->court_id)) return;
+            if (!is_numeric($data->price) || (float)$data->price <= 0
+                || filter_var($data->duration_days, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 3660]]) === false) {
+                http_response_code(422);
+                echo json_encode(['message' => 'Enter a price above zero and a duration in whole days.']);
+                return;
+            }
             $plan = new Plan();
             $plan->court_id      = $data->court_id;
             $plan->sub_court_id  = isset($data->sub_court_id) && $data->sub_court_id !== '' ? (int)$data->sub_court_id : null;

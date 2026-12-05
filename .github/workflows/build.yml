@@ -110,6 +110,8 @@ jobs:
           php backend/tests/push_test.php
           php backend/tests/post_visibility_test.php
           php backend/tests/notify_test.php
+          php backend/tests/collection_method_test.php
+          php backend/tests/payment_replay_test.php
 
   maestro:
     name: Maestro E2E tests
