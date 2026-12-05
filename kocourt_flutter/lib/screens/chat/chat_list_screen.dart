@@ -120,7 +120,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
       avatarUrl = group['icon_url'];
     }
 
-    final lastMsg = group['last_message'] ?? '';
+    final lastMsg = plainText(group['last_message']);
     final lastAt = group['last_message_at'];
     final lastSender = group['last_message_sender'] ?? '';
     final lastImage = group['last_message_image'];

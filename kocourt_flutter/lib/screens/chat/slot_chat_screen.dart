@@ -496,7 +496,7 @@ class _GroupMessageBubble extends StatelessWidget {
                 ),
               ),
             Text(
-              message['body'] ?? '',
+              plainText(message['body']),
               style: TextStyle(
                 fontSize: 14,
                 color: isMe ? Colors.white : AppColors.textPrimary,

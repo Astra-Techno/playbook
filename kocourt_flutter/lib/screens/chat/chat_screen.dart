@@ -326,7 +326,7 @@ class _MessageBubble extends StatelessWidget {
                 ),
               ),
             Text(
-              message['body'] ?? message['message'] ?? '',
+              plainText(message['body'] ?? message['message']),
               style: TextStyle(
                 fontSize: 14,
                 color: isMe ? Colors.white : AppColors.textPrimary,

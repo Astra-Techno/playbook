@@ -22,6 +22,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
   List<Map<String, dynamic>> _filtered = [];
   final Set<int> _selected = {};
   bool _loading = true;
+  String? _error;
   bool _isGroup = false;
   bool _creating = false;
   final _nameCtrl = TextEditingController();
@@ -54,10 +55,17 @@ class _NewChatScreenState extends State<NewChatScreen> {
           _allConnected = users;
           _filtered = users;
           _loading = false;
+          _error = null;
         });
       }
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
+    } catch (error) {
+      // A failed load must not read as "No connections yet".
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = Api.failureMessage(error, fallback: 'Could not load your connections.');
+        });
+      }
     }
   }
 
@@ -234,7 +242,12 @@ class _NewChatScreenState extends State<NewChatScreen> {
           Expanded(
             child: _loading
                 ? const AppLoader()
-                : _allConnected.isEmpty
+                : _error != null && _allConnected.isEmpty
+                    ? LoadError(message: _error!, onRetry: () {
+                        setState(() => _loading = true);
+                        _loadConnectedUsers();
+                      })
+                    : _allConnected.isEmpty
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(32),

@@ -183,7 +183,7 @@ class _SlotGroupsScreenState extends State<SlotGroupsScreen> {
                     if (lastMessage != null) ...[
                       const SizedBox(height: 6),
                       Text(
-                        '${lastSender ?? 'Someone'}: $lastMessage',
+                        '${lastSender ?? 'Someone'}: ${plainText(lastMessage)}',
                         style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

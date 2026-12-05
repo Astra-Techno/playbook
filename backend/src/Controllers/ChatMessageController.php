@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../Push.php';
+require_once __DIR__ . '/../Notify.php';
 
 class ChatMessageController {
 
@@ -34,7 +35,7 @@ class ChatMessageController {
                    ru.name AS reply_sender_name
             FROM chat_messages m
             JOIN users u ON u.id = m.sender_id
-            LEFT JOIN chat_messages rm ON rm.id = m.reply_to
+            LEFT JOIN chat_messages rm ON rm.id = m.reply_to AND rm.group_id = m.group_id -- never quote another chat
             LEFT JOIN users ru ON ru.id = rm.sender_id
             WHERE m.group_id = ? $where
             ORDER BY m.id DESC
@@ -98,6 +99,11 @@ class ChatMessageController {
         $content  = htmlspecialchars(strip_tags(trim($data['content'] ?? '')));
         $imageUrl = trim($data['image_url'] ?? '');
         $replyTo  = (int)($data['reply_to'] ?? 0) ?: null;
+        if ($replyTo) {
+            $same = $db->prepare("SELECT 1 FROM chat_messages WHERE id = ? AND group_id = ?");
+            $same->execute([$replyTo, $groupId]);
+            if (!$same->fetch()) $replyTo = null; // a reply only quotes this chat's messages
+        }
 
         if (!$content && !$imageUrl) {
             http_response_code(400);
@@ -135,12 +141,11 @@ class ChatMessageController {
             Push::sendToUser(
                 (int)$member['user_id'],
                 $title,
-                substr($body, 0, 200),
+                substr(html_entity_decode($body, ENT_QUOTES), 0, 200),
                 ['type' => 'chat_message', 'group_id' => (string)$groupId, 'message_id' => (string)$msgId]
             );
             // In-app notification
-            $db->prepare("INSERT INTO user_notifications (user_id, type, title, body) VALUES (?,?,?,?)")
-               ->execute([$member['user_id'], 'chat', $title, substr($body, 0, 200)]);
+            Notify::row($db, (int)$member['user_id'], 'chat', $title, substr($body, 0, 200), null, ['group_id' => $groupId]);
         }
 
         http_response_code(201);
@@ -209,6 +214,11 @@ class ChatMessageController {
         $data      = json_decode(file_get_contents('php://input'), true) ?: [];
         $messageId = (int)($data['message_id'] ?? 0);
 
+        if (!$this->isMember($db, $groupId, $userId)) {
+            http_response_code(403);
+            echo json_encode(['message' => 'Not a member']);
+            return;
+        }
         if (!$messageId) {
             http_response_code(400);
             echo json_encode(['message' => 'message_id required']);

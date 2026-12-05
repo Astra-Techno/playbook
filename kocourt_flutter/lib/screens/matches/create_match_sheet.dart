@@ -44,7 +44,9 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
       _courts = List<Map<String, dynamic>>.from(
         (res.data['records'] ?? []).map((e) => Map<String, dynamic>.from(e)),
       );
-    } catch (_) {}
+    } catch (error) {
+      if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Venues could not be loaded. Close and try again.'));
+    }
     if (mounted) setState(() => _loadingCourts = false);
   }
 
