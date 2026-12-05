@@ -64,7 +64,8 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
   StatusTag _tagForStatus(String status) => switch (status) {
         'paid' => const StatusTag('Paid', tone: TagTone.free),
         'demo' => const StatusTag('Demo', tone: TagTone.brand),
-        'created' => const StatusTag('Pending', tone: TagTone.ending),
+        // Checkout opened but never confirmed: nothing was booked.
+        'created' => const StatusTag('Not completed', tone: TagTone.muted),
         'refund_pending' => const StatusTag('Refund', tone: TagTone.ending),
         'failed' => const StatusTag('Failed', tone: TagTone.due),
         _ => StatusTag.forBooking(status),
@@ -178,7 +179,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                                     children: [
                                       Expanded(
                                         child: Text(
-                                          type == 'subscription' ? 'Membership' : 'Court booking',
+                                          switch (type) { 'subscription' => 'Membership', 'tournament' => 'Event entry', _ => 'Court booking' },
                                           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                                         ),
                                       ),

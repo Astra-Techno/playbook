@@ -125,7 +125,8 @@ class _WalkInSheetState extends State<WalkInSheet> {
         final res = await Api().post('/bookings/recurring', data: weeklyWalkInBody(body, weeks: _weeks));
         if (mounted) context.toastInfo('${res.data['message'] ?? 'Weekly booking saved.'}');
       } else {
-        await Api().post('/bookings', data: body);
+        final res = await Api().post('/bookings', data: body);
+        if (mounted) context.toastSuccess('${(res.data is Map ? res.data['message'] : null) ?? 'Booking saved.'}');
       }
       if (mounted) Navigator.pop(context, true);
     } catch (caught) {

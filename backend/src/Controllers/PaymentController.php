@@ -359,8 +359,10 @@ class PaymentController {
         $payment = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$payment) {
-            http_response_code(404);
-            echo json_encode(['message' => 'Payment record not found or already processed']);
+            // A retry after a timed-out verify gets the first call's result instead of an error.
+            $replay = $this->replayFulfilled($db, $orderId, $authUser);
+            http_response_code($replay['http'] ?? 404);
+            echo json_encode($replay['json'] ?? ['message' => 'Payment record not found or already processed']);
             return;
         }
 
@@ -555,6 +557,19 @@ class PaymentController {
                 try { (new RefundService($db))->process($refundId); } catch (Throwable $e) { /* Cron retries. */ }
             }
         }
+    }
+
+    /** @return array{http:int, json:array<string,mixed>}|null */
+    private function replayFulfilled(PDO $db, string $orderId, array $authUser): ?array
+    {
+        require_once __DIR__ . '/../PaymentReplay.php';
+        $stmt = $db->prepare('SELECT id, user_id, type, status FROM payments WHERE cf_order_id = ?');
+        $stmt->execute([$orderId]);
+        $done = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$done || ((int)$done['user_id'] !== (int)$authUser['id'] && $authUser['role'] !== 'admin')) return null;
+        $ids = $db->prepare('SELECT id FROM bookings WHERE payment_id = ? ORDER BY id');
+        $ids->execute([(int)$done['id']]);
+        return PaymentReplay::reply($done, array_map('intval', $ids->fetchAll(PDO::FETCH_COLUMN)));
     }
 
     private function createTournamentOrder(array $authUser, $data): void

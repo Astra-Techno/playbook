@@ -383,7 +383,8 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         } else {
           context.go('/bookings');
         }
-      } else {
+      } else if (result.error != 'Payment cancelled') {
+        // Closing the review sheet needs no message; a taken slot or failed payment does.
         context.toastError(result.error ?? 'Payment did not go through. This booking was not confirmed.');
       }
     } catch (e) {

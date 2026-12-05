@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../Notify.php';
 
 class NotificationController {
 
@@ -32,7 +33,8 @@ class NotificationController {
              WHERE n.user_id = ? ORDER BY n.created_at DESC LIMIT 50"
         );
         $stmt->execute([$user_id]);
-        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        // booking_id / group_id from data_json let the app open what the row is about.
+        $rows = array_map([Notify::class, 'withData'], $stmt->fetchAll(PDO::FETCH_ASSOC));
         // unread count
         $cStmt = $db->prepare("SELECT COUNT(*) FROM user_notifications WHERE user_id = ? AND read_at IS NULL AND is_read = 0");
         $cStmt->execute([$user_id]);

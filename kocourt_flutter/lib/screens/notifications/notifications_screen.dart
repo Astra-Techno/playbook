@@ -189,7 +189,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    n['body'] ?? '',
+                    plainText(n['body']),
                     style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
                   ),
                   if (n['court_name'] != null) ...[

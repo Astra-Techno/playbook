@@ -50,10 +50,15 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
     String? error;
     List<Map<String, dynamic>>? bookings;
     try {
-      final res = await Api().get('/bookings', params: {'owner_id': ownerId});
-      bookings = List<Map<String, dynamic>>.from(
-        (res.data['records'] ?? []).map((e) => Map<String, dynamic>.from(e)),
-      );
+      List<Map<String, dynamic>> rows(dynamic data) => List<Map<String, dynamic>>.from(
+            ((data is Map ? data['records'] : null) ?? []).map((e) => Map<String, dynamic>.from(e)),
+          );
+      // Staff accounts own no venue: without the staff list their Bookings tab was always empty.
+      final results = await Future.wait([
+        Api().get('/bookings', params: {'owner_id': ownerId}),
+        Api().get('/bookings', params: {'staff_id': ownerId}),
+      ]);
+      bookings = mergeBookingRows(rows(results[0].data), rows(results[1].data));
     } catch (caught) {
       error = Api.failureMessage(caught, fallback: 'Could not load bookings.');
     }
@@ -78,6 +83,14 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
       final courts = List<Map<String, dynamic>>.from(
         (res.data['records'] ?? []).map((row) => Map<String, dynamic>.from(row as Map)),
       );
+      // Managers record walk-ins at venues they staff; viewers cannot.
+      final staffed = await Api().get('/court-staff/my-courts');
+      final ownedIds = {for (final c in courts) '${c['id']}'};
+      for (final raw in (staffed.data is Map ? staffed.data['courts'] : null) ?? const []) {
+        if (raw is Map && raw['role'] == 'manager' && !ownedIds.contains('${raw['id']}')) {
+          courts.add(Map<String, dynamic>.from(raw));
+        }
+      }
       if (!mounted) return;
       if (courts.isEmpty) {
         context.toastInfo('Add a venue before recording a booking.');

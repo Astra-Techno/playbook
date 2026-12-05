@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import 'package:kocourt_shared/kocourt_shared.dart';
-import '../../core/phone_fields.dart';
-import '../form_gap.dart';
-import '../phone_field.dart';
 
 class ClaimVenueSheet extends StatefulWidget {
   final Map<String, dynamic> place;
@@ -27,7 +24,7 @@ class ClaimVenueSheet extends StatefulWidget {
 
 class _ClaimVenueSheetState extends State<ClaimVenueSheet> {
   final _nameController = TextEditingController();
-  final _phoneController = TextEditingController();
+  final _rateController = TextEditingController();
   String? _proofImageUrl;
   bool _uploading = false;
   bool _submitting = false;
@@ -41,7 +38,7 @@ class _ClaimVenueSheetState extends State<ClaimVenueSheet> {
   @override
   void dispose() {
     _nameController.dispose();
-    _phoneController.dispose();
+    _rateController.dispose();
     super.dispose();
   }
 
@@ -57,36 +54,40 @@ class _ClaimVenueSheetState extends State<ClaimVenueSheet> {
         _proofImageUrl = res.data['url'] ?? res.data['file_url'];
         _uploading = false;
       });
-    } catch (_) {
-      if (mounted) setState(() => _uploading = false);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _uploading = false);
+      context.toastError(Api.failureMessage(error, fallback: 'Couldn’t upload the proof. Try again.'));
     }
   }
 
   Future<void> _submit() async {
-    if (_nameController.text.trim().isEmpty) return;
-    late final String mobile;
-    try {
-      mobile = normalizeIndianMobile(_phoneController.text);
-    } on PhoneFieldError catch (error) {
-      if (!mounted) return;
-      context.toastError(error.message);
+    if (_nameController.text.trim().isEmpty) {
+      context.toastError('Enter the venue name.');
+      return;
+    }
+    // /courts/claim creates the venue with this rate and refuses a claim without one.
+    final rate = double.tryParse(_rateController.text.trim());
+    if (rate == null || rate <= 0) {
+      context.toastError('Enter the hourly rate players pay.');
       return;
     }
 
     setState(() => _submitting = true);
     try {
-      await Api().post('/courts/claim', data: {
-        'user_id': widget.userId,
+      final res = await Api().post('/courts/claim', data: {
+        'place_id': widget.place['id'],
         'place_name': _nameController.text.trim(),
-        'place_id': widget.place['place_id'] ?? widget.place['id'],
-        'phone': mobile,
-        'proof_image': _proofImageUrl,
-        'lat': widget.place['lat'],
-        'lng': widget.place['lng'],
+        'hourly_rate': rate,
+        'proof_url': _proofImageUrl,
       });
-      if (mounted) Navigator.pop(context, true);
-    } catch (_) {
-      if (mounted) setState(() => _submitting = false);
+      if (!mounted) return;
+      context.toastSuccess('${res.data['message'] ?? 'Claim submitted for review.'}');
+      Navigator.pop(context, true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      context.toastError(Api.failureMessage(error, fallback: 'Couldn’t submit the claim. Try again.'));
     }
   }
 
@@ -131,7 +132,11 @@ class _ClaimVenueSheetState extends State<ClaimVenueSheet> {
                 controller: _nameController,
                 decoration: const InputDecoration(labelText: 'Venue name'),
               ),
-              PhoneField(controller: _phoneController, label: 'Your mobile'),
+              TextField(
+                controller: _rateController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'Hourly rate (₹)'),
+              ),
               GestureDetector(
                 onTap: _uploading ? null : _pickProofImage,
                 child: Container(

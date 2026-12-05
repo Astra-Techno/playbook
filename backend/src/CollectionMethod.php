@@ -20,4 +20,10 @@ class CollectionMethod
     {
         return $requested && $court !== null && (int)($court['pay_at_venue'] ?? 0) === 1;
     }
+
+    /** A pay-at-venue booking the desk has not collected took no money, so cancelling it refunds nothing. */
+    public static function nothingPaid(?string $method): bool
+    {
+        return $method === 'pay_at_venue';
+    }
 }

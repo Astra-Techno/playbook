@@ -798,13 +798,11 @@ final class TournamentController
         if (!$this->categoryInEvent($db, $tournamentId, $categoryId)) {
             return;
         }
-        $stmt = $db->prepare('
-            SELECT r.id, r.state, r.captain_user_id, t.title, t.court_id
+        $stmt = $db->prepare('SELECT r.id, r.state, r.payment_id, r.captain_user_id, t.title, t.court_id
             FROM tournament_registrations r
             JOIN tournament_categories c ON c.id = r.category_id
             JOIN tournaments t ON t.id = c.tournament_id
-            WHERE r.id = ? AND r.category_id = ?
-        ');
+            WHERE r.id = ? AND r.category_id = ?');
         $stmt->execute([$registrationId, $categoryId]);
         $entry = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$entry) {
@@ -818,25 +816,59 @@ final class TournamentController
             echo json_encode(['message' => $plan['message']]);
             return;
         }
-        $upd = $db->prepare('UPDATE tournament_registrations SET state = ? WHERE id = ? AND state = ?');
-        $upd->execute([$plan['state'], $registrationId, 'pending_approval']);
-        if (!$upd->rowCount()) {
-            http_response_code(409);
-            echo json_encode(['message' => 'Only an entry waiting for approval can be reviewed.']);
-            return;
-        }
-        // Tell the player: a rejected entry otherwise just disappears from their event page.
+        // A rejected entry may already be paid online (approval comes after payment): give the money back.
+        $refund = null;
+        $db->beginTransaction();
         try {
-            $approved = $plan['state'] === 'confirmed';
-            Notify::once($db, (int)$entry['captain_user_id'], 'tournament',
-                $approved ? "You're in: {$entry['title']}" : "Entry not accepted: {$entry['title']}",
-                $approved ? 'The organiser confirmed your entry.' : 'The organiser did not accept your entry. Contact them for details.',
-                $entry['court_id'] !== null ? (int)$entry['court_id'] : null,
-                "entry-review:$registrationId", ['tournament_id' => (string)$tournamentId]);
+            $upd = $db->prepare('UPDATE tournament_registrations SET state = ? WHERE id = ? AND state = ?');
+            $upd->execute([$plan['state'], $registrationId, 'pending_approval']);
+            if (!$upd->rowCount()) {
+                $db->rollBack();
+                http_response_code(409);
+                echo json_encode(['message' => 'Only an entry waiting for approval can be reviewed.']);
+                return;
+            }
+            $paymentId = (int)($entry['payment_id'] ?? 0);
+            if ($plan['state'] === 'cancelled' && $paymentId > 0) {
+                $pay = $db->prepare("SELECT amount FROM payments WHERE id = ? AND status = 'paid'");
+                $pay->execute([$paymentId]);
+                $amount = $pay->fetchColumn();
+                if ($amount !== false && (float)$amount > 0) {
+                    require_once __DIR__ . '/../RefundService.php';
+                    $refund = (new RefundService($db))->enqueue($paymentId, null, 'reject:' . $registrationId, 'entry_rejected', (int)round((float)$amount * 100), 0, (int)$authUser['id']);
+                    $db->prepare("UPDATE payments SET status = 'refund_pending' WHERE id = ?")->execute([$paymentId]);
+                }
+            }
+            $db->commit();
         } catch (Throwable $e) {
-            // The decision is saved; a failed notice must not undo it.
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            throw $e;
         }
-        echo json_encode(['message' => $plan['message'], 'state' => $plan['state']]);
+        if ($refund && $refund['status'] === 'queued') {
+            try { $refund = (new RefundService($db))->process((int)$refund['id']); }
+            catch (Throwable $e) { /* The queued refund stays recoverable by cron. */ }
+        }
+        $captain = (int)($entry['captain_user_id'] ?? 0);
+        if ($captain > 0) {
+            try {
+                require_once __DIR__ . '/../Notify.php';
+                $approved = $plan['state'] === 'confirmed';
+                Notify::once($db, $captain, 'tournament',
+                    ($approved ? 'Entry approved: ' : 'Entry not accepted: ') . $entry['title'],
+                    $approved ? 'You are in. See the event for your entry code.' : ($refund ? 'Your entry fee is being refunded.' : 'The organizer did not accept this entry.'),
+                    $entry['court_id'] !== null ? (int)$entry['court_id'] : null,
+                    "entry-review:$registrationId", ['tournament_id' => (string)$tournamentId]);
+            } catch (Throwable $e) {
+                // The decision is saved; a failed notice must not undo it.
+            }
+        }
+        $result = ['message' => $plan['message'] . ($refund ? ' Refund status: ' . str_replace('_', ' ', $refund['status']) . '.' : ''), 'state' => $plan['state']];
+        if ($refund) {
+            $result['refund'] = RefundService::publicStatus($refund);
+        }
+        echo json_encode($result);
     }
 
     public function matches(int $tournamentId, int $categoryId): void

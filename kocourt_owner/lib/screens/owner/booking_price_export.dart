@@ -1,6 +1,7 @@
 /// `GET /earnings/export` for one venue's confirmed booking prices.
 class BookingPriceExport {
-  static const header = 'Date,Space,Player,Start,End,Hours,Amount (Rs)';
+  // PHP fputcsv quotes a field with a space, as the server sends it.
+  static const header = 'Date,Space,Player,Start,End,Hours,"Amount (Rs)"';
 
   final int courtId;
   final String? from;

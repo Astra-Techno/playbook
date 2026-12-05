@@ -147,6 +147,12 @@ class MatchController
         if (empty($data->court_id)) {
             http_response_code(400); echo json_encode(['message' => 'court_id required']); return;
         }
+        // The list joins courts, so a game at an unknown venue would save but never show.
+        $court = $this->db->prepare('SELECT 1 FROM courts WHERE id = ?');
+        $court->execute([(int)$data->court_id]);
+        if (!$court->fetch()) {
+            http_response_code(404); echo json_encode(['message' => 'Venue not found']); return;
+        }
 
         // Resolve date + start_time + end_time from either format
         if (!empty($data->play_time)) {
@@ -311,9 +317,12 @@ class MatchController
         $match = $mr->fetch(PDO::FETCH_ASSOC);
         $del = $this->db->prepare("DELETE FROM match_participants WHERE match_id=? AND user_id=?");
         $del->execute([$id, $user_id]);
+        if ($del->rowCount() === 0) {
+            http_response_code(404); echo json_encode(['message' => 'You are not in this game.']); return;
+        }
         // The host never leaves their own booking's squad through Matches.
-        if ($match && $del->rowCount() > 0 && (int)$match['user_id'] !== $user_id) $this->syncSquad($match, $user_id, false);
-        // Re-open if was full
+        if ($match && (int)$match['user_id'] !== $user_id) $this->syncSquad($match, $user_id, false);
+        // Re-open if was full (only when a seat really freed up)
         $this->db->prepare("UPDATE match_requests SET status='open' WHERE id=? AND status='full'")->execute([$id]);
         echo json_encode(['message' => 'Left match']);
     }

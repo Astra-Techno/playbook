@@ -14,4 +14,12 @@ void main() {
     expect(attendanceUnmarked({'status': 'confirmed', 'attendance': 'checked_in'}), isFalse);
     expect(attendanceUnmarked({'status': 'cancelled'}), isFalse);
   });
+
+  test('a viewer gets no buttons the server refuses', () {
+    final viewer = {'can': {'change': false, 'attendance': false, 'collect': false}};
+    expect(bookingAllows(viewer, 'change'), isFalse);
+    expect(bookingAllows(viewer, 'collect'), isFalse);
+    expect(bookingAllows({'can': {'attendance': true}}, 'attendance'), isTrue);
+    expect(bookingAllows({}, 'change'), isTrue);
+  });
 }

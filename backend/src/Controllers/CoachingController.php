@@ -155,23 +155,26 @@ class CoachingController
         }
         $db->prepare('DELETE FROM blocked_slots WHERE coaching_session_id = ?')->execute([$sessionId]);
         $db->commit();
-        // The class drops off players' lists; tell the ones who joined so nobody turns up for it.
+        // Players who joined from the app would otherwise turn up to a cancelled class.
+        $told = 0;
         try {
-            $info = $db->prepare('SELECT title, start_time FROM coaching_sessions WHERE id = ?');
+            $info = $db->prepare('SELECT s.title, s.start_time, c.name AS venue FROM coaching_sessions s JOIN courts c ON c.id = s.court_id WHERE s.id = ?');
             $info->execute([$sessionId]);
-            $class = $info->fetch(PDO::FETCH_ASSOC) ?: ['title' => 'Your class', 'start_time' => ''];
-            $when = $class['start_time'] ? (new DateTimeImmutable((string)$class['start_time']))->format('D j M, g:i A') : '';
-            $players = $db->prepare("SELECT DISTINCT user_id FROM coaching_enrollments WHERE session_id = ? AND state = 'enrolled' AND user_id > 0");
+            $row = $info->fetch(PDO::FETCH_ASSOC) ?: [];
+            $players = $db->prepare("SELECT DISTINCT user_id FROM coaching_enrollments WHERE session_id = ? AND user_id IS NOT NULL AND user_id > 0 AND state = 'enrolled'");
             $players->execute([$sessionId]);
-            foreach ($players->fetchAll(PDO::FETCH_COLUMN) as $playerId) {
-                Notify::once($db, (int)$playerId, 'coaching', "Class cancelled: {$class['title']}",
-                    $when === '' ? 'The venue cancelled this class.' : "The venue cancelled the class on $when.", (int)$session['court_id'],
-                    "class-cancel:$sessionId", ['session_id' => (string)$sessionId]);
+            $when = !empty($row['start_time']) ? date('D j M, g:i A', strtotime($row['start_time'])) : '';
+            foreach ($players->fetchAll(PDO::FETCH_COLUMN) as $uid) {
+                if (Notify::once($db, (int)$uid, 'coaching', 'Class cancelled: ' . ($row['title'] ?? 'class'),
+                    trim(($row['venue'] ?? '') . ($when !== '' ? " · $when" : '')) . ' was cancelled by the venue.',
+                    (int)$session['court_id'], "class-cancel:$sessionId:$uid", ['session_id' => (string)$sessionId])) {
+                    $told++;
+                }
             }
         } catch (Throwable $e) {
             // The class is cancelled; a failed notice must not undo it.
         }
-        echo json_encode(['status' => 'cancelled']);
+        echo json_encode(['status' => 'cancelled', 'message' => $told > 0 ? "Class cancelled. $told player(s) told." : 'Class cancelled.']);
     }
 
     // POST /coaching-sessions/:id/enrollments/:eid/paid { method: cash|external_upi } â€” the desk records a class fee

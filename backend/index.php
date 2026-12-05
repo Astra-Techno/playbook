@@ -995,7 +995,10 @@ if (isset($seg[0]) && $seg[0] === 'admin') {
         $adminUser = Auth::user();
         $db->prepare("INSERT INTO payouts (owner_id, amount, note, recorded_by) VALUES (?,?,?,?)")
            ->execute([$owner_id, $amount, $note ?: null, (int)$adminUser['id']]);
-        echo json_encode(['message' => 'Payout recorded', 'id' => (int)$db->lastInsertId()]); exit();
+        $payoutId = (int)$db->lastInsertId();
+        require_once __DIR__ . '/src/PayoutRequest.php';
+        PayoutRequest::settleOpen($db, $owner_id);
+        echo json_encode(['message' => 'Payout recorded', 'id' => $payoutId]); exit();
     }
     // GET /admin/config — list all config key-value pairs
     if (isset($seg[1]) && $seg[1] === 'config' && $_SERVER['REQUEST_METHOD'] === 'GET' && !isset($seg[2])) {
@@ -1423,17 +1426,14 @@ if (isset($seg[0]) && $seg[0] === 'booking-players') {
         $body_text = 'Join the session at ' . $info['court_name'] . ' on ' . $date . ' at ' . $time;
 
         $ins  = $db->prepare("INSERT IGNORE INTO booking_players (booking_id, user_id, invited_by) VALUES (?,?,?)");
-        $notif = $db->prepare(
-            "INSERT INTO user_notifications (user_id, type, title, body, court_id) VALUES (?,?,?,?,?)"
-        );
-
-        require_once __DIR__ . '/src/Push.php';
+        require_once __DIR__ . '/src/Notify.php';
         $added = 0;
         foreach ($user_ids as $uid) {
             if ($uid === $invited_by) continue;   // don't add yourself
             $ins->execute([$booking_id, $uid, $invited_by]);
             if ($ins->rowCount()) {
-                $notif->execute([$uid, 'booking_invite', $title, $body_text, $info['court_id']]);
+                // booking_id lets the list row open the game's pass, like the push does.
+                Notify::row($db, $uid, 'booking_invite', $title, $body_text, $info['court_id'] ? (int)$info['court_id'] : null, ['booking_id' => $booking_id]);
                 Push::sendToUser($uid, $title, $body_text,
                     ['type' => 'booking_invite', 'booking_id' => (string)$booking_id]);
                 $added++;
