@@ -22,4 +22,17 @@ class PayoutRequest
         }
         return ['ok' => true, 'amount' => $amount, 'note' => $note];
     }
+
+    /**
+     * A recorded payout answers the owner's open request. Without this the request
+     * stays "requested" and blocks every later request ("A payout request is already open").
+     */
+    public static function settleOpen(PDO $db, int $ownerId): void
+    {
+        try {
+            $db->prepare("UPDATE payout_requests SET status = 'paid' WHERE owner_id = ? AND status = 'requested'")->execute([$ownerId]);
+        } catch (PDOException $e) {
+            // No payout_requests table yet: nothing is open.
+        }
+    }
 }
