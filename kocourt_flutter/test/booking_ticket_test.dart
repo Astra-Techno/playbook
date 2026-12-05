@@ -45,4 +45,13 @@ void main() {
     expect(paysAtVenue({'collection_method': 'pay_at_venue'}), isTrue);
     expect(paysAtVenue({'collection_method': null}), isFalse);
   });
+
+  test('the cancel confirmation shows the terms saved at checkout', () {
+    const policy = '{"policy":{"cancellation.enabled":true,"cancellation.full_hours":24,"cancellation.partial_percent":50,"cancellation.partial_hours":6,"cancellation.late_percent":0,"refund.expected_days":5}}';
+    expect(cancelTermsBody({'commerce_snapshot': policy}), contains('Full refund up to 24 h before play'));
+    expect(cancelTermsBody({'commerce_snapshot': '{"policy":{"cancellation.enabled":false}}'}), isNull);
+    expect(cancelTermsBody({'commerce_snapshot': policy, 'collection_method': 'pay_at_venue'}), 'Nothing has been paid yet, so there is no refund.');
+    expect(cancelTermsBody({'commerce_snapshot': null}), 'Any refund is reviewed after you cancel.');
+    expect(cancelTermsBody({'commerce_snapshot': 'not json'}), 'Any refund is reviewed after you cancel.');
+  });
 }

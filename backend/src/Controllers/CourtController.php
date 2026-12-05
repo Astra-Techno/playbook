@@ -424,7 +424,8 @@ class CourtController {
         // Create court — starts as pending (hidden from public listings)
         $court              = new Court();
         $court->owner_id    = $owner_id;
-        $court->name        = $place['name'];
+        // The claim sheet lets the owner correct the scraped place name.
+        $court->name        = trim((string)($data->place_name ?? '')) ?: $place['name'];
         $court->type        = $place['type']    ?? 'other';
         $court->location    = $place['address'] ?? '';
         $court->lat         = $place['lat']     ?? null;
@@ -605,9 +606,10 @@ class CourtController {
         $owner_id = (int)$authUser['id'];
         $data     = json_decode(file_get_contents("php://input"));
         $db   = Database::getConnection();
-        $chk  = $db->prepare("SELECT id FROM courts WHERE id=? AND owner_id=?");
+        $chk  = $db->prepare("SELECT * FROM courts WHERE id=? AND owner_id=?");
         $chk->execute([$id, $owner_id]);
-        if (!$chk->fetch()) { http_response_code(403); echo json_encode(['message' => 'Not authorised']); return; }
+        $old = $chk->fetch(PDO::FETCH_ASSOC);
+        if (!$old) { http_response_code(403); echo json_encode(['message' => 'Not authorised']); return; }
         if (trim((string)($data->name ?? '')) === '') {
             http_response_code(422); echo json_encode(['message' => 'Enter the venue name.']); return;
         }
@@ -623,19 +625,21 @@ class CourtController {
             evening_peak_start=?, evening_peak_end=?, peak_members_only=?,
             amenities=?
             WHERE id=? AND owner_id=?")->execute([
-            $data->name        ?? '', $data->type        ?? 'other',
-            $data->description ?? '', $data->location    ?? '',
-            $data->hourly_rate ?? 0,  $data->image_url   ?? '',
-            isset($data->lat)  ? (float)$data->lat  : null,
-            isset($data->lng)  ? (float)$data->lng  : null,
-            $data->open_time          ?? '06:00:00',
-            $data->close_time         ?? '22:00:00',
-            $data->morning_peak_start ?? '05:00:00',
-            $data->morning_peak_end   ?? '09:00:00',
-            $data->evening_peak_start ?? '17:00:00',
-            $data->evening_peak_end   ?? '21:00:00',
-            !empty($data->peak_members_only) ? 1 : 0,
-            isset($data->amenities) ? json_encode($data->amenities) : null,
+            // A field the client leaves out keeps its saved value: the owner app's edit form
+            // has no peak settings, and saving it must not reset peak hours or members-only.
+            $data->name        ?? '', $data->type        ?? $old['type'],
+            $data->description ?? $old['description'], $data->location ?? $old['location'],
+            $data->hourly_rate ?? 0,  $data->image_url   ?? $old['image_url'],
+            isset($data->lat)  ? (float)$data->lat  : $old['lat'],
+            isset($data->lng)  ? (float)$data->lng  : $old['lng'],
+            $data->open_time          ?? $old['open_time'],
+            $data->close_time         ?? $old['close_time'],
+            $data->morning_peak_start ?? $old['morning_peak_start'],
+            $data->morning_peak_end   ?? $old['morning_peak_end'],
+            $data->evening_peak_start ?? $old['evening_peak_start'],
+            $data->evening_peak_end   ?? $old['evening_peak_end'],
+            property_exists($data, 'peak_members_only') ? (!empty($data->peak_members_only) ? 1 : 0) : (int)$old['peak_members_only'],
+            isset($data->amenities) ? json_encode($data->amenities) : $old['amenities'],
             $id, $owner_id
         ]);
         http_response_code(200);

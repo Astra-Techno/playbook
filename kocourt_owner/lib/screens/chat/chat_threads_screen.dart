@@ -126,7 +126,7 @@ class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
     final otherName = thread['other_user_name'] ?? 'Player';
     final otherAvatar = thread['other_user_avatar'];
     final courtName = thread['court_name'] ?? '';
-    final lastMessage = thread['last_message'] ?? '';
+    final lastMessage = plainText(thread['last_message']);
     final lastAt = thread['last_at'];
 
     return InkWell(

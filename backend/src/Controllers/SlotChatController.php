@@ -89,7 +89,7 @@ class SlotChatController {
             Push::sendToUser(
                 $memberId,
                 "Slot Chat: $senderName",
-                $body,
+                html_entity_decode($body, ENT_QUOTES),
                 ['type' => 'slot_chat', 'court_id' => (string)$court_id, 'date' => $slot_date, 'time' => $slot_time]
             );
         }

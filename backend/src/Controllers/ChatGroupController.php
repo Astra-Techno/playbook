@@ -307,7 +307,8 @@ class ChatGroupController {
         $added = 0;
         foreach ($userIds as $uid) {
             $ins->execute([$groupId, $uid]);
-            $added += $ins->rowCount();
+            if (!$ins->rowCount()) continue; // already in the group: no second "added you" push
+            $added++;
             Push::sendToUser($uid, $authUser['name'] ?? 'Someone', "Added you to $groupName", ['type' => 'chat_group', 'group_id' => (string)$groupId]);
         }
         echo json_encode(['message' => "Added $added member(s)"]);

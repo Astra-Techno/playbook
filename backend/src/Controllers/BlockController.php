@@ -158,16 +158,17 @@ class BlockController
     // DELETE /blocked-slots/:id
     public function delete(int $id): void
     {
-        $authUser   = Auth::require();
-        $blocked_by = (int)$authUser['id'];
+        $authUser = Auth::require();
 
-        $chk = $this->db->prepare("
-            SELECT bs.id FROM blocked_slots bs
-            JOIN courts c ON c.id = bs.court_id
-            WHERE bs.id = ? AND (c.owner_id = ? OR bs.blocked_by = ?)
-        ");
-        $chk->execute([$id, $blocked_by, $blocked_by]);
-        if (!$chk->fetch()) { http_response_code(403); echo json_encode(['message' => 'Forbidden']); return; }
+        // Same rule as create: the owner or a manager at this venue may reopen any closure,
+        // not just the ones they made; staff who were removed lose it.
+        $chk = $this->db->prepare("SELECT court_id FROM blocked_slots WHERE id = ?");
+        $chk->execute([$id]);
+        $courtId = $chk->fetchColumn();
+        if ($courtId === false) { http_response_code(404); echo json_encode(['message' => 'This closure was already removed.']); return; }
+        if (!StaffAccess::canAtVenue($this->db, (int)$courtId, $authUser, 'blocks')) {
+            http_response_code(403); echo json_encode(['message' => 'Forbidden']); return;
+        }
 
         $this->db->prepare("DELETE FROM blocked_slots WHERE id = ?")->execute([$id]);
         echo json_encode(['message' => 'Block removed']);

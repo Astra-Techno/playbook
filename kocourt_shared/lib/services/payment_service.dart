@@ -38,6 +38,19 @@ class PaymentService {
   /// Clear cached demo mode (e.g. on logout)
   static void clearCache() => _isDemo = null;
 
+  /// Refund policy as short lines instead of one paragraph: shown at checkout and again before cancelling.
+  static List<String> refundTermLines(Map policy, {bool membership = false}) => [
+        if (membership) 'Membership cancellations are reviewed by support.'
+        else if (policy['cancellation.enabled'] == true) ...[
+          'Full refund up to ${policy['cancellation.full_hours']} h before play',
+          '${policy['cancellation.partial_percent']}% refund up to ${policy['cancellation.partial_hours']} h before',
+          '${policy['cancellation.late_percent']}% refund after that',
+        ] else
+          'This venue does not allow cancellations by players',
+        'If the venue cancels, you get the full amount back',
+        'Refunds reach your payment method in about ${policy['refund.expected_days']} working days',
+      ];
+
   /// Create order and process payment.
   static Future<PaymentResult> processPayment({
     required BuildContext context,
@@ -55,18 +68,7 @@ class PaymentService {
       int paise(dynamic v) => (v is num ? v : num.tryParse('$v') ?? 0).round();
       String money(dynamic v) => rupees(paise(v) / 100);
       final total = paise(price['total']);
-      // Refund policy as short lines instead of one paragraph.
-      final policyLines = <String>[
-        if (type == 'subscription') 'Membership cancellations are reviewed by support.'
-        else if (policy['cancellation.enabled'] == true) ...[
-          'Full refund up to ${policy['cancellation.full_hours']} h before play',
-          '${policy['cancellation.partial_percent']}% refund up to ${policy['cancellation.partial_hours']} h before',
-          '${policy['cancellation.late_percent']}% refund after that',
-        ] else
-          'This venue does not allow cancellations by players',
-        'If the venue cancels, you get the full amount back',
-        'Refunds reach your payment method in about ${policy['refund.expected_days']} working days',
-      ];
+      final policyLines = refundTermLines(policy, membership: type == 'subscription');
       final accepted = await showModalBottomSheet<bool>(
         context: context,
         isScrollControlled: true,
@@ -231,23 +233,38 @@ class PaymentService {
   }
 
   static Future<PaymentResult> _verifyPayment(String orderId) async {
-    try {
-      final res = await Api().post('/payments/verify', data: {
-        'order_id': orderId,
-      });
+    // Verify books the slots after asking Cashfree, so it can outlast the 15 s default.
+    // The server answers a repeat verify with the first result, so retrying is safe.
+    for (var attempt = 1;; attempt++) {
+      try {
+        final res = await Api().dio.post('/payments/verify',
+            data: {'order_id': orderId}, options: Options(receiveTimeout: const Duration(seconds: 45)));
 
-      return PaymentResult(
-        success: true,
-        orderId: orderId,
-        verifyData: Map<String, dynamic>.from(res.data),
-      );
-    } on DioException catch (e) {
-      final msg = _extractDioError(e);
-      return PaymentResult(success: false, orderId: orderId, error: msg);
-    } catch (e) {
-      return PaymentResult(success: false, orderId: orderId, error: e.toString());
+        return PaymentResult(
+          success: true,
+          orderId: orderId,
+          verifyData: Map<String, dynamic>.from(res.data),
+        );
+      } on DioException catch (e) {
+        if (attempt < 3 && shouldRetryVerify(e)) continue;
+        final msg = e.response == null
+            ? 'We could not confirm your payment. If you were charged, do not pay again: check My Bookings and Payments, or contact support with order $orderId.'
+            : _extractDioError(e);
+        return PaymentResult(success: false, orderId: orderId, error: msg);
+      } catch (e) {
+        return PaymentResult(success: false, orderId: orderId, error: e.toString());
+      }
     }
   }
+
+  /// No reply reached the app (timeout or dropped connection): the server may still have booked.
+  @visibleForTesting
+  static bool shouldRetryVerify(DioException e) =>
+      e.response == null &&
+      (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.receiveTimeout ||
+          e.type == DioExceptionType.sendTimeout ||
+          e.type == DioExceptionType.connectionError);
 
   static String _extractDioError(DioException e) {
     if (e.response?.data is Map) {

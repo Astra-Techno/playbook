@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../PostBody.php';
+require_once __DIR__ . '/../PostVisibility.php';
 
 class PostController {
     private $db;
@@ -53,8 +54,24 @@ class PostController {
         )");
     }
 
-    const HIDE_AFTER = 3;
+    const HIDE_AFTER = PostVisibility::HIDE_AFTER;
     const REPORT_REASONS = ['spam', 'abuse', 'inappropriate', 'other'];
+
+    /** True when the viewer may see (and so like or comment on) the post; else answers 404. */
+    private function visibleOr404(int $id, int $viewerId): bool {
+        $stmt = $this->db->prepare("SELECT user_id, visibility, tags FROM posts WHERE id = ?");
+        $stmt->execute([$id]);
+        $post = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($post) {
+            $r = $this->db->prepare('SELECT COUNT(*) AS total, COALESCE(SUM(user_id = ?), 0) AS mine FROM post_reports WHERE post_id = ?');
+            $r->execute([$viewerId, $id]);
+            $reports = $r->fetch(PDO::FETCH_ASSOC);
+            if (PostVisibility::canSee($post, $viewerId, (int)$reports['total'], (int)$reports['mine'] > 0)) return true;
+        }
+        http_response_code(404);
+        echo json_encode(['message' => 'Post not found']);
+        return false;
+    }
 
     // POST /posts/:id/report  { reason }
     public function report($id) {
@@ -81,13 +98,14 @@ class PostController {
         //   tagged   → author + users whose id appears in the tags JSON
         $stmt = $this->db->prepare("
             SELECT p.id, p.content, p.image_url, p.images, p.court_id, p.created_at,
-                   p.visibility, p.booking_id,
-                   u.id AS user_id, u.name AS user_name, u.avatar_url,
+                   p.visibility, p.booking_id, p.tags,
+                   u.id AS user_id, u.name AS user_name, u.avatar_url, c.name AS court_name,
                    (SELECT COUNT(*) FROM post_likes WHERE post_id = p.id) AS likes_count,
                    (SELECT COUNT(*) FROM post_comments WHERE post_id = p.id) AS comment_count,
                    (SELECT COUNT(*) > 0 FROM post_likes WHERE post_id = p.id AND user_id = :viewer_liked) AS is_liked
             FROM posts p
             JOIN users u ON u.id = p.user_id
+            LEFT JOIN courts c ON c.id = p.court_id
             WHERE (
                 COALESCE(p.visibility,'public') = 'public'
                 OR p.user_id = :viewer_author
@@ -110,8 +128,12 @@ class PostController {
             ':viewer_self' => $viewer_id,
             ':viewer_report' => $viewer_id,
         ]);
-        $posts = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        // The LIKE above is a loose prefilter (user 5 also matches user 50 or a court tag 5).
+        $posts = array_values(array_filter($stmt->fetchAll(PDO::FETCH_ASSOC), function ($p) use ($viewer_id) {
+            return ($p['visibility'] ?? 'public') !== 'tagged' || PostVisibility::canSee($p, $viewer_id, 0, false);
+        }));
         foreach ($posts as &$p) {
+            unset($p['tags']);
             $p['likes_count'] = (int)$p['likes_count'];
             $p['is_liked']    = (bool)$p['is_liked'];
             // Normalise images: prefer `images` JSON array, fall back to legacy image_url
@@ -139,17 +161,10 @@ class PostController {
             FROM posts p JOIN users u ON u.id = p.user_id
             WHERE p.id = :id
         ");
+        if (!$this->visibleOr404((int)$id, $viewer_id)) return;
         $stmt->execute([':id' => $id, ':viewer' => $viewer_id]);
         $p = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$p) { http_response_code(404); echo json_encode(['message' => 'Post not found']); return; }
-        if ((int)$p['user_id'] !== $viewer_id) {
-            $hidden = $this->db->prepare('SELECT COUNT(*) AS total, SUM(user_id = ?) AS mine FROM post_reports WHERE post_id = ?');
-            $hidden->execute([$viewer_id, (int)$id]);
-            $r = $hidden->fetch(PDO::FETCH_ASSOC);
-            if ((int)$r['mine'] > 0 || (int)$r['total'] >= self::HIDE_AFTER) {
-                http_response_code(404); echo json_encode(['message' => 'Post not found']); return;
-            }
-        }
         $p['likes_count'] = (int)$p['likes_count'];
         $p['is_liked']    = (bool)$p['is_liked'];
         if (!empty($p['images']))    $p['images'] = json_decode($p['images'], true) ?: [];
@@ -238,6 +253,7 @@ class PostController {
     public function like($id) {
         $authUser = Auth::require();
         $user_id  = (int)$authUser['id'];
+        if (!$this->visibleOr404((int)$id, $user_id)) return;
 
         // Toggle: try insert, if duplicate — delete
         try {
@@ -258,6 +274,7 @@ class PostController {
     public function addComment($id) {
         $authUser = Auth::require();
         $user_id  = (int)$authUser['id'];
+        if (!$this->visibleOr404((int)$id, $user_id)) return;
         $data     = json_decode(file_get_contents('php://input'), true);
         $content  = trim($data['content'] ?? '');
 

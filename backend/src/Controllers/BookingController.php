@@ -73,6 +73,9 @@ class BookingController {
         }
         $start = new DateTimeImmutable($b['start_time'], new DateTimeZone('Asia/Kolkata'));
         $refund = $snapshot ? CommerceSettings::refund($snapshot, ($start->getTimestamp() - time()) / 3600, $venueCancelled) : null;
+        if (CollectionMethod::nothingPaid($b['collection_method'] ?? null)) {
+            $refund = ['venue' => 0, 'fee' => 0, 'total' => 0, 'venue_percent' => 0];
+        }
         $booking->conn->beginTransaction();
         try {
             $upd = $booking->conn->prepare("UPDATE bookings SET status='cancelled' WHERE id=? AND status <> 'cancelled'");
