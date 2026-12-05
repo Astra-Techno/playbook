@@ -17,6 +17,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   Map<String, dynamic>? _post;
   List<Map<String, dynamic>> _comments = [];
   bool _loading = true;
+  String? _error;
   final _commentCtrl = TextEditingController();
 
   @override
@@ -32,7 +33,10 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       _comments = List<Map<String, dynamic>>.from(
         (_post!['comments'] ?? []).map((e) => Map<String, dynamic>.from(e)),
       );
-    } catch (_) {}
+      _error = null;
+    } catch (error) {
+      _error = Api.failureMessage(error, fallback: 'Post could not be loaded.');
+    }
     if (mounted) setState(() => _loading = false);
   }
 
@@ -51,18 +55,23 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     }
   }
 
+  // The api sends is_liked; user_liked is the older name.
+  bool get _liked => _post?['is_liked'] == true || _post?['user_liked'] == true;
+
   Future<void> _like() async {
     final auth = context.read<AuthProvider>();
     try {
       await Api().post('/posts/${widget.postId}/like', data: {'user_id': auth.userId});
       _load();
-    } catch (_) {}
+    } catch (error) {
+      if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Could not update your like.'));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     if (_loading) return const Scaffold(body: AppLoader());
-    if (_post == null) return Scaffold(appBar: AppBar(), body: const Center(child: Text('Post not found')));
+    if (_post == null) return Scaffold(appBar: AppBar(), body: Center(child: Text(_error ?? 'Post not found', textAlign: TextAlign.center)));
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -116,8 +125,8 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                         onTap: _like,
                         child: Row(
                           children: [
-                            Icon(_post!['user_liked'] == true ? AppIcons.heartFilled : AppIcons.heart,
-                                size: 20, color: _post!['user_liked'] == true ? AppColors.error : AppColors.textMuted),
+                            Icon(_liked ? AppIcons.heartFilled : AppIcons.heart,
+                                size: 20, color: _liked ? AppColors.error : AppColors.textMuted),
                             const SizedBox(width: 6),
                             Text('${_post!['likes_count'] ?? 0}', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
                           ],
