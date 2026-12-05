@@ -5,7 +5,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../court_details/court_details_screen.dart';
-import 'booking_ticket.dart' show passCountdown, paysAtVenue;
+import 'booking_ticket.dart' show cancelTermsBody, passCountdown, paysAtVenue;
 import '../home/home_logic.dart' show kickoffIn;
 import '../court_details/slot_block.dart';
 import '../chat/chat_screen.dart';
@@ -355,7 +355,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
               title: const Text('Cancel booking', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.error)),
               onTap: () {
                 Navigator.pop(context);
-                _cancelBooking(booking['id']);
+                _cancelBooking(booking);
               },
             ),
           ],
@@ -364,13 +364,18 @@ class _BookingsScreenState extends State<BookingsScreen> {
     );
   }
 
-  Future<void> _cancelBooking(dynamic rawId) async {
-    final bookingId = int.tryParse('$rawId') ?? 0;
+  Future<void> _cancelBooking(Map<String, dynamic> booking) async {
+    final bookingId = int.tryParse('${booking['id']}') ?? 0;
     if (bookingId < 1) return;
+    final terms = cancelTermsBody(booking);
+    if (terms == null) {
+      context.read<ToastProvider>().info('This venue does not allow cancellations by players. Contact the venue to change this booking.');
+      return;
+    }
     final confirmed = await AppConfirmDialog.show(
       context,
       title: 'Cancel booking?',
-      body: 'This follows the venue cancellation terms. Any refund is confirmed after you cancel.',
+      body: terms,
       cancelLabel: 'Keep',
       confirmLabel: 'Cancel booking',
       destructive: true,
