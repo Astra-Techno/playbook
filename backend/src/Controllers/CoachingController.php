@@ -288,6 +288,13 @@ class CoachingController
         $authUser = Auth::require();
         $db = Database::getConnection();
         $this->ensure($db);
+        // Once the class starts the desk marks attendance and takes fees: no backing out then.
+        $start = $db->prepare('SELECT start_time FROM coaching_sessions WHERE id = ?');
+        $start->execute([$sessionId]);
+        $startTime = (string)$start->fetchColumn();
+        if ($startTime !== '' && $startTime <= (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:i:s')) {
+            http_response_code(422); echo json_encode(['message' => 'This class has already started.']); return;
+        }
         $upd = $db->prepare("UPDATE coaching_enrollments SET state = 'cancelled' WHERE session_id = ? AND user_id = ? AND state = 'enrolled'");
         $upd->execute([$sessionId, (int)$authUser['id']]);
         if (!$upd->rowCount()) {

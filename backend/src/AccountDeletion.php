@@ -8,7 +8,7 @@
 class AccountDeletion
 {
     /** Why the account cannot be deleted yet, or null when it can. */
-    public static function blockReason(int $ownedVenues, int $upcomingBookings, int $activeMemberships): ?string
+    public static function blockReason(int $ownedVenues, int $upcomingBookings, int $activeMemberships, int $paidEventEntries = 0): ?string
     {
         if ($ownedVenues > 0) {
             return 'This account runs a venue. Contact support to close it.';
@@ -18,6 +18,9 @@ class AccountDeletion
         }
         if ($activeMemberships > 0) {
             return 'You have an active membership. Cancel it first.';
+        }
+        if ($paidEventEntries > 0) {
+            return 'You have a paid event entry coming up. Contact the organiser or support to close the account.';
         }
         return null;
     }
@@ -32,7 +35,11 @@ class AccountDeletion
         $reason = self::blockReason(
             self::count($db, 'SELECT COUNT(*) FROM courts WHERE owner_id = ?', [$userId]),
             self::count($db, "SELECT COUNT(*) FROM bookings WHERE user_id = ? AND status IN ('confirmed','pending') AND end_time > ?", [$userId, $now]),
-            self::count($db, "SELECT COUNT(*) FROM user_subscriptions WHERE user_id = ? AND status = 'active' AND end_date >= ?", [$userId, $today])
+            self::count($db, "SELECT COUNT(*) FROM user_subscriptions WHERE user_id = ? AND status = 'active' AND end_date >= ?", [$userId, $today]),
+            self::count($db, "SELECT COUNT(*) FROM tournament_registrations r JOIN tournament_categories c ON c.id = r.category_id
+                              JOIN tournaments t ON t.id = c.tournament_id
+                              WHERE r.captain_user_id = ? AND r.state <> 'cancelled' AND r.payment_id IS NOT NULL
+                                AND COALESCE(t.end_time, t.start_time) > ?", [$userId, $now])
         );
         if ($reason !== null) {
             return ['ok' => false, 'message' => $reason];
@@ -48,6 +55,15 @@ class AccountDeletion
                                  WHERE mp.user_id = ? AND CONCAT(mr.date, ' ', mr.start_time) > ?", [$userId, $now]);
             self::optional($db, "UPDATE match_requests SET status = 'cancelled' WHERE user_id = ? AND status IN ('open','full')
                                  AND CONCAT(date, ' ', start_time) > ?", [$userId, $now]);
+            // Seats in events and classes still to come go back to other players.
+            self::optional($db, "UPDATE tournament_registrations r JOIN tournament_categories c ON c.id = r.category_id
+                                 JOIN tournaments t ON t.id = c.tournament_id
+                                 SET r.state = 'cancelled'
+                                 WHERE r.captain_user_id = ? AND r.state <> 'cancelled' AND r.payment_id IS NULL
+                                   AND COALESCE(t.end_time, t.start_time) > ?", [$userId, $now]);
+            self::optional($db, "UPDATE coaching_enrollments e JOIN coaching_sessions s ON s.id = e.session_id
+                                 SET e.state = 'cancelled'
+                                 WHERE e.user_id = ? AND e.state = 'enrolled' AND s.start_time > ?", [$userId, $now]);
             self::optional($db, 'DELETE FROM user_notifications WHERE user_id = ?', [$userId]);
             $db->commit();
         } catch (Throwable $e) {

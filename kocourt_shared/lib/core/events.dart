@@ -60,9 +60,13 @@ String eventFeeLabel(Object? fee) {
   return amount == null || amount <= 0 ? 'Free' : rupees(amount);
 }
 
+/// The organiser unpublished the event (back to draft). Lists without a status are published.
+bool eventTakenDown(Map<String, dynamic> event) => event['status'] != null && '${event['status']}' != 'published';
+
 /// Why an event no longer takes entries, or null while it does. Entries close at the
 /// registration deadline, or at the start when there is none (the server checks the same).
 String? eventEntriesClosed(Map<String, dynamic> event, DateTime now) {
+  if (eventTakenDown(event)) return 'Not taking entries';
   DateTime? at(Object? value) => DateTime.tryParse('${value ?? ''}');
   final end = at(event['end_time']) ?? at(event['start_time']);
   if (end != null && !end.isAfter(now)) return 'This event is over';

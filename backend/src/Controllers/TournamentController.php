@@ -11,6 +11,7 @@ require_once __DIR__ . '/../TournamentRoster.php';
 require_once __DIR__ . '/../TournamentApproval.php';
 require_once __DIR__ . '/../TournamentDraw.php';
 require_once __DIR__ . '/../SlotLock.php';
+require_once __DIR__ . '/../Notify.php';
 
 final class TournamentController
 {
@@ -258,7 +259,8 @@ final class TournamentController
             echo json_encode(['message' => 'Event not found']);
             return;
         }
-        if ($eventStatus === 'cancelled') {
+        // Drafts (never published, or taken down) are not open to entries either.
+        if ($eventStatus !== 'published') {
             http_response_code(422);
             echo json_encode(['message' => 'This event is not taking entries.']);
             return;
@@ -1201,7 +1203,7 @@ final class TournamentController
     {
         $viewer = Auth::require();
         $db = Database::getConnection();
-        $stmt = $db->prepare(self::EVENT_COLUMNS . ", r.state AS my_state, r.check_in_code AS my_check_in_code" . self::EVENT_FROM . "
+        $stmt = $db->prepare(self::EVENT_COLUMNS . ", t.status, r.state AS my_state, r.check_in_code AS my_check_in_code" . self::EVENT_FROM . "
             JOIN tournament_categories mc ON mc.tournament_id = t.id
             JOIN tournament_registrations r ON r.category_id = mc.id
             WHERE r.captain_user_id = ? AND r.state <> 'cancelled'
@@ -1222,12 +1224,22 @@ final class TournamentController
         $event = $stmt->fetch(PDO::FETCH_ASSOC);
         $listed = $event && $event['status'] === 'published' && $event['visibility'] === 'public' && $event['verified_at'] !== null;
         $isOrganizer = false;
+        $myEntry = null;
         if ($event && $viewer) {
             $org = $db->prepare('SELECT 1 FROM tournament_organizers WHERE tournament_id = ? AND user_id = ?');
             $org->execute([$id, (int)$viewer['id']]);
             $isOrganizer = (bool)$org->fetchColumn() || ($viewer['role'] ?? '') === 'admin';
+            $mine = $db->prepare("
+                SELECT r.id, r.state, r.category_id, r.check_in_code, r.fee_amount
+                FROM tournament_registrations r JOIN tournament_categories tc ON tc.id = r.category_id
+                WHERE tc.tournament_id = ? AND r.captain_user_id = ? AND r.state <> 'cancelled'
+                ORDER BY r.id DESC LIMIT 1
+            ");
+            $mine->execute([$id, (int)$viewer['id']]);
+            $myEntry = $mine->fetch(PDO::FETCH_ASSOC) ?: null;
         }
-        if (!$event || (!$listed && !$isOrganizer)) {
+        // A player with an entry still sees the event after it is taken down (it stays in "Your entries").
+        if (!$event || (!$listed && !$isOrganizer && $myEntry === null)) {
             http_response_code(404);
             echo json_encode(['message' => 'Event not found']);
             return;
@@ -1240,17 +1252,7 @@ final class TournamentController
         ");
         $cats->execute([$id]);
         $event['categories'] = $cats->fetchAll(PDO::FETCH_ASSOC);
-        $event['my_entry'] = null;
-        if ($viewer) {
-            $mine = $db->prepare("
-                SELECT r.id, r.state, r.category_id, r.check_in_code, r.fee_amount
-                FROM tournament_registrations r JOIN tournament_categories tc ON tc.id = r.category_id
-                WHERE tc.tournament_id = ? AND r.captain_user_id = ? AND r.state <> 'cancelled'
-                ORDER BY r.id DESC LIMIT 1
-            ");
-            $mine->execute([$id, (int)$viewer['id']]);
-            $event['my_entry'] = $mine->fetch(PDO::FETCH_ASSOC) ?: null;
-        }
+        $event['my_entry'] = $myEntry;
         echo json_encode(['event' => $event]);
     }
 

@@ -136,6 +136,12 @@ class AuthController {
         $valid = $this->verifyOtpFromDB($data->phone, $data->otp);
         if (!$valid && $demo && $data->otp === '1234') $valid = true;
         if (!$valid) {
+            // A 4-digit code must not be guessable: each wrong try takes 3 minutes off its
+            // 15-minute life, so a code dies after 5 wrong tries.
+            // shortcut: no attempts column; add one if the window or the try count needs tuning.
+            Database::getConnection()
+                ->prepare("UPDATE otp_tokens SET expires_at = DATE_SUB(expires_at, INTERVAL 3 MINUTE) WHERE phone = ?")
+                ->execute([(string)$data->phone]);
             http_response_code(401);
             echo json_encode(["message" => "Invalid or expired OTP"]);
             return;
