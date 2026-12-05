@@ -36,6 +36,14 @@ class SubCourtController
         try { $this->db->exec("ALTER TABLE sub_courts ADD COLUMN sport VARCHAR(30) NULL DEFAULT NULL"); } catch (Exception $e) {}
     }
 
+    /** Blank rate means "use the venue rate"; anything else must be a price above zero. */
+    private static function rateError($data): ?string
+    {
+        if (!isset($data->hourly_rate) || $data->hourly_rate === '') return null;
+        return is_numeric($data->hourly_rate) && (float)$data->hourly_rate > 0
+            ? null : 'The hourly rate must be a number above zero, or blank to use the venue rate.';
+    }
+
     /** A sport key such as 'shuttle' or 'table_tennis'; blank means "same as the venue". */
     private static function sport(mixed $raw): ?string
     {
@@ -78,6 +86,7 @@ class SubCourtController
         $chk = $this->db->prepare("SELECT id FROM courts WHERE id=? AND owner_id=?");
         $chk->execute([$court_id, $owner_id]);
         if (!$chk->fetch()) { http_response_code(403); echo json_encode(['message' => 'Forbidden']); return; }
+        if ($rateError = self::rateError($data)) { http_response_code(422); echo json_encode(['message' => $rateError]); return; }
 
         $capacity     = max(1, (int)($data->capacity ?? 1));
         $booking_mode = in_array($data->booking_mode ?? '', ['exclusive', 'shared']) ? $data->booking_mode : 'exclusive';
@@ -118,6 +127,8 @@ class SubCourtController
         $chk = $this->db->prepare("SELECT sc.id FROM sub_courts sc JOIN courts c ON c.id=sc.court_id WHERE sc.id=? AND c.owner_id=?");
         $chk->execute([$id, $owner_id]);
         if (!$chk->fetch()) { http_response_code(403); echo json_encode(['message' => 'Forbidden']); return; }
+        if (isset($data->name) && trim((string)$data->name) === '') { http_response_code(422); echo json_encode(['message' => 'Enter a name.']); return; }
+        if ($rateError = self::rateError($data)) { http_response_code(422); echo json_encode(['message' => $rateError]); return; }
 
         $fields = []; $vals = [];
         if (isset($data->name))        { $fields[] = 'name=?';        $vals[] = trim($data->name); }

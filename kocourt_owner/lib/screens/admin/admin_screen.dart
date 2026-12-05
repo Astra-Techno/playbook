@@ -34,7 +34,7 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
     try {
       final claimsRes = await Api().get('/courts/claims');
       _claims = List<Map<String, dynamic>>.from(
-        (claimsRes.data['records'] ?? []).map((e) => Map<String, dynamic>.from(e)),
+        (claimsRes.data['claims'] ?? []).map((e) => Map<String, dynamic>.from(e)),
       );
       final usersRes = await Api().get('/admin/users');
       _users = List<Map<String, dynamic>>.from(
@@ -52,12 +52,15 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
     if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _handleClaim(int id, String action) async {
+  Future<void> _handleClaim(Object? id, String action) async {
     try {
       final endpoint = action == 'approved' ? 'approve' : 'reject';
-      await Api().put('/courts/claims/$id/$endpoint');
+      final res = await Api().put('/courts/claims/$id/$endpoint');
+      if (mounted) context.toastSuccess('${res.data['message'] ?? 'Saved.'}');
       _load();
-    } catch (_) {}
+    } catch (error) {
+      if (mounted) context.toastError(Api.failureMessage(error));
+    }
   }
 
   @override
@@ -160,7 +163,7 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
   }
 
   Widget _buildClaims() {
-    if (_claims.isEmpty) return Center(child: Text('No pending claims', style: TextStyle(color: AppColors.textMuted)));
+    if (_claims.isEmpty) return Center(child: Text('No venue claims', style: TextStyle(color: AppColors.textMuted)));
     return RefreshIndicator(
       onRefresh: _load,
       color: AppColors.primary,
@@ -169,7 +172,9 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
         itemCount: _claims.length,
         itemBuilder: (_, i) {
           final c = _claims[i];
-          final isPending = c['status'] == 'pending';
+          final status = '${c['claim_status'] ?? 'pending'}';
+          final isPending = status == 'pending';
+          final proof = '${c['claim_proof_url'] ?? ''}';
           return Container(
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(16),
@@ -180,13 +185,24 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(c['venue_name'] ?? '', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                Text('${c['name'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                 const SizedBox(height: 4),
-                Text('Claimed by: ${c['user_name'] ?? c['phone'] ?? ''}', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-                Text('Phone: ${c['phone'] ?? ''}', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                Text('Claimed by: ${c['owner_name'] ?? c['owner_phone'] ?? ''}', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                Text('Phone: ${c['owner_phone'] ?? ''}', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                Text('Rate: ${rupees(c['hourly_rate'])}/hr', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                if (proof.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    child: Image.network(proof, height: 140, width: double.infinity, fit: BoxFit.cover),
+                  ),
+                ] else
+                  Text('No proof uploaded', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                if (status == 'rejected' && '${c['claim_rejection_reason'] ?? ''}'.isNotEmpty)
+                  Text('${c['claim_rejection_reason']}', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                 const SizedBox(height: 4),
                 StatusTag(
-                  '${c['status'] ?? 'pending'}'[0].toUpperCase() + '${c['status'] ?? 'pending'}'.substring(1),
+                  status[0].toUpperCase() + status.substring(1),
                   tone: isPending ? TagTone.ending : TagTone.free,
                 ),
                 if (isPending) ...[
