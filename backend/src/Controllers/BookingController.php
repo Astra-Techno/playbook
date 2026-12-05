@@ -107,7 +107,7 @@ class BookingController {
         echo json_encode(['message'=>'Booking cancelled.' . ($refundId ? ' Refund status: ' . str_replace('_',' ',$result['status']) . '.' : ''), 'refund'=>$result]);
 
         // Notify venue owner when a player cancels
-        if ($isBookingOwner && !$isCourtOwner) {
+        if ($isBookingOwner && !$isCourtOwner && trim((string)($b['guest_name'] ?? '')) === '') {
             $db = Database::getConnection();
             $cStmt = $db->prepare("SELECT name FROM courts WHERE id = ?");
             $cStmt->execute([$b['court_id']]);
@@ -137,7 +137,8 @@ class BookingController {
         }
 
         // Notify player when owner/staff cancels their booking
-        if ($isCourtOwner && !$isBookingOwner && (int)$b['user_id'] > 0) {
+        // A walk-in's user_id is the desk account that recorded it, not the guest.
+        if ($venueCancelled && (int)$b['user_id'] > 0 && trim((string)($b['guest_name'] ?? '')) === '') {
             $db = Database::getConnection();
             $cStmt = $db->prepare("SELECT name FROM courts WHERE id = ?");
             $cStmt->execute([$b['court_id']]);
@@ -279,6 +280,13 @@ class BookingController {
         if (!$canView) { http_response_code(403); echo json_encode(['message' => 'Forbidden']); return; }
 
         unset($booking['owner_id'], $booking['check_in_code']);
+        // What this user may do here, so a viewer is not offered buttons the server refuses.
+        $courtId = (int)$booking['court_id'];
+        $booking['can'] = [
+            'change' => StaffAccess::canAtVenue($db, $courtId, $authUser, 'booking_changes'),
+            'attendance' => StaffAccess::canAtVenue($db, $courtId, $authUser, 'attendance'),
+            'collect' => StaffAccess::canAtVenue($db, $courtId, $authUser, 'walk_in'),
+        ];
         require_once __DIR__ . '/../BookingAddons.php';
         $booking['addons'] = BookingAddons::forBooking($db, (int)$booking['id']);
         http_response_code(200);
@@ -301,10 +309,10 @@ class BookingController {
         if (!$booking || !StaffAccess::canAtVenue($db, (int)$booking['court_id'], $authUser, 'walk_in')) {
             http_response_code(404); echo json_encode(['message' => 'Booking not found']); return;
         }
-        $upd = $db->prepare("UPDATE bookings SET collection_method = ?, collected_at = NOW() WHERE id = ? AND collection_method = 'pay_at_venue'");
+        $upd = $db->prepare("UPDATE bookings SET collection_method = ?, collected_at = NOW() WHERE id = ? AND collection_method = 'pay_at_venue' AND status <> 'cancelled'");
         $upd->execute([$method, $id]);
         if (!$upd->rowCount()) {
-            http_response_code(409); echo json_encode(['message' => 'Only a booking waiting for payment at the venue can be marked collected.']); return;
+            http_response_code(409); echo json_encode(['message' => 'Only a live booking waiting for payment at the venue can be marked collected.']); return;
         }
         echo json_encode(['message' => $method === 'cash' ? 'Marked paid in cash.' : 'Marked paid by UPI.', 'collection_method' => $method]);
     }
