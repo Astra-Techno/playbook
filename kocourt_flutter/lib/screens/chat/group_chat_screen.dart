@@ -109,7 +109,10 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
       final formData = FormData.fromMap({'image': await MultipartFile.fromFile(file.path)});
       final res = await Api().dio.post('${Api.baseUrl}/upload', data: formData);
       final url = res.data['url']?.toString() ?? '';
-      if (url.isEmpty) return;
+      if (url.isEmpty) {
+        if (mounted) context.toastError('${res.data['message'] ?? 'Photo could not be uploaded.'}');
+        return;
+      }
 
       await Api().post('/chat/groups/${widget.groupId}/messages', data: {
         'content': '',
@@ -127,13 +130,15 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
       await Api().post('/chat/messages/$messageId/reactions', data: {'emoji': emoji});
       HapticFeedback.selectionClick();
       _loadMessages();
-    } catch (_) {}
+    } catch (error) {
+      if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Could not add your reaction.'));
+    }
   }
 
   void _setReply(Map<String, dynamic> msg) {
     setState(() {
       _replyToId = msg['id'];
-      _replyToContent = msg['content']?.toString() ?? '📷 Photo';
+      _replyToContent = '${msg['content'] ?? ''}'.isEmpty ? '📷 Photo' : plainText(msg['content']);
       _replyToSender = msg['sender_name']?.toString() ?? '';
     });
   }
@@ -403,7 +408,7 @@ class _MessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final content = message['content']?.toString() ?? '';
+    final content = plainText(message['content']);
     final imageUrl = message['image_url']?.toString();
     final hasImage = imageUrl != null && imageUrl.isNotEmpty;
     final reactions = List<Map<String, dynamic>>.from(message['reactions'] ?? []);
@@ -469,7 +474,7 @@ class _MessageBubble extends StatelessWidget {
                             style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: isMe ? Colors.white70 : AppColors.primary),
                           ),
                           Text(
-                            message['reply_content'],
+                            plainText(message['reply_content']),
                             style: TextStyle(fontSize: 12, color: isMe ? Colors.white60 : AppColors.textSecondary),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -574,7 +579,7 @@ class _MessageBubble extends StatelessWidget {
                 leading: const Icon(Icons.copy_rounded),
                 title: const Text('Copy text'),
                 onTap: () {
-                  Clipboard.setData(ClipboardData(text: message['content']));
+                  Clipboard.setData(ClipboardData(text: plainText(message['content'])));
                   Navigator.pop(context);
                 },
               ),

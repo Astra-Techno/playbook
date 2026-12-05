@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../Push.php';
+require_once __DIR__ . '/../Notify.php';
 
 class MessageController {
 
@@ -140,18 +141,14 @@ class MessageController {
         $newId = (int)$db->lastInsertId();
 
         // Push in-app notification to receiver
-        $db->prepare(
-            "INSERT INTO user_notifications (user_id, type, title, body)
-             SELECT ?, 'message', CONCAT(u.name, ' sent you a message'), ?
-             FROM users u WHERE u.id=?"
-        )->execute([$receiver_id, substr($body, 0, 120), $sender_id]);
+        Notify::row($db, $receiver_id, 'message', ($authUser['name'] ?? 'Someone') . ' sent you a message', substr($body, 0, 120), null, ['booking_id' => $booking_id]);
 
         // Push notification to receiver
         $senderName = $authUser['name'] ?? 'Someone';
         Push::sendToUser(
             $receiver_id,
             $senderName,
-            $body,
+            html_entity_decode($body, ENT_QUOTES), // stored escaped; a push is plain text
             ['type' => 'message', 'booking_id' => (string)$booking_id]
         );
 

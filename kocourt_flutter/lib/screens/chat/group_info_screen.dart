@@ -16,6 +16,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   Map<String, dynamic>? _group;
   List<Map<String, dynamic>> _members = [];
   bool _loading = true;
+  String? _error;
   bool _isMuted = false;
 
   @override
@@ -42,8 +43,13 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           _isMuted = me?['muted'] == 1 || me?['muted'] == true;
         });
       }
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = Api.failureMessage(error, fallback: 'Chat info could not be loaded.');
+        });
+      }
     }
   }
 
@@ -205,6 +211,11 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       ),
       body: _loading
           ? const AppLoader()
+          : _group == null
+              ? LoadError(message: _error ?? 'Chat info could not be loaded.', onRetry: () {
+                  setState(() => _loading = true);
+                  _load();
+                })
           : ListView(
               children: [
                 // Group header

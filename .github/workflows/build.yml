@@ -109,6 +109,7 @@ jobs:
           php backend/tests/account_deletion_test.php
           php backend/tests/push_test.php
           php backend/tests/post_visibility_test.php
+          php backend/tests/notify_test.php
 
   maestro:
     name: Maestro E2E tests

@@ -79,9 +79,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final auth = context.read<AuthProvider>();
     if (!auth.isLoggedIn) return;
     try {
-      final res = await Api().get('/user-notifications');
-      final list = res.data['notifications'] as List? ?? [];
-      final unread = list.where((n) => n['read_at'] == null && n['is_read'] != 1).length;
+      // Same list and server count as the notifications screen (the old feed stopped at 20 rows).
+      final res = await Api().get('/notifications/list');
+      final unread = int.tryParse('${res.data['unread_count'] ?? 0}') ?? 0;
       if (mounted) setState(() => _unreadNotifications = unread);
     } catch (_) {}
   }
