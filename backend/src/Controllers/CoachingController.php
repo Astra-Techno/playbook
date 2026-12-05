@@ -155,6 +155,22 @@ class CoachingController
         }
         $db->prepare('DELETE FROM blocked_slots WHERE coaching_session_id = ?')->execute([$sessionId]);
         $db->commit();
+        // The class drops off players' lists; tell the ones who joined so nobody turns up for it.
+        try {
+            $info = $db->prepare('SELECT title, start_time FROM coaching_sessions WHERE id = ?');
+            $info->execute([$sessionId]);
+            $class = $info->fetch(PDO::FETCH_ASSOC) ?: ['title' => 'Your class', 'start_time' => ''];
+            $when = $class['start_time'] ? (new DateTimeImmutable((string)$class['start_time']))->format('D j M, g:i A') : '';
+            $players = $db->prepare("SELECT DISTINCT user_id FROM coaching_enrollments WHERE session_id = ? AND state = 'enrolled' AND user_id > 0");
+            $players->execute([$sessionId]);
+            foreach ($players->fetchAll(PDO::FETCH_COLUMN) as $playerId) {
+                Notify::once($db, (int)$playerId, 'coaching', "Class cancelled: {$class['title']}",
+                    $when === '' ? 'The venue cancelled this class.' : "The venue cancelled the class on $when.", (int)$session['court_id'],
+                    "class-cancel:$sessionId", ['session_id' => (string)$sessionId]);
+            }
+        } catch (Throwable $e) {
+            // The class is cancelled; a failed notice must not undo it.
+        }
         echo json_encode(['status' => 'cancelled']);
     }
 
@@ -269,6 +285,13 @@ class CoachingController
         $authUser = Auth::require();
         $db = Database::getConnection();
         $this->ensure($db);
+        // Once the class starts the desk marks attendance and takes fees: no backing out then.
+        $start = $db->prepare('SELECT start_time FROM coaching_sessions WHERE id = ?');
+        $start->execute([$sessionId]);
+        $startTime = (string)$start->fetchColumn();
+        if ($startTime !== '' && $startTime <= (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:i:s')) {
+            http_response_code(422); echo json_encode(['message' => 'This class has already started.']); return;
+        }
         $upd = $db->prepare("UPDATE coaching_enrollments SET state = 'cancelled' WHERE session_id = ? AND user_id = ? AND state = 'enrolled'");
         $upd->execute([$sessionId, (int)$authUser['id']]);
         if (!$upd->rowCount()) {
