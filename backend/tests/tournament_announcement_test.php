@@ -21,6 +21,7 @@ check(TournamentAnnouncement::fromInput(['title' => 'Hi', 'body' => str_repeat('
 
 check(TournamentAnnouncement::hears('confirmed') === true, 'a confirmed captain hears the announcement');
 check(TournamentAnnouncement::hears('pending') === true, 'a pending captain hears the announcement');
+check(TournamentAnnouncement::hears('pending_approval') === true, 'a captain awaiting approval hears the announcement');
 check(TournamentAnnouncement::hears('waitlisted') === true, 'a waitlisted captain hears the announcement');
 check(TournamentAnnouncement::hears('cancelled') === false, 'a cancelled entry stays quiet');
 

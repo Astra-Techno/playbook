@@ -19,7 +19,7 @@ final class TournamentAnnouncement
 
     public static function hears(string $state): bool
     {
-        return in_array($state, ['confirmed', 'pending', 'waitlisted'], true);
+        return in_array($state, ['confirmed', 'pending', 'pending_approval', 'waitlisted'], true);
     }
 
     public static function noticeTitle(string $eventTitle, string $title): string
