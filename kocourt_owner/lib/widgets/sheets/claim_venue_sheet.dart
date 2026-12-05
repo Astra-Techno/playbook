@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import 'package:kocourt_shared/kocourt_shared.dart';
-import '../form_gap.dart';
 
 class ClaimVenueSheet extends StatefulWidget {
   final Map<String, dynamic> place;

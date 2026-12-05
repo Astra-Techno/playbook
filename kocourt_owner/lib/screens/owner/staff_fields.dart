@@ -59,7 +59,7 @@ String staffRoleLabel(Object? role) {
 
 String staffPermissionLine(Object? role) {
   if (role == 'manager') {
-    return 'Calendar, bookings, walk-ins, attendance, closures, and customers at this venue';
+    return 'Calendar, bookings, walk-ins, attendance, closures, customers, members, coaching, and equipment at this venue';
   }
   return 'Calendar and bookings at this venue';
 }

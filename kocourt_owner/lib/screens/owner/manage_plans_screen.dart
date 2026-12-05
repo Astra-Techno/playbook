@@ -98,7 +98,9 @@ class _ManagePlansScreenState extends State<ManagePlansScreen> {
     try {
       await Api().delete('/plans/$id');
       _load();
-    } catch (_) {}
+    } catch (caught) {
+      if (mounted) context.toastError(Api.failureMessage(caught, fallback: 'Could not delete the plan.'));
+    }
   }
 
   @override
@@ -162,8 +164,12 @@ class _ManagePlansScreenState extends State<ManagePlansScreen> {
                             IconButton(
                               onPressed: () async {
                                 final next = '${p['is_active']}' == '0';
-                                await Api().post('/plans/${p['id']}/active', data: {'active': next});
-                                _load();
+                                try {
+                                  await Api().post('/plans/${p['id']}/active', data: {'active': next});
+                                  _load();
+                                } catch (caught) {
+                                  if (context.mounted) context.toastError(Api.failureMessage(caught, fallback: 'Could not change this plan.'));
+                                }
                               },
                               icon: Icon('${p['is_active']}' == '0' ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20, color: AppColors.textSecondary),
                             ),
