@@ -135,7 +135,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final result = await PaymentService.payEntry(registrationId);
     if (!mounted) return;
     if (result.success) {
-      context.toastSuccess("Paid. You're in.");
+      // With organiser approval on, a paid entry still waits ("Payment received. The organizer still needs to approve...").
+      context.toastSuccess('${result.verifyData?['message'] ?? "Paid. You're in."}');
     } else {
       context.toastError('${result.error ?? 'Payment failed'}. Your spot is held for a short while: tap Pay to try again.');
     }
@@ -253,7 +254,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       eventEntryMessage(mine['state'], fee: mine['fee_amount'], payAtEvent: '${myCategory?['pay_at_event']}' == '1'),
                       style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF04603F)),
                     ),
-                    if (mine['state'] == 'pending') ...[
+                    if (eventTakenDown(event))
+                      const Padding(
+                        padding: EdgeInsets.only(top: 6),
+                        child: Text('The organiser has taken this event down for now. Your entry is kept; contact them for details.',
+                            style: TextStyle(fontSize: 12, color: AppColors.error, height: 1.35)),
+                      ),
+                    if (mine['state'] == 'pending' && !eventTakenDown(event)) ...[
                       const SizedBox(height: 10),
                       FilledButton(
                         onPressed: _saving ? null : () => _pay(int.tryParse('${mine['id']}')),

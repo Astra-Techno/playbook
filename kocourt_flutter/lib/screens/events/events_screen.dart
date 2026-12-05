@@ -5,8 +5,11 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 
 /// One event as a KoCard: kind and time, title, where, fee.
 class EventCard extends StatelessWidget {
-  const EventCard({super.key, required this.event, this.badge});
+  const EventCard({super.key, required this.event, this.badge, this.onReturn});
   final Map<String, dynamic> event;
+
+  /// Runs when the player comes back from the event page, e.g. to reload their entries.
+  final VoidCallback? onReturn;
 
   /// Replaces the fee, e.g. "You're in" on the player's own entries.
   final String? badge;
@@ -21,7 +24,10 @@ class EventCard extends StatelessWidget {
       title: '${event['title'] ?? ''}',
       meta: where,
       badge: badge ?? eventFeeLabel(event['min_fee']),
-      onTap: () => context.push('/events/${event['id']}'),
+      onTap: () async {
+        await context.push('/events/${event['id']}');
+        onReturn?.call();
+      },
     );
   }
 }
@@ -157,7 +163,7 @@ class _EventsScreenState extends State<EventsScreen> {
               Text('Your entries', style: AppFonts.display(fontSize: 18)),
               const SizedBox(height: 10),
               for (final e in _mine)
-                Padding(padding: const EdgeInsets.only(bottom: 12), child: EventCard(event: e, badge: entryBadge(e['my_state']))),
+                Padding(padding: const EdgeInsets.only(bottom: 12), child: EventCard(event: e, badge: eventTakenDown(e) ? 'Taken down' : entryBadge(e['my_state']), onReturn: _load)),
               const SizedBox(height: 8),
               Text('All events', style: AppFonts.display(fontSize: 18)),
               const SizedBox(height: 10),
@@ -178,7 +184,7 @@ class _EventsScreenState extends State<EventsScreen> {
                 child: Text('No events coming up. Check back soon.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
               )
             else
-              for (final e in _events) Padding(padding: const EdgeInsets.only(bottom: 12), child: EventCard(event: e)),
+              for (final e in _events) Padding(padding: const EdgeInsets.only(bottom: 12), child: EventCard(event: e, onReturn: _load)),
           ],
         ),
       ),

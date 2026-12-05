@@ -42,4 +42,12 @@ void main() {
     expect(eventEntriesClosed({'start_time': '2026-12-01 08:00:00', 'end_time': '2026-12-01 18:00:00'}, now), 'This event is over');
     expect(eventEntriesClosed({}, now), isNull);
   });
+
+  test('an unpublished event takes no entries', () {
+    final now = DateTime(2026, 12, 3, 10);
+    expect(eventTakenDown({'status': 'draft'}), isTrue);
+    expect(eventTakenDown({'status': 'published'}), isFalse);
+    expect(eventTakenDown({}), isFalse);
+    expect(eventEntriesClosed({'status': 'draft', 'start_time': '2026-12-05 07:00:00'}, now), 'Not taking entries');
+  });
 }
