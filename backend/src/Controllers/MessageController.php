@@ -18,6 +18,11 @@ class MessageController {
         }
 
         $db = Database::getConnection();
+        if (!$this->isParty($db, $booking_id, $user_id)) {
+            http_response_code(403);
+            echo json_encode(['message' => 'Not authorised']);
+            return;
+        }
 
         // Mark messages sent to this user in this booking as read
         $db->prepare(
@@ -116,25 +121,16 @@ class MessageController {
 
         $db = Database::getConnection();
 
-        // Verify sender is the player, the court owner, or a manager at this venue
-        $chk = $db->prepare(
-            "SELECT b.id FROM bookings b
-             JOIN courts c ON c.id = b.court_id
-             WHERE b.id=? AND (b.user_id=? OR c.owner_id=?)"
-        );
-        $chk->execute([$booking_id, $sender_id, $sender_id]);
-        if (!$chk->fetch()) {
-            $staff = $db->prepare(
-                "SELECT cs.id FROM court_staff cs
-                 JOIN bookings b ON b.court_id = cs.court_id
-                 WHERE b.id = ? AND cs.user_id = ? AND cs.role = 'manager'"
-            );
-            $staff->execute([$booking_id, $sender_id]);
-            if (!$staff->fetch()) {
-                http_response_code(403);
-                echo json_encode(['message' => 'Not authorised']);
-                return;
-            }
+        // Both ends must belong to the booking, so a booking thread cannot message strangers.
+        if (!$this->isParty($db, $booking_id, $sender_id)) {
+            http_response_code(403);
+            echo json_encode(['message' => 'Not authorised']);
+            return;
+        }
+        if ($receiver_id === $sender_id || !$this->isParty($db, $booking_id, $receiver_id)) {
+            http_response_code(422);
+            echo json_encode(['message' => 'That person is not part of this booking.']);
+            return;
         }
 
         $stmt = $db->prepare(
@@ -161,5 +157,24 @@ class MessageController {
 
         http_response_code(201);
         echo json_encode(['message' => 'Sent.', 'id' => $newId]);
+    }
+
+    /** The booker, the venue owner, or a manager at the venue. */
+    private function isParty(PDO $db, int $bookingId, int $userId): bool
+    {
+        $chk = $db->prepare(
+            "SELECT b.id FROM bookings b
+             JOIN courts c ON c.id = b.court_id
+             WHERE b.id=? AND (b.user_id=? OR c.owner_id=?)"
+        );
+        $chk->execute([$bookingId, $userId, $userId]);
+        if ($chk->fetch()) return true;
+        $staff = $db->prepare(
+            "SELECT cs.id FROM court_staff cs
+             JOIN bookings b ON b.court_id = cs.court_id
+             WHERE b.id = ? AND cs.user_id = ? AND cs.role = 'manager'"
+        );
+        $staff->execute([$bookingId, $userId]);
+        return (bool)$staff->fetch();
     }
 }
