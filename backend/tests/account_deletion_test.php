@@ -14,5 +14,6 @@ expect_deletion('a plain player can delete', AccountDeletion::blockReason(0, 0, 
 expect_deletion('a venue owner is sent to support', str_contains(AccountDeletion::blockReason(1, 0, 0), 'support'));
 expect_deletion('upcoming bookings must be cancelled first', AccountDeletion::blockReason(0, 2, 0) === 'Cancel your upcoming bookings first.');
 expect_deletion('an active membership must be cancelled first', str_contains(AccountDeletion::blockReason(0, 0, 1), 'membership'));
+expect_deletion('a paid event entry still to come blocks deletion', str_contains(AccountDeletion::blockReason(0, 0, 0, 1), 'paid event entry'));
 
 echo "account deletion ok\n";
