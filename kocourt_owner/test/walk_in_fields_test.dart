@@ -176,4 +176,12 @@ void main() {
     final lastHour = walkInBody(courtId: 4, date: '2026-11-02', startHour: 23, guestName: 'Asha');
     expect(() => weeklyWalkInBody(lastHour, weeks: 4), throwsA(isA<WalkInFieldError>()));
   });
+
+  test('bookings tab lists owned and staffed venues once, newest first', () {
+    final merged = mergeBookingRows(
+      [{'id': 1, 'start_time': '2026-11-02 10:00:00'}],
+      [{'id': 1, 'start_time': '2026-11-02 10:00:00'}, {'id': 2, 'start_time': '2026-11-03 09:00:00'}],
+    );
+    expect(merged.map((r) => r['id']), [2, 1]);
+  });
 }

@@ -249,9 +249,23 @@ class _PostEventScreenState extends State<_PostEventScreen> {
       final res = await Api().post('/tournaments', data: body);
       final id = res.data is Map ? res.data['id'] : null;
       // One open entry class, so players can register straight away.
-      if (id != null) await Api().post('/tournaments/$id/categories', data: entry);
+      // The event already exists here: a failed class must not leave the form open for a duplicate save.
+      String? classProblem;
+      if (id == null) {
+        classProblem = 'The entry class was not added.';
+      } else {
+        try {
+          await Api().post('/tournaments/$id/categories', data: entry);
+        } catch (caught) {
+          classProblem = Api.failureMessage(caught, fallback: 'The entry class was not added.');
+        }
+      }
       if (mounted) {
-        context.toastSuccess('Saved as a draft. Open it and tap Publish when ready.');
+        if (classProblem == null) {
+          context.toastSuccess('Saved as a draft. Open it and tap Publish when ready.');
+        } else {
+          context.toastError('Saved as a draft, but: $classProblem Open the event to add a category.');
+        }
         Navigator.pop(context, true);
       }
     } catch (caught) {

@@ -28,6 +28,14 @@ $row = MembershipDirectory::row([
 check($row['user_name'] === 'Ada' && $row['slot_type'] === 'evening', 'a member keeps the name and peak window');
 check(!array_key_exists('user_phone', $row), 'a phone number is left off the owner list');
 
+$frozen = MembershipDirectory::row([
+    'id' => 5, 'user_name' => 'Bo', 'status' => 'active',
+    'frozen_from' => '2026-11-20', 'frozen_until' => '2026-11-27',
+    'visits_this_month' => '3', 'last_visit' => '2026-11-19 18:02:00',
+]);
+check($frozen['frozen_from'] === '2026-11-20' && $frozen['frozen_until'] === '2026-11-27', 'a freeze reaches the desk list');
+check($frozen['visits_this_month'] === 3 && $frozen['last_visit'] === '2026-11-19 18:02:00', 'visits reach the desk list');
+
 if ($failed > 0) {
     fwrite(STDERR, "$failed failed\n");
     exit(1);

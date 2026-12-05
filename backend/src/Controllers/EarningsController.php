@@ -144,9 +144,11 @@ class EarningsController {
             "INSERT INTO payouts (owner_id, amount, note, recorded_by) VALUES (?, ?, ?, ?)"
         );
         $stmt->execute([$owner_id, $amount, $note ?: null, (int)$authUser['id']]);
+        $id = $db->lastInsertId();
+        PayoutRequest::settleOpen($db, $owner_id);
 
         http_response_code(201);
-        echo json_encode(['message' => 'Payout recorded', 'id' => $db->lastInsertId()]);
+        echo json_encode(['message' => 'Payout recorded', 'id' => $id]);
     }
 
     // GET /earnings/ledger?owner_id=X[&type=booking|subscription|payout][&from=YYYY-MM-DD][&to=YYYY-MM-DD]

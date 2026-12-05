@@ -160,3 +160,14 @@ Map<String, dynamic> weeklyWalkInBody(Map<String, dynamic> body, {required int w
     'recurrence_end_date': '${last.year}-${last.month.toString().padLeft(2, '0')}-${last.day.toString().padLeft(2, '0')}',
   };
 }
+
+/// Bookings at venues the user owns plus venues they staff, newest first, each once.
+List<Map<String, dynamic>> mergeBookingRows(List<Map<String, dynamic>> owned, List<Map<String, dynamic>> staffed) {
+  final seen = <String>{};
+  final rows = [
+    for (final row in [...owned, ...staffed])
+      if (seen.add('${row['id']}')) row,
+  ];
+  rows.sort((a, b) => '${b['start_time'] ?? ''}'.compareTo('${a['start_time'] ?? ''}'));
+  return rows;
+}

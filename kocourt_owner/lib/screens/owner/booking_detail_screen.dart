@@ -90,13 +90,16 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
 
   /// The player booked to pay at the venue; the desk records how they paid.
   Future<void> _collect(String method) async {
+    if (_busy) return;
+    setState(() => _busy = true);
     try {
       final res = await Api().post('/bookings/${widget.bookingId}/collect', data: {'method': method});
       if (mounted) context.toastSuccess('${res.data['message'] ?? 'Marked paid'}');
-      _load();
+      await _load();
     } catch (error) {
       if (mounted) context.toastError(Api.failureMessage(error));
     }
+    if (mounted) setState(() => _busy = false);
   }
 
   Future<void> _cancel() async {
@@ -210,7 +213,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     // Server refuses changes once play has started (BookingController "Cannot cancel past bookings").
     final start = DateTime.tryParse('${booking['start_time']}');
     final started = start != null && !start.isAfter(DateTime.now());
-    final canChange = status == 'confirmed' && !_busy && !started;
+    final canChange = status == 'confirmed' && !_busy && !started && bookingAllows(booking, 'change');
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(title: const Text('Booking'), backgroundColor: AppColors.surface),
@@ -257,7 +260,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
               child: const Text('Cancel booking', style: TextStyle(color: AppColors.error)),
             ),
           ],
-          if (attendanceUnmarked(booking) && !_busy) ...[
+          if (attendanceUnmarked(booking) && !_busy && bookingAllows(booking, 'attendance')) ...[
             const SizedBox(height: 8),
             checkInOpen(booking, DateTime.now())
                 ? OutlinedButton(onPressed: () => _mark('check_in'), child: const Text('Check in'))
@@ -333,7 +336,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
               Text(rupees(booking['total_price'] ?? 0), style: AppFonts.score(fontSize: 22, fontWeight: FontWeight.w900)),
             ],
           ),
-          if (booking['collection_method'] == 'pay_at_venue' && status != 'cancelled') ...[
+          if (booking['collection_method'] == 'pay_at_venue' && status != 'cancelled' && bookingAllows(booking, 'collect')) ...[
             const SizedBox(height: 12),
             Row(children: [
               Expanded(child: OutlinedButton(onPressed: () => _collect('cash'), child: const Text('Collected · Cash'))),

@@ -995,7 +995,10 @@ if (isset($seg[0]) && $seg[0] === 'admin') {
         $adminUser = Auth::user();
         $db->prepare("INSERT INTO payouts (owner_id, amount, note, recorded_by) VALUES (?,?,?,?)")
            ->execute([$owner_id, $amount, $note ?: null, (int)$adminUser['id']]);
-        echo json_encode(['message' => 'Payout recorded', 'id' => (int)$db->lastInsertId()]); exit();
+        $payoutId = (int)$db->lastInsertId();
+        require_once __DIR__ . '/src/PayoutRequest.php';
+        PayoutRequest::settleOpen($db, $owner_id);
+        echo json_encode(['message' => 'Payout recorded', 'id' => $payoutId]); exit();
     }
     // GET /admin/config — list all config key-value pairs
     if (isset($seg[1]) && $seg[1] === 'config' && $_SERVER['REQUEST_METHOD'] === 'GET' && !isset($seg[2])) {

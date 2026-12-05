@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show Response;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
@@ -206,7 +207,9 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
   Future<void> _run(Future<Object?> Function() call, String fallback) async {
     setState(() => _acting = true);
     try {
-      await call();
+      final res = await call();
+      final data = res is Response ? res.data : null;
+      if (mounted && data is Map && data['message'] != null) context.toastSuccess('${data['message']}');
       await _load();
     } catch (caught) {
       if (mounted) context.toastError(Api.failureMessage(caught, fallback: fallback));

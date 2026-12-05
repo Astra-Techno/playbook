@@ -108,6 +108,8 @@ jobs:
           php backend/tests/payout_details_test.php
           php backend/tests/account_deletion_test.php
           php backend/tests/push_test.php
+          php backend/tests/membership_directory_test.php
+          php backend/tests/payout_request_test.php
           php backend/tests/post_visibility_test.php
           php backend/tests/notify_test.php
           php backend/tests/collection_method_test.php
