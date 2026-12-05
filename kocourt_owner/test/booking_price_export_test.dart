@@ -18,10 +18,10 @@ void main() {
 
   test('only the booking-price header counts as an export', () {
     expect(
-      bookingPriceCsv('Date,Space,Player,Start,End,Hours,Amount (Rs)\n2026-11-02,Court 1,Ada,18:00:00,19:00:00,1,500'),
+      bookingPriceCsv('Date,Space,Player,Start,End,Hours,"Amount (Rs)"\n2026-11-02,Court 1,Ada,18:00:00,19:00:00,1,500'),
       isTrue,
     );
-    expect(bookingPriceCsv('Date,Space,Player,Start,End,Hours,Amount (Rs)\n'), isTrue);
+    expect(bookingPriceCsv('Date,Space,Player,Start,End,Hours,"Amount (Rs)"\n'), isTrue);
     expect(bookingPriceCsv('{"message":"Forbidden"}'), isFalse);
     expect(bookingPriceCsv('Date,Amount\n'), isFalse);
   });
