@@ -18,10 +18,10 @@ tags:
 
 # Scroll down to find Logout
 - scrollUntilVisible:
-    element: "Logout"
+    element: "Log out"
     direction: DOWN
     timeout: 10000
-- tapOn: "Logout"
+- tapOn: "Log out"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "logout-confirmation"
@@ -34,7 +34,8 @@ tags:
     text: "Confirm"
     optional: true
 - tapOn:
-    text: "Logout"
+    text: "Log out"
+    index: 1
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
@@ -43,7 +44,7 @@ tags:
 # Verify we see login prompt
 - tapOn:
     id: "nav_profile"
-- assertVisible: "Continue"
+- assertVisible: "Login / Sign Up"
 - takeScreenshot: "login-screen-after-logout"
 
 # Log back in

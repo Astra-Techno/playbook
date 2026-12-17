@@ -79,7 +79,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       width: double.infinity,
                       height: 52,
                       child: ElevatedButton(
-                        onPressed: () => context.go('/login'),
+                        onPressed: () => context.push('/login'),
                         child: const Text('Login / Sign Up'),
                       ),
                     ),

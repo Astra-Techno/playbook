@@ -54,7 +54,7 @@ class _FeedScreenState extends State<FeedScreen> {
   Future<void> _likePost(Map<String, dynamic> post) async {
     final auth = context.read<AuthProvider>();
     if (!auth.isLoggedIn) {
-      context.go('/login');
+      context.push('/login');
       return;
     }
     final wasLiked = post['is_liked'] == true || post['user_liked'] == true;
@@ -80,7 +80,7 @@ class _FeedScreenState extends State<FeedScreen> {
     final id = int.tryParse('${post['id']}');
     if (id == null) return;
     if (!auth.isLoggedIn) {
-      context.go('/login');
+      context.push('/login');
       return;
     }
     final count = await CommentsSheet.open(context, postId: id, userId: auth.userId);

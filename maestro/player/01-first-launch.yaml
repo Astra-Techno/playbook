@@ -6,7 +6,8 @@ tags:
   - smoke
   - guest
 ---
-- launchApp
+- launchApp:
+    clearState: true
 - runFlow: subflows/skip-onboarding.yaml
 - assertVisible:
     id: "nav_explore"
@@ -42,6 +43,14 @@ tags:
     id: "nav_profile"
 - waitForAnimationToEnd:
     timeout: 5000
-# Should see login screen or login prompt
-- assertVisible: "Continue"
+# Guests see a login prompt on Profile
+- assertVisible: "Login to view your profile"
+- tapOn: "Login / Sign Up"
+- assertVisible:
+    id: "phone_input"
+# Back from login must return to the app (used to throw: nothing to pop)
+- tapOn:
+    id: "login_back"
+- assertVisible:
+    id: "nav_explore"
 - takeScreenshot: "guest-profile-login-prompt"

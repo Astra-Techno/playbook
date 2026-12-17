@@ -672,7 +672,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 button: !auth.isLoggedIn,
                 label: auth.isLoggedIn ? 'Signed in as ${auth.userName}' : 'Sign in',
                 child: GestureDetector(
-                  onTap: auth.isLoggedIn ? null : () => context.go('/login'),
+                  onTap: auth.isLoggedIn ? null : () => context.push('/login'),
                   child: Slanted(
                     child: Container(
                       width: 44,
@@ -993,7 +993,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       onFavorite: () {
                         final auth = context.read<AuthProvider>();
                         if (!auth.isLoggedIn) {
-                          context.go('/login');
+                          context.push('/login');
                           return;
                         }
                         venues.toggleFavorite(venue['id'], auth.userId!);
@@ -1039,7 +1039,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     onInterest: () {
                       final auth = context.read<AuthProvider>();
                       if (!auth.isLoggedIn) {
-                        context.go('/login');
+                        context.push('/login');
                         return;
                       }
                       venues.sendInterest(places[i], auth.userId!);

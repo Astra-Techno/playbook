@@ -1,30 +1,41 @@
-# Reusable login subflow for player app
+# Reusable login subflow for the player app.
+# Works whether or not a previous flow left the player signed in.
 appId: com.kocourt.player
 tags:
   - subflow
 ---
 - tapOn:
     id: "nav_profile"
-- assertVisible: "Continue"
-- tapOn:
-    id: "phone_input"
-- inputText: "9000000099"
-- tapOn: "Continue"
-- assertVisible: "Verify & Continue"
-- inputText: "1"
-- inputText: "2"
-- inputText: "3"
-- inputText: "4"
-- tapOn:
-    text: "Verify & Continue"
-    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
 - runFlow:
     when:
-      visible: "YOUR FULL NAME"
+      visible: "Login / Sign Up"
     commands:
+      - tapOn: "Login / Sign Up"
       - tapOn:
-          id: "name_input"
-      - inputText: "Test Player"
-      - tapOn: "Create Account"
+          id: "phone_input"
+      - inputText: "9000000099"
+      - tapOn: "Continue"
+      - assertVisible: "Enter the 4-digit code we sent"
+      # Demo OTP; the code row auto-submits on the 4th digit
+      - inputText: "1"
+      - inputText: "2"
+      - inputText: "3"
+      - inputText: "4"
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - tapOn:
+          text: "Verify and continue"
+          optional: true
+      - runFlow:
+          when:
+            visible: "Your name"
+          commands:
+            - tapOn:
+                id: "name_input"
+            - inputText: "Test Player"
+            - tapOn: "Create Account"
 - assertVisible:
     id: "nav_explore"
+- assertNotVisible: "Login / Sign Up"

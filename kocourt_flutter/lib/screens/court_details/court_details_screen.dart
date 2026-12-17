@@ -287,7 +287,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
     }
     final auth = context.read<AuthProvider>();
     if (!auth.isLoggedIn) {
-      context.go('/login');
+      context.push('/login');
       return;
     }
 
@@ -1101,7 +1101,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
   Future<void> _subscribeToPlan(Map<String, dynamic> plan) async {
     final auth = context.read<AuthProvider>();
     if (!auth.isLoggedIn) {
-      context.go('/login');
+      context.push('/login');
       return;
     }
 
@@ -1214,7 +1214,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
     final auth = context.read<AuthProvider>();
     final userId = auth.userId;
     if (!auth.isLoggedIn || userId == null) {
-      context.go('/login');
+      context.push('/login');
       return;
     }
     // One review per venue (the server refuses a second): open the player's own one to edit.
