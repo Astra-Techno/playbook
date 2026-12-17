@@ -20,13 +20,14 @@ class AuthController {
      *  Returns true on success, false on SMS failure. Demo mode skips sending. */
     private function generateAndSendOtp(string $phone): bool {
         $otp     = str_pad((string)random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
-        $expires = date('Y-m-d H:i:s', time() + 15 * 60); // 15 minutes
 
         $db = Database::getConnection();
         // Delete any old tokens for this phone, then insert new one
         $db->prepare("DELETE FROM otp_tokens WHERE phone = ?")->execute([$phone]);
-        $db->prepare("INSERT INTO otp_tokens (phone, otp, expires_at) VALUES (?,?,?)")
-           ->execute([$phone, $otp, $expires]);
+        // Expiry uses the database clock, the one verifyOtpFromDB() compares with NOW():
+        // a PHP timestamp would drift by the gap between PHP's and MySQL's time zones.
+        $db->prepare("INSERT INTO otp_tokens (phone, otp, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 15 MINUTE))")
+           ->execute([$phone, $otp]);
 
         // Demo mode — no ping4sms key configured
         if (!PING4SMS_KEY || !PING4SMS_TEMPLATE_ID) {
