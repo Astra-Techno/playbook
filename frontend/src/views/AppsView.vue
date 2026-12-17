@@ -130,7 +130,7 @@
     <div v-if="loadingTests" class="text-xs text-outline text-center py-4">Loading...</div>
     <div v-else-if="testResults.length === 0" class="text-xs text-outline text-center py-4">No test runs yet</div>
     <div v-else class="space-y-2 mb-6">
-      <a v-for="t in testResults" :key="t.id" :href="t.run_url" target="_blank"
+      <a v-for="t in testResults" :key="t.id" :href="/^https:\/\/github\.com\//.test(t.run_url || '') ? t.run_url : undefined" target="_blank" rel="noopener noreferrer"
         class="card p-3 flex items-center gap-3 hover:shadow-md transition-shadow">
         <div class="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
           :class="t.failed > 0 ? 'bg-red-100' : 'bg-green-100'">

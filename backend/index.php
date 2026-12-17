@@ -356,6 +356,7 @@ if (isset($seg[0]) && $seg[0] === 'courts') {
     }
     // GET /courts/:id/regulars
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($seg[1]) && is_numeric($seg[1]) && isset($seg[2]) && $seg[2] === 'regulars') {
+        Auth::require(); // names of a venue's regular players: for signed-in players inviting a squad, not the public
         require_once __DIR__ . '/src/CustomerDirectory.php';
         $court_id    = (int)$seg[1];
         $exclude_uid = (int)($_GET['exclude_user'] ?? 0);
@@ -1116,14 +1117,20 @@ if (isset($seg[0]) && $seg[0] === 'admin') {
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )");
         $input = json_decode(file_get_contents('php://input'), true) ?: [];
+        // Anyone can call this, and the admin page links run_url: keep only a GitHub
+        // Actions run link (never javascript: or another site) and bounded text.
+        $runUrl = (string)($input['run_url'] ?? '');
+        if (!preg_match('#^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs/\d+$#', $runUrl)) $runUrl = '';
+        $trigger = in_array($input['trigger'] ?? '', ['schedule', 'workflow_dispatch', 'push', 'manual'], true) ? $input['trigger'] : 'manual';
+        $count = fn($v) => max(0, min(100000, (int)$v));
         $stmt = $db->prepare("INSERT INTO test_results (passed, failed, total, summary, run_url, trigger_type) VALUES (?, ?, ?, ?, ?, ?)");
         $stmt->execute([
-            (int)($input['passed'] ?? 0),
-            (int)($input['failed'] ?? 0),
-            (int)($input['total'] ?? 0),
-            $input['summary'] ?? '',
-            $input['run_url'] ?? '',
-            $input['trigger'] ?? 'manual',
+            $count($input['passed'] ?? 0),
+            $count($input['failed'] ?? 0),
+            $count($input['total'] ?? 0),
+            mb_substr((string)($input['summary'] ?? ''), 0, 300),
+            $runUrl,
+            $trigger,
         ]);
         // Keep only last 100 results
         $db->exec("DELETE FROM test_results WHERE id NOT IN (SELECT id FROM (SELECT id FROM test_results ORDER BY id DESC LIMIT 100) t)");
