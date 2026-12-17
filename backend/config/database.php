@@ -707,6 +707,14 @@ class Database {
             }
         }
 
+        // OTP sends per phone, for the send-otp rate limit.
+        $this->pdo->exec("CREATE TABLE IF NOT EXISTS otp_sends (
+            id      INT AUTO_INCREMENT PRIMARY KEY,
+            phone   VARCHAR(20) NOT NULL,
+            sent_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_otp_sends_phone (phone, sent_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
         // Stamp schema version
         $this->pdo->exec("DELETE FROM schema_version");
         $this->pdo->exec("INSERT INTO schema_version (version) VALUES (" . self::SCHEMA_VERSION . ")");

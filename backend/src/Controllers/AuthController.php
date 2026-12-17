@@ -16,6 +16,31 @@ class AuthController {
         return $clean;
     }
 
+    private const OTP_RESEND_SECONDS = 25;  // the apps count down 30 s before Resend
+    private const OTP_SENDS_PER_HOUR = 5;
+
+    /**
+     * Seconds until this phone may get another SMS code, or null if it may now.
+     * Each SMS costs money and a fresh code resets the 5-wrong-tries limit, so
+     * unlimited sends would allow SMS flooding and guessing a 4-digit code.
+     */
+    private function otpSendWait(string $phone): ?int {
+        $db = Database::getConnection();
+        $db->prepare("DELETE FROM otp_sends WHERE sent_at < DATE_SUB(NOW(), INTERVAL 1 HOUR)")->execute();
+        $stmt = $db->prepare("SELECT COUNT(*) AS n,
+                TIMESTAMPDIFF(SECOND, MAX(sent_at), NOW()) AS since_last,
+                TIMESTAMPDIFF(SECOND, NOW(), DATE_ADD(MIN(sent_at), INTERVAL 1 HOUR)) AS window_left
+            FROM otp_sends WHERE phone = ?");
+        $stmt->execute([$phone]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ((int)$row['n'] >= self::OTP_SENDS_PER_HOUR) return max(1, (int)$row['window_left']);
+        if ((int)$row['n'] > 0 && (int)$row['since_last'] < self::OTP_RESEND_SECONDS) {
+            return self::OTP_RESEND_SECONDS - (int)$row['since_last'];
+        }
+        $db->prepare("INSERT INTO otp_sends (phone) VALUES (?)")->execute([$phone]);
+        return null;
+    }
+
     /** Generate a 4-digit OTP, store in otp_tokens, send via ping4sms.
      *  Returns true on success, false on SMS failure. Demo mode skips sending. */
     private function generateAndSendOtp(string $phone): bool {
@@ -91,6 +116,14 @@ class AuthController {
         }
 
         $demo =!PING4SMS_KEY || !PING4SMS_TEMPLATE_ID;
+        if (!$demo && ($wait = $this->otpSendWait((string)$data->phone)) !== null) {
+            http_response_code(429);
+            header('Retry-After: ' . $wait);
+            echo json_encode(["message" => $wait > 60
+                ? "Too many codes requested for this number. Try again in " . ceil($wait / 60) . " minutes."
+                : "Wait $wait seconds before asking for a new code."]);
+            return;
+        }
         $sent = $this->generateAndSendOtp($data->phone);
 
         if ($sent) {
