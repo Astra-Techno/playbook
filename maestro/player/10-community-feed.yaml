@@ -12,7 +12,10 @@ tags:
 
 # Go to Feed tab
 - tapOn:
-    id: "nav_feed"
+    id: "nav_profile"
+- scrollUntilVisible:
+    element: "Community feed"
+- tapOn: "Community feed"
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "feed-home"

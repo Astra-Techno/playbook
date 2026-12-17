@@ -20,13 +20,13 @@ tags:
 
 # Try each tab as guest — some should prompt login
 - tapOn:
-    id: "nav_feed"
+    id: "nav_play"
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "guest-feed"
 
 - tapOn:
-    id: "nav_matches"
+    id: "nav_bookings"
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "guest-matches"

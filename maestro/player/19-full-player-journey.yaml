@@ -42,7 +42,10 @@ tags:
 
 # 4. Check community feed
 - tapOn:
-    id: "nav_feed"
+    id: "nav_profile"
+- scrollUntilVisible:
+    element: "Community feed"
+- tapOn: "Community feed"
 - waitForAnimationToEnd:
     timeout: 5000
 - scroll:
@@ -52,7 +55,8 @@ tags:
 
 # 5. Browse match requests
 - tapOn:
-    id: "nav_matches"
+    id: "nav_play"
+- tapOn: "Games"
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "journey-05-matches"
