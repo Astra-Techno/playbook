@@ -7,6 +7,7 @@ tags:
   - full
 ---
 - launchApp
+- runFlow: subflows/skip-onboarding.yaml
 
 # 1. Sign up / Login
 - runFlow: subflows/login.yaml

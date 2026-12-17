@@ -7,6 +7,7 @@ tags:
   - court-detail
 ---
 - launchApp
+- runFlow: subflows/skip-onboarding.yaml
 - assertVisible:
     id: "nav_explore"
 
