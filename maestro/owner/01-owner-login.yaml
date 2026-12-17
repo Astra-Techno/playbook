@@ -11,6 +11,7 @@ tags:
 - takeScreenshot: "owner-dashboard"
 
 # Should see venue list or dashboard
-- assertVisible: "Venues"
-  optional: true
+- assertVisible:
+    text: "Venues"
+    optional: true
 - takeScreenshot: "owner-logged-in"

@@ -15,27 +15,28 @@ tags:
 # 2. Browse venues like scrolling a feed
 - tapOn:
     id: "nav_explore"
-- scroll:
-    direction: DOWN
+- swipe:
+    direction: UP
     duration: 2000
 - waitForAnimationToEnd
 - takeScreenshot: "journey-02-browsing"
 
 # 3. Check out a venue
-- scroll:
-    direction: UP
+- swipe:
+    direction: DOWN
     duration: 2000
 - scrollUntilVisible:
     element: "Book"
     direction: DOWN
     timeout: 10000
-  optional: true
-- tapOn: "Book"
-  optional: true
+    optional: true
+- tapOn:
+    text: "Book"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
-- scroll:
-    direction: DOWN
+- swipe:
+    direction: UP
     duration: 3000
 - takeScreenshot: "journey-03-venue-detail"
 - back
@@ -48,8 +49,8 @@ tags:
 - tapOn: "Community feed"
 - waitForAnimationToEnd:
     timeout: 5000
-- scroll:
-    direction: DOWN
+- swipe:
+    direction: UP
     duration: 1500
 - takeScreenshot: "journey-04-feed"
 
@@ -76,16 +77,18 @@ tags:
 - takeScreenshot: "journey-07-profile"
 
 # 8. Open messages
-- tapOn: "Messages"
-  optional: true
+- tapOn:
+    text: "Messages"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "journey-08-messages"
 - back
 
 # 9. Check notifications
-- tapOn: "Open notifications"
-  optional: true
+- tapOn:
+    text: "Open notifications"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "journey-09-notifications"

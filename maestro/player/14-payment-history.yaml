@@ -22,8 +22,8 @@ tags:
 - takeScreenshot: "payment-history"
 
 # Scroll through transactions
-- scroll:
-    direction: DOWN
+- swipe:
+    direction: UP
     duration: 2000
 - waitForAnimationToEnd
 - takeScreenshot: "payment-history-scrolled"
@@ -32,7 +32,7 @@ tags:
 - tapOn:
     index: 0
     retryTapIfNoChange: false
-  optional: true
+    optional: true
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "payment-detail"

@@ -10,24 +10,25 @@ tags:
 - runFlow: subflows/login.yaml
 
 # Tap notification bell from home screen
-- tapOn: "Open notifications"
-  optional: true
+- tapOn:
+    text: "Open notifications"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "notifications-list"
 
 # Scroll through notifications
-- scroll:
-    direction: DOWN
+- swipe:
+    direction: UP
     duration: 1500
-  optional: true
+    optional: true
 - takeScreenshot: "notifications-scrolled"
 
 # Tap a notification
 - tapOn:
     index: 0
     retryTapIfNoChange: false
-  optional: true
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "notification-detail"

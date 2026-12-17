@@ -21,8 +21,9 @@ tags:
 - takeScreenshot: "find-courts"
 
 # If map view exists, interact with it
-- tapOn: "Map"
-  optional: true
+- tapOn:
+    text: "Map"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "courts-map"
@@ -31,7 +32,7 @@ tags:
 - tapOn:
     index: 0
     retryTapIfNoChange: false
-  optional: true
+    optional: true
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "map-pin-detail"

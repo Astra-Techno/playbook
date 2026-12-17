@@ -12,8 +12,8 @@ tags:
 - takeScreenshot: "first-launch-home"
 
 # Scroll through venue cards like browsing a social feed
-- scroll:
-    direction: DOWN
+- swipe:
+    direction: UP
     duration: 2000
 - waitForAnimationToEnd
 - takeScreenshot: "first-launch-scrolled"

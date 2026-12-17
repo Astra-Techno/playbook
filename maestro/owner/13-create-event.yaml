@@ -10,35 +10,40 @@ tags:
 - runFlow: subflows/login.yaml
 
 # Navigate to Events
-- tapOn: "Events"
-  optional: true
+- tapOn:
+    text: "Events"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "events-list"
 
 # View existing events
-- scroll:
-    direction: DOWN
+- swipe:
+    direction: UP
     duration: 1500
 - waitForAnimationToEnd
 - takeScreenshot: "events-scrolled"
 
 # Try creating new event
-- tapOn: "Create Event"
-  optional: true
-- tapOn: "New Event"
-  optional: true
-- tapOn: "+"
-  optional: true
+- tapOn:
+    text: "Create Event"
+    optional: true
+- tapOn:
+    text: "New Event"
+    optional: true
+- tapOn:
+    text: "+"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "event-create-form"
 
 # Fill details
-- inputText: "Weekend Badminton Tournament"
-  optional: true
-- scroll:
-    direction: DOWN
+- inputText:
+    text: "Weekend Badminton Tournament"
+    optional: true
+- swipe:
+    direction: UP
     duration: 1000
 - takeScreenshot: "event-form-filled"
 

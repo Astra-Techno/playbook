@@ -16,9 +16,10 @@ tags:
     element: "Book"
     direction: DOWN
     timeout: 10000
-  optional: true
-- tapOn: "Book"
-  optional: true
+    optional: true
+- tapOn:
+    text: "Book"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 
@@ -27,35 +28,42 @@ tags:
     element: "Reviews"
     direction: DOWN
     timeout: 10000
-  optional: true
+    optional: true
 - takeScreenshot: "reviews-section"
 
 # Tap write review button
-- tapOn: "Write a Review"
-  optional: true
-- tapOn: "Add Review"
-  optional: true
+- tapOn:
+    text: "Write a Review"
+    optional: true
+- tapOn:
+    text: "Add Review"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "review-form"
 
 # Tap star rating (try 4 or 5 stars)
-- tapOn: "5"
-  optional: true
+- tapOn:
+    text: "5"
+    optional: true
 - takeScreenshot: "review-stars-selected"
 
 # Type review text
-- tapOn: "Write your review"
-  optional: true
-- inputText: "Great venue! Clean courts and friendly staff."
-  optional: true
+- tapOn:
+    text: "Write your review"
+    optional: true
+- inputText:
+    text: "Great venue! Clean courts and friendly staff."
+    optional: true
 - takeScreenshot: "review-typed"
 
 # Submit
-- tapOn: "Submit"
-  optional: true
-- tapOn: "Post"
-  optional: true
+- tapOn:
+    text: "Submit"
+    optional: true
+- tapOn:
+    text: "Post"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "review-submitted"

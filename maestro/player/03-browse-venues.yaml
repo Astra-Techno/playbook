@@ -11,25 +11,27 @@ tags:
     id: "nav_explore"
 
 # Try sort chips
-- tapOn: "Nearby"
-  optional: true
+- tapOn:
+    text: "Nearby"
+    optional: true
 - waitForAnimationToEnd
 - takeScreenshot: "sort-nearby"
 
-- tapOn: "Best review"
-  optional: true
+- tapOn:
+    text: "Best review"
+    optional: true
 - waitForAnimationToEnd
 - takeScreenshot: "sort-rating"
 
 # Scroll through venue cards
-- scroll:
-    direction: DOWN
+- swipe:
+    direction: UP
     duration: 3000
 - waitForAnimationToEnd
 - takeScreenshot: "venues-scrolled-down"
 
 # Scroll back to top
-- scroll:
-    direction: UP
+- swipe:
+    direction: DOWN
     duration: 3000
 - waitForAnimationToEnd

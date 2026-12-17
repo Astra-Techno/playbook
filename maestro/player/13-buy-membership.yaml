@@ -17,9 +17,10 @@ tags:
     element: "Book"
     direction: DOWN
     timeout: 10000
-  optional: true
-- tapOn: "Book"
-  optional: true
+    optional: true
+- tapOn:
+    text: "Book"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 
@@ -28,19 +29,21 @@ tags:
     element: "Plans"
     direction: DOWN
     timeout: 10000
-  optional: true
+    optional: true
 - scrollUntilVisible:
     element: "Membership"
     direction: DOWN
     timeout: 5000
-  optional: true
+    optional: true
 - takeScreenshot: "venue-plans"
 
 # Tap on a plan
-- tapOn: "Subscribe"
-  optional: true
-- tapOn: "Buy Plan"
-  optional: true
+- tapOn:
+    text: "Subscribe"
+    optional: true
+- tapOn:
+    text: "Buy Plan"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "plan-checkout"
@@ -53,8 +56,9 @@ tags:
 # Check subscriptions from profile
 - tapOn:
     id: "nav_profile"
-- tapOn: "My Memberships"
-  optional: true
+- tapOn:
+    text: "My Memberships"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "my-memberships"

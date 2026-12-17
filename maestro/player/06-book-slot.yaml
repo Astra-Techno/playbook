@@ -17,9 +17,10 @@ tags:
     element: "Book"
     direction: DOWN
     timeout: 10000
-  optional: true
-- tapOn: "Book"
-  optional: true
+    optional: true
+- tapOn:
+    text: "Book"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 
@@ -28,38 +29,45 @@ tags:
     element: "Select Slot"
     direction: DOWN
     timeout: 10000
-  optional: true
+    optional: true
 - takeScreenshot: "booking-slot-section"
 
 # Try changing date — tap tomorrow or next available
-- tapOn: "Tomorrow"
-  optional: true
-- tapOn: "Today"
-  optional: true
+- tapOn:
+    text: "Tomorrow"
+    optional: true
+- tapOn:
+    text: "Today"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 3000
 
 # Select a time slot
-- tapOn: "Select Slot"
-  optional: true
+- tapOn:
+    text: "Select Slot"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "booking-slot-selected"
 
 # Proceed to checkout
-- tapOn: "Proceed to Pay"
-  optional: true
-- tapOn: "Continue to pay"
-  optional: true
+- tapOn:
+    text: "Proceed to Pay"
+    optional: true
+- tapOn:
+    text: "Continue to pay"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "booking-checkout-screen"
 
 # Payment dialog / review screen should appear
-- tapOn: "Confirm"
-  optional: true
-- tapOn: "Pay"
-  optional: true
+- tapOn:
+    text: "Confirm"
+    optional: true
+- tapOn:
+    text: "Pay"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "booking-payment"

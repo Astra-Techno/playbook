@@ -13,31 +13,35 @@ tags:
 - tapOn:
     index: 0
     retryTapIfNoChange: false
-  optional: true
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 
 # Navigate to Plans
-- tapOn: "Plans"
-  optional: true
+- tapOn:
+    text: "Plans"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "plans-list"
 
 # Check existing plans
-- scroll:
-    direction: DOWN
+- swipe:
+    direction: UP
     duration: 1500
 - waitForAnimationToEnd
 - takeScreenshot: "plans-scrolled"
 
 # Try creating a new plan
-- tapOn: "Add Plan"
-  optional: true
-- tapOn: "New Plan"
-  optional: true
-- tapOn: "+"
-  optional: true
+- tapOn:
+    text: "Add Plan"
+    optional: true
+- tapOn:
+    text: "New Plan"
+    optional: true
+- tapOn:
+    text: "+"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "plan-create-form"

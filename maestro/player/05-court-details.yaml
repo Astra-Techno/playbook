@@ -15,37 +15,38 @@ tags:
     element: "Book"
     direction: DOWN
     timeout: 10000
-  optional: true
-- tapOn: "Book"
-  optional: true
+    optional: true
+- tapOn:
+    text: "Book"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "court-top"
 
 # Scroll through — photos, description, sports, amenities
-- scroll:
-    direction: DOWN
+- swipe:
+    direction: UP
     duration: 1500
 - waitForAnimationToEnd
 - takeScreenshot: "court-mid-section"
 
 # Keep scrolling — slots, pricing, reviews
-- scroll:
-    direction: DOWN
+- swipe:
+    direction: UP
     duration: 2000
 - waitForAnimationToEnd
 - takeScreenshot: "court-slots-reviews"
 
 # Scroll all the way down — review section, plans
-- scroll:
-    direction: DOWN
+- swipe:
+    direction: UP
     duration: 2000
 - waitForAnimationToEnd
 - takeScreenshot: "court-bottom"
 
 # Scroll back to top
-- scroll:
-    direction: UP
+- swipe:
+    direction: DOWN
     duration: 5000
 
 # Go back

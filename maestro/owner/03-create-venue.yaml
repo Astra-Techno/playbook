@@ -10,44 +10,53 @@ tags:
 - runFlow: subflows/login.yaml
 
 # Tap Add Venue / New Venue
-- tapOn: "Add Venue"
-  optional: true
-- tapOn: "New Venue"
-  optional: true
-- tapOn: "+"
-  optional: true
+- tapOn:
+    text: "Add Venue"
+    optional: true
+- tapOn:
+    text: "New Venue"
+    optional: true
+- tapOn:
+    text: "+"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "create-venue-form"
 
 # Fill in venue name
-- inputText: "Test Sports Arena"
-  optional: true
+- inputText:
+    text: "Test Sports Arena"
+    optional: true
 - takeScreenshot: "venue-name-entered"
 
 # Scroll to see more fields
-- scroll:
-    direction: DOWN
+- swipe:
+    direction: UP
     duration: 1500
 - waitForAnimationToEnd
 - takeScreenshot: "venue-form-more-fields"
 
 # Fill address if visible
-- inputText: "123 Test Street, Chennai"
-  optional: true
+- inputText:
+    text: "123 Test Street, Chennai"
+    optional: true
 
 # Select sports
-- tapOn: "Badminton"
-  optional: true
-- tapOn: "Tennis"
-  optional: true
+- tapOn:
+    text: "Badminton"
+    optional: true
+- tapOn:
+    text: "Tennis"
+    optional: true
 - takeScreenshot: "venue-sports-selected"
 
 # Save
-- tapOn: "Save"
-  optional: true
-- tapOn: "Create"
-  optional: true
+- tapOn:
+    text: "Save"
+    optional: true
+- tapOn:
+    text: "Create"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "venue-created"

@@ -15,8 +15,9 @@ tags:
 - inputText: "2"
 - inputText: "3"
 - inputText: "4"
-- tapOn: "Verify & Continue"
-  optional: true
+- tapOn:
+    text: "Verify & Continue"
+    optional: true
 - runFlow:
     when:
       visible: "YOUR FULL NAME"

@@ -26,12 +26,15 @@ tags:
 - takeScreenshot: "logout-confirmation"
 
 # Confirm logout
-- tapOn: "Yes"
-  optional: true
-- tapOn: "Confirm"
-  optional: true
-- tapOn: "Logout"
-  optional: true
+- tapOn:
+    text: "Yes"
+    optional: true
+- tapOn:
+    text: "Confirm"
+    optional: true
+- tapOn:
+    text: "Logout"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "logged-out"

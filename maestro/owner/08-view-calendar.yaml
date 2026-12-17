@@ -13,20 +13,21 @@ tags:
 - tapOn:
     index: 0
     retryTapIfNoChange: false
-  optional: true
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 
 # Navigate to Calendar
-- tapOn: "Calendar"
-  optional: true
+- tapOn:
+    text: "Calendar"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "calendar-today"
 
 # Scroll to see full day
-- scroll:
-    direction: DOWN
+- swipe:
+    direction: UP
     duration: 2000
 - waitForAnimationToEnd
 - takeScreenshot: "calendar-scrolled"
@@ -35,7 +36,7 @@ tags:
 - tapOn:
     index: 0
     retryTapIfNoChange: false
-  optional: true
+    optional: true
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "calendar-booking-detail"
@@ -44,7 +45,7 @@ tags:
 - swipe:
     direction: LEFT
     duration: 500
-  optional: true
+    optional: true
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "calendar-tomorrow"

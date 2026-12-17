@@ -9,15 +9,16 @@ tags:
 - runFlow: subflows/login.yaml
 
 # Tap Bookings tab (second tab in owner nav)
-- tapOn: "Bookings"
-  optional: true
+- tapOn:
+    text: "Bookings"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "owner-bookings"
 
 # Scroll through today's bookings
-- scroll:
-    direction: DOWN
+- swipe:
+    direction: UP
     duration: 2000
 - waitForAnimationToEnd
 - takeScreenshot: "owner-bookings-list"
@@ -26,14 +27,14 @@ tags:
 - tapOn:
     index: 0
     retryTapIfNoChange: false
-  optional: true
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "owner-booking-detail"
 
 # Check if cancel/refund options exist
-- scroll:
-    direction: DOWN
+- swipe:
+    direction: UP
     duration: 1000
 - takeScreenshot: "owner-booking-actions"
 

@@ -14,14 +14,15 @@ tags:
 - tapOn:
     index: 0
     retryTapIfNoChange: false
-  optional: true
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "owner-02-venue"
 
 # Check calendar
-- tapOn: "Calendar"
-  optional: true
+- tapOn:
+    text: "Calendar"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "owner-03-calendar"
@@ -29,8 +30,9 @@ tags:
     optional: true
 
 # Check spaces
-- tapOn: "Spaces"
-  optional: true
+- tapOn:
+    text: "Spaces"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "owner-04-spaces"
@@ -42,34 +44,39 @@ tags:
     optional: true
 
 # Check Bookings tab
-- tapOn: "Bookings"
-  optional: true
+- tapOn:
+    text: "Bookings"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "owner-05-bookings"
 
 # Check Earnings tab
-- tapOn: "Earnings"
-  optional: true
+- tapOn:
+    text: "Earnings"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "owner-06-earnings"
 
 # Check Chat tab
-- tapOn: "Chat"
-  optional: true
+- tapOn:
+    text: "Chat"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "owner-07-chat"
 
 # Check Profile tab
-- tapOn: "Profile"
-  optional: true
+- tapOn:
+    text: "Profile"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "owner-08-profile"
 
 # Back to venues
-- tapOn: "Venues"
-  optional: true
+- tapOn:
+    text: "Venues"
+    optional: true
 - takeScreenshot: "owner-09-complete"

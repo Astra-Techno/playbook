@@ -10,10 +10,12 @@ tags:
 - runFlow: subflows/login.yaml
 
 # Navigate to Payout Settings (from profile or menu)
-- tapOn: "Profile"
-  optional: true
-- tapOn: "Payout Settings"
-  optional: true
+- tapOn:
+    text: "Profile"
+    optional: true
+- tapOn:
+    text: "Payout Settings"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "payout-settings"
@@ -21,15 +23,16 @@ tags:
 # Go back and check Ledger
 - back:
     optional: true
-- tapOn: "Ledger"
-  optional: true
+- tapOn:
+    text: "Ledger"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "ledger"
 
 # Scroll through transactions
-- scroll:
-    direction: DOWN
+- swipe:
+    direction: UP
     duration: 2000
 - waitForAnimationToEnd
 - takeScreenshot: "ledger-scrolled"
