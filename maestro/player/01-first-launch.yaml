@@ -48,9 +48,8 @@ tags:
 - tapOn: "Login / Sign Up"
 - assertVisible:
     id: "phone_input"
-# Back from login must return to the app (used to throw: nothing to pop)
-- tapOn:
-    id: "login_back"
+# Android back from login must return to the app, not close it
+- back
 - assertVisible:
     id: "nav_explore"
 - takeScreenshot: "guest-profile-login-prompt"

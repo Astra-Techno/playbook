@@ -54,6 +54,7 @@ tags:
     direction: UP
     duration: 1500
 - takeScreenshot: "journey-04-feed"
+- runFlow: subflows/back.yaml
 
 # 5. Browse match requests
 - tapOn:
