@@ -1,4 +1,4 @@
-name: App UI tests (Maestro)
+name: App tests (API + Maestro)
 
 # Runs every Maestro flow for the Player and Owner apps on an Android emulator.
 # The apps talk to a throwaway backend + MySQL on this runner, never to
@@ -15,7 +15,7 @@ on:
       - 'kocourt_owner/**'
       - 'kocourt_shared/**'
       - 'backend/**'
-      - 'e2e-tests/local-server/**'
+      - 'e2e-tests/**'
       - '.github/workflows/app-tests.yml'
 
 concurrency:
@@ -59,6 +59,57 @@ jobs:
           name: test-${{ matrix.apk }}
           path: ${{ matrix.apk }}
           retention-days: 7
+
+  api-e2e:
+    name: API checkout + permission tests
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: playbook_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, curl
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: e2e-tests/package-lock.json
+      - name: Create and seed the test database, start the API
+        run: |
+          printf 'APP_DEBUG=true\nDB_HOST=127.0.0.1\nDB_PORT=3306\nDB_NAME=playbook_test\nDB_USER=root\nDB_PASS=root\n' > backend/.env
+          php e2e-tests/local-server/setup.php
+          nohup php -S 127.0.0.1:8787 e2e-tests/local-server/router.php > api-server.log 2>&1 &
+          sleep 2
+          curl --fail --silent http://127.0.0.1:8787/api/courts > /dev/null
+      - run: npm ci
+        working-directory: e2e-tests
+      - name: Checkout and permission tests
+        run: npx playwright test checkout.spec.js permissions.spec.js --reporter=list
+        working-directory: e2e-tests
+        env:
+          E2E_API_BASE_URL: http://127.0.0.1:8787/api
+      - name: Agent scenarios
+        run: node agents/index.js
+        working-directory: e2e-tests
+        env:
+          E2E_API_BASE_URL: http://127.0.0.1:8787/api
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: api-e2e-server-log
+          path: api-server.log
 
   maestro:
     name: Maestro flows on emulator
