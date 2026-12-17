@@ -674,7 +674,8 @@ class Database {
 
         // v39: schema that controllers used to create lazily on first use. A fresh
         // install failed bookings (pricing_rules, blocked_slots.sub_court_id) and
-        // notifications (read_at) until an owner happened to open those screens.
+        // notifications (read_at) until an owner happened to open those screens, and the
+        // admin claims list failed until someone had submitted a claim.
         $this->pdo->exec("CREATE TABLE IF NOT EXISTS pricing_rules (
             id            INT AUTO_INCREMENT PRIMARY KEY,
             court_id      INT NOT NULL,
@@ -698,6 +699,8 @@ class Database {
             ['blocked_slots', 'tournament_id', 'INT NULL DEFAULT NULL'],
             ['user_notifications', 'read_at', 'DATETIME NULL DEFAULT NULL'],
             ['user_notifications', 'data_json', 'TEXT NULL DEFAULT NULL'],
+            ['courts', 'claim_proof_url', 'TEXT NULL'],
+            ['courts', 'claim_rejection_reason', 'TEXT NULL'],
         ] as [$table, $column, $definition]) {
             if (!$this->pdo->query("SHOW COLUMNS FROM `$table` LIKE '$column'")->fetch()) {
                 $this->pdo->exec("ALTER TABLE `$table` ADD COLUMN `$column` $definition");

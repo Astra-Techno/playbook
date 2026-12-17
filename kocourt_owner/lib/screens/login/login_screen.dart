@@ -58,6 +58,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     }
     final auth = context.read<AuthProvider>();
     final err = await auth.sendOtp(phone);
+    if (!mounted) return;
     if (err != null) {
       setState(() => _error = err);
     } else {
@@ -87,6 +88,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
       _otpString,
       name: name,
     );
+    if (!mounted) return;
 
     if (result['new_user'] == true) {
       setState(() => _step = 3);

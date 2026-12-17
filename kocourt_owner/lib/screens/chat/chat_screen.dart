@@ -105,7 +105,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!auth.isLoggedIn) return;
 
     await _resolveReceiver();
-    if (_receiverId == null) return;
+    if (!mounted || _receiverId == null) return;
 
     setState(() => _sending = true);
     _controller.clear();
