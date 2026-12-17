@@ -1,3 +1,4 @@
+appId: com.kocourt.player
 # PERSONA: Regular player who wants a monthly membership
 # SCENARIO: Opens venue, checks plans, subscribes to a plan
 # Like buying a gym membership — pick a plan, pay monthly
@@ -46,8 +47,8 @@ tags:
 
 # Go back
 - back
-- back
-  optional: true
+- back:
+    optional: true
 
 # Check subscriptions from profile
 - tapOn:

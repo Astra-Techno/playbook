@@ -1,3 +1,4 @@
+appId: com.kocourt.player
 # PERSONA: Player managing their account
 # SCENARIO: Views profile, checks all menu items, reads static pages
 # Like going through Settings on any app — checking every option

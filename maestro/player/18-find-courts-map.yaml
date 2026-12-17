@@ -1,3 +1,4 @@
+appId: com.kocourt.player
 # PERSONA: Player looking for courts on a map
 # SCENARIO: Opens Find Courts, views map, taps a pin, checks court
 # Like finding a gym near you on Google Maps
@@ -37,5 +38,5 @@ tags:
 
 # Go back
 - back
-- back
-  optional: true
+- back:
+    optional: true

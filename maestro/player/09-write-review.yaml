@@ -1,3 +1,4 @@
+appId: com.kocourt.player
 # PERSONA: Player who just finished playing, wants to review the venue
 # SCENARIO: Opens a venue, scrolls to reviews, writes a review with rating
 # Like leaving a Google review after visiting a restaurant
@@ -61,5 +62,5 @@ tags:
 
 # Go back
 - back
-- back
-  optional: true
+- back:
+    optional: true

@@ -1,3 +1,4 @@
+appId: com.kocourt.owner
 # PERSONA: Owner checking today's schedule
 # SCENARIO: Opens calendar, sees booked/free slots, taps a booking
 # Like checking your Google Calendar in the morning — what's booked today
@@ -50,5 +51,5 @@ tags:
 
 # Go back
 - back
-- back
-  optional: true
+- back:
+    optional: true

@@ -1,3 +1,4 @@
+appId: com.kocourt.owner
 # PERSONA: Owner checking who's a member of their venue
 # SCENARIO: Views member list, checks membership details
 # Like checking your gym's member database
@@ -41,5 +42,5 @@ tags:
 
 # Go back
 - back
-- back
-  optional: true
+- back:
+    optional: true

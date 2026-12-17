@@ -1,3 +1,4 @@
+appId: com.kocourt.owner
 # PERSONA: Owner checking who's booked today
 # SCENARIO: Opens bookings tab, sees today's bookings, checks details
 # Like a restaurant checking tonight's reservations on OpenTable

@@ -1,0 +1,125 @@
+name: App UI tests (Maestro)
+
+# Runs every Maestro flow for the Player and Owner apps on an Android emulator.
+# The apps talk to a throwaway backend + MySQL on this runner, never to
+# production: the APKs are built with API_BASE_URL pointing at the emulator's
+# host (10.0.2.2). A failing flow fails this workflow.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - 'maestro/**'
+      - 'kocourt_flutter/**'
+      - 'kocourt_owner/**'
+      - 'kocourt_shared/**'
+      - 'backend/**'
+      - 'e2e-tests/local-server/**'
+      - '.github/workflows/app-tests.yml'
+
+concurrency:
+  group: app-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.app }} (test API)
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: kocourt_flutter
+            apk: kocourt-player.apk
+          - app: kocourt_owner
+            apk: kocourt-owner.apk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Allow plain HTTP to the runner's test API (this build only)
+        run: sed -i '0,/<application/s//<application android:usesCleartextTraffic="true"/' ${{ matrix.app }}/android/app/src/main/AndroidManifest.xml
+      - run: flutter pub get
+        working-directory: kocourt_shared
+      - run: flutter pub get
+        working-directory: ${{ matrix.app }}
+      - run: flutter build apk --release --dart-define=API_BASE_URL=http://10.0.2.2:8787/api
+        working-directory: ${{ matrix.app }}
+      - run: cp ${{ matrix.app }}/build/app/outputs/flutter-apk/app-release.apk ${{ matrix.apk }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-${{ matrix.apk }}
+          path: ${{ matrix.apk }}
+          retention-days: 7
+
+  maestro:
+    name: Maestro flows on emulator
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: playbook_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, curl
+      - name: Create and seed the test database
+        run: |
+          printf 'APP_DEBUG=true\nDB_HOST=127.0.0.1\nDB_PORT=3306\nDB_NAME=playbook_test\nDB_USER=root\nDB_PASS=root\n' > backend/.env
+          php e2e-tests/local-server/setup.php
+      - name: Start the test API on port 8787
+        run: |
+          nohup php -S 0.0.0.0:8787 e2e-tests/local-server/router.php > api-server.log 2>&1 &
+          sleep 2
+          curl --fail --silent http://127.0.0.1:8787/api/courts | head -c 200
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: test-*.apk
+          merge-multiple: true
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install Maestro CLI
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> $GITHUB_PATH
+      - name: Run Maestro flows
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash e2e-tests/local-server/run-maestro.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maestro-results
+          path: |
+            maestro-output/
+            api-server.log
+          retention-days: 14

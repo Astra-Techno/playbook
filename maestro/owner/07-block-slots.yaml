@@ -1,3 +1,4 @@
+appId: com.kocourt.owner
 # PERSONA: Owner blocking time for maintenance or private events
 # SCENARIO: Opens calendar, blocks a time range, adds reason
 # Like blocking dates on Airbnb — "not available for these hours"
@@ -34,5 +35,5 @@ tags:
 
 # Go back
 - back
-- back
-  optional: true
+- back:
+    optional: true

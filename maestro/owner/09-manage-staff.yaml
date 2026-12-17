@@ -1,3 +1,4 @@
+appId: com.kocourt.owner
 # PERSONA: Owner adding staff who can manage bookings
 # SCENARIO: Opens staff screen, views existing staff, adds new staff
 # Like adding team members in Slack — give them access to the workspace
@@ -41,5 +42,5 @@ tags:
 
 # Go back
 - back
-- back
-  optional: true
+- back:
+    optional: true

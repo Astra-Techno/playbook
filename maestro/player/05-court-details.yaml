@@ -1,3 +1,4 @@
+appId: com.kocourt.player
 # PERSONA: Player checking out a venue before booking
 # SCENARIO: Opens venue card, reads reviews, checks photos, looks at pricing
 # Like checking a restaurant on Google Maps — photos, reviews, menu, hours

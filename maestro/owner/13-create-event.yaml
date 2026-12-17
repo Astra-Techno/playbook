@@ -1,3 +1,4 @@
+appId: com.kocourt.owner
 # PERSONA: Owner organizing a tournament or event
 # SCENARIO: Opens events, creates a new event with details
 # Like creating a Facebook Event — name, date, description, invite people
@@ -43,5 +44,5 @@ tags:
 
 # Go back
 - back
-- back
-  optional: true
+- back:
+    optional: true

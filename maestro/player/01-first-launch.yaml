@@ -1,3 +1,4 @@
+appId: com.kocourt.player
 # PERSONA: New user who just downloaded the app
 # SCENARIO: Opens app for the first time, browses without logging in
 # Like someone opening Instagram for the first time — just looking around

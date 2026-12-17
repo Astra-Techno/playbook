@@ -1,3 +1,4 @@
+appId: com.kocourt.owner
 # PERSONA: Owner creating membership plans for regulars
 # SCENARIO: Opens plans, creates a monthly plan with benefits
 # Like creating a subscription tier on Patreon
@@ -43,5 +44,5 @@ tags:
 
 # Go back
 - back
-- back
-  optional: true
+- back:
+    optional: true

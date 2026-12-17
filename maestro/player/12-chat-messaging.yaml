@@ -1,3 +1,4 @@
+appId: com.kocourt.player
 # PERSONA: Player chatting with co-players or venue
 # SCENARIO: Opens messages, views conversation, sends a message
 # Like opening WhatsApp — see chat list, tap a chat, type and send

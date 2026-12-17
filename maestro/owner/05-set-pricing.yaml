@@ -1,3 +1,4 @@
+appId: com.kocourt.owner
 # PERSONA: Owner configuring how much to charge per hour
 # SCENARIO: Opens venue pricing, sets rates for different times/days
 # Like setting prices on your Etsy shop — weekday vs weekend rates
@@ -39,5 +40,5 @@ tags:
 
 # Go back without saving
 - back
-- back
-  optional: true
+- back:
+    optional: true

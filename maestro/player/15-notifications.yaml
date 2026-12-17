@@ -1,3 +1,4 @@
+appId: com.kocourt.player
 # PERSONA: Player checking their notifications
 # SCENARIO: Opens notification bell, reads notifications, taps one
 # Like checking notification tray on Instagram

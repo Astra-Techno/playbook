@@ -1,3 +1,4 @@
+appId: com.kocourt.player
 # PERSONA: Player searching for a specific sport or venue
 # SCENARIO: Uses search bar, opens filter sheet, tries sport chips
 # Like searching "biryani near me" on Swiggy
@@ -17,8 +18,8 @@ tags:
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "search-filters-open"
-- back
-  optional: true
+- back:
+    optional: true
 
 # Try sport filter chips (on login screen they're visible, check home too)
 - tapOn: "Badminton"

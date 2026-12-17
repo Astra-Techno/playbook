@@ -1,3 +1,4 @@
+appId: com.kocourt.owner
 # PERSONA: Owner checking how much money they've made
 # SCENARIO: Opens earnings tab, views revenue, checks payout settings
 # Like checking your Stripe dashboard — today's revenue, pending payouts
@@ -32,5 +33,5 @@ tags:
 - takeScreenshot: "venue-earnings-detail"
 
 # Go back
-- back
-  optional: true
+- back:
+    optional: true

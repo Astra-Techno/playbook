@@ -1,3 +1,4 @@
+appId: com.kocourt.player
 # PERSONA: Player ready to book a court
 # SCENARIO: Selects a venue, picks a date, selects time slot, proceeds to pay
 # Like booking a movie ticket on BookMyShow — pick date, time, pay
@@ -65,5 +66,5 @@ tags:
 
 # Go back
 - back
-- back
-  optional: true
+- back:
+    optional: true

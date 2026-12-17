@@ -1,3 +1,4 @@
+appId: com.kocourt.owner
 # PERSONA: Owner updating venue information
 # SCENARIO: Edits venue name, description, photos, timing
 # Like updating your business hours on Google My Business

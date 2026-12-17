@@ -1,3 +1,4 @@
+appId: com.kocourt.owner
 # PERSONA: Owner analyzing their business performance
 # SCENARIO: Views reports, occupancy rates, revenue trends, customer stats
 # Like checking Google Analytics for your website
@@ -40,5 +41,5 @@ tags:
 
 # Go back
 - back
-- back
-  optional: true
+- back:
+    optional: true

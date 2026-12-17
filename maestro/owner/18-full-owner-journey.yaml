@@ -1,3 +1,4 @@
+appId: com.kocourt.owner
 # PERSONA: Owner's complete morning routine
 # SCENARIO: Login > Dashboard > Calendar > Bookings > Earnings > Chat > Profile
 # Like a shop owner opening up — check schedule, orders, revenue, messages
@@ -24,8 +25,8 @@ tags:
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "owner-03-calendar"
-- back
-  optional: true
+- back:
+    optional: true
 
 # Check spaces
 - tapOn: "Spaces"
@@ -33,12 +34,12 @@ tags:
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "owner-04-spaces"
-- back
-  optional: true
+- back:
+    optional: true
 
 # Back to dashboard
-- back
-  optional: true
+- back:
+    optional: true
 
 # Check Bookings tab
 - tapOn: "Bookings"

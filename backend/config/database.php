@@ -7,7 +7,7 @@ class Database {
     private $pdo;
 
     // Bump this number whenever migrate() adds new tables/columns/indexes
-    private const SCHEMA_VERSION = 38;
+    private const SCHEMA_VERSION = 39;
 
     private function __construct() {
         $host    = getenv('DB_HOST') ?: 'localhost';
@@ -670,6 +670,38 @@ class Database {
         }
         if (!$this->pdo->query("SHOW COLUMNS FROM equipment_rentals LIKE 'booking_id'")->fetch()) {
             $this->pdo->exec('ALTER TABLE equipment_rentals ADD COLUMN booking_id INT NULL DEFAULT NULL, ADD COLUMN rental_rupees INT NOT NULL DEFAULT 0, ADD COLUMN reserved_start DATETIME NULL DEFAULT NULL, ADD COLUMN reserved_end DATETIME NULL DEFAULT NULL, ADD INDEX idx_rental_booking (booking_id)');
+        }
+
+        // v39: schema that controllers used to create lazily on first use. A fresh
+        // install failed bookings (pricing_rules, blocked_slots.sub_court_id) and
+        // notifications (read_at) until an owner happened to open those screens.
+        $this->pdo->exec("CREATE TABLE IF NOT EXISTS pricing_rules (
+            id            INT AUTO_INCREMENT PRIMARY KEY,
+            court_id      INT NOT NULL,
+            sub_court_id  INT DEFAULT NULL,
+            name          VARCHAR(100) NOT NULL,
+            day_type      ENUM('all','weekday','weekend') DEFAULT 'all',
+            start_hour    TINYINT DEFAULT 0,
+            end_hour      TINYINT DEFAULT 23,
+            price         DECIMAL(10,2) NOT NULL,
+            valid_from    DATE DEFAULT NULL,
+            valid_to      DATE DEFAULT NULL,
+            priority      INT DEFAULT 0,
+            created_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_court (court_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        foreach ([
+            ['pricing_rules', 'sub_court_id', 'INT DEFAULT NULL'],
+            ['blocked_slots', 'sub_court_id', 'INT DEFAULT NULL'],
+            ['blocked_slots', 'block_kind', "VARCHAR(32) NOT NULL DEFAULT 'other'"],
+            ['blocked_slots', 'repeat_annually', 'TINYINT(1) NOT NULL DEFAULT 0'],
+            ['blocked_slots', 'tournament_id', 'INT NULL DEFAULT NULL'],
+            ['user_notifications', 'read_at', 'DATETIME NULL DEFAULT NULL'],
+            ['user_notifications', 'data_json', 'TEXT NULL DEFAULT NULL'],
+        ] as [$table, $column, $definition]) {
+            if (!$this->pdo->query("SHOW COLUMNS FROM `$table` LIKE '$column'")->fetch()) {
+                $this->pdo->exec("ALTER TABLE `$table` ADD COLUMN `$column` $definition");
+            }
         }
 
         // Stamp schema version

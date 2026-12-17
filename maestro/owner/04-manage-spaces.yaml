@@ -1,3 +1,4 @@
+appId: com.kocourt.owner
 # PERSONA: Owner adding courts/spaces to their venue
 # SCENARIO: Opens venue, goes to spaces, adds a new court with capacity
 # Like adding rooms to a hotel listing on Booking.com
@@ -44,5 +45,5 @@ tags:
 
 # Go back
 - back
-- back
-  optional: true
+- back:
+    optional: true

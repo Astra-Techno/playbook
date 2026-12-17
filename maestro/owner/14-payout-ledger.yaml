@@ -1,3 +1,4 @@
+appId: com.kocourt.owner
 # PERSONA: Owner tracking money flow
 # SCENARIO: Checks payout settings, views ledger, reviews transactions
 # Like checking your bank statement and setting up direct deposit
@@ -18,8 +19,8 @@ tags:
 - takeScreenshot: "payout-settings"
 
 # Go back and check Ledger
-- back
-  optional: true
+- back:
+    optional: true
 - tapOn: "Ledger"
   optional: true
 - waitForAnimationToEnd:
@@ -34,5 +35,5 @@ tags:
 - takeScreenshot: "ledger-scrolled"
 
 # Go back
-- back
-  optional: true
+- back:
+    optional: true

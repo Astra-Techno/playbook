@@ -1,3 +1,4 @@
+appId: com.kocourt.player
 # PERSONA: Player checking their upcoming and past bookings
 # SCENARIO: Opens bookings tab, views upcoming, checks past, taps a booking
 # Like checking "My Orders" on Amazon

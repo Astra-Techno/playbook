@@ -1,3 +1,4 @@
+appId: com.kocourt.owner
 # PERSONA: Venue owner opening the management app
 # SCENARIO: Logs in, sees dashboard with venues
 # Like a shop owner opening their POS system in the morning

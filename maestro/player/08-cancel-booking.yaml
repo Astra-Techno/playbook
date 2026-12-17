@@ -1,3 +1,4 @@
+appId: com.kocourt.player
 # PERSONA: Player who needs to cancel a booking
 # SCENARIO: Opens a booking, taps cancel, confirms cancellation
 # Like cancelling an Uber ride — tap booking, cancel, confirm
@@ -43,5 +44,5 @@ tags:
 - takeScreenshot: "cancel-result"
 
 # Go back
-- back
-  optional: true
+- back:
+    optional: true

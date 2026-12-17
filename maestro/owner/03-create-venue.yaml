@@ -1,3 +1,4 @@
+appId: com.kocourt.owner
 # PERSONA: New owner setting up their first venue
 # SCENARIO: Creates a new venue with name, address, sports, description
 # Like creating a new business page on Google My Business
@@ -52,5 +53,5 @@ tags:
 - takeScreenshot: "venue-created"
 
 # Go back
-- back
-  optional: true
+- back:
+    optional: true

@@ -1,3 +1,4 @@
+appId: com.kocourt.player
 # PERSONA: A real player's complete session — like a 30-minute app session
 # SCENARIO: Login > Browse > Check venue > Book > Feed > Match > Chat > Profile
 # Like how you use Instagram: scroll feed, check stories, DM someone, post
@@ -84,8 +85,8 @@ tags:
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "journey-09-notifications"
-- back
-  optional: true
+- back:
+    optional: true
 
 # 10. Back to home
 - tapOn:

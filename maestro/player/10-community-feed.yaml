@@ -1,3 +1,4 @@
+appId: com.kocourt.player
 # PERSONA: Player checking what's happening in the community
 # SCENARIO: Browses feed, likes a post, reads comments, creates a post
 # Like scrolling through Instagram stories and posts
@@ -49,8 +50,8 @@ tags:
 - takeScreenshot: "feed-comment-posted"
 
 # Go back
-- back
-  optional: true
+- back:
+    optional: true
 
 # Create a new post
 - tapOn: "Create"
@@ -76,5 +77,5 @@ tags:
 - takeScreenshot: "feed-post-created"
 
 # Go back if needed
-- back
-  optional: true
+- back:
+    optional: true
