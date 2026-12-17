@@ -49,5 +49,4 @@ tags:
 - takeScreenshot: "cancel-result"
 
 # Go back
-- back:
-    optional: true
+- runFlow: subflows/back.yaml

@@ -17,7 +17,11 @@ tags:
     timeout: 3000
 
 # Open payment history
-- tapOn: "Payment History"
+- scrollUntilVisible:
+    element: "Payments and refunds"
+    direction: DOWN
+    timeout: 8000
+- tapOn: "Payments and refunds"
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "payment-history"
@@ -39,6 +43,5 @@ tags:
 - takeScreenshot: "payment-detail"
 
 # Go back
-- back
-- back:
-    optional: true
+- runFlow: subflows/back.yaml
+- runFlow: subflows/back.yaml

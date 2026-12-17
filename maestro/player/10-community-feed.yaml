@@ -60,8 +60,7 @@ tags:
 - takeScreenshot: "feed-comment-posted"
 
 # Go back
-- back:
-    optional: true
+- runFlow: subflows/back.yaml
 
 # Create a new post
 - tapOn:
@@ -92,5 +91,4 @@ tags:
 - takeScreenshot: "feed-post-created"
 
 # Go back if needed
-- back:
-    optional: true
+- runFlow: subflows/back.yaml

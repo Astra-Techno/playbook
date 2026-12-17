@@ -14,7 +14,7 @@ tags:
 # Go to Matches tab
 - tapOn:
     id: "nav_play"
-- tapOn: "Games"
+- tapOn: "Games.*"
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "matches-home"
@@ -68,5 +68,4 @@ tags:
 - takeScreenshot: "match-created"
 
 # Go back
-- back:
-    optional: true
+- runFlow: subflows/back.yaml

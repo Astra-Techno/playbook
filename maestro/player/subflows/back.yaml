@@ -1,0 +1,13 @@
+# Press back unless already on the main tabs (a back there exits the app).
+appId: com.kocourt.player
+tags:
+  - subflow
+---
+- runFlow:
+    when:
+      notVisible:
+        id: "nav_explore"
+    commands:
+      - back
+      - waitForAnimationToEnd:
+          timeout: 3000

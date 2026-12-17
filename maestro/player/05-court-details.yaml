@@ -51,4 +51,4 @@ tags:
     duration: 5000
 
 # Go back
-- back
+- runFlow: subflows/back.yaml

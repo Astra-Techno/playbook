@@ -50,4 +50,4 @@ tags:
 - takeScreenshot: "chat-history"
 
 # Go back to chat list
-- back
+- runFlow: subflows/back.yaml

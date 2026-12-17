@@ -37,11 +37,18 @@ class _AppShellState extends State<AppShell> {
       _navTimer?.cancel();
       if (n.direction == ScrollDirection.reverse) _setNav(false);
       if (n.direction == ScrollDirection.forward) _setNav(true);
+      // Flutter sends direction idle right after ScrollEndNotification;
+      // cancelling without re-arming left the nav hidden for good.
+      if (n.direction == ScrollDirection.idle) _showNavSoon();
     } else if (n is ScrollEndNotification) {
-      _navTimer?.cancel();
-      _navTimer = Timer(const Duration(milliseconds: 450), () => _setNav(true));
+      _showNavSoon();
     }
     return false;
+  }
+
+  void _showNavSoon() {
+    _navTimer?.cancel();
+    _navTimer = Timer(const Duration(milliseconds: 450), () => _setNav(true));
   }
 
   @override

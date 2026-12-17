@@ -49,20 +49,19 @@ tags:
     timeout: 5000
 - takeScreenshot: "plan-checkout"
 
-# Go back
-- back
-- back:
-    optional: true
+# Go back to the tabs (a blind second back would exit the app)
+- runFlow: subflows/back.yaml
+- runFlow: subflows/back.yaml
 
 # Check subscriptions from profile
 - tapOn:
     id: "nav_profile"
 - tapOn:
-    text: "My Memberships"
+    text: "Memberships"
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "my-memberships"
 
 # Go back
-- back
+- runFlow: subflows/back.yaml

@@ -74,6 +74,5 @@ tags:
 - takeScreenshot: "booking-payment"
 
 # Go back
-- back
-- back:
-    optional: true
+- runFlow: subflows/back.yaml
+- runFlow: subflows/back.yaml

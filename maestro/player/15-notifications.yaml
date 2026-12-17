@@ -35,4 +35,4 @@ tags:
 - takeScreenshot: "notification-detail"
 
 # Go back
-- back
+- runFlow: subflows/back.yaml

@@ -21,8 +21,7 @@ tags:
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "search-filters-open"
-- back:
-    optional: true
+- runFlow: subflows/back.yaml
 
 # Try sport filter chips (on login screen they're visible, check home too)
 - tapOn:

@@ -24,6 +24,10 @@ device_ready() {
   return 1
 }
 
+# The emulator defaults to California, where the seeded venues are not
+# "nearby", so Explore would show "No venues found". Put it in Chennai.
+set_location() { adb emu geo fix 80.2209 13.0500 >/dev/null 2>&1 || true; }
+
 screen_dump() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 &&
     adb exec-out cat /sdcard/ui.xml 2>/dev/null |
@@ -39,6 +43,7 @@ for app in player owner; do
     name=$(basename "$flow" .yaml)
     for attempt in 1 2; do
       device_ready
+      set_location
       log="$out/$app/$name.log"
       mkdir -p "$out/$app"
       maestro test --format junit --output "$out/$app/$name.xml" \
