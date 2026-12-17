@@ -171,6 +171,10 @@ jobs:
           api-level: 34
           arch: x86_64
           profile: pixel_6
+          ram-size: 4096M
+          heap-size: 576M
+          disk-size: 6000M
+          cores: 4
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: bash e2e-tests/local-server/run-maestro.sh
       - uses: actions/upload-artifact@v4
