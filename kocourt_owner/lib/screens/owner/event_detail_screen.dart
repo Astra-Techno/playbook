@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../../widgets/tab_status.dart';
 import 'event_fields.dart';
@@ -95,6 +96,119 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       }
       _loading = false;
     });
+  }
+
+  /// "Sun 27 Dec · 6:00 AM – 9:00 AM", or both days when it runs overnight.
+  String? _eventWhen(Map<String, dynamic> event) {
+    final start = DateTime.tryParse('${event['start_time'] ?? ''}'.replaceFirst(' ', 'T'));
+    final end = DateTime.tryParse('${event['end_time'] ?? ''}'.replaceFirst(' ', 'T'));
+    if (start == null) return null;
+    if (end == null) return '${friendlyDay(start)} · ${clock(start)}';
+    final sameDay = start.year == end.year && start.month == end.month && start.day == end.day;
+    return sameDay
+        ? '${friendlyDay(start)} · ${clockRange(start, end)}'
+        : '${friendlyDay(start)}, ${clock(start)} – ${friendlyDay(end)}, ${clock(end)}';
+  }
+
+  /// Title, details, prize, sponsor and visibility any time; the time only while it is a draft.
+  Future<void> _edit(Map<String, dynamic> event) async {
+    final title = TextEditingController(text: '${event['title'] ?? ''}');
+    final description = TextEditingController(text: '${event['description'] ?? ''}');
+    final prize = TextEditingController(text: '${event['prize'] ?? ''}');
+    final sponsor = TextEditingController(text: '${event['sponsor_name'] ?? ''}');
+    var public = '${event['visibility']}' == 'public';
+    final draft = '${event['status']}' == 'draft';
+    var start = DateTime.tryParse('${event['start_time'] ?? ''}'.replaceFirst(' ', 'T'));
+    var end = DateTime.tryParse('${event['end_time'] ?? ''}'.replaceFirst(' ', 'T'));
+    String sql(DateTime d) => DateFormat('yyyy-MM-dd HH:mm:00').format(d);
+
+    Future<DateTime?> pick(BuildContext ctx, DateTime? current) async {
+      final now = DateTime.now();
+      final seed = current ?? now;
+      final date = await showDatePicker(
+        context: ctx,
+        firstDate: now,
+        lastDate: now.add(const Duration(days: 365)),
+        initialDate: seed.isBefore(now) ? now : seed,
+      );
+      if (date == null || !ctx.mounted) return null;
+      final time = await showTimePicker(context: ctx, initialTime: TimeOfDay.fromDateTime(seed));
+      if (time == null) return null;
+      return DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    }
+
+    final body = await showAppSheet<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => FormSheet(
+          title: 'Edit event',
+          submitLabel: 'Save',
+          onSubmit: () {
+            if (title.text.trim().isEmpty) {
+              ctx.toastError('Give the event a title.');
+              return;
+            }
+            Navigator.pop(ctx, {
+              'title': title.text.trim(),
+              'description': description.text.trim(),
+              'prize': prize.text.trim(),
+              'sponsor_name': sponsor.text.trim(),
+              'visibility': public ? 'public' : 'private',
+              if (draft && start != null) 'start_time': sql(start!),
+              if (draft && end != null) 'end_time': sql(end!),
+            });
+          },
+          children: [
+            AppTextField(controller: title, label: 'Title'),
+            AppTextField(controller: description, label: 'Details', maxLines: 3),
+            AppTextField(controller: prize, label: 'Prize (optional)'),
+            AppTextField(controller: sponsor, label: 'Sponsor (optional)'),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Show to players'),
+              subtitle: const Text('Listed in Events in the player app'),
+              value: public,
+              onChanged: (value) => setSheet(() => public = value),
+            ),
+            if (draft) ...[
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Starts'),
+                subtitle: Text(start == null ? 'Pick a time' : '${friendlyDay(start!)} · ${clock(start!)}'),
+                onTap: () async {
+                  final picked = await pick(ctx, start);
+                  if (picked != null) setSheet(() => start = picked);
+                },
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Ends'),
+                subtitle: Text(end == null ? 'Pick a time' : '${friendlyDay(end!)} · ${clock(end!)}'),
+                onTap: () async {
+                  final picked = await pick(ctx, end ?? start);
+                  if (picked != null) setSheet(() => end = picked);
+                },
+              ),
+            ] else
+              Text('To change the time, unpublish the event first.',
+                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+          ],
+        ),
+      ),
+    );
+    for (final c in [title, description, prize, sponsor]) {
+      c.dispose();
+    }
+    if (body == null || !mounted) return;
+    setState(() => _acting = true);
+    try {
+      await Api().put('/tournaments/${widget.tournamentId}', data: body);
+      if (mounted) context.toastSuccess('Event saved');
+      await _load();
+    } catch (caught) {
+      if (mounted) context.toastError(Api.failureMessage(caught, fallback: 'Could not save the event.'));
+    }
+    if (mounted) setState(() => _acting = false);
   }
 
   Future<void> _export() async {
@@ -401,7 +515,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final action = eventAction(event?['status']);
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(title: Text((event?['title'] ?? 'Event').toString(), style: const TextStyle(fontWeight: FontWeight.w800))),
+      appBar: AppBar(
+        title: Text((event?['title'] ?? 'Event').toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
+        actions: [
+          if (event != null)
+            IconButton(onPressed: _acting ? null : () => _edit(event), tooltip: 'Edit event', icon: const Icon(Icons.edit_outlined)),
+        ],
+      ),
       body: _loading
           ? const AppLoader()
           : ListView(
@@ -412,12 +532,17 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   Text('${eventKindLabel(event['kind'])} · ${eventStatusLabel(event['status'])}', style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
                   if (eventApprovalLabel(event) != null)
                     Text(eventApprovalLabel(event)!, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.warningDark)),
-                  if ('${event['place'] ?? ''}'.isNotEmpty) Text('${event['place']}'),
-                  if ('${event['sponsor_name'] ?? ''}'.isNotEmpty) Text('Sponsored by ${event['sponsor_name']}'),
                   const SizedBox(height: 8),
-                  Text((event['sport'] ?? '').toString()),
-                  if ((event['start_time'] ?? '').toString().isNotEmpty)
-                    Text('${event['start_time']} – ${event['end_time'] ?? ''}'),
+                  Text(sportLabel(event['sport']), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  if (_eventWhen(event) != null) Text(_eventWhen(event)!),
+                  if ('${event['court_name'] ?? ''}'.isNotEmpty) Text('${event['court_name']}'),
+                  if ('${event['place'] ?? ''}'.isNotEmpty) Text('${event['place']}'),
+                  if ('${event['prize'] ?? ''}'.isNotEmpty) Text('Prize: ${event['prize']}'),
+                  if ('${event['sponsor_name'] ?? ''}'.isNotEmpty) Text('Sponsored by ${event['sponsor_name']}'),
+                  if ('${event['description'] ?? ''}'.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text('${event['description']}', style: TextStyle(color: AppColors.textSecondary, height: 1.4)),
+                  ],
                   const SizedBox(height: 16),
                   OutlinedButton(onPressed: _acting ? null : _export, child: const Text('Copy participants')),
                   const SizedBox(height: 8),

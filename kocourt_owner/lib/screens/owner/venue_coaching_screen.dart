@@ -19,10 +19,26 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
   String? _error;
   List<Map<String, dynamic>> _sessions = const [];
 
+  List<Map<String, dynamic>> _spaces = const [];
+
   @override
   void initState() {
     super.initState();
     _load();
+    _loadSpaces();
+  }
+
+  /// The courts of this venue, so a class can take one court instead of the whole venue.
+  Future<void> _loadSpaces() async {
+    try {
+      final res = await Api().get('/sub-courts', params: {'court_id': widget.courtId});
+      final rows = res.data is Map ? (res.data['sub_courts'] ?? res.data['records']) : res.data;
+      if (rows is List && mounted) {
+        setState(() => _spaces = rows.whereType<Map>().map((r) => Map<String, dynamic>.from(r)).toList());
+      }
+    } catch (_) {
+      // Without the list a class takes the whole venue, as before.
+    }
   }
 
   Future<void> _load() async {
@@ -73,6 +89,7 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
     final endText = TextEditingController();
     var start = '';
     var end = '';
+    int? spaceId = _spaces.isEmpty ? null : int.tryParse('${_spaces.first['id']}');
     final body = await showAppSheet<Map<String, dynamic>>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -92,7 +109,7 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
               ctx.toastError('Add a name, an instructor, a capacity, and a start before the end.');
               return;
             }
-            Navigator.pop(ctx, body);
+            Navigator.pop(ctx, {...body, 'sub_court_id': ?spaceId});
           },
           children: [
             AppTextField(controller: title, label: 'Class name', hint: 'e.g. Morning drills', autofocus: true),
@@ -134,11 +151,28 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
               label: 'Ends',
               readOnly: true,
               suffix: const Icon(Icons.event),
-              helperText: 'Saving a class closes that court time. A fee is paid at the class.',
               onTap: () async {
                 final picked = await _pickWhen(end, start);
                 if (picked != null) setSheet(() => endText.text = _whenLabel(end = picked));
               },
+            ),
+            if (_spaces.isNotEmpty)
+              DropdownButtonFormField<int?>(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                initialValue: spaceId,
+                decoration: const InputDecoration(labelText: 'Court'),
+                items: [
+                  for (final sp in _spaces)
+                    DropdownMenuItem<int?>(value: int.tryParse('${sp['id']}'), child: Text('${sp['name'] ?? 'Court'}')),
+                  const DropdownMenuItem<int?>(value: null, child: Text('The whole venue')),
+                ],
+                onChanged: (value) => setSheet(() => spaceId = value),
+              ),
+            Text(
+              spaceId == null
+                  ? 'Saving the class closes the whole venue for that time. Players pay the fee at the class.'
+                  : 'Saving the class closes this court for that time. Players pay the fee at the class.',
+              style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.textSecondary),
             ),
           ],
         ),

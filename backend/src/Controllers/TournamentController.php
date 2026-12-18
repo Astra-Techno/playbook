@@ -24,9 +24,11 @@ final class TournamentController
         $stmt = $db->prepare("
             SELECT t.id, t.title, t.sport, t.court_id, t.start_time, t.end_time,
                    t.timezone, t.status, t.visibility, t.registration_deadline, t.created_by,
-                   t.kind, t.place, t.prize, t.sponsor_name, t.verified_at
+                   t.kind, t.place, t.prize, t.sponsor_name, t.verified_at, t.description,
+                   c.name AS court_name
             FROM tournaments t
             JOIN tournament_organizers o ON o.tournament_id = t.id
+            LEFT JOIN courts c ON c.id = t.court_id
             WHERE o.user_id = ?
             ORDER BY t.id DESC
         ");
@@ -442,6 +444,65 @@ final class TournamentController
             return false;
         }
         return true;
+    }
+
+    // PUT /tournaments/:id  Edit an event. Title, details, prize, visibility and deadline can change any time;
+    // the time and venue only while it is a draft, because publishing closed the venue's calendar for it.
+    public function update(int $id): void
+    {
+        $authUser = Auth::require();
+        $userId = (int)$authUser['id'];
+        $db = Database::getConnection();
+        $stmt = $db->prepare('SELECT * FROM tournaments WHERE id = ?');
+        $stmt->execute([$id]);
+        $event = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$event) {
+            http_response_code(404);
+            echo json_encode(['message' => 'Event not found']);
+            return;
+        }
+        $org = $db->prepare('SELECT id FROM tournament_organizers WHERE tournament_id = ? AND user_id = ?');
+        $org->execute([$id, $userId]);
+        if (!$org->fetchColumn()) {
+            http_response_code(403);
+            echo json_encode(['message' => 'Only an organizer can edit this event']);
+            return;
+        }
+        $input = json_decode(file_get_contents('php://input'), true);
+        if (!is_array($input)) $input = [];
+        $editable = ['title', 'sport', 'court_id', 'start_time', 'end_time', 'registration_deadline', 'sponsor_name',
+            'kind', 'description', 'place', 'prize', 'visibility', 'lat', 'lng'];
+        $merged = [];
+        foreach ($editable as $key) {
+            $merged[$key] = array_key_exists($key, $input) ? $input[$key] : ($event[$key] ?? null);
+        }
+        $merged['timezone'] = $event['timezone'] ?? 'Asia/Kolkata';
+        $draft = TournamentDraft::fromInput($merged, $userId);
+        if (!$draft['ok']) {
+            http_response_code(422);
+            echo json_encode(['message' => $draft['message']]);
+            return;
+        }
+        $row = $draft['tournament'];
+        $same = static fn($a, $b) => (string)($a ?? '') === (string)($b ?? '');
+        $moved = !$same($row['court_id'], $event['court_id'])
+            || substr((string)$row['start_time'], 0, 16) !== substr((string)$event['start_time'], 0, 16)
+            || substr((string)$row['end_time'], 0, 16) !== substr((string)$event['end_time'], 0, 16);
+        if ($moved && $event['status'] !== 'draft') {
+            http_response_code(409);
+            echo json_encode(['message' => 'Unpublish the event to change its time or venue, then publish it again.']);
+            return;
+        }
+        if ($moved && $row['court_id'] !== null && !StaffAccess::canAtVenue($db, (int)$row['court_id'], $authUser, 'blocks')) {
+            http_response_code(403);
+            echo json_encode(['message' => "Only this venue's owner or managers can hold an event here."]);
+            return;
+        }
+        $db->prepare('UPDATE tournaments SET title = ?, sport = ?, court_id = ?, start_time = ?, end_time = ?, registration_deadline = ?,
+                sponsor_name = ?, kind = ?, description = ?, place = ?, prize = ?, visibility = ?, lat = ?, lng = ? WHERE id = ?')
+           ->execute([$row['title'], $row['sport'], $row['court_id'], $row['start_time'], $row['end_time'], $row['registration_deadline'],
+                $row['sponsor_name'], $row['kind'], $row['description'], $row['place'], $row['prize'], $row['visibility'], $row['lat'], $row['lng'], $id]);
+        echo json_encode(['message' => 'Event saved.']);
     }
 
     public function publish(int $id): void

@@ -148,10 +148,23 @@ class MatchController
             http_response_code(400); echo json_encode(['message' => 'court_id required']); return;
         }
         // The list joins courts, so a game at an unknown venue would save but never show.
-        $court = $this->db->prepare('SELECT 1 FROM courts WHERE id = ?');
+        $court = $this->db->prepare('SELECT type FROM courts WHERE id = ?');
         $court->execute([(int)$data->court_id]);
-        if (!$court->fetch()) {
+        $venueType = $court->fetchColumn();
+        if ($venueType === false) {
             http_response_code(404); echo json_encode(['message' => 'Venue not found']); return;
+        }
+        // A football game at a badminton-only venue can't be played: the sport must be one the venue offers.
+        $requestedSport = self::sportKey((string)($data->sport ?? ''));
+        if ($requestedSport !== '') {
+            $offered = [self::sportKey((string)$venueType)];
+            $spaces = $this->db->prepare('SELECT DISTINCT sport FROM sub_courts WHERE court_id = ? AND sport IS NOT NULL AND sport <> ""');
+            $spaces->execute([(int)$data->court_id]);
+            foreach ($spaces->fetchAll(PDO::FETCH_COLUMN) as $s) $offered[] = self::sportKey((string)$s);
+            if (!in_array($requestedSport, $offered, true)) {
+                http_response_code(422); echo json_encode(['message' => 'This venue does not offer that sport. Pick another venue or sport.']); return;
+            }
+            $data->sport = $requestedSport;
         }
 
         // Resolve date + start_time + end_time from either format
@@ -247,6 +260,14 @@ class MatchController
         }
 
         echo json_encode(['message' => 'Joined successfully']);
+    }
+
+    /** One key per sport, matching the venue types ('shuttle', 'turf', ...). */
+    private static function sportKey(string $sport): string
+    {
+        $k = strtolower(trim($sport));
+        $aliases = ['badminton' => 'shuttle', 'football' => 'turf', 'soccer' => 'turf', 'futsal' => 'turf'];
+        return $aliases[$k] ?? $k;
     }
 
     private function createFromBooking(int $bookingId, int $userId, int $spots, ?string $notes): void

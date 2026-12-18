@@ -68,7 +68,21 @@ class VenueReportController
         ");
         $subscriptionPay->execute([$courtId, $from, $to]);
 
-        $collected = (float)$bookingPay->fetchColumn() + (float)$subscriptionPay->fetchColumn();
+        // Memberships sold at the desk (cash or UPI): no payments row, the amount is on the membership.
+        $deskMembership = 0.0;
+        try {
+            $desk = $db->prepare("
+                SELECT COALESCE(SUM(desk_amount), 0) FROM user_subscriptions
+                WHERE court_id = ? AND desk_amount IS NOT NULL
+                  AND DATE(desk_collected_at) >= ? AND DATE(desk_collected_at) <= ?
+            ");
+            $desk->execute([$courtId, $from, $to]);
+            $deskMembership = (float)$desk->fetchColumn();
+        } catch (PDOException $e) {
+            // Columns arrive with schema v41.
+        }
+
+        $collected = (float)$bookingPay->fetchColumn() + (float)$subscriptionPay->fetchColumn() + $deskMembership;
         echo json_encode([
             'from' => $from,
             'to' => $to,

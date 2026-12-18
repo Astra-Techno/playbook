@@ -53,6 +53,10 @@ void main() {
     expect(memberMatches(regular, MemberFilter.goingQuiet, now: now), isFalse);
     expect(memberMatches(frozen, MemberFilter.frozen, now: now), isTrue);
     expect(memberMatches(regular, MemberFilter.frozen, now: now), isFalse);
+    final joinedThisWeek = {'end_date': '2026-12-30', 'start_date': '2026-11-25', 'last_visit': null};
+    final joinedLongAgo = {'end_date': '2026-12-30', 'start_date': '2026-11-01', 'last_visit': null};
+    expect(memberMatches(joinedThisWeek, MemberFilter.goingQuiet, now: now), isFalse, reason: 'a new member is not going quiet');
+    expect(memberMatches(joinedLongAgo, MemberFilter.goingQuiet, now: now), isTrue);
     expect(memberVisitLine(frozen, now: now), startsWith('Frozen until '));
   });
 

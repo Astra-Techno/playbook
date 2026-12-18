@@ -457,6 +457,12 @@ if (isset($seg[0]) && $seg[0] === 'plans') {
         exit();
     }
 
+    if ($_SERVER['REQUEST_METHOD'] === 'PUT' && isset($seg[1]) && is_numeric($seg[1]) && !isset($seg[2])) {
+        Auth::requireOwner();
+        $planController->update((int)$seg[1]);
+        exit();
+    }
+
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         Auth::requireOwner();
         $planController->create();
@@ -554,6 +560,11 @@ if (isset($seg[0]) && $seg[0] === 'tournaments' && !isset($seg[1])) {
     $tournamentController = new TournamentController();
     if ($_SERVER['REQUEST_METHOD'] === 'GET') { Auth::require(); $tournamentController->index(); exit(); }
     if ($_SERVER['REQUEST_METHOD'] === 'POST') { Auth::require(); $tournamentController->create(); exit(); }
+}
+if (isset($seg[0]) && $seg[0] === 'tournaments' && isset($seg[1]) && ctype_digit((string)$seg[1]) && !isset($seg[2]) && $_SERVER['REQUEST_METHOD'] === 'PUT') {
+    require_once __DIR__ . '/src/Controllers/TournamentController.php';
+    (new TournamentController())->update((int)$seg[1]);
+    exit();
 }
 if (isset($seg[0]) && $seg[0] === 'tournaments' && isset($seg[1]) && is_numeric($seg[1]) && ($seg[2] ?? '') === 'categories' && !isset($seg[3])) {
     require_once __DIR__ . '/src/Controllers/TournamentController.php';

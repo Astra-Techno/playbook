@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import axios from 'axios'
+import { closeSlots } from '../utils/closeSlots'
 import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
 import { X, Ban, Loader2, Trash2, CalendarOff, Repeat } from 'lucide-vue-next'
@@ -91,7 +92,7 @@ const save = async () => {
     }
     saving.value = true
     try {
-        await axios.post('/blocked-slots', {
+        const done = await closeSlots({
             court_id:         props.court.id,
             blocked_by:       auth.user.id,
             date:             selectedDate.value,
@@ -100,6 +101,7 @@ const save = async () => {
             block_kind:       blockKind.value,
             repeat_annually:  repeatAnnual.value,
         })
+        if (!done) return
         toast.success(`${selectedHours.value.length} slot(s) blocked`)
         selectedHours.value = []
         reason.value = ''

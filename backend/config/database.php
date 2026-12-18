@@ -7,7 +7,7 @@ class Database {
     private $pdo;
 
     // Bump this number whenever migrate() adds new tables/columns/indexes
-    private const SCHEMA_VERSION = 40;
+    private const SCHEMA_VERSION = 41;
 
     private function __construct() {
         $host    = getenv('DB_HOST') ?: 'localhost';
@@ -726,6 +726,11 @@ class Database {
             ['posts', 'visibility', "VARCHAR(20) NOT NULL DEFAULT 'public'"],
             ['posts', 'booking_id', 'INT DEFAULT NULL'],
             ['user_subscriptions', 'cancelled_at', 'DATETIME DEFAULT NULL'],
+            // v41: a membership sold at the desk records what was taken and how,
+            // so the venue report and desk takings include it (never payouts).
+            ['user_subscriptions', 'desk_amount', 'DECIMAL(10,2) NULL DEFAULT NULL'],
+            ['user_subscriptions', 'desk_method', 'VARCHAR(20) NULL DEFAULT NULL'],
+            ['user_subscriptions', 'desk_collected_at', 'DATETIME NULL DEFAULT NULL'],
         ] as [$table, $column, $definition]) {
             if (!$this->pdo->query("SHOW TABLES LIKE '$table'")->fetch()) continue;
             if (!$this->pdo->query("SHOW COLUMNS FROM `$table` LIKE '$column'")->fetch()) {

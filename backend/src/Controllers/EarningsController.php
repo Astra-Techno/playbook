@@ -434,7 +434,7 @@ class EarningsController {
 
     // ── Private helpers ────────────────────────────────────────────────────────
 
-    /** Bookings and class fees marked paid at the desk (cash or UPI) since $from, by when they were collected. */
+    /** Bookings, class fees and memberships paid at the desk (cash or UPI) since $from, by when they were collected. */
     private function sumDesk(PDO $db, int $ownerId, string $from): float {
         $stmt = $db->prepare("
             SELECT COALESCE(SUM(b.total_price), 0)
@@ -445,6 +445,17 @@ class EarningsController {
         ");
         $stmt->execute([$ownerId, $from]);
         $bookings = (float)$stmt->fetchColumn();
+        try {
+            $memberships = $db->prepare("
+                SELECT COALESCE(SUM(us.desk_amount), 0)
+                FROM user_subscriptions us JOIN courts c ON c.id = us.court_id
+                WHERE c.owner_id = ? AND us.desk_amount IS NOT NULL AND us.desk_collected_at >= ?
+            ");
+            $memberships->execute([$ownerId, $from]);
+            $bookings += (float)$memberships->fetchColumn();
+        } catch (PDOException $e) {
+            // Columns arrive with schema v41.
+        }
         try {
             $classes = $db->prepare("
                 SELECT COALESCE(SUM(e.fee_amount), 0)

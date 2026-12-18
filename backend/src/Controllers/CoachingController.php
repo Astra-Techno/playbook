@@ -88,6 +88,11 @@ class CoachingController
             require_once __DIR__ . '/../Models/Booking.php';
             $start = trim((string)($input['start_time'] ?? ''));
             $end = trim((string)($input['end_time'] ?? ''));
+            if ($start !== '' && $start <= (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:i:s')) {
+                http_response_code(422);
+                echo json_encode(['message' => 'Pick a start time that has not passed yet.']);
+                return;
+            }
             $slotFree = (new Booking())->isSlotAvailable($courtId, $start, $end, $spaceId);
             $plan = CoachingSession::plan(
                 (string)($input['title'] ?? ''),
