@@ -272,7 +272,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
     final rate = _court?['hourly_rate'] ?? '';
     final text = '$name\n${location.isNotEmpty ? '$location\n' : ''}'
         '${rate.toString().isNotEmpty ? '${rupees(rate)}/hr\n' : ''}'
-        '\nBook now on KoCourt!\nhttps://www.kocourt.com/court/${widget.courtId}';
+        '\nBook now on KoCourt!\nhttps://www.kocourt.com/courts/${widget.courtId}';
     await SharePlus.instance.share(ShareParams(text: text));
   }
 

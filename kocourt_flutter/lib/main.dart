@@ -22,7 +22,7 @@ void main() async {
   // routes, avoiding a guest-route flash on cold start.
   await authProvider.init();
   Api().onUnauthorized = () async {
-    if (authProvider.isLoggedIn) await authProvider.logout();
+    if (authProvider.isLoggedIn) await authProvider.logout(revoke: false);
   };
 
   final showOnboarding = !((await SharedPreferences.getInstance()).getBool(onboardingSeenKey) ?? false);

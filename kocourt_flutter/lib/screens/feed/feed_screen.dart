@@ -83,7 +83,14 @@ class _FeedScreenState extends State<FeedScreen> {
       context.push('/login');
       return;
     }
-    final count = await CommentsSheet.open(context, postId: id, userId: auth.userId);
+    final count = await CommentsSheet.open(
+      context,
+      postId: id,
+      userId: auth.userId,
+      onCount: (n) {
+        if (mounted) setState(() => post['comment_count'] = n);
+      },
+    );
     if (count != null && mounted) setState(() => post['comment_count'] = count);
   }
 

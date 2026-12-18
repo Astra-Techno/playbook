@@ -145,7 +145,7 @@ String squadInviteText(BookingTicket t, {required int players, int? perHead, Obj
     ].join(' · '),
     'Map: $map',
     if (payLink != null && perHead != null) 'Pay me ₹$perHead on UPI: $payLink',
-    if (courtId != null) 'Join on KoCourt: https://www.kocourt.com/court/$courtId',
+    if (courtId != null) 'Join on KoCourt: https://www.kocourt.com/courts/$courtId',
   ].join('\n');
 }
 

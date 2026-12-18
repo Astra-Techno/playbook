@@ -54,7 +54,7 @@ const inviteText = () => {
         [`${players.value} in${openSpots.value > 0 ? `, ${openSpots.value} spot${openSpots.value === 1 ? '' : 's'} open` : ''}`, perHead.value != null ? `₹${perHead.value} each` : null].filter(Boolean).join(' · '),
         `Map: https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(where)}`,
         payLink.value && perHead.value ? `Pay me ₹${perHead.value} on UPI: ${payLink.value}` : null,
-        `Join on KoCourt: https://www.kocourt.com/court/${b.court_id}`,
+        `Join on KoCourt: https://www.kocourt.com/courts/${b.court_id}`,
     ].filter(Boolean).join('\n')
 }
 // Track who owes: the booker paid in full; squad mates pay them back directly.

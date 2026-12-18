@@ -230,7 +230,7 @@ Future<void> _deleteAccount(BuildContext context, AuthProvider auth) async {
   try {
     final res = await Api().delete('/auth/account');
     if (context.mounted) context.toastSuccess('${res.data['message'] ?? 'Your account has been deleted.'}');
-    await auth.logout();
+    await auth.logout(revoke: false);
   } catch (error) {
     if (context.mounted) context.toastError(Api.failureMessage(error, fallback: 'Could not delete the account.'));
   }

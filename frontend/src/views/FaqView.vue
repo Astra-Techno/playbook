@@ -12,7 +12,7 @@ const faqs = [
             },
             {
                 q: 'Can I cancel a booking?',
-                a: 'Yes. Go to My Bookings, find the booking, and tap Cancel. Cancellations are free up to 2 hours before the slot.'
+                a: 'Yes. Go to My Bookings, find the booking, and tap Cancel. How much comes back depends on the venue\'s cancellation terms, which you see before you pay and again before you confirm the cancellation. If the venue cancels, you get a full refund.'
             },
             {
                 q: 'What happens if the court is unavailable?',

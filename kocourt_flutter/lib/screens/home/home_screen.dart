@@ -633,6 +633,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 label: 'Open notifications',
                 child: GestureDetector(
                   onTap: () {
+                    // Guests have no notifications: send them to sign in instead of an error screen.
+                    if (!context.read<AuthProvider>().isLoggedIn) {
+                      context.push('/login');
+                      return;
+                    }
                     Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())).then((_) => _loadNotificationCount());
                   },
                   child: Stack(

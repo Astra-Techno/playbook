@@ -196,7 +196,7 @@ class _SpaceDetailScreenState extends State<SpaceDetailScreen> {
                         _infoRow('Hourly Rate', '\u20B9${_space!['hourly_rate'] ?? '-'}/hr'),
                         if (_space!['capacity'] != null) ...[
                           const Divider(height: 24),
-                          _infoRow('Capacity', '${_space!['capacity']} players'),
+                          _infoRow('Capacity', '${_space!['capacity']} ${_space!['capacity'].toString() == '1' ? 'player' : 'players'}'),
                         ],
                         if (_space!['description'] != null && _space!['description'].toString().isNotEmpty) ...[
                           const Divider(height: 24),

@@ -4,18 +4,21 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 /// Comments in a bottom sheet, so reading or replying never leaves the feed.
 /// Returns the new comment count when closed.
 class CommentsSheet extends StatefulWidget {
-  const CommentsSheet({super.key, required this.postId, required this.userId});
+  const CommentsSheet({super.key, required this.postId, required this.userId, this.onCount});
 
   final int postId;
   final Object? userId;
+  /// Called with the comment total each time the list loads, so the feed card stays in step
+  /// however the sheet is closed (drag, tap outside, back).
+  final ValueChanged<int>? onCount;
 
-  static Future<int?> open(BuildContext context, {required int postId, required Object? userId}) {
+  static Future<int?> open(BuildContext context, {required int postId, required Object? userId, ValueChanged<int>? onCount}) {
     return showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       backgroundColor: Colors.white,
-      builder: (_) => CommentsSheet(postId: postId, userId: userId),
+      builder: (_) => CommentsSheet(postId: postId, userId: userId, onCount: onCount),
     );
   }
 
@@ -53,6 +56,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
           _loading = false;
           _error = null;
         });
+        widget.onCount?.call(rows.length);
       }
     } catch (caught) {
       if (mounted) {

@@ -91,6 +91,13 @@ class SettingsController {
                 if (!is_array($body)) {
                     throw new InvalidArgumentException('Cancellation terms are required');
                 }
+                // All four values must be sent as numbers: a blank form must never save as 0/0/0/0
+                // (a 0-hour full-refund window means a full refund right up to the start).
+                foreach (['full_hours', 'partial_hours', 'partial_percent', 'late_percent'] as $field) {
+                    if (!isset($body[$field]) || !is_numeric($body[$field])) {
+                        throw new InvalidArgumentException('Fill in all four cancellation values.');
+                    }
+                }
                 $values = [
                     'cancellation.enabled' => true,
                     'cancellation.full_hours' => (float)($body['full_hours'] ?? 0),

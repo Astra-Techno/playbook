@@ -295,6 +295,8 @@ const router = createRouter({
         },
         { path: '/waitlist', redirect: '/find-courts' },
         // legacy redirects
+        // Links shared by older app builds used /court/:id
+        { path: '/court/:id', redirect: to => `/courts/${to.params.id}` },
         { path: '/my-services', redirect: '/my-venues' },
         { path: '/my-services/:id/plans', redirect: to => `/my-venues/${to.params.id}/plans` },
         { path: '/my-services/:id/edit', redirect: to => `/my-venues/${to.params.id}/edit` },

@@ -283,6 +283,16 @@ if (isset($seg[0]) && $seg[0] === 'auth') {
     if (isset($seg[1]) && $seg[1] === 'fcm-token' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $authController->saveFcmToken(); exit();
     }
+    // POST /auth/logout — end the session on the server too: the token stops working and this
+    // phone stops getting the user's push notifications.
+    if (($seg[1] ?? '') === 'logout' && !isset($seg[2]) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        $authUser = Auth::require();
+        Database::getConnection()
+            ->prepare('UPDATE users SET auth_token = NULL, fcm_token = NULL WHERE id = ?')
+            ->execute([(int)$authUser['id']]);
+        echo json_encode(['message' => 'Signed out']);
+        exit();
+    }
     // DELETE /auth/account — the signed-in player deletes their own account
     if (($seg[1] ?? '') === 'account' && !isset($seg[2]) && $_SERVER['REQUEST_METHOD'] === 'DELETE') {
         $authUser = Auth::require();
@@ -402,6 +412,11 @@ if (isset($seg[0]) && $seg[0] === 'courts') {
         $courtController->listClaims();
         exit();
     }
+    // GET|POST /courts/:id/cancellation — before the catch-all GET index and generic POST create
+    if (isset($seg[1]) && is_numeric($seg[1]) && ($seg[2] ?? '') === 'cancellation' && !isset($seg[3]) && in_array($_SERVER['REQUEST_METHOD'], ['GET', 'POST'], true)) {
+        require_once __DIR__ . '/src/Controllers/SettingsController.php';
+        (new SettingsController())->venueCancellation((int)$seg[1]); exit();
+    }
     if ($_SERVER['REQUEST_METHOD'] === 'GET') { $courtController->index(); exit(); }
     // PUT  /courts/claims/:id/approve
     if ($_SERVER['REQUEST_METHOD'] === 'PUT'  && isset($seg[1]) && $seg[1] === 'claims' && isset($seg[2]) && isset($seg[3]) && $seg[3] === 'approve') { Auth::requireAdmin(); $courtController->approveClaim((int)$seg[2]); exit(); }
@@ -412,11 +427,6 @@ if (isset($seg[0]) && $seg[0] === 'courts') {
     // POST /courts/:id/availability — before generic POST create (create matches any POST)
     if (isset($seg[1]) && is_numeric($seg[1]) && ($seg[2] ?? '') === 'availability' && !isset($seg[3]) && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $courtController->setAvailability((int)$seg[1]); exit();
-    }
-    // GET|POST /courts/:id/cancellation — before generic POST create
-    if (isset($seg[1]) && is_numeric($seg[1]) && ($seg[2] ?? '') === 'cancellation' && !isset($seg[3]) && in_array($_SERVER['REQUEST_METHOD'], ['GET', 'POST'], true)) {
-        require_once __DIR__ . '/src/Controllers/SettingsController.php';
-        (new SettingsController())->venueCancellation((int)$seg[1]); exit();
     }
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($seg[1])) { Auth::requireOwner(); $courtController->create(); exit(); }
     // PUT /courts/:id/verify  (before generic update)
