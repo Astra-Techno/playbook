@@ -52,7 +52,7 @@ const memberFilterLabels = {
 DateTime? memberFrozenUntil(Map<String, dynamic> m, {DateTime? now}) =>
     frozenUntil(m['frozen_from'], m['frozen_until'], now: now);
 
-/// Ending soon: 7 days or fewer left. Going quiet: no visit for 14 days (or never), not frozen.
+/// Ending soon: 7 days or fewer left. Going quiet: no visit for 14 days (counted from the start if never), not frozen.
 bool memberMatches(Map<String, dynamic> m, MemberFilter filter, {DateTime? now}) {
   final today = DateUtils.dateOnly(now ?? DateTime.now());
   switch (filter) {
@@ -65,7 +65,10 @@ bool memberMatches(Map<String, dynamic> m, MemberFilter filter, {DateTime? now})
       return ends != null && !DateUtils.dateOnly(ends).isBefore(today) && DateUtils.dateOnly(ends).difference(today).inDays < 7;
     case MemberFilter.goingQuiet:
       if (memberFrozenUntil(m, now: now) != null) return false;
-      final last = DateTime.tryParse('${m['last_visit'] ?? ''}'.replaceFirst(' ', 'T'));
+      // A member who has not visited yet is measured from the day the membership started,
+      // so someone who joined today is not "going quiet".
+      final last = DateTime.tryParse('${m['last_visit'] ?? ''}'.replaceFirst(' ', 'T')) ??
+          DateTime.tryParse('${m['start_date'] ?? ''}');
       return last == null || today.difference(DateUtils.dateOnly(last)).inDays >= 14;
   }
 }

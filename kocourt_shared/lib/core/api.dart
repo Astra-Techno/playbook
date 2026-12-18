@@ -70,7 +70,8 @@ class Api {
         // verify-otp answers 404 {new_user: true} to ask a new player for a
         // name: an expected step of sign-up, not a failure to toast.
         final data = error.response?.data;
-        final expectedStep = data is Map && data['new_user'] == true;
+        // A 409 with needs_confirmation asks the screen to confirm (e.g. closing over bookings).
+        final expectedStep = data is Map && (data['new_user'] == true || data['needs_confirmation'] == true);
         if (!authFailure && !expectedStep) {
           ApiErrorBus.publish(failureMessage(error));
         } else if (_token != null && _token!.isNotEmpty) {

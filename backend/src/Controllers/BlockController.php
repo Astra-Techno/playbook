@@ -119,6 +119,27 @@ class BlockController
             http_response_code(403); echo json_encode(['message' => 'Forbidden']); return;
         }
 
+        // Bookings inside the closure would leave players arriving at a closed venue with a valid pass.
+        // The owner sees them first and either cancels them (full refund, player told) or keeps them.
+        $windows = self::requestedWindows($data);
+        if ($windows === null) {
+            http_response_code(400); echo json_encode(['message' => 'Provide date+hours or start_time+end_time']); return;
+        }
+        if (empty($data->bookings_ack)) {
+            $affected = $this->bookingsInside($court_id, $sub_court_id, $windows);
+            if ($affected) {
+                $n = count($affected);
+                http_response_code(409);
+                echo json_encode([
+                    'code' => 'bookings_affected',
+                    'needs_confirmation' => true,
+                    'message' => $n === 1 ? '1 booking falls inside this closure.' : "{$n} bookings fall inside this closure.",
+                    'bookings' => $affected,
+                ]);
+                return;
+            }
+        }
+
         $created = [];
 
         // Block individual hours on a date
@@ -153,6 +174,53 @@ class BlockController
 
         http_response_code(201);
         echo json_encode(['message' => 'Slots blocked', 'created' => count($created)]);
+    }
+
+    /** @return list<array{0:string,1:string}>|null the [start, end) windows asked for, or null when the body has neither form */
+    private static function requestedWindows(object|null $data): ?array
+    {
+        if (!$data) return null;
+        if (!empty($data->date) && !empty($data->hours) && is_array($data->hours)) {
+            $out = [];
+            foreach ($data->hours as $hour) {
+                $h = (int)$hour;
+                if ($h < 0 || $h > 23) continue; // create() rejects these with its own message
+                $st = $data->date . ' ' . str_pad((string)$h, 2, '0', STR_PAD_LEFT) . ':00:00';
+                $out[] = [$st, date('Y-m-d H:i:s', strtotime($st) + 3600)];
+            }
+            return $out;
+        }
+        if (!empty($data->start_time) && !empty($data->end_time)) {
+            return [[(string)$data->start_time, (string)$data->end_time]];
+        }
+        return null;
+    }
+
+    /** Live bookings that overlap any window. A space closure hits that space and whole-venue bookings. */
+    private function bookingsInside(int $courtId, ?int $subCourtId, array $windows): array
+    {
+        if (!$windows) return [];
+        $space = $subCourtId === null ? '' : ' AND (b.sub_court_id = ? OR b.sub_court_id IS NULL)';
+        $stmt = $this->db->prepare("
+            SELECT b.id, b.start_time, b.end_time, b.sub_court_id, b.payment_status,
+                   COALESCE(NULLIF(TRIM(b.guest_name), ''), u.name, 'Player') AS player,
+                   sc.name AS space_name
+            FROM bookings b
+            LEFT JOIN users u ON u.id = b.user_id
+            LEFT JOIN sub_courts sc ON sc.id = b.sub_court_id
+            WHERE b.court_id = ? AND b.status <> 'cancelled' AND b.start_time < ? AND b.end_time > ?
+              AND b.start_time > NOW(){$space}
+        ");
+        $found = [];
+        foreach ($windows as [$start, $end]) {
+            $stmt->execute(array_merge([$courtId, $end, $start], $subCourtId === null ? [] : [$subCourtId]));
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $row['id'] = (int)$row['id'];
+                $found[$row['id']] = $row;
+            }
+        }
+        ksort($found);
+        return array_values($found);
     }
 
     // DELETE /blocked-slots/:id

@@ -289,7 +289,27 @@ class SubscriptionController {
             echo json_encode(['message' => 'This player already has an active membership covering these slots']);
             return;
         }
+        // What was taken at the desk: cash or UPI, defaulting to the plan price. 'none' records no money (e.g. a free trial).
+        $method = trim((string)($data->payment_method ?? ''));
+        $amount = null;
+        if ($method !== '' && $method !== 'none') {
+            if (!in_array($method, ['cash', 'external_upi'], true)) {
+                http_response_code(422);
+                echo json_encode(['message' => 'Choose cash or UPI for the payment']);
+                return;
+            }
+            $amount = isset($data->amount) && $data->amount !== '' ? (float)$data->amount : (float)$planRow['price'];
+            if ($amount < 0 || $amount > 100000) {
+                http_response_code(422);
+                echo json_encode(['message' => 'The amount must be from 0 to 1,00,000']);
+                return;
+            }
+        }
         if ($sub->create($userId, $planId, (int)$planRow['court_id'], $planRow['slot_type'], (int)$planRow['duration_days'], $start)) {
+            if ($amount !== null) {
+                $db->prepare('UPDATE user_subscriptions SET desk_amount = ?, desk_method = ?, desk_collected_at = NOW() WHERE id = ?')
+                   ->execute([$amount, $method, (int)$db->lastInsertId()]);
+            }
             http_response_code(201);
             echo json_encode(['message' => $player['name'] . ' is now a member']);
             return;

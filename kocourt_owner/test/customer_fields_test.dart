@@ -10,7 +10,8 @@ void main() {
     });
     expect(rows, hasLength(1));
     expect(rows.first.containsKey('phone'), isFalse);
-    expect(customerLine(rows.first), '3 bookings · last 2026-11-02 18:00:00');
+    expect(customerLine(rows.first), startsWith('3 bookings · last played '));
+    expect(customerLine(rows.first), isNot(contains('2026-11-02')));
     expect(customerLine({'booking_count': 1, 'last_played': ''}), '1 booking');
     expect(customerRows({'players': []}), isEmpty);
   });

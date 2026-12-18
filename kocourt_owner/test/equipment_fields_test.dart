@@ -19,7 +19,7 @@ void main() {
       ],
     });
     expect(rows, hasLength(1));
-    expect(equipmentLine(rows.first), 'Active · 2 of 10 out · Deposit Rs 200');
+    expect(equipmentLine(rows.first), 'Active · 2 of 10 out · Deposit ₹200');
     final rentals = rows.first['rentals'] as List;
     expect((rentals.first as Map).containsKey('phone'), isFalse);
     expect(equipmentBody(name: ' Racket ', quantity: '10', deposit: '200')?['deposit_rupees'], 200);
@@ -33,6 +33,6 @@ void main() {
     expect(equipmentBody(name: 'Bat', quantity: '4', deposit: '500', rental: '50')?['rental_rupees'], 50);
     expect(equipmentBody(name: 'Bat', quantity: '4', deposit: '500')?['rental_rupees'], 0);
     expect(equipmentBody(name: 'Bat', quantity: '4', deposit: '500', rental: '-5'), isNull);
-    expect(equipmentLine({'quantity_on_hand': 4, 'out_quantity': 1, 'deposit_rupees': 500, 'rental_rupees': 50}), contains('Rent Rs 50'));
+    expect(equipmentLine({'quantity_on_hand': 4, 'out_quantity': 1, 'deposit_rupees': 500, 'rental_rupees': 50}), contains('Rent ₹50'));
   });
 }

@@ -50,6 +50,13 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
     if (mounted) setState(() => _loadingCourts = false);
   }
 
+  /// Venues for the chosen sport (all of them until a sport is picked).
+  List<Map<String, dynamic>> get _venuesForSport {
+    final sport = _selectedSport;
+    if (sport == null) return _courts;
+    return _courts.where((c) => '${c['type']}' == sport).toList();
+  }
+
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
       context: context,
@@ -168,19 +175,29 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
                         value: _selectedCourt == null ? null : '${_selectedCourt!['id']}',
                         hint: const Text('Select venue'),
                         isExpanded: true,
-                        items: _courts.map((c) => DropdownMenuItem<String>(
+                        items: _venuesForSport.map((c) => DropdownMenuItem<String>(
                           value: '${c['id']}',
                           child: Text(c['name'] ?? '', overflow: TextOverflow.ellipsis),
                         )).toList(),
                         onChanged: (id) {
                           setState(() {
                             _selectedCourt = _courts.firstWhere((c) => '${c['id']}' == id);
-                            _selectedSport ??= _selectedCourt?['type'];
+                            final type = '${_selectedCourt?['type'] ?? ''}';
+                            if (type.isNotEmpty) _selectedSport = type;
                           });
                         },
                       ),
                     ),
                   ),
+            if (!_loadingCourts && _selectedSport != null && _venuesForSport.isEmpty) ...[
+              const SizedBox(height: 6),
+              Text('No venue nearby offers this sport yet.', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+            ],
+            const SizedBox(height: 6),
+            Text(
+              'This finds players. It does not book the court: book the slot too so it is held for your game.',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 12, height: 1.4),
+            ),
             const SizedBox(height: 16),
 
             // Title
@@ -206,7 +223,11 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
                   return Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: GestureDetector(
-                      onTap: () => setState(() => _selectedSport = sport.id),
+                      onTap: () => setState(() {
+                        _selectedSport = sport.id;
+                        // A venue that doesn't offer this sport can't host the game.
+                        if (_selectedCourt != null && '${_selectedCourt!['type']}' != sport.id) _selectedCourt = null;
+                      }),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         decoration: BoxDecoration(

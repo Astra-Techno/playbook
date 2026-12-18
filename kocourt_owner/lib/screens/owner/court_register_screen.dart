@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import 'owner_copy.dart';
 
 import '../../widgets/sheets/walkin_sheet.dart';
 import 'booking_detail_screen.dart';
@@ -21,7 +22,7 @@ class CourtRegisterScreen extends StatefulWidget {
 }
 
 class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
-  String _venue = 'Court register';
+  String _venue = ot('Court register');
   List<Map<String, dynamic>> _spaces = [];
   List<Map<String, dynamic>> _bookings = [];
   List<Map<String, dynamic>> _blocks = [];
@@ -59,7 +60,7 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
       final data = res.data is Map ? res.data as Map : const {};
       if (!mounted) return;
       setState(() {
-        _venue = '${(data['court'] is Map ? data['court']['name'] : null) ?? 'Court register'}';
+        _venue = '${(data['court'] is Map ? data['court']['name'] : null) ?? ot('Court register')}';
         _spaces = _rows(data['sub_courts']);
         _bookings = _rows(data['bookings']);
         _blocks = _rows(data['blocked_slots']);
@@ -104,7 +105,7 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
       if (mounted) context.toastSuccess('${playerName(booking)} checked in');
       await _load(quiet: true);
     } catch (caught) {
-      if (mounted) context.toastError(Api.failureMessage(caught, fallback: 'Could not check in.'));
+      if (mounted) context.toastError(Api.failureMessage(caught, fallback: ot('Could not check in.')));
     } finally {
       if (mounted) setState(() => _checkingIn.remove(id));
     }
@@ -131,7 +132,7 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Scan a booking pass',
+            tooltip: ot('Scan a booking pass'),
             onPressed: () => context.push('/scan').then((_) => _load(quiet: true)),
             icon: Icon(Icons.qr_code_scanner_rounded, color: context.brand.primary),
           ),
@@ -140,7 +141,7 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _walkIn(),
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Walk-in'),
+        label: Text(ot('Walk-in')),
       ),
       body: _loading
           ? const AppLoader()
@@ -150,7 +151,7 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(_error!, textAlign: TextAlign.center),
-                      TextButton(onPressed: _load, child: const Text('Try again')),
+                      TextButton(onPressed: _load, child: Text(ot('Try again'))),
                     ],
                   ),
                 )
@@ -163,8 +164,8 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
                       final arrivals = _arrivals(now);
                       if (!wide) {
                         return ListView(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-                          children: [_till(), const SizedBox(height: 16), _heading('Courts'), courts, const SizedBox(height: 16), arrivals],
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 112),
+                          children: [_till(), const SizedBox(height: 16), _heading(ot('Courts')), courts, const SizedBox(height: 16), arrivals],
                         );
                       }
                       // Tablet at the desk: courts on the left, arrivals beside them.
@@ -173,13 +174,13 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
                         children: [
                           Expanded(
                             child: ListView(
-                              padding: const EdgeInsets.fromLTRB(20, 4, 12, 96),
-                              children: [_till(), const SizedBox(height: 16), _heading('Courts'), courts],
+                              padding: const EdgeInsets.fromLTRB(20, 4, 12, 112),
+                              children: [_till(), const SizedBox(height: 16), _heading(ot('Courts')), courts],
                             ),
                           ),
                           SizedBox(
                             width: 360,
-                            child: ListView(padding: const EdgeInsets.fromLTRB(8, 4, 20, 96), children: [arrivals]),
+                            child: ListView(padding: const EdgeInsets.fromLTRB(8, 4, 20, 112), children: [arrivals]),
                           ),
                         ],
                       );
@@ -197,10 +198,10 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
   Widget _till() {
     final till = tillTotals(_bookings);
     final cells = [
-      ('Cash', till.cash, AppColors.textPrimary),
+      (ot('Cash'), till.cash, AppColors.textPrimary),
       ('UPI', till.upi, AppColors.textPrimary),
-      ('Online', till.online, AppColors.textPrimary),
-      ('To collect', till.toCollect, AppColors.error),
+      (ot('Online'), till.online, AppColors.textPrimary),
+      (ot('To collect'), till.toCollect, AppColors.error),
     ];
     return Row(
       children: [
@@ -273,12 +274,12 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Arriving next', style: AppFonts.display(fontSize: 16, fontWeight: FontWeight.w900)),
+          Text(ot('Arriving next'), style: AppFonts.display(fontSize: 16, fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
           if (rows.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(bottom: 10),
-              child: Text('No one else is due today.', style: TextStyle(color: AppColors.textSecondary)),
+              child: Text(ot('No one else is due today.'), style: TextStyle(color: AppColors.textSecondary)),
             ),
           for (final b in rows)
             Padding(
@@ -303,9 +304,14 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
                       children: [
                         Text(playerName(b), style: const TextStyle(fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
                         Text(
-                          [_spaceName(b), arrivalPaymentLabel(b)].where((s) => s.isNotEmpty).join(' · '),
+                          [_spaceName(b), ot(arrivalPaymentLabel(b))].where((s) => s.isNotEmpty).join(' · '),
                           style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                         ),
+                        if (closureFor(b, _blocks) != null)
+                          Text(
+                            'Closed then: ${closureFor(b, _blocks)}. Call the player.',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.error),
+                          ),
                       ],
                     ),
                   ),
@@ -313,9 +319,9 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
                       ? FilledButton(
                           onPressed: _checkingIn.contains(int.tryParse('${b['id']}')) ? null : () => _checkIn(b),
                           style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 12)),
-                          child: const Text('Check in'),
+                          child: Text(ot('Check in')),
                         )
-                      : const Text('Opens 30 min before', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                      : Text(ot('Opens 30 min before'), style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
                 ],
               ),
             ),
@@ -342,15 +348,15 @@ class _CourtTileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final brand = context.brand.primary;
     final (tag, tagBg, tagFg, ring, border, dashed) = switch (tile.kind) {
-      TileKind.inPlay => ('In play', brand.withValues(alpha: 0.1), brand, brand, AppColors.border, false),
-      TileKind.ending => ('Ending', const Color(0xFFFFF4E5), const Color(0xFFB45309), const Color(0xFFF59E0B), const Color(0xFFF5C77E), false),
-      TileKind.collect => ('Collect', const Color(0xFFFEECEC), const Color(0xFFB91C1C), AppColors.error, const Color(0xFFF4B4B4), false),
-      TileKind.free => ('Free', const Color(0xFFE7F8F0), const Color(0xFF047857), const Color(0xFF10B981), const Color(0xFF9AD9BC), true),
-      TileKind.closed => ('Closed', AppColors.surfaceDim, AppColors.textSecondary, AppColors.textMuted, AppColors.border, false),
+      TileKind.inPlay => (ot('In play'), brand.withValues(alpha: 0.1), brand, brand, AppColors.border, false),
+      TileKind.ending => (ot('Ending'), const Color(0xFFFFF4E5), const Color(0xFFB45309), const Color(0xFFF59E0B), const Color(0xFFF5C77E), false),
+      TileKind.collect => (ot('Collect'), const Color(0xFFFEECEC), const Color(0xFFB91C1C), AppColors.error, const Color(0xFFF4B4B4), false),
+      TileKind.free => (ot('Free'), const Color(0xFFE7F8F0), const Color(0xFF047857), const Color(0xFF10B981), const Color(0xFF9AD9BC), true),
+      TileKind.closed => (ot('Closed'), AppColors.surfaceDim, AppColors.textSecondary, AppColors.textMuted, AppColors.border, false),
     };
     return Semantics(
       button: onTap != null,
-      label: '$name, $tag, ${tile.title}, ${tile.subtitle}',
+      label: '$name, $tag, ${ot(tile.title)}, ${ot(tile.subtitle)}',
       child: Material(
         color: Colors.white,
         shape: RoundedRectangleBorder(
@@ -407,8 +413,8 @@ class _CourtTileCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(tile.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
-                          Text(tile.subtitle, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary), maxLines: 2, overflow: TextOverflow.ellipsis),
+                          Text(ot(tile.title), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+                          Text(ot(tile.subtitle), style: const TextStyle(fontSize: 11, color: AppColors.textSecondary), maxLines: 2, overflow: TextOverflow.ellipsis),
                         ],
                       ),
                     ),

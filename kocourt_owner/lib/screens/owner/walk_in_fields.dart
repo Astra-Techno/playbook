@@ -171,3 +171,88 @@ List<Map<String, dynamic>> mergeBookingRows(List<Map<String, dynamic>> owned, Li
   rows.sort((a, b) => '${b['start_time'] ?? ''}'.compareTo('${a['start_time'] ?? ''}'));
   return rows;
 }
+
+/// One hour the add-booking sheet can offer.
+class WalkInHour {
+  final int hour;
+  final bool taken;
+  const WalkInHour(this.hour, {this.taken = false});
+}
+
+int _clock(Object? value, int fallback) {
+  final hour = int.tryParse('${value ?? ''}'.trim().split(':').first);
+  return hour == null || hour < 0 || hour > 23 ? fallback : hour;
+}
+
+/// The venue's open hours on [date], with hours that a live booking or a
+/// closure already covers marked as taken. [busy] holds start/end datetime
+/// pairs ('YYYY-MM-DD HH:MM:SS'), compared as text.
+List<WalkInHour> walkInHours({
+  required String date,
+  Object? openTime,
+  Object? closeTime,
+  List<(String, String)> busy = const [],
+}) {
+  final open = _clock(openTime, 6);
+  var close = _clock(closeTime, 22);
+  // A close of 00:00 means the venue stays open to midnight.
+  if (close == 0 && '${closeTime ?? ''}'.trim().isNotEmpty) close = 24;
+  final first = close > open ? open : 6;
+  final last = close > open ? close : 22;
+  String two(int n) => n.toString().padLeft(2, '0');
+  return [
+    for (var h = first; h < last; h++)
+      WalkInHour(h, taken: busy.any((span) {
+        final slotStart = '$date ${two(h)}:00:00';
+        final slotEnd = h + 1 >= 24 ? '$date 24:00:00' : '$date ${two(h + 1)}:00:00';
+        return span.$1.compareTo(slotEnd) < 0 && span.$2.compareTo(slotStart) > 0;
+      })),
+  ];
+}
+
+/// The hour to preselect: the current hour on today's date when it is free,
+/// else the next free hour, else the first free hour of the day.
+int? defaultWalkInHour(List<WalkInHour> hours, {required String date, DateTime? now}) {
+  final at = now ?? DateTime.now();
+  final free = [for (final h in hours) if (!h.taken) h.hour];
+  if (free.isEmpty) return null;
+  if (date == bookingDay(at)) {
+    for (final h in free) {
+      if (h >= at.hour) return h;
+    }
+  }
+  return free.first;
+}
+
+/// "7 AM", "12 PM", "9 PM".
+String hourLabel(int hour) {
+  final h = hour % 24;
+  final twelve = h % 12 == 0 ? 12 : h % 12;
+  return '$twelve ${h < 12 ? 'AM' : 'PM'}';
+}
+
+/// Owner list order: bookings still to come (today first, soonest first),
+/// then past ones, most recent first.
+List<Map<String, dynamic>> ownerBookingOrder(List<Map<String, dynamic>> rows, {DateTime? now}) {
+  final at = now ?? DateTime.now();
+  bool over(Map<String, dynamic> b) {
+    final end = DateTime.tryParse('${b['end_time'] ?? b['start_time'] ?? ''}');
+    return end != null && !end.isAfter(at);
+  }
+  final upcoming = [for (final b in rows) if (!over(b)) b]
+    ..sort((a, b) => '${a['start_time'] ?? ''}'.compareTo('${b['start_time'] ?? ''}'));
+  final past = [for (final b in rows) if (over(b)) b]
+    ..sort((a, b) => '${b['start_time'] ?? ''}'.compareTo('${a['start_time'] ?? ''}'));
+  return [...upcoming, ...past];
+}
+
+/// A confirmed booking whose hour is over reads as completed.
+String ownerBookingStatus(Map<String, dynamic> b, {DateTime? now}) {
+  final status = '${b['status'] ?? 'confirmed'}';
+  if (status != 'confirmed' && status != 'paid') return status;
+  final end = DateTime.tryParse('${b['end_time'] ?? ''}');
+  if (end != null && !end.isAfter(now ?? DateTime.now())) {
+    return b['attendance'] == 'no_show' ? 'no_show' : 'completed';
+  }
+  return status;
+}

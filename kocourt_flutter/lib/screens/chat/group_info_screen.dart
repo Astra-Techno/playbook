@@ -53,6 +53,125 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     }
   }
 
+  /// The other player in a DM.
+  Map<String, dynamic>? get _partner {
+    final me = context.read<AuthProvider>().userId;
+    return _members.where((m) => '${m['id']}' != '$me').firstOrNull;
+  }
+
+  bool get _blockedByMe => _group?['blocked_by_me'] == true;
+
+  Future<void> _toggleBlock() async {
+    final partner = _partner;
+    final id = int.tryParse('${partner?['id']}');
+    if (id == null) return;
+    final name = '${partner?['name'] ?? 'this player'}';
+    if (!_blockedByMe) {
+      final ok = await AppConfirmDialog.show(
+        context,
+        title: 'Block $name?',
+        body: 'Neither of you can send messages in this chat, and $name will not find you in chat search. You can unblock them here later.',
+        confirmLabel: 'Block',
+        cancelLabel: 'Keep chatting',
+        destructive: true,
+        icon: Icons.block_rounded,
+      );
+      if (ok != true || !mounted) return;
+    }
+    try {
+      final res = _blockedByMe
+          ? await Api().delete('/chat/blocks/$id')
+          : await Api().post('/chat/blocks', data: {'user_id': id});
+      if (!mounted) return;
+      context.toastSuccess('${res.data['message'] ?? 'Saved.'}');
+      _load();
+    } catch (_) {
+      // The API layer shows the error.
+    }
+  }
+
+  Future<void> _report() async {
+    final partner = _partner;
+    final id = int.tryParse('${partner?['id']}');
+    if (id == null) return;
+    const reasons = {
+      'spam': 'Spam or ads',
+      'abuse': 'Abusive language',
+      'harassment': 'Harassment or threats',
+      'fake': 'Fake profile',
+      'other': 'Something else',
+    };
+    var reason = 'spam';
+    var alsoBlock = true;
+    var sending = false;
+    final details = TextEditingController();
+    final sent = await showAppSheet<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Report ${partner?['name'] ?? 'player'}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            const Text('The KoCourt team reads every report. The player is not told who reported them.',
+                style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.35)),
+            const SizedBox(height: 8),
+            RadioGroup<String>(
+              groupValue: reason,
+              onChanged: (v) => setSheet(() => reason = v ?? reason),
+              child: Column(
+                children: [
+                  for (final e in reasons.entries)
+                    RadioListTile<String>(value: e.key, title: Text(e.value), dense: true, contentPadding: EdgeInsets.zero),
+                ],
+              ),
+            ),
+            TextField(
+              controller: details,
+              maxLength: 500,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'What happened? (optional)'),
+            ),
+            CheckboxListTile(
+              value: alsoBlock,
+              onChanged: (v) => setSheet(() => alsoBlock = v ?? alsoBlock),
+              title: const Text('Also block this player'),
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: sending
+                  ? null
+                  : () async {
+                      setSheet(() => sending = true);
+                      try {
+                        final res = await Api().post('/chat/reports', data: {
+                          'user_id': id,
+                          'reason': reason,
+                          'details': details.text.trim(),
+                          'group_id': widget.groupId,
+                          'block': alsoBlock,
+                        });
+                        if (!ctx.mounted) return;
+                        ctx.toastSuccess('${res.data['message'] ?? 'Reported.'}');
+                        Navigator.pop(ctx, true);
+                      } catch (_) {
+                        if (ctx.mounted) setSheet(() => sending = false);
+                      }
+                    },
+              style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+              child: Text(sending ? 'Sending...' : 'Send report'),
+            ),
+          ],
+        ),
+      ),
+    );
+    details.dispose();
+    if (sent == true && mounted) _load();
+  }
+
   bool _isAdmin() {
     final auth = context.read<AuthProvider>();
     return _members.any((m) => m['id'] == auth.userId && m['role'] == 'admin');
@@ -243,7 +362,10 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                           child: Text(_group!['description'], style: TextStyle(color: AppColors.textSecondary, fontSize: 14), textAlign: TextAlign.center),
                         ),
                       const SizedBox(height: 4),
-                      Text('${_members.length} members', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                      Text(
+                        isDm ? 'Only the two of you see this chat' : '${_members.length} members',
+                        style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                      ),
                     ],
                   ),
                 ),
@@ -328,6 +450,21 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                     title: const Text('Leave group', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
                     onTap: _leaveGroup,
                   ),
+                if (isDm) ...[
+                  ListTile(
+                    leading: Icon(_blockedByMe ? Icons.check_circle_outline_rounded : Icons.block_rounded, color: AppColors.error),
+                    title: Text(_blockedByMe ? 'Unblock this player' : 'Block this player',
+                        style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
+                    subtitle: Text(_blockedByMe ? 'You blocked them. Neither of you can message here.' : 'Stop messages both ways'),
+                    onTap: _toggleBlock,
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.flag_outlined, color: AppColors.error),
+                    title: const Text('Report this player', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
+                    subtitle: const Text('Sent to the KoCourt team'),
+                    onTap: _report,
+                  ),
+                ],
                 if (isAdmin && !isDm)
                   ListTile(
                     leading: const Icon(Icons.delete_rounded, color: AppColors.error),

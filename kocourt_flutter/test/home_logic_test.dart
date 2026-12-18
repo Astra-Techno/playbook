@@ -77,6 +77,19 @@ void main() {
     expect(freeLabel(out.last), 'Free 9 AM');
   });
 
+  test('a strip that starts at 5 AM offers 5 AM', () {
+    const early = 'fttttttttttttttttt'; // 5 AM .. 10 PM
+    expect(nextFreeHour(early, 5, firstHour: 5), 5);
+    final out = withStrips(
+      [{'id': 7, 'name': 'Dawn'}],
+      {'7': early},
+      (date: '2026-11-25', hour: 5),
+      firstHours: {'7': 5},
+    );
+    expect(out.single['free_from'], '2026-11-25 05:00:00');
+    expect(out.single['strip_first'], 5);
+  });
+
   test('crew wording', () {
     expect(slotDayLabel(DateTime(2026, 12, 2, 19)), 'Wed 7 PM');
     expect(slotDayLabel(DateTime(2026, 12, 2, 6, 30)), 'Wed 6:30 AM');

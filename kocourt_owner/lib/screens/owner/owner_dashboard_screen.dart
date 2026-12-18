@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import 'owner_copy.dart';
 import 'dashboard_load.dart';
 import 'venue_access.dart';
 import 'venue_listing.dart' show venueTakingBookings;
@@ -53,8 +54,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _ownedError = 'Please sign in again.';
-        _staffError = 'Please sign in again.';
+        _ownedError = ot('Please sign in again.');
+        _staffError = ot('Please sign in again.');
       });
       return;
     }
@@ -67,7 +68,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             error: null as String?,
           );
         } catch (error) {
-          return (rows: null as List<Map<String, dynamic>>?, error: Api.failureMessage(error, fallback: 'Couldn’t load your venues.'));
+          return (rows: null as List<Map<String, dynamic>>?, error: Api.failureMessage(error, fallback: ot('Couldn’t load your venues.')));
         }
       }(),
       staff: () async {
@@ -192,12 +193,12 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const Text('My venues', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(ot('My venues'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           TextButton.icon(
             onPressed: () => context.push('/scan'),
             icon: Icon(Icons.qr_code_scanner_rounded, color: context.brand.primary),
-            label: Text('Scan', style: TextStyle(color: context.brand.primary, fontWeight: FontWeight.w700)),
+            label: Text(ot('Scan'), style: TextStyle(color: context.brand.primary, fontWeight: FontWeight.w700)),
           ),
           GestureDetector(
             onTap: () => Navigator.push(context, MaterialPageRoute(
@@ -210,12 +211,12 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 color: AppColors.primary,
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(AppIcons.plus, size: 14, color: Colors.white),
                   SizedBox(width: 4),
-                  Text('Add', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
+                  Text(ot('Add'), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
                 ],
               ),
             ),
@@ -249,14 +250,14 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               children: [
                 Icon(AppIcons.layoutGrid, size: 48, color: AppColors.textDisabled),
                 const SizedBox(height: 16),
-                Text('No venues yet', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+                Text(ot('No venues yet'), style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
                 const SizedBox(height: 8),
                 ElevatedButton.icon(
                   onPressed: () => Navigator.push(context, MaterialPageRoute(
                     builder: (_) => const EditVenueScreen(),
                   )).then((_) => _load()),
                   icon: const Icon(AppIcons.plus, size: 16),
-                  label: const Text('Add your first venue'),
+                  label: Text(ot('Add your first venue')),
                 ),
               ],
             ),
@@ -282,22 +283,22 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           const SizedBox(height: 18),
         ],
         if (owned.isNotEmpty) ...[
-          Text('Your venues', style: AppFonts.display(fontSize: 18, fontWeight: FontWeight.w900)),
+          Text(ot('Your venues'), style: AppFonts.display(fontSize: 18, fontWeight: FontWeight.w900)),
           const SizedBox(height: 10),
           ...owned.map(_venueCard),
         ],
         if (assigned.isNotEmpty) ...[
           if (owned.isNotEmpty) const SizedBox(height: 12),
-          Text('Assigned to you', style: AppFonts.display(fontSize: 18, fontWeight: FontWeight.w900)),
+          Text(ot('Assigned to you'), style: AppFonts.display(fontSize: 18, fontWeight: FontWeight.w900)),
           const SizedBox(height: 10),
           ...assigned.map(_venueCard),
         ],
         if (_ghostPlaces.isNotEmpty) ...[
           const SizedBox(height: 24),
-          Text('Claim your venue', style: AppFonts.display(fontSize: 18)),
+          Text(ot('Claim your venue'), style: AppFonts.display(fontSize: 18)),
           const SizedBox(height: 4),
           Text(
-            'Nearby venues not yet on KoCourt',
+            ot('Nearby venues not yet on KoCourt'),
             style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 12),
@@ -335,7 +336,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               setState(() => _loading = true);
               _load();
             },
-            child: const Text('Try again'),
+            child: Text(ot('Try again')),
           ),
         ],
       ),
@@ -347,19 +348,21 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     final collected = _collected;
     final bookings = _occupancy.values.fold<int>(0, (sum, day) => sum + day.confirmedCount);
     return KoCard(
-      kicker: 'Today',
-      title: collected != null ? '${rupees(collected.allToday)} collected' : '$bookings booking${bookings == 1 ? '' : 's'} today',
+      kicker: ot('Today'),
+      title: collected != null
+          ? otf('{0} collected', [rupees(collected.allToday)])
+          : (bookings == 1 ? ot('1 booking today') : otf('{0} bookings today', [bookings])),
       meta: assignedCount > 0
-          ? '$ownedCount owned · $assignedCount assigned'
+          ? otf('{0} owned · {1} assigned', [ownedCount, assignedCount])
           : collected != null
               ? (collected.deskToday > 0
-                  ? '${rupees(collected.today)} online · ${rupees(collected.deskToday)} at the desk'
-                  : 'Paid bookings at venues you own, after refunds')
-              : 'Venues the owner has shared with you',
+                  ? otf('{0} online · {1} at the desk', [rupees(collected.today), rupees(collected.deskToday)])
+                  : ot('Paid bookings at venues you own, after refunds'))
+              : ot('Venues the owner has shared with you'),
       stats: [
-        if (collected != null) KoStat(rupees(collected.allWeek), 'This week'),
-        KoStat('$bookings', 'Bookings'),
-        KoStat('${_listings.where((v) => venueTakingBookings(v.court)).length}/$total', 'Taking bookings'),
+        if (collected != null) KoStat(rupees(collected.allWeek), ot('This week')),
+        KoStat('$bookings', ot('Bookings', variant: 'stat')),
+        KoStat('${_listings.where((v) => venueTakingBookings(v.court)).length}/$total', ot('Taking bookings')),
       ],
     );
   }
@@ -372,13 +375,13 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: KoCard(
         sport: c['type'],
-        kicker: venueTakingBookings(c) ? venue.accessLabel : 'Not taking bookings · ${venue.accessLabel}',
+        kicker: venueTakingBookings(c) ? ot(venue.accessLabel) : otf('Not taking bookings · {0}', [ot(venue.accessLabel)]),
         title: '${c['name'] ?? ''}',
         meta: '${c['location'] ?? ''}',
         stats: [
-          if (day != null) KoStat('${day.confirmedCount}', 'Bookings today'),
+          if (day != null) KoStat('${day.confirmedCount}', ot('Bookings today')),
           if (day != null && day.openMinutes > 0)
-            KoStat('${(day.bookedMinutes * 100 / day.openMinutes).round()}%', 'Booked today'),
+            KoStat('${(day.bookedMinutes * 100 / day.openMinutes).round()}%', ot('Booked today')),
         ],
         onTap: courtId == null
             ? null
@@ -462,7 +465,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                   elevation: 0,
                   textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                 ),
-                child: const Text('Claim'),
+                child: Text(ot('Claim')),
               ),
             ),
           ),

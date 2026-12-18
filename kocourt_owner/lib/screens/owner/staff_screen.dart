@@ -43,94 +43,90 @@ class _StaffScreenState extends State<StaffScreen> {
     final phoneCtrl = TextEditingController();
     final nameCtrl = TextEditingController();
     var role = 'viewer';
-    final result = await showAppSheet<Map<String, String>>(
+    var saving = false;
+    // The request runs inside the sheet so a failure leaves it open with
+    // what the owner typed, instead of closing it and losing the details.
+    final added = await showAppSheet<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialog) => FormGap(
-          children: [
-            Text(
-              'Add staff',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ctx.brand.ink),
-            ),
-            AppTextField(
-              controller: nameCtrl,
-              label: 'Staff name',
-              autofocus: true,
-              maxLength: 100,
-            ),
-            PhoneField(
-              controller: phoneCtrl,
-              label: 'Staff mobile',
-              helperText: 'They sign in to the KoCourt Owner app with this number',
-            ),
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'viewer', label: Text('Viewer')),
-                ButtonSegment(value: 'manager', label: Text('Manager')),
-              ],
-              selected: {role},
-              onSelectionChanged: (next) => setDialog(() => role = next.first),
-            ),
-            Text(staffPermissionLine(role), style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.3)),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Cancel'),
+        builder: (ctx, setDialog) {
+          Future<void> submit() async {
+            if (nameCtrl.text.trim().isEmpty) {
+              ctx.toastError("Enter the staff member's name");
+              return;
+            }
+            if (!isTenDigitMobile(phoneCtrl.text)) {
+              ctx.toastError('Enter a 10-digit mobile number');
+              return;
+            }
+            setDialog(() => saving = true);
+            try {
+              await Api().post('/court-staff', data: staffInviteBody(
+                courtId: widget.courtId,
+                phone: normalizeIndianMobile(phoneCtrl.text),
+                name: nameCtrl.text.trim(),
+                role: role,
+              ));
+              if (ctx.mounted) Navigator.pop(ctx, true);
+            } catch (caught) {
+              if (!ctx.mounted) return;
+              setDialog(() => saving = false);
+              // The shared API layer already toasts server errors.
+              if (caught is PhoneFieldError) ctx.toastError(caught.message);
+            }
+          }
+
+          return FormGap(
+            children: [
+              Text(
+                'Add staff',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ctx.brand.ink),
+              ),
+              AppTextField(
+                controller: nameCtrl,
+                label: 'Staff name',
+                autofocus: true,
+                maxLength: 100,
+              ),
+              PhoneField(
+                controller: phoneCtrl,
+                label: 'Staff mobile',
+                helperText: 'They sign in to the KoCourt Owner app with this number',
+              ),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'viewer', label: Text('Viewer')),
+                  ButtonSegment(value: 'manager', label: Text('Manager')),
+                ],
+                selected: {role},
+                onSelectionChanged: (next) => setDialog(() => role = next.first),
+              ),
+              Text(staffPermissionLine(role), style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.3)),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: saving ? null : () => Navigator.pop(ctx),
+                      child: const Text('Cancel'),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () {
-                      if (nameCtrl.text.trim().isEmpty) {
-                        ctx.toastError("Enter the staff member's name");
-                        return;
-                      }
-                      if (!isTenDigitMobile(phoneCtrl.text)) {
-                        ctx.toastError('Enter a 10-digit mobile number');
-                        return;
-                      }
-                      try {
-                        Navigator.pop(ctx, {
-                          'phone': normalizeIndianMobile(phoneCtrl.text),
-                          'name': nameCtrl.text.trim(),
-                          'role': role,
-                        });
-                      } on PhoneFieldError catch (e) {
-                        ctx.toastError(e.message);
-                      }
-                    },
-                    child: const Text('Add'),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: saving ? null : submit,
+                      child: Text(saving ? 'Adding...' : 'Add'),
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
-        ),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
     phoneCtrl.dispose();
     nameCtrl.dispose();
-    if (result == null || (result['phone'] ?? '').isEmpty) return;
-    try {
-      await Api().post('/court-staff', data: staffInviteBody(
-        courtId: widget.courtId,
-        phone: result['phone']!,
-        name: result['name'] ?? '',
-        role: result['role'] ?? 'viewer',
-      ));
-      _load();
-    } catch (caught) {
-      if (mounted) {
-        context.toastError(
-          caught is PhoneFieldError
-              ? caught.message
-              : Api.failureMessage(caught, fallback: 'Failed to add staff'),
-        );
-      }
-    }
+    if (added == true) _load();
   }
 
   Future<void> _changeRole(Map<String, dynamic> member) async {
@@ -177,7 +173,7 @@ class _StaffScreenState extends State<StaffScreen> {
       appBar: AppBar(
         title: const Text('Staff', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
-          IconButton(onPressed: _addStaff, icon: const Icon(AppIcons.plus)),
+          IconButton(onPressed: _addStaff, tooltip: 'Add staff', icon: const Icon(AppIcons.plus)),
         ],
       ),
       body: _loading

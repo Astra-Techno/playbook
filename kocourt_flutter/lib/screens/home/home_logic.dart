@@ -127,14 +127,15 @@ String hourLabel(int hour) {
 /// Venues tagged with their strip and next free hour for the chosen time,
 /// soonest first; venues with nothing free are dropped. Before strips load
 /// ([strips] null) the list is returned as it is.
-List<Map<String, dynamic>> withStrips(List<Map<String, dynamic>> venues, Map<String, String>? strips, ({String date, int hour}) target) {
+List<Map<String, dynamic>> withStrips(List<Map<String, dynamic>> venues, Map<String, String>? strips, ({String date, int hour}) target, {Map<String, int>? firstHours}) {
   if (strips == null) return venues;
   final out = <Map<String, dynamic>>[];
   for (final v in venues) {
     final strip = strips['${v['id']}'];
-    final hour = nextFreeHour(strip, target.hour);
+    final first = firstHours?['${v['id']}'] ?? 6;
+    final hour = nextFreeHour(strip, target.hour, firstHour: first);
     if (hour == null) continue;
-    out.add({...v, 'strip': strip, 'free_from': '${target.date} ${hour.toString().padLeft(2, '0')}:00:00'});
+    out.add({...v, 'strip': strip, 'strip_first': first, 'free_from': '${target.date} ${hour.toString().padLeft(2, '0')}:00:00'});
   }
   out.sort((a, b) => '${a['free_from']}'.compareTo('${b['free_from']}'));
   return out;

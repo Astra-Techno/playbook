@@ -221,7 +221,7 @@ class _SpaceDetailScreenState extends State<SpaceDetailScreen> {
                     child: Column(
                       children: [
                         _menuItem(
-                          Icons.attach_money_rounded,
+                          Icons.currency_rupee_rounded,
                           'Pricing Rules',
                           'Set dynamic pricing by day/hour',
                           () => Navigator.push(context, MaterialPageRoute(

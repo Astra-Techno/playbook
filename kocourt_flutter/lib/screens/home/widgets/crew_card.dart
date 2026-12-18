@@ -59,6 +59,11 @@ class _CrewCardState extends State<CrewCard> {
           'type': 'hourly',
           'total_price': 0,
         },
+        summary: [
+          if ('${r['court_name'] ?? ''}'.isNotEmpty) '${r['court_name']}',
+          if (DateTime.tryParse('${r['start_time']}'.replaceFirst(' ', 'T')) != null)
+            '${friendlyDay(DateTime.parse('${r['start_time']}'.replaceFirst(' ', 'T')))} · ${clockRange(r['start_time'], r['end_time'])}',
+        ],
       );
       if (!mounted) return;
       if (!result.success) {

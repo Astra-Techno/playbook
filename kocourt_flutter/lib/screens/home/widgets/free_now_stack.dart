@@ -251,7 +251,7 @@ class _VenueCard extends StatelessWidget {
                 if (strip != null)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                    child: DayStrip(strip: strip, tone: sportTint(venue['type']).fg, highlightHour: hour, date: date),
+                    child: DayStrip(strip: strip, tone: sportTint(venue['type']).fg, highlightHour: hour, date: date, firstHour: int.tryParse('${venue['strip_first'] ?? 6}') ?? 6),
                   ),
               ],
             ),

@@ -121,3 +121,30 @@ test('test results accept only a GitHub run link', async ({ request }) => {
   const list = await (await call(request, admin, 'GET', '/admin/test-results')).json();
   for (const row of list.results || []) expect(String(row.run_url || '')).not.toMatch(/^javascript:/i);
 });
+
+test('signing in on a second phone keeps the first signed in; logout ends that phone only', async ({ request }) => {
+  const phone = '97' + String(Date.now()).slice(-8);
+  const first = await login(request, phone, 'Two Phones');
+  const second = await login(request, phone, 'Two Phones');
+  expect(first).not.toBe(second);
+  expect((await call(request, first, 'GET', '/auth/profile')).status()).toBe(200);
+  expect((await call(request, second, 'GET', '/auth/profile')).status()).toBe(200);
+  expect((await call(request, first, 'POST', '/auth/logout')).status()).toBe(200);
+  expect((await call(request, first, 'GET', '/auth/profile')).status()).toBe(401);
+  expect((await call(request, second, 'GET', '/auth/profile')).status()).toBe(200);
+});
+
+test('a block stops a DM both ways until it is lifted', async ({ request }) => {
+  const a = await login(request, '96' + String(Date.now()).slice(-8), 'Blocker');
+  const b = await login(request, '95' + String(Date.now()).slice(-8), 'Blocked');
+  const bId = (await (await call(request, b, 'GET', '/auth/profile')).json()).user.id;
+  expect((await call(request, a, 'POST', '/chat/blocks', { user_id: bId })).status()).toBe(200);
+  const blocks = await (await call(request, a, 'GET', '/chat/blocks')).json();
+  expect(blocks.users.map(u => u.id)).toContain(bId);
+  // Strangers who blocked each other cannot open a DM either way.
+  expect((await call(request, a, 'POST', '/chat/groups', { type: 'dm', member_ids: [bId] })).status()).toBe(403);
+  expect((await call(request, a, 'POST', '/chat/reports', { user_id: bId, reason: 'nope' })).status()).toBe(422);
+  expect((await call(request, a, 'POST', '/chat/reports', { user_id: bId, reason: 'spam' })).status()).toBe(201);
+  expect((await call(request, a, 'DELETE', `/chat/blocks/${bId}`)).status()).toBe(200);
+  expect((await (await call(request, a, 'GET', '/chat/blocks')).json()).users).toHaveLength(0);
+});

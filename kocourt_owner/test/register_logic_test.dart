@@ -75,4 +75,17 @@ void main() {
     expect(arrivalPaymentLabel({'payment_status': 'pending'}), 'Payment pending');
     expect(arrivalPaymentLabel({'payment_status': 'paid', 'collection_method': 'pay_at_venue'}), 'Pay at venue');
   });
+
+  test('an arrival inside a closure is flagged with its reason', () {
+    final b = {'start_time': '2026-12-19 12:00:00', 'end_time': '2026-12-19 13:00:00', 'sub_court_id': 4};
+    expect(closureFor(b, [
+      {'sub_court_id': null, 'applies_start': '2026-12-19 12:00:00', 'applies_end': '2026-12-19 14:00:00', 'reason': 'Maintenance'},
+    ]), 'Maintenance');
+    expect(closureFor(b, [
+      {'sub_court_id': 5, 'start_time': '2026-12-19 12:00:00', 'end_time': '2026-12-19 14:00:00', 'reason': 'Other court'},
+    ]), isNull);
+    expect(closureFor(b, [
+      {'sub_court_id': 4, 'start_time': '2026-12-19 13:00:00', 'end_time': '2026-12-19 14:00:00'},
+    ]), isNull);
+  });
 }

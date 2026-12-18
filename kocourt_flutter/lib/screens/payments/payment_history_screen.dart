@@ -189,6 +189,14 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                                       ),
                                     ],
                                   ),
+                                  if (_whatFor(p) != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 2),
+                                      child: Text(_whatFor(p)!,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                                    ),
                                   if (p['refund_status'] != null) ...[
                                     const SizedBox(height: 4),
                                     Text(
@@ -239,5 +247,14 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                   ),
                 ),
     );
+  }
+
+  /// "Smash Badminton Arena · Fri 18 Dec, 5:00 PM", or just the venue for a membership.
+  static String? _whatFor(Map<String, dynamic> p) {
+    final venue = '${p['court_name'] ?? ''}'.trim();
+    final start = DateTime.tryParse('${p['booking_start'] ?? ''}'.replaceFirst(' ', 'T'));
+    final when = start == null ? '' : '${friendlyDay(start)}, ${clock(start)}';
+    final parts = [if (venue.isNotEmpty) venue, if (when.isNotEmpty) when];
+    return parts.isEmpty ? null : parts.join(' · ');
   }
 }

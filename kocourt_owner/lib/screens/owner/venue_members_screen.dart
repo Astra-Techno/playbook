@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../../core/phone_fields.dart';
@@ -74,6 +75,13 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
     final phone = TextEditingController();
     final name = TextEditingController();
     var planId = plans.first['id'].toString();
+    String planPrice(String id) {
+      final plan = plans.firstWhere((p) => '${p['id']}' == id, orElse: () => const {});
+      final price = double.tryParse('${plan['price'] ?? ''}');
+      return price == null ? '' : (price == price.roundToDouble() ? price.toInt().toString() : price.toStringAsFixed(2));
+    }
+    final amount = TextEditingController(text: planPrice(planId));
+    var method = 'cash';
     final today = DateUtils.dateOnly(DateTime.now());
     var start = today;
     final saved = await showAppSheet<bool>(
@@ -94,6 +102,8 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
                           'phone': mobile,
                           if (name.text.trim().isNotEmpty) 'name': name.text.trim(),
                           'start_date': DateFormat('yyyy-MM-dd').format(start),
+                          'payment_method': method,
+                          if (method != 'none') 'amount': amount.text.trim(),
                         },
                       );
                       if (dialogContext.mounted) {
@@ -121,7 +131,12 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
                         ),
                     ],
                     onChanged: (value) {
-                      if (value != null) setDialog(() => planId = value);
+                      if (value != null) {
+                        setDialog(() {
+                          planId = value;
+                          amount.text = planPrice(value);
+                        });
+                      }
                     },
                   ),
                   PhoneField(
@@ -151,6 +166,25 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
                       if (picked != null) setDialog(() => start = picked);
                     },
                   ),
+                  DropdownButtonFormField<String>(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    initialValue: method,
+                    decoration: const InputDecoration(labelText: 'Paid by'),
+                    items: const [
+                      DropdownMenuItem(value: 'cash', child: Text('Cash')),
+                      DropdownMenuItem(value: 'external_upi', child: Text('UPI')),
+                      DropdownMenuItem(value: 'none', child: Text('Not paid (free or later)')),
+                    ],
+                    onChanged: (value) => setDialog(() => method = value ?? 'cash'),
+                  ),
+                  if (method != 'none')
+                    AppTextField(
+                      controller: amount,
+                      label: 'Amount taken (₹)',
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                      helperText: 'Counts in Report and desk takings, not in payouts',
+                    ),
           ],
         );
           },
@@ -159,6 +193,7 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
     );
     phone.dispose();
     name.dispose();
+    amount.dispose();
     if (saved == true) _load();
   }
 

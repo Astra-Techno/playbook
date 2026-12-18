@@ -106,7 +106,7 @@ class _SpacesScreenState extends State<SpacesScreen> {
         title: const Text('Spaces', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (_canManage)
-            IconButton(onPressed: () => _openForm(), icon: const Icon(AppIcons.plus)),
+            IconButton(tooltip: 'Add space', onPressed: () => _openForm(), icon: const Icon(AppIcons.plus)),
         ],
       ),
       body: _body(),
@@ -174,6 +174,12 @@ class _SpacesScreenState extends State<SpacesScreen> {
     );
   }
 
+  String _rateLabel(Map<String, dynamic> space) {
+    final rate = double.tryParse('${space['hourly_rate'] ?? ''}');
+    if (rate == null || rate <= 0) return 'venue rate';
+    return '${rupees(rate)}/hr';
+  }
+
   Widget _spaceTile(Map<String, dynamic> space, int index) {
     final id = asSpaceId(space['id']);
     return Container(
@@ -205,7 +211,7 @@ class _SpacesScreenState extends State<SpacesScreen> {
                           Text(space['name'] ?? 'Space ${index + 1}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                           const SizedBox(height: 2),
                           Text(
-                            spaceModeLabel(space['booking_mode'], space['capacity']),
+                            '${spaceModeLabel(space['booking_mode'], space['capacity'])} · ${_rateLabel(space)}',
                             style: const TextStyle(fontSize: 12, color: AppColors.textMuted, fontWeight: FontWeight.w700),
                           ),
                         ],
@@ -218,6 +224,7 @@ class _SpacesScreenState extends State<SpacesScreen> {
           ),
           if (_canManage)
             IconButton(
+              tooltip: 'Delete space',
               onPressed: () => _deleteSpace(space),
               icon: Icon(Icons.delete_outline, size: 20, color: AppColors.textMuted),
             ),

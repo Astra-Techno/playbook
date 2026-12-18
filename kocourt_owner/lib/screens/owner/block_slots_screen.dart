@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
@@ -87,7 +88,27 @@ class _BlockSlotsScreenState extends State<BlockSlotsScreen> {
                     blockKind: kind,
                     repeatAnnually: repeat,
                   );
-                  await Api().post('/blocked-slots', data: body);
+                  try {
+                    await Api().post('/blocked-slots', data: body);
+                  } on DioException catch (e) {
+                    final data = e.response?.data;
+                    if (e.response?.statusCode != 409 || data is! Map || data['bookings'] is! List) rethrow;
+                    final affected = (data['bookings'] as List).whereType<Map>().map((r) => Map<String, dynamic>.from(r)).toList();
+                    if (!ctx.mounted) return;
+                    final choice = await _askAboutBookings(ctx, affected);
+                    if (choice == null) return;
+                    if (choice == _BookingChoice.cancel) {
+                      for (final b in affected) {
+                        await Api().delete('/bookings/${b['id']}');
+                      }
+                    }
+                    await Api().post('/blocked-slots', data: {...body, 'bookings_ack': true});
+                    if (ctx.mounted && choice == _BookingChoice.cancel) {
+                      ctx.toastSuccess(affected.length == 1
+                          ? 'Closed. The booking was cancelled with a full refund and the player was told.'
+                          : 'Closed. ${affected.length} bookings were cancelled with a full refund and the players were told.');
+                    }
+                  }
                   if (ctx.mounted) Navigator.pop(ctx, true);
                 } catch (caught) {
                   if (!ctx.mounted) return;
@@ -113,8 +134,8 @@ class _BlockSlotsScreenState extends State<BlockSlotsScreen> {
                 ],
                 Text(
                   spaceId == null
-                      ? 'This closes every space. Bookings already on the calendar stay until they are cancelled.'
-                      : 'This closes this space. A whole-venue closure still applies here. Existing bookings stay.',
+                      ? 'This closes every space. If bookings fall inside, you choose what happens to them next.'
+                      : 'This closes this space. A whole-venue closure still applies here. If bookings fall inside, you choose what happens to them next.',
                   style: const TextStyle(fontSize: 12, height: 1.4),
                 ),
                 _whenTile(ctx, 'Starts', start, (value) => setDialogState(() => start = value)),
@@ -141,6 +162,58 @@ class _BlockSlotsScreenState extends State<BlockSlotsScreen> {
       ),
     );
     if (saved == true) _load();
+  }
+
+  /// Bookings inside the closure: cancel them (full refund, players told), keep them, or go back.
+  Future<_BookingChoice?> _askAboutBookings(BuildContext ctx, List<Map<String, dynamic>> bookings) {
+    String line(Map<String, dynamic> b) {
+      final start = DateTime.tryParse('${b['start_time'] ?? ''}');
+      final end = DateTime.tryParse('${b['end_time'] ?? ''}');
+      final when = start != null && end != null ? '${friendlyDay(start)} · ${clockRange(start, end)}' : '${b['start_time']}';
+      final space = '${b['space_name'] ?? ''}'.trim();
+      return '${b['player'] ?? 'Player'} · $when${space.isEmpty ? '' : ' · $space'}';
+    }
+
+    final n = bookings.length;
+    return showDialog<_BookingChoice>(
+      context: ctx,
+      builder: (dCtx) => AlertDialog(
+        title: Text(n == 1 ? '1 booking is inside this time' : '$n bookings are inside this time'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final b in bookings)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(line(b), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                ),
+              const SizedBox(height: 8),
+              Text(
+                'Cancel them to give the players a full refund and a notification. '
+                'If you keep them, they still have a valid pass, so make sure they can play.',
+                style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.textSecondary),
+              ),
+            ],
+          ),
+        ),
+        actionsOverflowDirection: VerticalDirection.down,
+        actionsOverflowButtonSpacing: 4,
+        actions: [
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.pop(dCtx, _BookingChoice.cancel),
+            child: Text(n == 1 ? 'Cancel it and close' : 'Cancel $n and close'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.pop(dCtx, _BookingChoice.keep),
+            child: const Text('Close, keep bookings'),
+          ),
+          TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Back')),
+        ],
+      ),
+    );
   }
 
   Widget _whenTile(BuildContext ctx, String label, DateTime value, ValueChanged<DateTime> onChanged) {
@@ -183,7 +256,7 @@ class _BlockSlotsScreenState extends State<BlockSlotsScreen> {
       backgroundColor: Colors.white,
       appBar: AppBar(
         title: const Text('Closures', style: TextStyle(fontWeight: FontWeight.w800)),
-        actions: [IconButton(onPressed: _addBlock, icon: const Icon(AppIcons.plus))],
+        actions: [IconButton(onPressed: _addBlock, tooltip: 'Close a time', icon: const Icon(AppIcons.plus))],
       ),
       body: phase == TabPhase.loading
           ? const AppLoader()
@@ -249,7 +322,8 @@ class _BlockSlotsScreenState extends State<BlockSlotsScreen> {
                   '$scope · $kind${repeat ? ' · every year' : ''}',
                   style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
-                if ('${block['reason'] ?? ''}'.isNotEmpty)
+                if ('${block['reason'] ?? ''}'.trim().isNotEmpty &&
+                    '${block['reason']}'.trim().toLowerCase() != kind.toLowerCase())
                   Text('${block['reason']}', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
               ],
             ),
@@ -257,6 +331,7 @@ class _BlockSlotsScreenState extends State<BlockSlotsScreen> {
           if (id != null)
             IconButton(
               onPressed: () => _removeBlock(id),
+              tooltip: 'Reopen',
               icon: Icon(Icons.close, size: 18, color: AppColors.textMuted),
             ),
         ],
@@ -275,3 +350,5 @@ class _BlockSlotsScreenState extends State<BlockSlotsScreen> {
         : '${friendlyDay(start)}, ${clock(start)} – ${friendlyDay(end)}, ${clock(end)}';
   }
 }
+
+enum _BookingChoice { cancel, keep }

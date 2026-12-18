@@ -81,3 +81,34 @@ class DayStrip extends StatelessWidget {
     );
   }
 }
+
+/// Key for the hour bars on venue cards: shown once above the list.
+class DayStripLegend extends StatelessWidget {
+  const DayStripLegend({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget item(Color color, String label, {bool short = false}) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 6,
+              height: short ? 7 : 12,
+              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)),
+            ),
+            const SizedBox(width: 4),
+            Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w600)),
+          ],
+        );
+    return Wrap(
+      spacing: 12,
+      runSpacing: 4,
+      children: [
+        item(AppColors.secondary, 'Free'),
+        item(DayStrip._peak, 'Peak price'),
+        item(DayStrip._taken, 'Taken', short: true),
+        item(DayStrip._taken.withValues(alpha: 0.4), 'Closed or past', short: true),
+      ],
+    );
+  }
+}

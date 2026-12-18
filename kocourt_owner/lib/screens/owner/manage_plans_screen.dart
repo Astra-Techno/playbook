@@ -30,20 +30,32 @@ class _ManagePlansScreenState extends State<ManagePlansScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _addPlan() async {
-    final nameCtrl = TextEditingController();
+  Future<void> _addPlan() => _editPlan();
+
+  /// Creates a plan, or edits [plan] when given. Memberships already sold keep their dates.
+  Future<void> _editPlan([Map<String, dynamic>? plan]) async {
+    String plain(Object? v) {
+      final n = double.tryParse('${v ?? ''}');
+      if (n == null) return '';
+      return n == n.roundToDouble() ? n.toInt().toString() : n.toStringAsFixed(2);
+    }
+
+    final editing = plan != null;
+    final nameCtrl = TextEditingController(text: editing ? '${plan['name'] ?? ''}' : '');
     String? nameError;
-    final priceCtrl = TextEditingController();
-    final durationCtrl = TextEditingController(text: '30');
-    final detailCtrl = TextEditingController();
+    final priceCtrl = TextEditingController(text: editing ? plain(plan['price']) : '');
+    final durationCtrl = TextEditingController(text: editing ? plain(plan['duration_days']) : '30');
+    final detailCtrl = TextEditingController(
+      text: editing ? '${(plan['description'] ?? '').toString().isNotEmpty ? plan['description'] : (plan['benefits'] ?? '')}' : '',
+    );
     var active = true;
 
     final result = await showAppSheet<Map<String, dynamic>>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialog) => FormSheet(
-          title: 'Create plan',
-          submitLabel: 'Create',
+          title: editing ? 'Edit plan' : 'Create plan',
+          submitLabel: editing ? 'Save' : 'Create',
           onSubmit: () => nameCtrl.text.trim().isEmpty
               ? setDialog(() => nameError = 'Enter a plan name')
               : Navigator.pop(ctx, {
@@ -52,7 +64,7 @@ class _ManagePlansScreenState extends State<ManagePlansScreen> {
                   'benefits': detailCtrl.text.trim(),
                   'price': priceCtrl.text.trim(),
                   'duration_days': int.tryParse(durationCtrl.text.trim()) ?? 30,
-                  'is_active': active,
+                  if (!editing) 'is_active': active,
                 }),
           children: [
             AppTextField(controller: nameCtrl, label: 'Plan name', hint: 'e.g. Monthly Pro', errorText: nameError, autofocus: true),
@@ -64,6 +76,10 @@ class _ManagePlansScreenState extends State<ManagePlansScreen> {
                 Expanded(child: AppTextField(controller: durationCtrl, label: 'Duration (days)', keyboardType: TextInputType.number)),
               ],
             ),
+            if (editing)
+              Text('Changes apply to new memberships. Members who already paid keep their dates.',
+                  style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.textSecondary)),
+            if (!editing)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Active'),
@@ -76,12 +92,20 @@ class _ManagePlansScreenState extends State<ManagePlansScreen> {
         ),
       ),
     );
+    for (final c in [nameCtrl, priceCtrl, durationCtrl, detailCtrl]) {
+      c.dispose();
+    }
     if (result == null || result['name'].toString().isEmpty) return;
     try {
-      await Api().post('/plans', data: {...result, 'court_id': widget.courtId});
+      if (editing) {
+        await Api().put('/plans/${plan['id']}', data: result);
+        if (mounted) context.toastSuccess('Plan saved');
+      } else {
+        await Api().post('/plans', data: {...result, 'court_id': widget.courtId});
+      }
       _load();
     } catch (caught) {
-      if (mounted) context.toastError(Api.failureMessage(caught, fallback: 'Could not create the plan.'));
+      if (mounted) context.toastError(Api.failureMessage(caught, fallback: editing ? 'Could not save the plan.' : 'Could not create the plan.'));
     }
   }
 
@@ -109,7 +133,7 @@ class _ManagePlansScreenState extends State<ManagePlansScreen> {
       backgroundColor: Colors.white,
       appBar: AppBar(
         title: const Text('Plans', style: TextStyle(fontWeight: FontWeight.w800)),
-        actions: [IconButton(onPressed: _addPlan, icon: const Icon(AppIcons.plus))],
+        actions: [IconButton(onPressed: _addPlan, tooltip: 'Create plan', icon: const Icon(AppIcons.plus))],
       ),
       body: _loading
           ? const AppLoader()
@@ -171,9 +195,11 @@ class _ManagePlansScreenState extends State<ManagePlansScreen> {
                                   if (context.mounted) context.toastError(Api.failureMessage(caught, fallback: 'Could not change this plan.'));
                                 }
                               },
+                              tooltip: '${p['is_active']}' == '0' ? 'Show to players' : 'Hide from players',
                               icon: Icon('${p['is_active']}' == '0' ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20, color: AppColors.textSecondary),
                             ),
-                            IconButton(onPressed: () => _deletePlan(int.tryParse('${p['id']}') ?? 0), icon: Icon(Icons.delete_outline, size: 20, color: AppColors.textMuted)),
+                            IconButton(onPressed: () => _editPlan(p), tooltip: 'Edit plan', icon: Icon(Icons.edit_outlined, size: 20, color: AppColors.textSecondary)),
+                            IconButton(onPressed: () => _deletePlan(int.tryParse('${p['id']}') ?? 0), tooltip: 'Delete plan', icon: Icon(Icons.delete_outline, size: 20, color: AppColors.textMuted)),
                           ],
                         ),
                       );

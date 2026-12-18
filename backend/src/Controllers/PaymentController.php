@@ -24,13 +24,17 @@ class PaymentController {
         $db = Database::getConnection();
 
         $stmt = $db->prepare(
-            "SELECT id, cf_order_id, amount, type, status, reference_id, created_at,
+            "SELECT payments.id, payments.cf_order_id, payments.amount, payments.type, payments.status, payments.reference_id, payments.created_at,
                     (SELECT COALESCE(SUM(r.amount_paise),0)/100 FROM refund_requests r WHERE r.payment_id=payments.id AND r.status='success') AS refunded_amount,
                     (SELECT COALESCE(SUM(r.amount_paise),0)/100 FROM refund_requests r WHERE r.payment_id=payments.id) AS refund_requested_amount,
-                    (SELECT r.status FROM refund_requests r WHERE r.payment_id=payments.id ORDER BY r.id DESC LIMIT 1) AS refund_status
+                    (SELECT r.status FROM refund_requests r WHERE r.payment_id=payments.id ORDER BY r.id DESC LIMIT 1) AS refund_status,
+                    c.name AS court_name, b.start_time AS booking_start, b.end_time AS booking_end
              FROM payments
-             WHERE user_id = ?
-             ORDER BY created_at DESC
+             LEFT JOIN bookings b ON payments.type = 'booking' AND b.id = payments.reference_id
+             LEFT JOIN user_subscriptions us ON payments.type = 'subscription' AND us.id = payments.reference_id
+             LEFT JOIN courts c ON c.id = COALESCE(b.court_id, us.court_id)
+             WHERE payments.user_id = ?
+             ORDER BY payments.created_at DESC
              LIMIT 50"
         );
         $stmt->execute([$user_id]);

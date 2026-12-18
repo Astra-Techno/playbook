@@ -73,7 +73,10 @@ class BookingController {
         }
         $start = new DateTimeImmutable($b['start_time'], new DateTimeZone('Asia/Kolkata'));
         $refund = $snapshot ? CommerceSettings::refund($snapshot, ($start->getTimestamp() - time()) / 3600, $venueCancelled) : null;
-        if (CollectionMethod::nothingPaid($b['collection_method'] ?? null)) {
+        // No online payment, no checkout snapshot, and never marked paid or collected: nothing to refund.
+        $neverPaid = empty($b['payment_id']) && !$snapshot
+            && ($b['payment_status'] ?? '') !== 'paid' && empty($b['collected_at']);
+        if (CollectionMethod::nothingPaid($b['collection_method'] ?? null) || $neverPaid) {
             $refund = ['venue' => 0, 'fee' => 0, 'total' => 0, 'venue_percent' => 0];
         }
         $booking->conn->beginTransaction();

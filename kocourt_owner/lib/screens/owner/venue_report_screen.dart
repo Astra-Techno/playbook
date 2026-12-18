@@ -61,7 +61,7 @@ class _VenueReportScreenState extends State<VenueReportScreen> {
                 children: [
                   if (_error != null) TabErrorBanner(message: _error!, onRetry: _load),
                   if (report != null) ...[
-                    Text('Games from ${report.from} to ${report.to}', style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w700)),
+                    Text('Games from ${_day(report.from)} to ${_day(report.to)}', style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 16),
                     _figure('Booking prices', reportMoney(report.bookingGross), 'Confirmed booking prices, including walk-ins'),
                     _figure('Collected', reportMoney(report.collected), 'Paid booking and membership payments, after successful refunds'),
@@ -89,5 +89,11 @@ class _VenueReportScreenState extends State<VenueReportScreen> {
         ],
       ),
     );
+  }
+
+  /// "19 Nov" from 2026-11-19, as dates read elsewhere in the app.
+  static String _day(String iso) {
+    final d = DateTime.tryParse(iso);
+    return d == null ? iso : friendlyDay(d);
   }
 }

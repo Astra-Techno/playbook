@@ -268,10 +268,11 @@ class AuthController {
     }
 
     private function sendTokenResponse($user) {
-        $token = bin2hex(random_bytes(32)); // 64-char hex token
         $db    = Database::getConnection();
-        // Persist token so backend can validate it on every request
-        $db->prepare("UPDATE users SET auth_token = ? WHERE phone = ?")->execute([$token, $user->phone]);
+        $idRow = $db->prepare("SELECT id FROM users WHERE phone = ? LIMIT 1");
+        $idRow->execute([$user->phone]);
+        // One token per device: a sign-in here leaves other devices signed in.
+        $token = \Auth::issue($db, (int)$idRow->fetchColumn());
         $stmt  = $db->prepare("SELECT id, name, phone, role, avatar_url, bio, skill_level, sport_preferences FROM users WHERE phone = ?");
         $stmt->execute([$user->phone]);
         $row = $stmt->fetch(\PDO::FETCH_ASSOC) ?: [];

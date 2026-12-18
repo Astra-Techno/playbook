@@ -182,7 +182,13 @@ class _SlotTimelineState extends State<SlotTimeline> {
   Widget build(BuildContext context) {
     final brand = context.brand.primary;
     final slots = widget.slots;
-    final bands = priceBands(slots, widget.prices, widget.fallbackRate);
+    // A long run at one price is drawn in chunks of up to 4 hours, each labelled,
+    // so the price stays readable wherever the timeline is scrolled.
+    final bands = [
+      for (final band in priceBands(slots, widget.prices, widget.fallbackRate))
+        for (var left = band.hours; left > 0; left -= 4)
+          PriceBand(band.price, left > 4 ? 4 : left, peak: band.peak),
+    ];
     final first = _firstSelectedIndex;
 
     return Column(

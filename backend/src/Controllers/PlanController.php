@@ -70,10 +70,10 @@ class PlanController {
             !empty($data->duration_days)
         ) {
             if (!$this->authorizeCourt((int)$data->court_id)) return;
-            if (!is_numeric($data->price) || (float)$data->price <= 0
-                || filter_var($data->duration_days, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 3660]]) === false) {
+            $problem = self::valuesProblem($data->price, $data->duration_days, (string)$data->name);
+            if ($problem !== null) {
                 http_response_code(422);
-                echo json_encode(['message' => 'Enter a price above zero and a duration in whole days.']);
+                echo json_encode(['message' => $problem]);
                 return;
             }
             $plan = new Plan();
@@ -98,6 +98,59 @@ class PlanController {
             http_response_code(400);
             echo json_encode(array("message" => "Unable to create plan. Data is incomplete."));
         }
+    }
+
+    /** Price ₹1 to ₹1,00,000, 1 to 730 whole days, a name within 100 characters; null when all fine. */
+    private static function valuesProblem($price, $days, string $name): ?string {
+        if (trim($name) === '' || strlen(trim($name)) > 100) {
+            return 'Give the plan a name within 100 characters.';
+        }
+        if (!is_numeric($price) || (float)$price <= 0 || (float)$price > 100000) {
+            return 'Enter a price from ₹1 to ₹1,00,000.';
+        }
+        if (filter_var($days, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 730]]) === false) {
+            return 'Enter a duration from 1 to 730 days.';
+        }
+        return null;
+    }
+
+    // PUT /api/plans/:id  { name, description?, price, duration_days, slot_type?, benefits? }
+    // Changes apply to new memberships; ones already sold keep their dates.
+    public function update(int $id): void {
+        $db = Database::getConnection();
+        $row = $db->prepare('SELECT * FROM plans WHERE id = ?');
+        $row->execute([$id]);
+        $plan = $row->fetch(PDO::FETCH_ASSOC);
+        if (!$plan) {
+            http_response_code(404);
+            echo json_encode(['message' => 'Plan not found.']);
+            return;
+        }
+        if (!$this->authorizeCourt((int)$plan['court_id'])) return;
+        $data = json_decode(file_get_contents('php://input'));
+        if (!is_object($data)) $data = new stdClass();
+        $name = trim((string)($data->name ?? $plan['name']));
+        $price = $data->price ?? $plan['price'];
+        $days = $data->duration_days ?? $plan['duration_days'];
+        $problem = self::valuesProblem($price, $days, $name);
+        if ($problem !== null) {
+            http_response_code(422);
+            echo json_encode(['message' => $problem]);
+            return;
+        }
+        $slot = (string)($data->slot_type ?? $plan['slot_type'] ?? 'unlimited');
+        if (!in_array($slot, ['morning', 'evening', 'full_day', 'unlimited'], true)) $slot = (string)($plan['slot_type'] ?? 'unlimited');
+        $db->prepare('UPDATE plans SET name = ?, description = ?, price = ?, duration_days = ?, slot_type = ?, benefits = ? WHERE id = ?')
+           ->execute([
+               $name,
+               (string)($data->description ?? $plan['description'] ?? ''),
+               (float)$price,
+               (int)$days,
+               $slot,
+               (string)($data->benefits ?? $plan['benefits'] ?? ''),
+               $id,
+           ]);
+        echo json_encode(['message' => 'Plan updated. Memberships already sold keep their dates.']);
     }
 
     public function setActive(int $id): void {
