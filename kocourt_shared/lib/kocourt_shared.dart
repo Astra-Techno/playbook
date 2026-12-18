@@ -27,6 +27,7 @@ export 'reviews/review_body.dart';
 export 'widgets/page_transition.dart';
 export 'widgets/stopwatch_ring.dart';
 export 'widgets/sport_tags.dart';
+export 'widgets/not_found_screen.dart';
 export 'widgets/sport_icon.dart';
 export 'widgets/ko_card.dart';
 export 'widgets/jersey_row.dart';

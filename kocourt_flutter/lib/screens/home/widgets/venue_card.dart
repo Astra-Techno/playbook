@@ -86,7 +86,7 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final imageUrl = getVenueImage(widget.venue);
-    final rate = widget.venue['hourly_rate'];
+    final rate = venueListRate(widget.venue);
     final rating = widget.venue['avg_rating'];
     final reviewCount = int.tryParse('${widget.venue['review_count'] ?? 0}') ?? 0;
     // The API sends `type`; `sport_type` is kept for older payloads.
@@ -247,9 +247,11 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                                 ),
                               ],
                             ),
-                            child: RichText(
-                              text: TextSpan(
+                            child: Text.rich(
+                              TextSpan(
                                 children: [
+                                  if (venueRateVaries(widget.venue))
+                                    const TextSpan(text: 'from ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textSecondary)),
                                   TextSpan(
                                     text: rupees(rate),
                                     style: const TextStyle(

@@ -239,7 +239,8 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
       physics: const NeverScrollableScrollPhysics(),
       itemCount: spaces.length,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: columns,
+        // One court gets the full width, so its text has room.
+        crossAxisCount: spaces.length == 1 ? 1 : columns,
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
         mainAxisExtent: 156,
@@ -413,7 +414,7 @@ class _CourtTileCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(ot(tile.title), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+                          Text(ot(tile.title), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.25), maxLines: 2, overflow: TextOverflow.ellipsis),
                           Text(ot(tile.subtitle), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary), maxLines: 2, overflow: TextOverflow.ellipsis),
                         ],
                       ),

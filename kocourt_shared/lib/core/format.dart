@@ -82,3 +82,18 @@ String plainText(Object? value) => '${value ?? ''}'
     .replaceAll('&#039;', "'")
     .replaceAll('&#39;', "'")
     .replaceAll('&amp;', '&');
+
+/// The rate a venue list shows: its cheapest bookable space (`from_rate`), so a
+/// player never sees a base rate no court is sold at. Older payloads fall back to
+/// `hourly_rate`.
+Object? venueListRate(Map venue) => venue['from_rate'] ?? venue['hourly_rate'];
+
+/// True when the venue's spaces cost different amounts, so the list says "from".
+bool venueRateVaries(Map venue) => venue['rate_varies'] == true;
+
+/// "₹300/hr", or "from ₹50/hr" when the spaces differ; empty without a rate.
+String venueRateLabel(Map venue) {
+  final rate = venueListRate(venue);
+  if (rate == null || rupees(rate).isEmpty) return '';
+  return '${venueRateVaries(venue) ? 'from ' : ''}${rupees(rate)}/hr';
+}

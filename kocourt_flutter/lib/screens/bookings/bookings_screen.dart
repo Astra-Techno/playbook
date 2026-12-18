@@ -203,9 +203,18 @@ class _BookingsScreenState extends State<BookingsScreen> {
                           ? (_bookings.isEmpty
                               ? _buildEmpty()
                               : Center(
-                                  child: Text(
-                                    _showPast ? 'No past games yet' : 'Nothing coming up. Book a court!',
-                                    style: const TextStyle(color: AppColors.textSecondary),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        _showPast ? 'No past games yet' : 'Nothing coming up.',
+                                        style: const TextStyle(color: AppColors.textSecondary),
+                                      ),
+                                      if (!_showPast) ...[
+                                        const SizedBox(height: 16),
+                                        FilledButton(onPressed: () => context.go('/'), child: const Text('Find a court')),
+                                      ],
+                                    ],
                                   ),
                                 ))
                           : RefreshIndicator(
@@ -305,6 +314,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
             'Book a court to get started',
             style: TextStyle(fontSize: 13, color: AppColors.textMuted),
           ),
+          const SizedBox(height: 20),
+          FilledButton(onPressed: () => context.go('/'), child: const Text('Find a court')),
         ],
       ),
     );

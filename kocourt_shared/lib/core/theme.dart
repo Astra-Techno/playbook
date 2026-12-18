@@ -278,6 +278,8 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
+      // 48px touch areas for Material buttons and chips on every platform (web too).
+      materialTapTargetSize: MaterialTapTargetSize.padded,
       fontFamily: AppFonts.family,
       fontFamilyFallback: const [AppFonts.tamilFamily],
       package: AppFonts.package,

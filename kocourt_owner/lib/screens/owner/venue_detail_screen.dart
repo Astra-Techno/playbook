@@ -137,16 +137,38 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                       Expanded(child: Text(_court!['location'] ?? '', style: TextStyle(fontSize: 13, color: AppColors.textSecondary))),
                     ],
                   ),
-                  if (_court!['hourly_rate'] != null) ...[
+                  if (rupees(_court!['hourly_rate']).isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Slanted(
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(color: context.brand.primary, borderRadius: BorderRadius.circular(8)),
-                        child: Text('\u20B9${_court!['hourly_rate']} / slot',
-                            style: AppFonts.display(fontSize: 17, fontWeight: FontWeight.w900, color: Colors.white)),
+                        child: Text('${rupees(_court!['hourly_rate'])}${ot('/hr')}',
+                            style: AppFonts.display(fontSize: 17, color: Colors.white)),
                       ),
                     ),
+                  ],
+                  if (can.desk) ...[
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(child: _quickAction(Icons.point_of_sale_rounded, ot('Court register'), () {
+                          Navigator.push(context, MaterialPageRoute(builder: (_) => CourtRegisterScreen(courtId: widget.courtId)));
+                        })),
+                        const SizedBox(width: 8),
+                        Expanded(child: _quickAction(AppIcons.calendarDays, ot('Calendar'), () {
+                          Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarScreen(courtId: widget.courtId, canAdd: true)));
+                        })),
+                        const SizedBox(width: 8),
+                        Expanded(child: _quickAction(AppIcons.plus, ot('Add booking'), () async {
+                          await WalkInSheet.open(context, courtId: widget.courtId, date: bookingDay(DateTime.now()));
+                        })),
+                      ],
+                    ),
+                  ],
+                  if (canManage) ...[
+                    const SizedBox(height: 16),
+                    _bookingSwitch(),
                   ],
                   const SizedBox(height: 16),
                   _statusCard(
@@ -154,79 +176,64 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                     venueVerificationLabel(_court!['is_verified']),
                     _court!['claim_rejection_reason']?.toString(),
                   ),
-                  if (canManage) ...[
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(child: _listingButton(ot('Available'), true)),
-                        const SizedBox(width: 8),
-                        Expanded(child: _listingButton(ot('Unavailable'), false)),
-                      ],
-                    ),
-                  ],
                   const SizedBox(height: 24),
-                  _sectionLabel(ot('MANAGE')),
-                  if (canManage)
-                    _menuItem(AppIcons.pencil, ot('Edit Venue'), ot('Update name, location, rate, photos'), () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => EditVenueScreen(courtId: widget.courtId))).then((_) => _load());
+                  if (!can.desk)
+                    _menuItem(AppIcons.calendarDays, ot('Booking calendar'), ot('Day view'), () {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarScreen(courtId: widget.courtId, canAdd: false)));
                     }),
-                  if (can.desk)
-                    _menuItem(AppIcons.plus, ot('Add booking'), ot('Record a guest on this venue'), () async {
-                      await WalkInSheet.open(context, courtId: widget.courtId, date: bookingDay(DateTime.now()));
-                    }),
-                  if (can.desk)
-                    _menuItem(Icons.point_of_sale_rounded, ot('Court register'), ot('Live courts, till, check-ins and walk-ins'), () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => CourtRegisterScreen(courtId: widget.courtId)));
-                    }),
-                  _menuItem(AppIcons.calendarDays, ot('Booking calendar'), can.desk ? ot('Day view, with Add booking') : ot('Day view'), () {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarScreen(courtId: widget.courtId, canAdd: can.desk)));
-                  }),
-                  _menuItem(AppIcons.layoutGrid, ot('Spaces'), canManage ? ot('Manage courts, lanes, rooms') : ot('View courts, lanes, rooms'), () {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => SpacesScreen(courtId: widget.courtId))).then((_) => _load());
-                  }),
                   if (can.desk) ...[
-                    const SizedBox(height: 16),
-                    _sectionLabel(ot('OPERATIONS')),
-                    if (can.settings)
-                      _menuItem(AppIcons.users, ot('Staff'), ot('Add a staff account for this venue'), () {
-                        Navigator.push(context, MaterialPageRoute(builder: (_) => StaffScreen(courtId: widget.courtId)));
-                      }),
-                    if (releaseFlags.shows('coaching'))
-                    _menuItem(Icons.sports, ot('Coach'), ot('Add a class and a coach name'), () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => VenueCoachingScreen(courtId: widget.courtId)));
-                    }),
-                    if (can.settings)
-                    _menuItem(Icons.policy_outlined, ot('Cancellation terms'), ot('Refund windows players see for this court'), () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => CancellationTermsScreen(courtId: widget.courtId)));
-                    }),
-                    _menuItem(AppIcons.award, ot('Members'), ot('Active subscribers'), () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => VenueMembersScreen(courtId: widget.courtId)));
-                    }),
-                    _menuItem(AppIcons.users, ot('Customers'), ot('Players who booked this venue'), () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => VenueCustomersScreen(courtId: widget.courtId)));
-                    }),
+                    _sectionLabel(ot('Bookings')),
                     _menuItem(Icons.block, ot('Block Slots'), ot('Block venue for a period'), () {
                       Navigator.push(context, MaterialPageRoute(builder: (_) => BlockSlotsScreen(courtId: widget.courtId)));
-                    }),
-                    if (can.settings)
-                    _menuItem(Icons.trending_up, ot('Venue earnings'), 'Booking prices, with CSV export', () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => VenueEarningsScreen(courtId: widget.courtId)));
-                    }),
-                    if (can.settings)
-                    _menuItem(Icons.insights_outlined, ot('Report'), ot('Prices, collections, and cancellations'), () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => VenueReportScreen(courtId: widget.courtId)));
                     }),
                     if (releaseFlags.shows('equipment'))
                       _menuItem(Icons.inventory_2_outlined, ot('Equipment'), ot('Rentals, quantity, and deposit'), () {
                         Navigator.push(context, MaterialPageRoute(builder: (_) => VenueEquipmentScreen(courtId: widget.courtId)));
                       }),
-                    if (can.settings)
+                    const SizedBox(height: 16),
+                    _sectionLabel(ot('Players')),
+                    _menuItem(AppIcons.users, ot('Customers'), ot('Players who booked this venue'), () {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => VenueCustomersScreen(courtId: widget.courtId)));
+                    }),
+                    _menuItem(AppIcons.award, ot('Members'), ot('Active subscribers'), () {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => VenueMembersScreen(courtId: widget.courtId)));
+                    }),
+                    if (releaseFlags.shows('coaching'))
+                      _menuItem(Icons.sports, ot('Coach'), ot('Add a class and a coach name'), () {
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => VenueCoachingScreen(courtId: widget.courtId)));
+                      }),
+                    if (can.settings) ...[
+                      const SizedBox(height: 16),
+                      _sectionLabel(ot('Money')),
+                      _menuItem(Icons.trending_up, ot('Venue earnings'), ot('Booking prices, with CSV export'), () {
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => VenueEarningsScreen(courtId: widget.courtId)));
+                      }),
+                      _menuItem(Icons.insights_outlined, ot('Report'), ot('Prices, collections, and cancellations'), () {
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => VenueReportScreen(courtId: widget.courtId)));
+                      }),
+                    ],
+                    const SizedBox(height: 16),
+                  ],
+                  _sectionLabel(ot('Venue settings')),
+                  if (canManage)
+                    _menuItem(AppIcons.pencil, ot('Edit Venue'), ot('Update name, location, rate, photos'), () {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => EditVenueScreen(courtId: widget.courtId))).then((_) => _load());
+                    }),
+                  _menuItem(AppIcons.layoutGrid, ot('Spaces'), canManage ? ot('Manage courts, lanes, rooms') : ot('View courts, lanes, rooms'), () {
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => SpacesScreen(courtId: widget.courtId))).then((_) => _load());
+                  }),
+                  if (can.desk && can.settings) ...[
                     _menuItem(Icons.price_change_outlined, ot('Pricing Rules'), ot('Peak, off-peak, weekend rates'), () {
                       Navigator.push(context, MaterialPageRoute(builder: (_) => PricingScreen(courtId: widget.courtId)));
                     }),
-                    if (can.settings)
                     _menuItem(AppIcons.award, ot('Subscription Plans'), ot('Create and manage plans'), () {
                       Navigator.push(context, MaterialPageRoute(builder: (_) => ManagePlansScreen(courtId: widget.courtId)));
+                    }),
+                    _menuItem(Icons.policy_outlined, ot('Cancellation terms'), ot('Refund windows players see for this court'), () {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => CancellationTermsScreen(courtId: widget.courtId)));
+                    }),
+                    _menuItem(AppIcons.users, ot('Staff'), ot('Add a staff account for this venue'), () {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => StaffScreen(courtId: widget.courtId)));
                     }),
                   ],
                   const SizedBox(height: 16),
@@ -307,24 +314,61 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
     }
   }
 
-  Widget _listingButton(String label, bool available) {
-    final selected = _listed == available;
-    return SizedBox(
-      height: 48,
-      child: FilledButton(
-        onPressed: () {
-          if (!selected) _setListed(available);
-        },
-        style: FilledButton.styleFrom(
-          backgroundColor: selected ? context.brand.primary : AppColors.surfaceDim,
-          foregroundColor: selected ? Colors.white : AppColors.textPrimary,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          elevation: 0,
+  Widget _quickAction(IconData icon, String label, VoidCallback onTap) {
+    return Material(
+      color: context.brand.primary.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints.tightFor(height: 88),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 26, color: context.brand.primary),
+                const SizedBox(height: 6),
+                Text(label, textAlign: TextAlign.center, maxLines: 2,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, height: 1.2)),
+              ],
+            ),
+          ),
         ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(label, maxLines: 1, style: const TextStyle(fontWeight: FontWeight.w800)),
-        ),
+      ),
+    );
+  }
+
+  Widget _bookingSwitch() {
+    final on = _listed;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(ot('Taking bookings'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(
+                  on ? ot('Players can find and book this venue.') : ot('Hidden from players. Turn on to take bookings again.'),
+                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.3),
+                ),
+              ],
+            ),
+          ),
+          Semantics(
+            identifier: 'taking_bookings_switch',
+            child: Switch(value: on, onChanged: (value) => _setListed(value)),
+          ),
+        ],
       ),
     );
   }
