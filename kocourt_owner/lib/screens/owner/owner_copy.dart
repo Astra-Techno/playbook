@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:kocourt_shared/kocourt_shared.dart' show StatusTag;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'owner_tamil.dart';
@@ -94,6 +95,22 @@ const _tamilDays = ['திங்கள்', 'செவ்வாய்', 'பு
 const _tamilMonths = ['ஜன.', 'பிப்.', 'மார்.', 'ஏப்.', 'மே', 'ஜூன்', 'ஜூலை', 'ஆக.', 'செப்.', 'அக்.', 'நவ.', 'டிச.'];
 const _englishDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _englishMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const _tamilMonthsLong = ['ஜனவரி', 'பிப்ரவரி', 'மார்ச்', 'ஏப்ரல்', 'மே', 'ஜூன்', 'ஜூலை', 'ஆகஸ்ட்', 'செப்டம்பர்', 'அக்டோபர்', 'நவம்பர்', 'டிசம்பர்'];
+const _englishMonthsLong = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/// Weekday letters for a calendar grid, Sunday first.
+List<String> otWeekdayLetters() =>
+    ownerLanguage.value == 'ta' ? const ['ஞா', 'தி', 'செ', 'பு', 'வி', 'வெ', 'ச'] : const ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+/// "December 2026" / "டிசம்பர் 2026".
+String otMonthYear(DateTime d) => '${(ownerLanguage.value == 'ta' ? _tamilMonthsLong : _englishMonthsLong)[d.month - 1]} ${d.year}';
+
+/// "18 Dec" / "18 டிச.".
+String otShortDate(DateTime d) => '${d.day} ${(ownerLanguage.value == 'ta' ? _tamilMonths : _englishMonths)[d.month - 1]}';
+
+/// A booking or payment status tag in the owner's language; the colour still follows [status].
+StatusTag otStatusTag(String status) => StatusTag.forBooking(status, label: ot(StatusTag.bookingStatusText(status)));
 
 /// A day in the owner's language: "Today", "Tomorrow", "Yesterday" or "Wed 26 Nov"
 /// (with the year when it differs). With [relative] false it is always the date.

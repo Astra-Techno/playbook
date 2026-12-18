@@ -36,6 +36,27 @@ void main() {
     expect(otDay(DateTime(2027, 1, 4), now: now), 'திங்கள் 4 ஜன. 2027');
   });
 
+  test('calendar month, weekday letters and short dates follow the language', () {
+    final d = DateTime(2026, 12, 18);
+    ownerLanguage.value = 'en';
+    expect(otMonthYear(d), 'December 2026');
+    expect(otShortDate(d), '18 Dec');
+    expect(otWeekdayLetters(), ['S', 'M', 'T', 'W', 'T', 'F', 'S']);
+    ownerLanguage.value = 'ta';
+    expect(otMonthYear(d), 'டிசம்பர் 2026');
+    expect(otShortDate(d), '18 டிச.');
+    expect(otWeekdayLetters().first, 'ஞா');
+    expect(otWeekdayLetters(), hasLength(7));
+    expect(otf('to {0}', ['3 PM']), '3 PM வரை');
+  });
+
+  test('every sport and amenity shown to owners has a Tamil name', () {
+    ownerLanguage.value = 'ta';
+    for (final label in ['Football', 'Badminton', 'Tennis', 'Cricket', 'Gym', 'Swimming', 'Boxing', 'Basketball', 'Running', 'Cycling', 'Athletics', 'Parking', 'Floodlights', 'WiFi', 'First Aid']) {
+      expect(ot(label), isNot(label), reason: label);
+    }
+  });
+
   test('court register lines with a time in them are translated', () {
     ownerLanguage.value = 'ta';
     final now = DateTime(2026, 12, 18, 18, 10);
