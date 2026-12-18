@@ -169,7 +169,12 @@ class MatchController
 
         // Resolve date + start_time + end_time from either format
         if (!empty($data->play_time)) {
-            $ts         = strtotime($data->play_time);
+            // A bare time ("18:00") goes with the date that was sent, not today.
+            $playTime   = (string)$data->play_time;
+            if (!empty($data->date) && preg_match('/^\d{1,2}:\d{2}(:\d{2})?$/', trim($playTime))) {
+                $playTime = $data->date . ' ' . trim($playTime);
+            }
+            $ts         = strtotime($playTime);
             $date       = date('Y-m-d', $ts);
             $start_time = date('H:i:s', $ts);
             $end_time   = date('H:i:s', $ts + 3600); // default 1h duration
