@@ -256,3 +256,23 @@ String ownerBookingStatus(Map<String, dynamic> b, {DateTime? now}) {
   }
   return status;
 }
+
+bool bookingCancelled(Map<String, dynamic> booking) => '${booking['status'] ?? ''}' == 'cancelled';
+
+/// Live bookings first (by start), cancelled ones last: a cancelled booking stays
+/// visible but never reads as the day's business.
+List<Map<String, dynamic>> calendarDayOrder(List<Map<String, dynamic>> bookings) {
+  final rows = [...bookings];
+  rows.sort((a, b) {
+    final byState = (bookingCancelled(a) ? 1 : 0) - (bookingCancelled(b) ? 1 : 0);
+    if (byState != 0) return byState;
+    return '${a['start_time'] ?? ''}'.compareTo('${b['start_time'] ?? ''}');
+  });
+  return rows;
+}
+
+/// (live, cancelled) counts for the day header.
+(int, int) calendarDayCounts(List<Map<String, dynamic>> bookings) {
+  final cancelled = bookings.where(bookingCancelled).length;
+  return (bookings.length - cancelled, cancelled);
+}
