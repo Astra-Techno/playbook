@@ -287,9 +287,10 @@ if (isset($seg[0]) && $seg[0] === 'auth') {
     // phone stops getting the user's push notifications.
     if (($seg[1] ?? '') === 'logout' && !isset($seg[2]) && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $authUser = Auth::require();
-        Database::getConnection()
-            ->prepare('UPDATE users SET auth_token = NULL, fcm_token = NULL WHERE id = ?')
-            ->execute([(int)$authUser['id']]);
+        $db = Database::getConnection();
+        // This device only: the player stays signed in on their other phones.
+        Auth::revokeCurrent($db, (int)$authUser['id']);
+        $db->prepare('UPDATE users SET fcm_token = NULL WHERE id = ?')->execute([(int)$authUser['id']]);
         echo json_encode(['message' => 'Signed out']);
         exit();
     }
@@ -962,6 +963,11 @@ if (isset($seg[0]) && $seg[0] === 'vendor') {
 
 // Admin Routes
 if (isset($seg[0]) && $seg[0] === 'admin') {
+    // GET /admin/user-reports — players reported from chat
+    if (($seg[1] ?? '') === 'user-reports' && !isset($seg[2]) && $_SERVER['REQUEST_METHOD'] === 'GET') {
+        require_once __DIR__ . '/src/Controllers/UserBlockController.php';
+        (new UserBlockController())->adminIndex(); exit();
+    }
     require_once __DIR__ . '/src/Controllers/PlacesController.php';
     $pc = new PlacesController();
     // GET /admin/demand
@@ -1502,6 +1508,16 @@ if (isset($seg[0]) && $seg[0] === 'chat') {
     $chatGrp = new ChatGroupController();
     $chatMsg = new ChatMessageController();
 
+    // Block, unblock and report another player.
+    if (($seg[1] ?? '') === 'blocks' || ($seg[1] ?? '') === 'reports') {
+        require_once __DIR__ . '/src/Controllers/UserBlockController.php';
+        $blocks = new UserBlockController();
+        $method = $_SERVER['REQUEST_METHOD'];
+        if ($seg[1] === 'blocks' && !isset($seg[2]) && $method === 'GET') { $blocks->index(); exit(); }
+        if ($seg[1] === 'blocks' && !isset($seg[2]) && $method === 'POST') { $blocks->block(); exit(); }
+        if ($seg[1] === 'blocks' && isset($seg[2]) && !isset($seg[3]) && $method === 'DELETE') { $blocks->unblock((int)$seg[2]); exit(); }
+        if ($seg[1] === 'reports' && !isset($seg[2]) && $method === 'POST') { $blocks->report(); exit(); }
+    }
     // GET /chat/groups — list user's groups
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($seg[1]) && $seg[1] === 'groups' && !isset($seg[2])) {
         $chatGrp->index(); exit();

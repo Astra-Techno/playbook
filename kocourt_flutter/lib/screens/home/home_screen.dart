@@ -38,6 +38,8 @@ class _HomeScreenState extends State<HomeScreen> {
   // Day strips (GET /courts/day-strip) per date, then per venue id.
   final Map<String, Map<String, String>> _strips = {};
   final Set<String> _stripsAsked = {};
+  // Hour each strip starts at, per date then venue id (5 AM for a venue that opens at 5).
+  final Map<String, Map<String, int>> _stripFirst = {};
 
   @override
   void initState() {
@@ -65,10 +67,18 @@ class _HomeScreenState extends State<HomeScreen> {
     for (var i = 0; i < missing.length; i += 8) {
       final chunk = missing.sublist(i, i + 8 > missing.length ? missing.length : i + 8);
       _stripsAsked.addAll(chunk.map((id) => '$date|$id'));
-      Api().get('/courts/day-strip', params: {'ids': chunk.join(','), 'date': date}).then((res) {
+      Api().get('/courts/day-strip', params: {'ids': chunk.join(','), 'date': date, 'from': 'auto'}).then((res) {
         final raw = res.data['strips'];
         if (!mounted || raw is! Map) return;
-        setState(() => (_strips[date] ??= {}).addAll({for (final e in raw.entries) '${e.key}': '${e.value}'}));
+        final firsts = res.data['first_hours'];
+        final fallback = int.tryParse('${res.data['first_hour'] ?? 6}') ?? 6;
+        setState(() {
+          (_strips[date] ??= {}).addAll({for (final e in raw.entries) '${e.key}': '${e.value}'});
+          (_stripFirst[date] ??= {}).addAll({
+            for (final e in raw.entries)
+              '${e.key}': firsts is Map ? (int.tryParse('${firsts[e.key]}') ?? fallback) : fallback,
+          });
+        });
       }).catchError((_) {
         // Strips are a hint; cards still work without them. Allow a retry later.
         _stripsAsked.removeAll(chunk.map((id) => '$date|$id'));
@@ -714,7 +724,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final candidates = (choice == PlayTime.now ? venues.venues.where((v) => isOpenNow(v, now)) : venues.venues).take(8).toList();
     _ensureStrips(target.date, candidates.map((v) => v['id']));
     final loaded = candidates.every((v) => _strips[target.date]?.containsKey('${v['id']}') ?? false);
-    final free = withStrips(candidates, loaded ? _strips[target.date] : null, target).take(5).toList();
+    final free = withStrips(candidates, loaded ? _strips[target.date] : null, target, firstHours: _stripFirst[target.date]).take(5).toList();
     final title = switch (choice) {
       PlayTime.now => 'Free right now',
       PlayTime.tonight => 'Free tonight',
@@ -985,11 +995,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (i == 0) _ensureStrips(target.date, venues.venues.take(8).map((v) => v['id']));
                 final raw = venues.venues[i];
                 final strip = _strips[target.date]?['${raw['id']}'];
-                final hour = nextFreeHour(strip, target.hour);
+                final first = _stripFirst[target.date]?['${raw['id']}'] ?? 6;
+                final hour = nextFreeHour(strip, target.hour, firstHour: first);
                 // Matchday: the card shows the day strip and the next free hour for the chosen time.
                 final venue = strip == null
                     ? raw
-                    : {...raw, 'strip': strip, 'strip_date': target.date, 'strip_hour': target.hour, if (hour != null) 'free_from': '${target.date} ${hour.toString().padLeft(2, '0')}:00:00'};
+                    : {...raw, 'strip': strip, 'strip_first': first, 'strip_date': target.date, 'strip_hour': target.hour, if (hour != null) 'free_from': '${target.date} ${hour.toString().padLeft(2, '0')}:00:00'};
                 return RepaintBoundary(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),

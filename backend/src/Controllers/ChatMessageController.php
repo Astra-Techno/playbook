@@ -95,6 +95,17 @@ class ChatMessageController {
             return;
         }
 
+        // A block between the two players of a DM stops new messages both ways.
+        require_once __DIR__ . '/../UserBlocks.php';
+        $partner = UserBlocks::dmPartner($db, $groupId, $userId);
+        if ($partner !== null && UserBlocks::between($db, $userId, $partner)) {
+            http_response_code(403);
+            echo json_encode(['message' => UserBlocks::blockedByMe($db, $userId, $partner)
+                ? 'You blocked this player. Unblock them to send a message.'
+                : 'You cannot message this player.']);
+            return;
+        }
+
         $data     = json_decode(file_get_contents('php://input'), true) ?: [];
         $content  = htmlspecialchars(strip_tags(trim($data['content'] ?? '')));
         $imageUrl = trim($data['image_url'] ?? '');

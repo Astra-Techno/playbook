@@ -251,10 +251,16 @@ class CourtController {
         $marks = implode(',', array_fill(0, count($ids), '?'));
         $stmt = $booking->conn->prepare("SELECT * FROM courts WHERE id IN ($marks)");
         $stmt->execute($ids);
+        // ?from=auto: each strip starts at its venue's opening hour if before 6 AM,
+        // listed in first_hours. Without it every strip starts at 6 AM, as older apps expect.
+        $auto = ($_GET['from'] ?? '') === 'auto';
         $strips = [];
+        $firstHours = [];
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
             $strip = '';
-            foreach ($windows as [$start, $end]) {
+            $first = $auto ? FreeSoon::venueFirstHour($row['open_time'] ?? null) : FreeSoon::STRIP_FIRST_HOUR;
+            $firstHours[(string)$row['id']] = $first;
+            foreach (FreeSoon::dayWindows($date, $first) as [$start, $end]) {
                 $open = $this->courtOpenForWindow($row, $start, $end);
                 $free = $open && $this->courtHasFreeSlot($booking, (int)$row['id'], $start, $end);
                 $strip .= FreeSoon::stateChar($open, $free, PeakAccess::getPeakType($start, $row) !== null);
@@ -262,7 +268,9 @@ class CourtController {
             $strips[(string)$row['id']] = $strip;
         }
         http_response_code(200);
-        echo json_encode(['date' => $date, 'first_hour' => FreeSoon::STRIP_FIRST_HOUR, 'strips' => (object)$strips]);
+        $out = ['date' => $date, 'first_hour' => FreeSoon::STRIP_FIRST_HOUR, 'strips' => (object)$strips];
+        if ($auto) $out['first_hours'] = (object)$firstHours;
+        echo json_encode($out);
     }
 
     private function courtOpenForWindow(array $court, string $start_dt, string $end_dt): bool {

@@ -7,7 +7,7 @@ class Database {
     private $pdo;
 
     // Bump this number whenever migrate() adds new tables/columns/indexes
-    private const SCHEMA_VERSION = 41;
+    private const SCHEMA_VERSION = 42;
 
     private function __construct() {
         $host    = getenv('DB_HOST') ?: 'localhost';
@@ -758,6 +758,22 @@ class Database {
             sent_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             INDEX idx_otp_sends_phone (phone, sent_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+        // v42: one sign-in per device. users.auth_token held a single token, so signing
+        // in on a second phone logged the first one out.
+        $this->pdo->exec("CREATE TABLE IF NOT EXISTS user_sessions (
+            id           INT AUTO_INCREMENT PRIMARY KEY,
+            user_id      INT NOT NULL,
+            token        CHAR(64) NOT NULL,
+            created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            last_used_at DATETIME NULL DEFAULT NULL,
+            UNIQUE KEY uq_user_sessions_token (token),
+            INDEX idx_user_sessions_user (user_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+        // v42: players can block and report each other from chat.
+        require_once __DIR__ . '/../src/UserBlocks.php';
+        \UserBlocks::ensureTables($this->pdo);
 
         // Stamp schema version
         $this->pdo->exec("DELETE FROM schema_version");

@@ -369,6 +369,7 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                             strip: widget.venue['strip'] as String,
                             tone: sportTint(widget.venue['type']).fg,
                             date: widget.venue['strip_date'] as String?,
+                            firstHour: int.tryParse('${widget.venue['strip_first'] ?? 6}') ?? 6,
                             highlightHour: freeHour(widget.venue),
                           ),
                         ],

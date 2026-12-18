@@ -329,7 +329,22 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                 ],
               ),
             ),
+          // A block in this DM: no input, say why and where to change it.
+          if (_group?['blocked'] == true)
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.fromLTRB(20, 14, 20, MediaQuery.of(context).padding.bottom + 14),
+              color: Colors.white,
+              child: Text(
+                _group?['blocked_by_me'] == true
+                    ? 'You blocked this player. Unblock them in chat info to send a message.'
+                    : 'You cannot reply in this chat.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              ),
+            ),
           // Input bar
+          if (_group?['blocked'] != true)
           Container(
             padding: EdgeInsets.only(
               left: 12, right: 8, top: 8,

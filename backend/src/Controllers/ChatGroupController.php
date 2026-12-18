@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../Push.php';
+require_once __DIR__ . '/../UserBlocks.php';
 
 class ChatGroupController {
 
@@ -100,6 +101,13 @@ class ChatGroupController {
                 return;
             }
             $otherId = $memberIds[0];
+            if (UserBlocks::between($db, $userId, $otherId)) {
+                http_response_code(403);
+                echo json_encode(['message' => UserBlocks::blockedByMe($db, $userId, $otherId)
+                    ? 'You blocked this player. Unblock them to send a message.'
+                    : 'You cannot message this player.']);
+                return;
+            }
             // Enforce connection rule
             if (!$this->areConnected($db, $userId, $otherId)) {
                 http_response_code(403);
@@ -211,6 +219,12 @@ class ChatGroupController {
         $members->execute([$groupId]);
 
         $group['members'] = $members->fetchAll(PDO::FETCH_ASSOC);
+        // In a DM, say whether a block stands between the two players.
+        $partner = UserBlocks::dmPartner($db, $groupId, $userId);
+        if ($partner !== null) {
+            $group['blocked_by_me'] = UserBlocks::blockedByMe($db, $userId, $partner);
+            $group['blocked'] = UserBlocks::between($db, $userId, $partner);
+        }
         echo json_encode(['group' => $group]);
     }
 
@@ -529,7 +543,9 @@ class ChatGroupController {
             foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) $ids[(int)$id] = true;
         } catch (PDOException $e) { /* booking_players created on first squad add */ }
 
-        return array_keys($ids);
+        // Blocked players, either way, drop out of search and group invites.
+        $hidden = array_flip(UserBlocks::hiddenFrom($db, $userId));
+        return array_values(array_filter(array_keys($ids), fn($id) => !isset($hidden[(int)$id])));
     }
 
     /**
@@ -548,6 +564,10 @@ class ChatGroupController {
         }
 
         $connections = $this->getConnectionTypes($db, $userId, $targetUserId);
+        if (UserBlocks::between($db, $userId, $targetUserId)) {
+            echo json_encode(['can_message' => false, 'connections' => $connections, 'blocked' => true]);
+            return;
+        }
         echo json_encode([
             'can_message' => !empty($connections),
             'connections' => $connections,
