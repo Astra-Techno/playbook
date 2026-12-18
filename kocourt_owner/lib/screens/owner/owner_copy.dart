@@ -89,3 +89,25 @@ const _phrases = {
     'unread': 'படிக்கவில்லை',
   },
 };
+
+const _tamilDays = ['திங்கள்', 'செவ்வாய்', 'புதன்', 'வியாழன்', 'வெள்ளி', 'சனி', 'ஞாயிறு'];
+const _tamilMonths = ['ஜன.', 'பிப்.', 'மார்.', 'ஏப்.', 'மே', 'ஜூன்', 'ஜூலை', 'ஆக.', 'செப்.', 'அக்.', 'நவ.', 'டிச.'];
+const _englishDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const _englishMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/// A day in the owner's language: "Today", "Tomorrow", "Yesterday" or "Wed 26 Nov"
+/// (with the year when it differs). With [relative] false it is always the date.
+String otDay(DateTime day, {DateTime? now, bool relative = true}) {
+  final n = now ?? DateTime.now();
+  if (relative) {
+    final diff = DateTime(day.year, day.month, day.day).difference(DateTime(n.year, n.month, n.day)).inDays;
+    if (diff == 0) return ot('Today');
+    if (diff == 1) return ot('Tomorrow');
+    if (diff == -1) return ot('Yesterday');
+  }
+  final tamil = ownerLanguage.value == 'ta';
+  final weekday = (tamil ? _tamilDays : _englishDays)[day.weekday - 1];
+  final month = (tamil ? _tamilMonths : _englishMonths)[day.month - 1];
+  final base = '$weekday ${day.day} $month';
+  return day.year == n.year ? base : '$base ${day.year}';
+}

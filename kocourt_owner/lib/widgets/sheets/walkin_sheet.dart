@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../../screens/owner/owner_copy.dart';
 import '../../screens/owner/walk_in_fields.dart';
@@ -155,7 +154,7 @@ class _WalkInSheetState extends State<WalkInSheet> {
 
   String get _dayLabel {
     final day = DateTime.tryParse(widget.date);
-    return day == null ? widget.date : DateFormat('EEE, d MMM').format(day);
+    return day == null ? widget.date : otDay(day, relative: false);
   }
 
   @override
@@ -280,7 +279,7 @@ class _WalkInSheetState extends State<WalkInSheet> {
                       value: h.hour,
                       enabled: !h.taken,
                       child: Text(
-                        h.taken ? '${hourLabel(h.hour)} · taken' : hourLabel(h.hour),
+                        h.taken ? otf('{0} · taken', [hourLabel(h.hour)]) : hourLabel(h.hour),
                         style: h.taken ? const TextStyle(color: AppColors.textDisabled) : null,
                       ),
                     ),

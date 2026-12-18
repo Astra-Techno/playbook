@@ -6,6 +6,7 @@ import '../../widgets/tab_phase.dart';
 import '../../widgets/tab_status.dart';
 import 'earnings_figures.dart';
 import 'payout_request_fields.dart';
+import 'owner_copy.dart';
 
 class OwnerEarningsScreen extends StatefulWidget {
   final bool active;
@@ -42,7 +43,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = 'Please sign in again.';
+          _error = ot('Please sign in again.');
         });
       }
       return;
@@ -71,7 +72,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
     } catch (caught) {
       error = caught is FormatException
           ? caught.message
-          : Api.failureMessage(caught, fallback: 'Could not load earnings.');
+          : Api.failureMessage(caught, fallback: ot('Could not load earnings.'));
     }
     if (!mounted) return;
     setState(() {
@@ -95,7 +96,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: AppBar(title: const Text('Earnings')),
+      appBar: AppBar(title: Text(ot('Earnings'))),
       body: _earningsBody(),
     );
   }
@@ -125,17 +126,17 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
               const SizedBox(height: 16),
             ],
             if (summary == null && _error == null)
-              const Padding(
-                padding: EdgeInsets.only(top: 80),
+              Padding(
+                padding: const EdgeInsets.only(top: 80),
                 child: TabEmptyMessage(
                   icon: AppIcons.wallet,
-                  title: 'No earnings data yet',
-                  subtitle: 'Collected payments will show up here',
+                  title: ot('No earnings data yet'),
+                  subtitle: ot('Collected payments will show up here'),
                 ),
               )
             else if (summary != null) ...[
-              const Text(
-                'Collected is online payments for venues you own, after refunds; payouts come from this. Cash and UPI taken at the desk are shown separately below and are not part of payouts.',
+              Text(
+                ot('Collected is online payments for venues you own, after refunds; payouts come from this. Cash and UPI taken at the desk are shown separately below and are not part of payouts.'),
                 style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.textMuted),
               ),
               const SizedBox(height: 12),
@@ -143,17 +144,17 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Expanded(child: _statCard('Today', _formatCurrency(summary['today']), AppColors.secondary, Icons.calendar_today_outlined)),
+                  Expanded(child: _statCard(ot('Today'), _formatCurrency(summary['today']), AppColors.secondary, Icons.calendar_today_outlined)),
                   const SizedBox(width: 12),
-                  Expanded(child: _statCard('This week', _formatCurrency(summary['this_week']), context.brand.primary, Icons.trending_up)),
+                  Expanded(child: _statCard(ot('This week'), _formatCurrency(summary['this_week']), context.brand.primary, Icons.trending_up)),
                 ],
               ),
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Expanded(child: _statCard('This month', _formatCurrency(summary['this_month']), context.brand.primary, Icons.calendar_month_outlined)),
+                  Expanded(child: _statCard(ot('This month'), _formatCurrency(summary['this_month']), context.brand.primary, Icons.calendar_month_outlined)),
                   const SizedBox(width: 12),
-                  Expanded(child: _statCard('Paid out', _formatCurrency(moneySplit(summary)?.paidOut), const Color(0xFFB45309), Icons.payments_outlined)),
+                  Expanded(child: _statCard(ot('Paid out'), _formatCurrency(moneySplit(summary)?.paidOut), const Color(0xFFB45309), Icons.payments_outlined)),
                 ],
               ),
               const SizedBox(height: 12),
@@ -164,14 +165,14 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(color: const Color(0xFFE7F8F0), borderRadius: BorderRadius.circular(16)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('At the desk (cash and UPI)', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF04603F))),
+                    Text(ot('At the desk (cash and UPI)'), style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF04603F))),
                     const SizedBox(height: 8),
                     Row(children: [
                       for (final (label, value) in [('Today', desk.today), ('This week', desk.week), ('This month', desk.month)])
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text(rupees(value), style: AppFonts.score(fontSize: 20, color: const Color(0xFF04603F))),
-                            Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF2F5D4C))),
+                            Text(ot(label), style: const TextStyle(fontSize: 12, color: Color(0xFF2F5D4C))),
                           ]),
                         ),
                     ]),
@@ -181,14 +182,14 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
               const SizedBox(height: 16),
               _requestPayout(summary),
               const SizedBox(height: 24),
-              Text('Payouts', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 18)),
+              Text(ot('Payouts'), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 18)),
               const SizedBox(height: 12),
               if (_payouts.isEmpty)
-                Text('No payout has been recorded.', style: TextStyle(color: AppColors.textMuted))
+                Text(ot('No payout has been recorded.'), style: TextStyle(color: AppColors.textMuted))
               else
                 ..._payouts.map(_payoutTile),
               const SizedBox(height: 24),
-              Text('Payments', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 18)),
+              Text(ot('Payments'), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 18)),
               const SizedBox(height: 12),
               if (_transactions.isEmpty)
                 Container(
@@ -202,7 +203,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
                     children: [
                       Icon(Icons.receipt_long, size: 40, color: AppColors.textDisabled),
                       const SizedBox(height: 8),
-                      Text('No transactions yet', style: TextStyle(color: AppColors.textMuted)),
+                      Text(ot('No transactions yet'), style: TextStyle(color: AppColors.textMuted)),
                     ],
                   ),
                 )
@@ -256,7 +257,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Collected', style: TextStyle(color: Color(0xFFE5DAFF), fontSize: 13, fontWeight: FontWeight.w600)),
+                Text(ot('Collected'), style: TextStyle(color: Color(0xFFE5DAFF), fontSize: 13, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -274,7 +275,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text('Not yet paid out', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: context.brand.primaryDark)),
+                  Text(ot('Not yet paid out'), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: context.brand.primaryDark)),
                   Text(_formatCurrency(split?.notYetPaidOut),
                       style: AppFonts.display(fontSize: 16, fontWeight: FontWeight.w900, color: context.brand.primaryDark)),
                 ],
@@ -292,14 +293,14 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'A request asks for a manual transfer. It does not mark the money as paid out.',
+        Text(
+          ot('A request asks for a manual transfer. It does not mark the money as paid out.'),
           style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.textMuted),
         ),
         const SizedBox(height: 8),
         if (open != null)
           Text(
-            'Payout requested: ${_formatCurrency(open['amount'])}',
+            otf('Payout requested: {0}', [_formatCurrency(open['amount'])]),
             style: const TextStyle(fontWeight: FontWeight.w700),
           )
         else
@@ -307,7 +308,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
             height: 48,
             child: ElevatedButton(
               onPressed: waiting > 0 ? () => _askPayout(waiting) : null,
-              child: const Text('Request payout', style: TextStyle(fontWeight: FontWeight.w700)),
+              child: Text(ot('Request payout'), style: TextStyle(fontWeight: FontWeight.w700)),
             ),
           ),
       ],
@@ -323,8 +324,8 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
       context: context,
       builder: (sheetContext) => StatefulBuilder(
         builder: (sheetContext, setSheet) => FormSheet(
-          title: 'Request payout',
-          submitLabel: sending ? 'Sending…' : 'Send request',
+          title: ot('Request payout'),
+          submitLabel: sending ? ot('Sending…') : ot('Send request'),
           onSubmit: sending
               ? null
               : () async {
@@ -341,19 +342,19 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
                       sending = false;
                       error = caught is PayoutRequestError
                           ? caught.message
-                          : Api.failureMessage(caught, fallback: 'Could not send this request.');
+                          : Api.failureMessage(caught, fallback: ot('Could not send this request.'));
                     });
                   }
                 },
           children: [
             AppTextField(
               controller: amount,
-              label: 'Amount',
+              label: ot('Amount'),
               prefix: const Padding(padding: EdgeInsets.all(14), child: Text('₹')),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               errorText: error,
             ),
-            AppTextField(controller: note, label: 'Note (optional)', maxLength: 200),
+            AppTextField(controller: note, label: ot('Note (optional)'), maxLength: 200),
           ],
         ),
       ),
@@ -376,7 +377,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${payout['note'] ?? 'Payout'}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text('${payout['note'] ?? ot('Payout')}', style: const TextStyle(fontWeight: FontWeight.w700)),
                 Text('${payout['paid_at'] ?? ''}', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
               ],
             ),
@@ -435,7 +436,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
                 style: AppFonts.score(fontWeight: FontWeight.w900, fontSize: 16, color: AppColors.secondary),
               ),
               const SizedBox(height: 4),
-              StatusTag(isSubscription ? 'Membership' : 'Booking', tone: isSubscription ? TagTone.brand : TagTone.free),
+              StatusTag(ot(isSubscription ? 'Membership' : 'Booking'), tone: isSubscription ? TagTone.brand : TagTone.free),
             ],
           ),
         ],

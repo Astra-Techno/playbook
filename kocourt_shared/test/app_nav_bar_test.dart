@@ -46,4 +46,50 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+
+  testWidgets('a label too long for its pill drops the icon instead of being cut off', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const long = [
+      AppNavItem(icon: Icons.grid_view, label: 'Venuesven'),
+      AppNavItem(icon: Icons.event, label: 'Go'),
+      AppNavItem(icon: Icons.wallet, label: 'Earnings'),
+      AppNavItem(icon: Icons.chat, label: 'Chat'),
+      AppNavItem(icon: Icons.person, label: 'Profile'),
+    ];
+    await tester.pumpWidget(host(long, 0, (_) {}));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.grid_view), findsNothing, reason: 'the pill gives its icon\'s room to the label');
+    final text = tester.widget<Text>(find.text('Venuesven'));
+    final painter = TextPainter(
+      text: TextSpan(text: text.data, style: text.style),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    expect(
+      painter.width,
+      lessThanOrEqualTo(tester.getSize(find.text('Venuesven')).width + 0.5),
+      reason: 'the whole label is shown',
+    );
+    painter.dispose();
+
+    await tester.pumpWidget(host(long, 1, (_) {}));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.event), findsOneWidget, reason: 'a short label keeps its icon');
+  });
+
+  testWidgets('a tab keeps its test id when its label is translated', (tester) async {
+    const tamil = [
+      AppNavItem(icon: Icons.grid_view, label: 'அரங்கங்கள்', id: 'venues'),
+      AppNavItem(icon: Icons.event, label: 'Bookings'),
+    ];
+    await tester.pumpWidget(host(tamil, 0, (_) {}));
+    final ids = tester
+        .widgetList<Semantics>(find.byType(Semantics))
+        .map((s) => s.properties.identifier)
+        .whereType<String>()
+        .toList();
+    expect(ids, containsAll(['nav_venues', 'nav_bookings']));
+  });
 }

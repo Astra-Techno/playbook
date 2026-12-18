@@ -1,6 +1,8 @@
 // Pure rules behind the Court register (tested in test/register_logic_test.dart).
 // Rows come from `GET /courts/:id/calendar?date=…` (day view).
 
+import 'owner_copy.dart';
+
 DateTime? _at(Object? raw) => DateTime.tryParse('${raw ?? ''}');
 
 double _money(Object? raw) => double.tryParse('${raw ?? ''}') ?? 0;
@@ -110,7 +112,7 @@ CourtTile courtTile({
       return CourtTile(
         kind: TileKind.closed,
         title: 'Closed',
-        subtitle: '${_blank(block['reason']) ? 'Blocked' : block['reason']} · till ${_clock(end)}',
+        subtitle: otf('{0} · till {1}', [_blank(block['reason']) ? ot('Blocked') : '${block['reason']}', _clock(end)]),
       );
     }
   }
@@ -131,20 +133,20 @@ CourtTile courtTile({
       return CourtTile(
         kind: TileKind.ending,
         title: playerName(b),
-        subtitle: next == null ? 'Ends ${_clock(end)} · then free' : 'Next at ${_clock(next.$1)}',
+        subtitle: next == null ? otf('Ends {0} · then free', [_clock(end)]) : otf('Next at {0}', [_clock(next.$1)]),
         clock: clock,
         progress: progress,
         booking: b,
       );
     }
-    return CourtTile(kind: TileKind.inPlay, title: playerName(b), subtitle: 'Till ${_clock(end)} · ${b['payment_status'] == 'paid' || !_blank(b['collection_method']) ? 'Paid' : 'Booked'}', clock: clock, progress: progress, booking: b);
+    return CourtTile(kind: TileKind.inPlay, title: playerName(b), subtitle: otf(b['payment_status'] == 'paid' || !_blank(b['collection_method']) ? 'Till {0} · Paid' : 'Till {0} · Booked', [_clock(end)]), clock: clock, progress: progress, booking: b);
   }
 
   final next = _nextStart(mine, myBlocks, now);
   return CourtTile(
     kind: TileKind.free,
     title: 'Add walk-in',
-    subtitle: next == null ? 'Free for the rest of today' : 'Free till ${_clock(next.$1)}',
+    subtitle: next == null ? 'Free for the rest of today' : otf('Free till {0}', [_clock(next.$1)]),
   );
 }
 

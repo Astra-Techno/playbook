@@ -59,6 +59,7 @@ class _OwnerAppShellState extends State<OwnerAppShell> {
             for (var i = 0; i < _tabs.length; i++)
               AppNavItem(
                 icon: _tabs[i].$1,
+                id: _tabs[i].$2,
                 label: ownerPhrase(language, _tabs[i].$2),
                 semanticLabel: ownerTabLabel(language, _tabs[i].$2, selected: i == _currentIndex),
               ),
