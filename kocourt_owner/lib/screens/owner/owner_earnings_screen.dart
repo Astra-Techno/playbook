@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:intl/intl.dart';
 import '../../widgets/tab_phase.dart';
@@ -96,7 +97,12 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: AppBar(title: Text(ot('Earnings'))),
+      appBar: AppBar(
+        title: Text(ot('Earnings')),
+        actions: [
+          TextButton(onPressed: () => context.push('/ledger'), child: Text(ot('Ledger'))),
+        ],
+      ),
       body: _earningsBody(),
     );
   }

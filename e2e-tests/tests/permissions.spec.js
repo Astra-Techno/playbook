@@ -148,3 +148,19 @@ test('a block stops a DM both ways until it is lifted', async ({ request }) => {
   expect((await call(request, a, 'DELETE', `/chat/blocks/${bId}`)).status()).toBe(200);
   expect((await (await call(request, a, 'GET', '/chat/blocks')).json()).users).toHaveLength(0);
 });
+
+test('the ledger and earnings default to the signed-in owner; another owner is forbidden', async ({ request }) => {
+  const mine = await call(request, owner, 'GET', '/earnings/ledger');
+  expect(mine.status()).toBe(200);
+  const body = await mine.json();
+  expect(body.totals).toBeTruthy();
+  expect(Array.isArray(body.entries)).toBe(true);
+  expect((await call(request, owner, 'GET', '/earnings')).status()).toBe(200);
+
+  // The stranger gets their own (empty) ledger, never the owner's.
+  const theirs = await call(request, stranger, 'GET', '/earnings/ledger');
+  expect(theirs.status()).toBe(200);
+  expect((await theirs.json()).entries).toEqual([]);
+  const ownerId = (await (await call(request, owner, 'GET', '/auth/profile')).json()).user.id;
+  expect((await call(request, stranger, 'GET', `/earnings/ledger?owner_id=${ownerId}`)).status()).toBe(403);
+});
