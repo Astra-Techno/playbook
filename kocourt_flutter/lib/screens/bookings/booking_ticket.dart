@@ -69,13 +69,56 @@ Map? bookingPolicy(Map<String, dynamic> booking) {
   }
 }
 
+/// What cancelling now gives back, in paise, by the same rule as the server (CommerceSettings::refund),
+/// or null when the booking has no checkout snapshot to work it out from.
+int? cancelRefundPaise(Map<String, dynamic> booking, {DateTime? now}) {
+  final raw = booking['commerce_snapshot'];
+  Map? snapshot;
+  try {
+    final decoded = raw is String && raw.isNotEmpty ? jsonDecode(raw) : raw;
+    snapshot = decoded is Map ? decoded : null;
+  } on FormatException {
+    snapshot = null;
+  }
+  final policy = snapshot?['policy'];
+  final price = snapshot?['price'];
+  final start = DateTime.tryParse('${booking['start_time'] ?? ''}'.replaceFirst(' ', 'T'));
+  if (policy is! Map || price is! Map || start == null) return null;
+  num n(Object? v) => v is num ? v : num.tryParse('$v') ?? 0;
+  final hours = start.difference(now ?? DateTime.now()).inMinutes / 60;
+  final percent = hours >= n(policy['cancellation.full_hours'])
+      ? 100
+      : hours >= n(policy['cancellation.partial_hours'])
+          ? n(policy['cancellation.partial_percent'])
+          : n(policy['cancellation.late_percent']);
+  final feeRule = '${policy['cancellation.fee_refund'] ?? ''}';
+  final feeBack = feeRule == 'always' || (percent >= 100 && feeRule == 'full_refund_only');
+  final venue = (n((price['venue'] as Map?)?['total']) * percent / 100).round();
+  final fee = feeBack ? n((price['fee'] as Map?)?['total']).round() : 0;
+  return venue + fee;
+}
+
 /// Body of the cancel confirmation, or null when the venue does not let players cancel (the server refuses too).
-String? cancelTermsBody(Map<String, dynamic> booking) {
+String? cancelTermsBody(Map<String, dynamic> booking, {DateTime? now}) {
   final policy = bookingPolicy(booking);
   if (policy != null && policy['cancellation.enabled'] != true) return null;
   if (paysAtVenue(booking)) return 'Nothing has been paid yet, so there is no refund.';
-  if (policy == null) return 'Any refund is reviewed after you cancel.';
-  return ['Refunds follow the terms you accepted:', ...PaymentService.refundTermLines(policy)].join('\n');
+  if (policy == null) {
+    final unpaid = '${booking['payment_status'] ?? ''}' == 'pending' && '${booking['payment_id'] ?? ''}'.isEmpty;
+    return unpaid ? 'Nothing has been paid yet, so there is no refund.' : 'Any refund is reviewed after you cancel.';
+  }
+  final back = cancelRefundPaise(booking, now: now);
+  final headline = back == null
+      ? null
+      : back > 0
+          ? 'If you cancel now, ${rupees(back / 100)} comes back to you.'
+          : 'If you cancel now, nothing is refunded.';
+  return [
+    ?headline,
+    if (headline != null) '',
+    'Refunds follow the terms you accepted:',
+    ...PaymentService.refundTermLines(policy),
+  ].join('\n');
 }
 
 /// "Paid ₹1,200", "Pay ₹1,200 at the venue", "Payment pending".

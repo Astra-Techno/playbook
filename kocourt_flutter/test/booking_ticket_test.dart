@@ -53,5 +53,19 @@ void main() {
     expect(cancelTermsBody({'commerce_snapshot': policy, 'collection_method': 'pay_at_venue'}), 'Nothing has been paid yet, so there is no refund.');
     expect(cancelTermsBody({'commerce_snapshot': null}), 'Any refund is reviewed after you cancel.');
     expect(cancelTermsBody({'commerce_snapshot': 'not json'}), 'Any refund is reviewed after you cancel.');
+    expect(cancelTermsBody({'commerce_snapshot': null, 'payment_status': 'pending'}), 'Nothing has been paid yet, so there is no refund.');
+  });
+
+  test('cancel dialog says what comes back now', () {
+    const snapshot = '{"policy":{"cancellation.enabled":true,"cancellation.full_hours":12,"cancellation.partial_hours":6,'
+        '"cancellation.partial_percent":50,"cancellation.late_percent":0,"cancellation.fee_refund":"full_refund_only","refund.expected_days":7},'
+        '"price":{"venue":{"total":40000},"fee":{"total":2000}}}';
+    final now = DateTime(2026, 12, 18, 8);
+    Map<String, dynamic> at(String start) => {'commerce_snapshot': snapshot, 'start_time': start};
+    expect(cancelRefundPaise(at('2026-12-19 08:00:00'), now: now), 42000, reason: 'full refund includes the fee');
+    expect(cancelRefundPaise(at('2026-12-18 16:00:00'), now: now), 20000, reason: 'half the court price, fee kept');
+    expect(cancelRefundPaise(at('2026-12-18 11:00:00'), now: now), 0);
+    expect(cancelTermsBody(at('2026-12-18 11:00:00'), now: now), startsWith('If you cancel now, nothing is refunded.'));
+    expect(cancelTermsBody(at('2026-12-18 16:00:00'), now: now), startsWith('If you cancel now, ₹200 comes back to you.'));
   });
 }

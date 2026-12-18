@@ -24,7 +24,10 @@ int courtIdFrom(dynamic value) {
 
 class CourtDetailsScreen extends StatefulWidget {
   final int courtId;
-  const CourtDetailsScreen({super.key, required this.courtId});
+  /// From a "Book 6 AM" button: open on this day (yyyy-MM-dd) with this hour selected if it is free.
+  final String? initialDate;
+  final int? initialHour;
+  const CourtDetailsScreen({super.key, required this.courtId, this.initialDate, this.initialHour});
 
   @override
   State<CourtDetailsScreen> createState() => _CourtDetailsScreenState();
@@ -40,6 +43,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
   bool _slotsLoading = true;
   String? _slotsError;
   Set<String> _selectedSlots = {};
+  int? _pendingHour;
   /// Effective price per hour for the selected day (pricing rules); empty = flat hourly rate.
   Map<int, double> _hourPrices = {};
   int _squad = 4;
@@ -71,6 +75,9 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
     super.initState();
     _scroll.addListener(_onScroll);
     _tabController = TabController(length: 3, vsync: this);
+    final day = widget.initialDate;
+    if (day != null && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(day)) _selectedDate = day;
+    _pendingHour = widget.initialHour;
     _loadCourt();
   }
 
@@ -258,10 +265,17 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
     }
 
     if (!mounted) return;
+    // The hour the player tapped "Book" for, once, if it is still free.
+    final wanted = _pendingHour;
+    _pendingHour = null;
+    final preselect = wanted == null
+        ? null
+        : slots.where((s) => s['start'] == '${wanted.toString().padLeft(2, '0')}:00' &&
+            s['booked'] != true && s['blocked'] != true && s['past'] != true).map((s) => '${s['key']}').firstOrNull;
     setState(() {
       _slots = slots;
       _hourPrices = hourPrices;
-      _selectedSlots = {};
+      _selectedSlots = {?preselect};
       _slotsLoading = false;
     });
   }
@@ -368,6 +382,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         amount: totalPrice,
         type: 'booking',
         payload: payload,
+        summary: _checkoutSummary(),
       );
 
       if (!mounted) return;
@@ -394,6 +409,30 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
     } finally {
       if (mounted) setState(() => _bookingLoading = false);
     }
+  }
+
+  /// Venue and court, then the day and the chosen hours, joining back-to-back hours into one range.
+  List<String> _checkoutSummary() {
+    final space = _spaces.firstWhere((s) => int.tryParse('${s['id']}') == _selectedSpaceId, orElse: () => const {});
+    final venue = '${_court?['name'] ?? ''}${space.isNotEmpty ? ' · ${space['name']}' : ''}';
+    final day = DateTime.tryParse(_selectedDate);
+    final hours = _selectedSlots.map((k) => int.tryParse(k.split(':').first) ?? 0).toList()..sort();
+    final ranges = <String>[];
+    var i = 0;
+    while (i < hours.length) {
+      var j = i;
+      while (j + 1 < hours.length && hours[j + 1] == hours[j] + 1) {
+        j++;
+      }
+      if (day != null) {
+        ranges.add(clockRange(DateTime(day.year, day.month, day.day, hours[i]), DateTime(day.year, day.month, day.day, hours[j] + 1)));
+      }
+      i = j + 1;
+    }
+    return [
+      if (venue.trim().isNotEmpty) venue,
+      if (day != null) '${friendlyDay(day)} · ${ranges.join(', ')}',
+    ];
   }
 
   /// One booking per chosen hour, each marked "pay at the venue".
@@ -1121,6 +1160,10 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         amount: price,
         type: 'subscription',
         payload: payload,
+        summary: [
+          '${plan['name'] ?? 'Membership'} · ${_court?['name'] ?? ''}',
+          '${plan['duration_days'] ?? 30} days from today',
+        ],
       );
 
       if (!mounted) return;

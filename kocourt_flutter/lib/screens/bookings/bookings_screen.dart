@@ -377,7 +377,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
       title: 'Cancel booking?',
       body: terms,
       cancelLabel: 'Keep',
-      confirmLabel: 'Cancel booking',
+      confirmLabel: 'Cancel it',
       destructive: true,
       icon: Icons.event_busy_rounded,
     );
@@ -582,7 +582,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
         stats: isPast && isConfirmed
             ? [
                 if (minutes > 0) KoStat('$minutes', 'minutes'),
-                if (price > 0) KoStat('₹${price.round()}', paysAtVenue(booking) ? 'to pay' : 'paid'),
+                if (price > 0) KoStat('₹${price.round()}', _priceLabel(booking)),
               ]
             : const [],
         middle: Column(
@@ -593,7 +593,14 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 isPast && isConfirmed ? const StatusTag('Played', tone: TagTone.muted) : StatusTag.forBooking('$status'),
                 if (countdown.isNotEmpty) ...[
                   const SizedBox(width: 8),
-                  Flexible(child: Text(countdown, style: AppFonts.score(fontSize: 13, color: context.brand.primary))),
+                  // One line: shrinks instead of wrapping "Kick-off in 3h 12m" under itself.
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(countdown, maxLines: 1, style: AppFonts.score(fontSize: 13, color: context.brand.primary)),
+                    ),
+                  ),
                 ],
                 const Spacer(),
                 if (upcoming)
@@ -656,6 +663,13 @@ class _BookingsScreenState extends State<BookingsScreen> {
     );
   }
 
+  /// "to pay" at the venue, "paid" once paid, else "pending": never "paid" for money not received.
+  static String _priceLabel(Map<String, dynamic> booking) {
+    if (paysAtVenue(booking)) return 'to pay';
+    final status = '${booking['payment_status'] ?? ''}';
+    return status == 'paid' || status == 'demo' || status.isEmpty ? 'paid' : 'pending';
+  }
+
   /// Matchday "Next up": the soonest game as a full card.
   Widget _buildNextUp(Map<String, dynamic> booking) {
     final start = parseSqlDateTime('${booking['start_time'] ?? ''}');
@@ -671,15 +685,26 @@ class _BookingsScreenState extends State<BookingsScreen> {
         sport: booking['court_type'],
         kicker: 'Next up',
         title: '${booking['court_name'] ?? 'Your game'}',
-        meta: start == null || end == null ? null : '${DateFormat('EEE d MMM').format(start)} · ${DateFormat('h:mm').format(start)} – ${DateFormat('h:mm a').format(end)}',
+        // Same day words as the cards below ("Today", "Tomorrow", "Sat 19 Dec").
+        meta: start == null || end == null ? null : '${friendlyDay(start)} · ${DateFormat('h:mm').format(start)} – ${DateFormat('h:mm a').format(end)}',
         badge: start == null ? null : DateFormat('h a').format(start),
         stats: [
           if (left != null && !left.isNegative) KoStat(kickoffIn(left), 'to kick-off'),
           if (minutes > 0) KoStat('$minutes', 'minutes'),
-          if (price > 0) KoStat('₹${price.round()}', paysAtVenue(booking) ? 'to pay' : 'paid'),
+          if (price > 0) KoStat('₹${price.round()}', _priceLabel(booking)),
         ],
+        middle: Align(
+          alignment: Alignment.centerRight,
+          // Chat with the venue, the slot chat and cancelling, as on the other cards.
+          child: TextButton(
+            onPressed: () => _showBookingActions(booking),
+            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+            child: const Text('Manage'),
+          ),
+        ),
         actionLabel: 'Show pass',
         onAction: showPass,
+        onLongPress: () => _showBookingActions(booking),
         onTap: courtId == null ? showPass : () => Navigator.push(context, MaterialPageRoute(builder: (_) => CourtDetailsScreen(courtId: courtIdFrom(courtId)))),
       ),
     );

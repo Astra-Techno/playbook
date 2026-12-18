@@ -64,6 +64,10 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
         'slot_type': sub['slot_type'] ?? 'full_day',
         'duration_days': sub['duration_days'] ?? 30,
       },
+      summary: [
+        '${sub['plan_name'] ?? 'Membership'}${'${sub['court_name'] ?? ''}'.isEmpty ? '' : ' · ${sub['court_name']}'}',
+        'Renews for ${sub['duration_days'] ?? 30} days',
+      ],
     );
 
     if (!mounted) return;

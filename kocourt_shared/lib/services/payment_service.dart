@@ -57,6 +57,8 @@ class PaymentService {
     required double amount,
     required String type,
     required Map<String, dynamic> payload,
+    /// What is being paid for, e.g. ['Smash Arena · Court A', 'Fri 18 Dec · 5:00 PM – 6:00 PM'].
+    List<String> summary = const [],
   }) async {
     try {
       final quote = (await Api().post('/payments/quote', data: {
@@ -98,6 +100,14 @@ class PaymentService {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text('Review and pay', style: AppFonts.display(fontSize: 20, color: brand.ink)),
+                  const SizedBox(height: 8),
+                  for (final (i, line) in summary.indexed)
+                    Text(line,
+                        style: TextStyle(
+                          fontSize: i == 0 ? 15 : 14,
+                          fontWeight: i == 0 ? FontWeight.w700 : FontWeight.w500,
+                          color: i == 0 ? brand.ink : AppColors.textSecondary,
+                        )),
                   const SizedBox(height: 16),
                   Flexible(
                     child: SingleChildScrollView(

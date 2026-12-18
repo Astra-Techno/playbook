@@ -96,6 +96,13 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
       if (mounted) context.go('/');
     } else {
       setState(() => _error = result['error'] ?? 'Something went wrong');
+      // A wrong code: empty the boxes and start again from the first one.
+      if (_step == 2) {
+        for (final c in _otpControllers) {
+          c.clear();
+        }
+        if (_otpFocusNodes.isNotEmpty) _otpFocusNodes.first.requestFocus();
+      }
     }
   }
 
@@ -500,7 +507,8 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.12),
+          // Dark enough to read on the light OTP header as well as the photo.
+          color: Colors.black.withValues(alpha: 0.32),
           shape: BoxShape.circle,
         ),
         child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 16),

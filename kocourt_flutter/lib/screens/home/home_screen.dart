@@ -740,7 +740,13 @@ class _HomeScreenState extends State<HomeScreen> {
               date: target.date,
               onOpen: (venue) => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => CourtDetailsScreen(courtId: courtIdFrom(venue['id']))),
+                MaterialPageRoute(
+                  builder: (_) => CourtDetailsScreen(
+                    courtId: courtIdFrom(venue['id']),
+                    initialDate: target.date,
+                    initialHour: freeHour(venue),
+                  ),
+                ),
               ),
             ),
         ],
@@ -992,7 +998,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => CourtDetailsScreen(courtId: courtIdFrom(venue['id'])),
+                            builder: (_) => CourtDetailsScreen(
+                              courtId: courtIdFrom(venue['id']),
+                              initialDate: strip == null ? null : target.date,
+                              initialHour: hour,
+                            ),
                           ),
                         );
                       },
