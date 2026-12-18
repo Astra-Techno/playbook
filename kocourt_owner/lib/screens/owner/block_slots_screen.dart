@@ -220,7 +220,7 @@ class _BlockSlotsScreenState extends State<BlockSlotsScreen> {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       title: Text(label),
-      subtitle: Text(DateFormat('d MMM yyyy, HH:mm').format(value)),
+      subtitle: Text(DateFormat('d MMM yyyy, h:mm a').format(value)),
       onTap: () async {
         final date = await showDatePicker(
           context: ctx,

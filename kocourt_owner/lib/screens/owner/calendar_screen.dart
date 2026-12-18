@@ -4,6 +4,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import '../../widgets/tab_status.dart';
 import '../../widgets/sheets/walkin_sheet.dart';
 import 'walk_in_fields.dart';
+import 'owner_copy.dart';
 import 'booking_detail_screen.dart';
 
 class CalendarScreen extends StatefulWidget {
@@ -208,7 +209,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
               children: [
-                Text(DateFormat('EEE, MMM d').format(_selectedDate), style: AppFonts.display(fontSize: 17, fontWeight: FontWeight.w900)),
+                Text(otDay(_selectedDate), style: AppFonts.display(fontSize: 17, fontWeight: FontWeight.w900)),
                 const Spacer(),
                 Text(_bookings.length == 1 ? '1 booking' : '${_bookings.length} bookings', style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
               ],
