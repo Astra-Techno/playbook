@@ -1,5 +1,8 @@
 <?php
 
+// India time for date()/strtotime(), matching the IST data and MySQL session time zone.
+date_default_timezone_set('Asia/Kolkata');
+
 // ── Error reporting (reads APP_DEBUG from .env) ───────────────────────────
 // Set APP_DEBUG=false in production .env to silence errors
 $_debugEnv = @file_get_contents(__DIR__ . '/.env') ?: '';

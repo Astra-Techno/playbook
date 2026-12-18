@@ -257,6 +257,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                             fontSize: 18,
                             letterSpacing: 0,
                           ),
+                          filled: false,
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,

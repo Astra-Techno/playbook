@@ -358,6 +358,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                       onSubmitted: (_) => _sendMessage(),
                       decoration: const InputDecoration(
                         hintText: 'Type a message...',
+                        filled: false,
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,

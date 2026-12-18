@@ -398,6 +398,7 @@ class _SlotChatScreenState extends State<SlotChatScreen> {
                       onSubmitted: (_) => _sendMessage(),
                       decoration: const InputDecoration(
                         hintText: 'Message the group...',
+                        filled: false,
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
