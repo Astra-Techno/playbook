@@ -8,7 +8,10 @@ class AppNavItem {
 
   /// What a screen reader says; defaults to [label].
   final String? semanticLabel;
-  const AppNavItem({required this.icon, required this.label, this.semanticLabel});
+
+  /// Stable test id ("nav_<id>") that does not change with the language; defaults to [label].
+  final String? id;
+  const AppNavItem({required this.icon, required this.label, this.semanticLabel, this.id});
 }
 
 /// Floating bottom bar for both apps. The chosen tab grows into a brand pill with its
@@ -75,7 +78,7 @@ class _Tab extends StatelessWidget {
     return ListenableBuilder(
       listenable: PaintingBinding.instance.systemFonts,
       builder: (context, _) => Semantics(
-        identifier: 'nav_${item.label.toLowerCase()}',
+        identifier: 'nav_${(item.id ?? item.label).toLowerCase()}',
         button: true,
         selected: selected,
         label: item.semanticLabel ?? item.label,
