@@ -2,6 +2,10 @@
 
 require_once __DIR__ . '/env.php';
 
+// India time for PHP everywhere the database is used (API, cron scripts, migrations),
+// whatever the server's own zone; the connection below does the same for MySQL.
+date_default_timezone_set('Asia/Kolkata');
+
 class Database {
     private static $instance = null;
     private $pdo;

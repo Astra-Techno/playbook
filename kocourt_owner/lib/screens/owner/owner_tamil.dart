@@ -438,4 +438,6 @@ const ownerTamil = <String, String>{
   'Platform fee: {0}% · You receive: {1}% per booking': 'தளக் கட்டணம்: {0}% · ஒவ்வொரு முன்பதிவிலும் உங்களுக்கு: {1}%',
   'Remove {0}?': '{0}-ஐ நீக்கவா?',
   'Freeze for {0} days': '{0} நாட்கள் இடைநிறுத்து',
+  '{0} cancelled': '{0} ரத்து',
+  '{0} bookings · {1} closed': '{0} முன்பதிவுகள் · {1} மூடல்',
 };

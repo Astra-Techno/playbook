@@ -83,7 +83,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
     if (!mounted) return;
     setState(() {
-      if (bookings != null) _bookings = bookings;
+      if (bookings != null) _bookings = calendarDayOrder(bookings);
       if (blocks != null) _blocks = blocks;
       if (spaces != null) _spaces = spaces;
       _dayError = error;
@@ -211,7 +211,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               children: [
                 Text(otDay(_selectedDate), style: AppFonts.display(fontSize: 17, fontWeight: FontWeight.w900)),
                 const Spacer(),
-                Text(_bookings.length == 1 ? ot('1 booking') : otf('{0} bookings', [_bookings.length]), style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+                Text(_dayCountLabel(), style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
               ],
             ),
           ),
@@ -271,7 +271,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(day, style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text('${rowsOnDate(_bookings, day)} bookings · ${rowsOnDate(_blocks, day, annual: true)} closed'),
+            subtitle: Text(otf('{0} bookings · {1} closed', [rowsOnDate(_bookings.where((b) => !bookingCancelled(b)).toList(), day), rowsOnDate(_blocks, day, annual: true)])),
             onTap: () {
               final parts = day.split('-');
               if (parts.length != 3) return;
@@ -339,11 +339,25 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ],
               ),
             ),
-            Text(rupees(booking['total_price'] ?? 0), style: AppFonts.score(fontWeight: FontWeight.w900, fontSize: 15)),
+            Text(
+              rupees(booking['total_price'] ?? 0),
+              // A cancelled booking's price is not the day's money: shown struck out.
+              style: bookingCancelled(booking)
+                  ? AppFonts.score(fontWeight: FontWeight.w700, fontSize: 15, color: AppColors.textMuted)
+                      .copyWith(decoration: TextDecoration.lineThrough)
+                  : AppFonts.score(fontWeight: FontWeight.w900, fontSize: 15),
+            ),
           ],
         ),
       ),
     );
+  }
+
+  /// "2 bookings", "1 booking · 1 cancelled", "0 bookings · 2 cancelled".
+  String _dayCountLabel() {
+    final (live, cancelled) = calendarDayCounts(_bookings);
+    final main = live == 1 ? ot('1 booking') : otf('{0} bookings', [live]);
+    return cancelled == 0 ? main : '$main · ${otf('{0} cancelled', [cancelled])}';
   }
 
   /// "6 PM" (hourOnly) or "7:30 PM" from "YYYY-MM-DD HH:MM:SS".

@@ -47,4 +47,15 @@ void main() {
     expect(ownerBookingStatus({'status': 'cancelled', 'end_time': '2026-12-17 10:00:00'}, now: now), 'cancelled');
     expect(ownerBookingStatus({'status': 'confirmed', 'attendance': 'no_show', 'end_time': '2026-12-17 10:00:00'}, now: now), 'no_show');
   });
+
+  test('calendar day: cancelled bookings go last and are counted apart', () {
+    final rows = [
+      {'id': 1, 'status': 'cancelled', 'start_time': '2026-12-18 09:00:00'},
+      {'id': 2, 'status': 'confirmed', 'start_time': '2026-12-18 18:00:00'},
+      {'id': 3, 'status': 'confirmed', 'start_time': '2026-12-18 07:00:00'},
+    ];
+    expect(calendarDayOrder(rows).map((r) => r['id']), [3, 2, 1]);
+    expect(calendarDayCounts(rows), (2, 1));
+    expect(calendarDayCounts([rows.first]), (0, 1));
+  });
 }
