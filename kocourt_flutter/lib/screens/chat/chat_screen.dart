@@ -35,6 +35,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     _receiverId = widget.receiverId;
+    _loadBookingTitle();
     _loadMessages();
     _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) => _loadMessages());
   }
@@ -78,6 +79,28 @@ class _ChatScreenState extends State<ChatScreen> {
       }
     } catch (_) {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// Venue name and slot for the header, instead of "Booking #12".
+  String? _venueTitle;
+  String? _slotLine;
+
+  Future<void> _loadBookingTitle() async {
+    try {
+      final res = await Api().get('/bookings/${widget.bookingId}');
+      final booking = res.data['booking'] ?? res.data;
+      if (booking is! Map) return;
+      final start = DateTime.tryParse('${booking['start_time'] ?? ''}'.replaceFirst(' ', 'T'));
+      final end = DateTime.tryParse('${booking['end_time'] ?? ''}'.replaceFirst(' ', 'T'));
+      if (!mounted) return;
+      setState(() {
+        final name = '${booking['court_name'] ?? ''}'.trim();
+        if (name.isNotEmpty) _venueTitle = name;
+        if (start != null) _slotLine = '${friendlyDay(start)} · ${end == null ? clock(start) : clockRange(start, end)}';
+      });
+    } catch (_) {
+      // The header falls back to the booking number.
     }
   }
 
@@ -157,7 +180,11 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    final title = widget.courtName ?? widget.otherUserName ?? 'Booking #${widget.bookingId}';
+    final title = widget.courtName ?? _venueTitle ?? widget.otherUserName ?? 'Booking #${widget.bookingId}';
+    final subtitle = [
+      ?_slotLine,
+      if (widget.otherUserName != null && title != widget.otherUserName) widget.otherUserName!,
+    ].join(' · ');
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -166,8 +193,8 @@ class _ChatScreenState extends State<ChatScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            if (widget.otherUserName != null && widget.courtName != null)
-              Text(widget.otherUserName!, style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+            if (subtitle.isNotEmpty)
+              Text(subtitle, style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
           ],
         ),
         backgroundColor: Colors.white,
@@ -215,7 +242,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                     style: TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w600),
                                   ),
                                 ),
-                              _MessageBubble(message: msg, isMe: isMe, formatTime: _formatTime),
+                              _MessageBubble(message: msg, isMe: isMe, formatTime: _formatTime, venue: _venueTitle),
                             ],
                           );
                         },
@@ -295,7 +322,8 @@ class _MessageBubble extends StatelessWidget {
   final bool isMe;
   final String Function(String?) formatTime;
 
-  const _MessageBubble({required this.message, required this.isMe, required this.formatTime});
+  const _MessageBubble({required this.message, required this.isMe, required this.formatTime, this.venue});
+  final String? venue;
 
   @override
   Widget build(BuildContext context) {
@@ -321,8 +349,9 @@ class _MessageBubble extends StatelessWidget {
             if (!isMe && message['sender_name'] != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
+                // The other side of a booking chat is the venue: say so, with who wrote it.
                 child: Text(
-                  message['sender_name'],
+                  venue == null ? '${message['sender_name']}' : '$venue · ${message['sender_name']}',
                   style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
                 ),
               ),

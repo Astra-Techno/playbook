@@ -49,6 +49,13 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
   int _squad = 4;
 
   double get _fallbackRate => double.tryParse('${_court?['hourly_rate'] ?? 0}') ?? 0;
+
+  /// The chosen court's own rate when it has one (Court C ₹600), else the venue rate.
+  Object? get _headerRate {
+    final space = _spaces.firstWhere((s) => courtIdFrom(s['id']) == _selectedSpaceId, orElse: () => const {});
+    final own = double.tryParse('${space['hourly_rate'] ?? ''}');
+    return own != null && own > 0 ? own : _court?['hourly_rate'];
+  }
   bool _bookingLoading = false;
   final _scroll = ScrollController();
   bool _headerCollapsed = false;
@@ -147,7 +154,9 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         _reviewCount = reviewCount;
         _plans = plans;
         _loading = false;
-        final spaceId = spaces.isNotEmpty ? courtIdFrom(spaces.first['id']) : 0;
+        // Keep the court the player picked when this reloads (after a review, say).
+        final kept = spaces.any((s) => courtIdFrom(s['id']) == _selectedSpaceId);
+        final spaceId = kept ? _selectedSpaceId! : (spaces.isNotEmpty ? courtIdFrom(spaces.first['id']) : 0);
         _selectedSpaceId = spaceId > 0 ? spaceId : null;
       });
 
@@ -512,7 +521,10 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
             ),
             leading: Padding(
               padding: const EdgeInsets.all(8),
-              child: GestureDetector(
+              child: Semantics(
+                label: 'Back',
+                button: true,
+                child: GestureDetector(
                 onTap: () => Navigator.pop(context),
                 child: Container(
                   decoration: BoxDecoration(
@@ -527,11 +539,15 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                   ),
                 ),
               ),
+              ),
             ),
             actions: [
               Padding(
                 padding: const EdgeInsets.only(right: 8),
-                child: GestureDetector(
+                child: Semantics(
+                  label: 'Share venue',
+                  button: true,
+                  child: GestureDetector(
                   onTap: _shareVenue,
                   child: Container(
                     width: 40,
@@ -547,6 +563,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                       ),
                     ),
                   ),
+                ),
                 ),
               ),
             ],
@@ -712,7 +729,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            rupees(_court!['hourly_rate']),
+                            rupees(_headerRate),
                             style: AppFonts.score(fontSize: 26, color: AppColors.primary),
                           ),
                           Text(
@@ -1119,7 +1136,9 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         ? 'Morning peak'
         : '${m['slot_type']}' == 'evening'
             ? 'Evening peak'
-            : 'All day';
+            : '${m['slot_type']}' == 'unlimited'
+                ? 'All peak hours'
+                : 'All day';
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: KoCard(
@@ -1129,7 +1148,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         meta: paused != null ? 'Paused until ${DateFormat('d MMM').format(paused)}' : null,
         stats: [
           if (until != null) KoStat(DateFormat('d MMM').format(until), 'until'),
-          KoStat(access, 'access'),
+          KoStat(access, 'member hours'),
         ],
         actionLabel: 'Show my pass',
         onAction: () => showMemberPass(context, {...m, 'court_name': _court?['name'] ?? ''}),
@@ -1224,11 +1243,25 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (_membership != null) _memberCard(),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(
+            'A membership lets you book the hours kept for members and gives you a door pass. Each game you book is still paid for.',
+            style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.textSecondary),
+          ),
+        ),
         ...plans.map((plan) {
         final price = double.tryParse('${plan['price'] ?? 0}') ?? 0;
         final days = int.tryParse('${plan['duration_days'] ?? 30}') ?? 30;
-        final access = '${plan['slot_type'] ?? 'full_day'}'.replaceAll('_', ' ');
-        final about = '${plan['benefits'] ?? plan['description'] ?? ''}'.trim();
+        final access = switch ('${plan['slot_type'] ?? 'full_day'}') {
+          'morning' => 'Morning peak',
+          'evening' => 'Evening peak',
+          'unlimited' => 'All peak hours',
+          _ => 'All day',
+        };
+        // What the owner wrote: the description, else the benefits (either can be saved empty).
+        final description = '${plan['description'] ?? ''}'.trim();
+        final about = description.isNotEmpty ? description : '${plan['benefits'] ?? ''}'.trim();
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: KoCard(
@@ -1239,7 +1272,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
             badge: rupees(price),
             stats: [
               KoStat('$days', 'days'),
-              KoStat(access[0].toUpperCase() + access.substring(1), 'access'),
+              KoStat(access, 'member hours'),
               if (price > 0 && days > 0) KoStat(rupees((price / days).ceil()), 'per day'),
             ],
             actionLabel: _subscribing

@@ -300,7 +300,11 @@ class _FeedScreenState extends State<FeedScreen> {
                         : AppColors.surface,
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: Row(
+                  child: Semantics(
+                    label: liked ? 'Unlike, $likeCount likes' : 'Like, $likeCount likes',
+                    button: true,
+                    excludeSemantics: true,
+                    child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
@@ -319,6 +323,7 @@ class _FeedScreenState extends State<FeedScreen> {
                       ),
                     ],
                   ),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -330,7 +335,11 @@ class _FeedScreenState extends State<FeedScreen> {
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: Row(
+                child: Semantics(
+                  label: 'Comments, $commentCount',
+                  button: true,
+                  excludeSemantics: true,
+                  child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(AppIcons.messageCircle, size: 15, color: AppColors.textMuted),
@@ -344,6 +353,7 @@ class _FeedScreenState extends State<FeedScreen> {
                       ),
                     ),
                   ],
+                ),
                 ),
               ),
               ),

@@ -177,7 +177,7 @@ class _StaffScreenState extends State<StaffScreen> {
       appBar: AppBar(
         title: const Text('Staff', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
-          IconButton(onPressed: _addStaff, icon: const Icon(AppIcons.plus)),
+          IconButton(onPressed: _addStaff, tooltip: 'Add staff', icon: const Icon(AppIcons.plus)),
         ],
       ),
       body: _loading

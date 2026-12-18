@@ -220,8 +220,9 @@ Future<void> _deleteAccount(BuildContext context, AuthProvider auth) async {
     context,
     title: 'Delete your account?',
     body: 'Your name, number, photo and profile are removed and you are signed out. '
-        'Past bookings and payments stay with the venues for their records. This cannot be undone.',
-    cancelLabel: 'Keep account',
+        'Past bookings and payments stay with the venues for their records. This cannot be undone.\n\n'
+        'Cancel any upcoming bookings first: an account with games still to play cannot be deleted.',
+    cancelLabel: 'Keep',
     confirmLabel: 'Delete',
     destructive: true,
     icon: Icons.delete_forever_rounded,

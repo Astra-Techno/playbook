@@ -18,6 +18,7 @@ import 'widgets/next_game_card.dart';
 import 'widgets/free_now_stack.dart';
 import 'widgets/play_time_chips.dart';
 import 'widgets/crew_card.dart';
+import 'widgets/day_strip.dart' show DayStripLegend;
 import 'home_logic.dart';
 import '../events/events_screen.dart';
 
@@ -943,6 +944,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             color: AppColors.textMuted,
                           ),
                         ),
+                        const SizedBox(height: 6),
+                        const DayStripLegend(),
                       ],
                     ),
                     GestureDetector(

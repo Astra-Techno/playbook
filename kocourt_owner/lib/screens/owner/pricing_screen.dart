@@ -186,7 +186,7 @@ class _PricingScreenState extends State<PricingScreen> {
       backgroundColor: Colors.white,
       appBar: AppBar(
         title: Text(widget.spaceId == null ? 'Venue pricing' : 'Space pricing', style: const TextStyle(fontWeight: FontWeight.w800)),
-        actions: [IconButton(onPressed: _addRule, icon: const Icon(AppIcons.plus))],
+        actions: [IconButton(onPressed: _addRule, tooltip: 'Add price rule', icon: const Icon(AppIcons.plus))],
       ),
       body: phase == TabPhase.loading
           ? const AppLoader()

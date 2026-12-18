@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'new_chat_screen.dart';
@@ -243,7 +244,10 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                           child: Text(_group!['description'], style: TextStyle(color: AppColors.textSecondary, fontSize: 14), textAlign: TextAlign.center),
                         ),
                       const SizedBox(height: 4),
-                      Text('${_members.length} members', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                      Text(
+                        isDm ? 'Only the two of you see this chat' : '${_members.length} members',
+                        style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                      ),
                     ],
                   ),
                 ),
@@ -327,6 +331,14 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                     leading: const Icon(Icons.exit_to_app_rounded, color: AppColors.error),
                     title: const Text('Leave group', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
                     onTap: _leaveGroup,
+                  ),
+                if (isDm)
+                  // No in-app block yet: support can step in about a player who is a problem.
+                  ListTile(
+                    leading: const Icon(Icons.flag_outlined, color: AppColors.error),
+                    title: const Text('Report this player', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
+                    subtitle: const Text('Tell KoCourt support what happened'),
+                    onTap: () => context.push('/contact'),
                   ),
                 if (isAdmin && !isDm)
                   ListTile(

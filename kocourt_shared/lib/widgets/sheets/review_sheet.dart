@@ -105,7 +105,12 @@ class _ReviewSheetState extends State<ReviewSheet> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: List.generate(5, (i) {
               final filled = i < _rating;
-              return GestureDetector(
+              return Semantics(
+                label: '${i + 1} ${i == 0 ? 'star' : 'stars'}',
+                button: true,
+                selected: _rating == i + 1,
+                excludeSemantics: true,
+                child: GestureDetector(
                 onTap: () {
                   HapticFeedback.selectionClick();
                   setState(() => _rating = i + 1);
@@ -121,6 +126,7 @@ class _ReviewSheetState extends State<ReviewSheet> {
                       color: filled ? AppColors.accent : AppColors.textDisabled,
                     ),
                   ),
+                ),
                 ),
               );
             }),
