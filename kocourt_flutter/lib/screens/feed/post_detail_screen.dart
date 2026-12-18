@@ -148,7 +148,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                         CircleAvatar(
                           radius: 14,
                           backgroundColor: AppColors.border,
-                          child: Text((c['user_name'] ?? 'U')[0].toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                          child: Text((c['user_name'] ?? 'U')[0].toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                         ),
                         const SizedBox(width: 10),
                         Expanded(

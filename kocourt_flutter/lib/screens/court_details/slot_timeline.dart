@@ -199,7 +199,7 @@ class _SlotTimelineState extends State<SlotTimeline> {
             const Expanded(
               child: Text(
                 'PICK YOUR TIME',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.textMuted, letterSpacing: 1.5),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.textMuted, letterSpacing: 1.5),
               ),
             ),
             if (widget.selected.isNotEmpty)
@@ -251,7 +251,7 @@ class _SlotTimelineState extends State<SlotTimeline> {
                                   ? '${band.peak ? 'Peak · ' : ''}${rupees(band.price)}/hr'
                                   : rupees(band.price),
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w800,
                                 color: band.peak ? const Color(0xFFB45309) : AppColors.textSecondary,
                               ),
@@ -292,7 +292,7 @@ class _SlotTimelineState extends State<SlotTimeline> {
                         width: _cell,
                         child: Text(
                           _clock(slotHour(s)),
-                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
                         ),
                       ),
                   ],
@@ -360,13 +360,13 @@ class _SlotTimelineState extends State<SlotTimeline> {
             if (picked && !prevPicked) const Positioned(left: 4, child: _Handle()),
             if (picked && !nextPicked) const Positioned(right: 4, child: _Handle()),
             if (!free)
-              Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.textSecondary))
+              Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary))
             else if (picked)
               const Icon(Icons.sports_score_rounded, size: 18, color: Colors.white)
             else
               Text(
                 rupees(hourPrice(widget.prices, slotHour(slot), widget.fallbackRate)),
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF065F46)),
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF065F46)),
               ),
           ],
         ),
@@ -460,7 +460,7 @@ class SquadSplit extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Split with $players players', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                const Text('You pay the full amount; this is each share.', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                const Text('You pay the full amount; this is each share.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
               ],
             ),
           ),

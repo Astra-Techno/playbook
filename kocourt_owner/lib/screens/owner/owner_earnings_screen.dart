@@ -281,7 +281,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(ot('Not yet paid out'), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: context.brand.primaryDark)),
+                  Text(ot('Not yet paid out'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.brand.primaryDark)),
                   Text(_formatCurrency(split?.notYetPaidOut),
                       style: AppFonts.display(fontSize: 16, fontWeight: FontWeight.w900, color: context.brand.primaryDark)),
                 ],

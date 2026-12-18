@@ -39,8 +39,8 @@ class SportChips extends StatelessWidget {
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 220),
                       curve: Curves.easeOutCubic,
-                      width: 84,
-                      padding: const EdgeInsets.all(10),
+                      width: 94, // fits "Badminton" and "Basketball" in Noto Sans at 12 px
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                       decoration: BoxDecoration(
                         color: selected ? tint.fg : tint.bg,
                         borderRadius: BorderRadius.circular(18),

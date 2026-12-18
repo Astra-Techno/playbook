@@ -256,9 +256,9 @@ class AppTheme {
   static ThemeData get owner => _build(BrandTokens.owner);
 
   static ThemeData _build(BrandTokens brand) {
-    // Matchday: Figtree for reading, Bricolage Grotesque for headings (see fonts.dart).
+    // Noto Sans with Noto Sans Tamil, bundled (see fonts.dart).
     final body = AppFonts.bodyTheme();
-    TextStyle head(TextStyle? s) => AppFonts.display(textStyle: s, fontWeight: FontWeight.w800);
+    TextStyle head(TextStyle? s) => AppFonts.display(textStyle: s, fontWeight: FontWeight.w700);
     final textTheme = body.copyWith(
       displayLarge: head(body.displayLarge),
       displayMedium: head(body.displayMedium),
@@ -278,6 +278,9 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
+      fontFamily: AppFonts.family,
+      fontFamilyFallback: const [AppFonts.tamilFamily],
+      package: AppFonts.package,
       scaffoldBackgroundColor: brand.surface,
       // Dropdown menus: white like the sheets, with the chosen row in the brand tint (not grey).
       canvasColor: Colors.white,
@@ -325,14 +328,14 @@ class AppTheme {
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return AppFonts.body(
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: FontWeight.w800,
               color: brand.primary,
               letterSpacing: 0.5,
             );
           }
           return AppFonts.body(
-            fontSize: 10,
+            fontSize: 12,
             fontWeight: FontWeight.w600,
             color: AppColors.textMuted,
             letterSpacing: 0.5,

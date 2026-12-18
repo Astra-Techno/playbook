@@ -52,7 +52,7 @@ class DayStrip extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               for (final h in [firstHour, 12, 18, firstHour + strip.length - 1])
-                Text(hourLabel(h).replaceAll(' ', '').replaceAll('M', ''), style: AppFonts.score(fontSize: 10.5, color: AppColors.textMuted)),
+                Text(hourLabel(h).replaceAll(' ', '').replaceAll('M', ''), style: AppFonts.score(fontSize: 12, color: AppColors.textMuted)),
             ],
           ),
         ],
@@ -97,7 +97,7 @@ class DayStripLegend extends StatelessWidget {
               decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)),
             ),
             const SizedBox(width: 4),
-            Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w600)),
+            Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textMuted, fontWeight: FontWeight.w600)),
           ],
         );
     return Wrap(

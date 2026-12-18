@@ -225,7 +225,7 @@ class _SlotGroupsScreenState extends State<SlotGroupsScreen> {
                       ),
                       child: Text(
                         '$messageCount msg${messageCount != 1 ? 's' : ''}',
-                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
                       ),
                     ),
                   ],

@@ -31,7 +31,6 @@ dependencies:
   # Shimmer loading
   shimmer: ^3.0.0
   # Google Fonts (Inter)
-  google_fonts: ^6.3.3
   # Image picker
   image_picker: ^1.1.2
   # URL launcher

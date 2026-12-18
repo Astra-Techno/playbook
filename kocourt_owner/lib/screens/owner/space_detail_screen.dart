@@ -156,7 +156,7 @@ class _SpaceDetailScreenState extends State<SpaceDetailScreen> {
                             mode.toUpperCase(),
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 9,
+                              fontSize: 12,
                               fontWeight: FontWeight.w900,
                               letterSpacing: 1,
                             ),

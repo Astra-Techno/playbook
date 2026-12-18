@@ -344,7 +344,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
             ListTile(
               leading: const Icon(Icons.forum_rounded, color: AppColors.secondary),
               title: const Text('Slot group chat', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.secondary)),
-              subtitle: const Text('Chat with players in your time slot', style: TextStyle(fontSize: 11)),
+              subtitle: const Text('Chat with players in your time slot', style: TextStyle(fontSize: 12)),
               onTap: () {
                 Navigator.pop(context);
                 _openSlotChat(booking);
@@ -616,7 +616,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
               const SizedBox(height: 4),
               Text(
                 'Refund ${booking['refund_status'].toString().replaceAll('_', ' ')} · ${rupees((num.tryParse(booking['refund_amount_paise'].toString()) ?? 0) / 100)}',
-                style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
               ),
             ],
           ],

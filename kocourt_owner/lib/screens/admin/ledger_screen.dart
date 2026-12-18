@@ -99,7 +99,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
             child: Text(value, style: AppFonts.score(fontSize: 16, fontWeight: FontWeight.w900, color: color)),
           ),
           const SizedBox(height: 2),
-          Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+          Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
         ],
       ),
     );

@@ -253,7 +253,7 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
             leading: CircleAvatar(child: Text(name.substring(0, 1).toUpperCase())),
             title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text(user['phone'] ?? ''),
-            trailing: Text((user['role'] ?? 'user').toString().toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+            trailing: Text((user['role'] ?? 'user').toString().toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
           );
         },
       ),

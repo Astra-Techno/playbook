@@ -24,7 +24,6 @@ dependencies:
   # Routing
   go_router: ^14.8.1
   # Google Fonts
-  google_fonts: ^6.3.3
   # Image picker
   image_picker: ^1.1.2
   # URL launcher

@@ -152,7 +152,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text('Owner Reply', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                                    const Text('Owner Reply', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                                     const SizedBox(height: 4),
                                     Text(plainText(r['reply']), style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
                                   ],

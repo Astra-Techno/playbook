@@ -261,7 +261,7 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                                   TextSpan(
                                     text: '/hr',
                                     style: TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.w500,
                                       color: AppColors.textSecondary,
                                     ),
@@ -412,7 +412,7 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        fontSize: 11,
+                                        fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                         color: openNow ? AppColors.secondary : AppColors.textSecondary,
                                       ),
@@ -431,7 +431,7 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                                   Text(
                                     '$reviewCount reviews',
                                     style: const TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.w600,
                                       color: AppColors.textMuted,
                                     ),
@@ -486,7 +486,7 @@ class _AnimatedBadge extends StatelessWidget {
             text,
             style: TextStyle(
               color: textColor,
-              fontSize: 9,
+              fontSize: 12,
               fontWeight: FontWeight.w900,
               letterSpacing: 0.8,
             ),
