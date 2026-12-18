@@ -137,7 +137,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   icon: const Icon(AppIcons.chevronLeft, size: 20),
                 ),
                 Text(
-                  _week ? otf('Week of {0}', [DateFormat('d MMM').format(_selectedDate)]) : DateFormat('MMMM yyyy').format(_selectedDate),
+                  _week ? otf('Week of {0}', [otShortDate(_selectedDate)]) : otMonthYear(_selectedDate),
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                 ),
                 IconButton(
@@ -152,7 +152,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
-              children: ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+              children: otWeekdayLetters()
                   .map((d) => Expanded(child: Center(child: Text(d, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textMuted)))))
                   .toList(),
             ),
@@ -311,7 +311,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           children: [
             TimePlate(
               top: _clock(booking['start_time'], hourOnly: true),
-              bottom: 'to ${_clock(booking['end_time'])}',
+              bottom: otf('to {0}', [_clock(booking['end_time'])]),
               filled: booking['status'] != 'cancelled',
               width: 72,
             ),
@@ -329,7 +329,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     spacing: 6,
                     runSpacing: 4,
                     children: [
-                      if (booking['status'] == 'cancelled') StatusTag.forBooking('cancelled'),
+                      if (booking['status'] == 'cancelled') otStatusTag('cancelled'),
                       if (booking['attendance'] == 'checked_in') StatusTag(ot('Checked in'), tone: TagTone.free),
                       if (booking['attendance'] == 'no_show') StatusTag(ot('No-show'), tone: TagTone.due),
                       if (booking['collection_method'] == 'pay_at_venue' && booking['payment_status'] != 'paid')

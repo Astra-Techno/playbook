@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import 'owner_copy.dart';
 import '../chat/chat_screen.dart';
 import 'schedule_fields.dart';
 import 'walk_in_fields.dart';
@@ -36,7 +37,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
       if (raw is! Map) throw const FormatException('Missing booking');
       booking = Map<String, dynamic>.from(raw);
     } catch (caught) {
-      error = Api.failureMessage(caught, fallback: 'Could not load this booking.');
+      error = Api.failureMessage(caught, fallback: ot('Could not load this booking.'));
     }
     if (!mounted) return;
     setState(() {
@@ -58,7 +59,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     if (booking == null) return;
     final playerId = _playerUserId(booking);
     if (playerId == null) {
-      context.toastInfo('Walk-in guests have no KoCourt chat account.');
+      context.toastInfo(ot('Walk-in guests have no KoCourt chat account.'));
       return;
     }
     await Navigator.push(
@@ -79,11 +80,11 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     try {
       final res = await Api().post('/bookings/${widget.bookingId}/attendance', data: {'action': action});
       if (!mounted) return;
-      context.toastSuccess('${res.data['message'] ?? 'Saved.'}');
+      context.toastSuccess('${res.data['message'] ?? ot('Saved.')}');
       await _load();
     } catch (caught) {
       if (!mounted) return;
-      context.toastError(Api.failureMessage(caught, fallback: 'Could not mark this booking.'));
+      context.toastError(Api.failureMessage(caught, fallback: ot('Could not mark this booking.')));
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -94,7 +95,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     setState(() => _busy = true);
     try {
       final res = await Api().post('/bookings/${widget.bookingId}/collect', data: {'method': method});
-      if (mounted) context.toastSuccess('${res.data['message'] ?? 'Marked paid'}');
+      if (mounted) context.toastSuccess('${res.data['message'] ?? ot('Marked paid')}');
       await _load();
     } catch (error) {
       if (mounted) context.toastError(Api.failureMessage(error));
@@ -105,11 +106,11 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
   Future<void> _cancel() async {
     final confirm = await AppConfirmDialog.show(
       context,
-      title: 'Cancel booking?',
+      title: ot('Cancel booking?'),
       body:
-          'This marks the booking cancelled and frees the time. If a payment is attached, the server records the refund review from the booking terms.',
-      cancelLabel: 'Keep',
-      confirmLabel: 'Cancel booking',
+          ot('This marks the booking cancelled and frees the time. If a payment is attached, the server records the refund review from the booking terms.'),
+      cancelLabel: ot('Keep'),
+      confirmLabel: ot('Cancel booking'),
       destructive: true,
       icon: Icons.event_busy_rounded,
     );
@@ -118,13 +119,13 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     try {
       final res = await Api().delete('/bookings/${widget.bookingId}');
       if (!mounted) return;
-      final message = '${res.data['message'] ?? 'Booking cancelled.'}';
+      final message = '${res.data['message'] ?? ot('Booking cancelled.')}';
       context.toastInfo(message);
       Navigator.pop(context, true);
     } catch (caught) {
       if (!mounted) return;
       setState(() => _busy = false);
-      context.toastError(Api.failureMessage(caught, fallback: 'Could not cancel this booking.'));
+      context.toastError(Api.failureMessage(caught, fallback: ot('Could not cancel this booking.')));
     }
   }
 
@@ -137,18 +138,18 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialog) => AlertDialog(
-          title: const Text('Move booking'),
+          title: Text(ot('Move booking')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'The time changes if that hour is free. The price already stored on this booking stays the same.',
+              Text(
+                ot('The time changes if that hour is free. The price already stored on this booking stays the same.'),
                 style: TextStyle(fontSize: 13, height: 1.4),
               ),
               const SizedBox(height: 12),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(DateFormat('d MMM yyyy').format(when)),
+                title: Text(otDay(when, relative: false)),
                 onTap: () async {
                   final picked = await showDatePicker(
                     context: ctx,
@@ -170,7 +171,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Back')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ot('Back'))),
             TextButton(
               onPressed: () async {
                 try {
@@ -181,11 +182,11 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                   if (!ctx.mounted) return;
                   final message = caught is ScheduleFieldError
                       ? caught.message
-                      : Api.failureMessage(caught, fallback: 'Could not move this booking.');
+                      : Api.failureMessage(caught, fallback: ot('Could not move this booking.'));
                   ctx.toastError(message);
                 }
               },
-              child: const Text('Move'),
+              child: Text(ot('Move')),
             ),
           ],
         ),
@@ -206,7 +207,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     if (booking == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error ?? 'Booking not found.'))),
+        body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error ?? ot('Booking not found.')))),
       );
     }
     final status = '${booking['status'] ?? ''}';
@@ -216,14 +217,14 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     final canChange = status == 'confirmed' && !_busy && !started && bookingAllows(booking, 'change');
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: AppBar(title: const Text('Booking'), backgroundColor: AppColors.surface),
+      appBar: AppBar(title: Text(ot('Booking')), backgroundColor: AppColors.surface),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           _summaryCard(booking, status, start),
           if (booking['addons'] is List && (booking['addons'] as List).isNotEmpty) ...[
             const SizedBox(height: 12),
-            const Text('Kit add-ons (paid online)', style: TextStyle(fontWeight: FontWeight.w800)),
+            Text(ot('Kit add-ons (paid online)'), style: TextStyle(fontWeight: FontWeight.w800)),
             for (final kit in (booking['addons'] as List).whereType<Map>())
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -248,25 +249,25 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
             FilledButton.icon(
               onPressed: _busy ? null : _messagePlayer,
               icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-              label: const Text('Message player'),
+              label: Text(ot('Message player')),
             ),
             const SizedBox(height: 8),
           ],
           if (canChange) ...[
-            OutlinedButton(onPressed: _move, child: const Text('Move time')),
+            OutlinedButton(onPressed: _move, child: Text(ot('Move time'))),
             const SizedBox(height: 8),
             OutlinedButton(
               onPressed: _cancel,
-              child: const Text('Cancel booking', style: TextStyle(color: AppColors.error)),
+              child: Text(ot('Cancel booking'), style: TextStyle(color: AppColors.error)),
             ),
           ],
           if (attendanceUnmarked(booking) && !_busy && bookingAllows(booking, 'attendance')) ...[
             const SizedBox(height: 8),
             checkInOpen(booking, DateTime.now())
-                ? OutlinedButton(onPressed: () => _mark('check_in'), child: const Text('Check in'))
-                : const OutlinedButton(onPressed: null, child: Text('Check-in opens 30 min before')),
+                ? OutlinedButton(onPressed: () => _mark('check_in'), child: Text(ot('Check in')))
+                : OutlinedButton(onPressed: null, child: Text(ot('Check-in opens 30 min before'))),
             const SizedBox(height: 8),
-            OutlinedButton(onPressed: () => _mark('no_show'), child: const Text('No-show')),
+            OutlinedButton(onPressed: () => _mark('no_show'), child: Text(ot('No-show'))),
           ],
         ],
       ),
@@ -279,7 +280,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     final space = '${booking['space_name'] ?? ''}';
     final when = start == null
         ? '${booking['start_time'] ?? ''}'
-        : '${friendlyDay(start)} · ${end == null ? clock(start) : clockRange(start, end)}';
+        : '${otDay(start)} · ${end == null ? clock(start) : clockRange(start, end)}';
     final collection = collectionLabel(booking['collection_method']);
     final arrival = status == 'cancelled' ? null : recordedAfterPlayLabel(booking) ?? attendanceLabel(booking['attendance']);
     return Container(
@@ -296,7 +297,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
             children: [
               TimePlate(
                 top: start == null ? '—' : DateFormat(start.minute == 0 ? 'h a' : 'h:mm').format(start),
-                bottom: start == null ? '' : DateFormat('d MMM').format(start),
+                bottom: start == null ? '' : otShortDate(start),
                 filled: status != 'cancelled',
                 width: 74,
               ),
@@ -322,8 +323,8 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
             spacing: 6,
             runSpacing: 6,
             children: [
-              StatusTag.forBooking(status),
-              if (booking['collection_method'] != 'pay_at_venue') StatusTag.forBooking('${booking['payment_status'] ?? ''}'),
+              otStatusTag(status),
+              if (booking['collection_method'] != 'pay_at_venue') otStatusTag('${booking['payment_status'] ?? ''}'),
               if (collection != null) StatusTag(collection, tone: TagTone.muted),
               if (arrival != null) StatusTag(arrival, tone: TagTone.brand),
             ],
@@ -331,7 +332,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
           const Divider(height: 24),
           Row(
             children: [
-              const Text('Amount', style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
+              Text(ot('Amount'), style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
               const Spacer(),
               Text(rupees(booking['total_price'] ?? 0), style: AppFonts.score(fontSize: 22, fontWeight: FontWeight.w900)),
             ],
@@ -339,9 +340,9 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
           if (booking['collection_method'] == 'pay_at_venue' && status != 'cancelled' && bookingAllows(booking, 'collect')) ...[
             const SizedBox(height: 12),
             Row(children: [
-              Expanded(child: OutlinedButton(onPressed: () => _collect('cash'), child: const Text('Collected · Cash'))),
+              Expanded(child: OutlinedButton(onPressed: () => _collect('cash'), child: Text(ot('Collected · Cash')))),
               const SizedBox(width: 8),
-              Expanded(child: OutlinedButton(onPressed: () => _collect('external_upi'), child: const Text('Collected · UPI'))),
+              Expanded(child: OutlinedButton(onPressed: () => _collect('external_upi'), child: Text(ot('Collected · UPI')))),
             ]),
           ],
         ],

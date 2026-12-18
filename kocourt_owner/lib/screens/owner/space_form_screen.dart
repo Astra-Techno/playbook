@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import 'owner_copy.dart';
 import 'space_fields.dart';
 
 class SpaceFormScreen extends StatefulWidget {
@@ -85,7 +86,7 @@ class _SpaceFormScreenState extends State<SpaceFormScreen> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = Api.failureMessage(error, fallback: 'Could not save this space.');
+        _error = Api.failureMessage(error, fallback: ot('Could not save this space.'));
       });
     }
   }
@@ -96,7 +97,7 @@ class _SpaceFormScreenState extends State<SpaceFormScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: Text(editing ? 'Edit space' : 'Add space', style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(editing ? ot('Edit space') : ot('Add space'), style: const TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: ListView(
         padding: const EdgeInsets.all(20),
@@ -104,24 +105,24 @@ class _SpaceFormScreenState extends State<SpaceFormScreen> {
           TextField(
             controller: _name,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Name', hintText: 'Court 1, Lane A, Pool'),
+            decoration: InputDecoration(labelText: ot('Name'), hintText: ot('Court 1, Lane A, Pool')),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _description,
-            decoration: const InputDecoration(labelText: 'Description'),
+            decoration: InputDecoration(labelText: ot('Description')),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _rate,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-            decoration: const InputDecoration(labelText: 'Hourly rate', hintText: 'Leave blank to use the venue rate'),
+            decoration: InputDecoration(labelText: ot('Hourly rate'), hintText: ot('Leave blank to use the venue rate')),
           ),
           const SizedBox(height: 20),
-          const Text('Sport', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+          Text(ot('Sport'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
           const SizedBox(height: 4),
-          const Text('Set this when the venue has more than one sport, so players find this space.',
+          Text(ot('Set this when the venue has more than one sport, so players find this space.'),
               style: TextStyle(fontSize: 13, color: AppColors.textMuted, height: 1.4)),
           const SizedBox(height: 8),
           Wrap(
@@ -129,26 +130,26 @@ class _SpaceFormScreenState extends State<SpaceFormScreen> {
             runSpacing: 8,
             children: [
               ChoiceChip(
-                label: const Text('Same as venue'),
+                label: Text(ot('Same as venue')),
                 selected: _sport == null,
                 onSelected: _saving ? null : (_) => setState(() => _sport = null),
               ),
               for (final c in sportCategories.where((c) => c.id != 'All'))
                 ChoiceChip(
                   avatar: SportIcon(c.id, size: 18, fallback: c.icon),
-                  label: Text(c.label),
+                  label: Text(ot(c.label)),
                   selected: _sport == c.id,
                   onSelected: _saving ? null : (_) => setState(() => _sport = c.id),
                 ),
             ],
           ),
           const SizedBox(height: 20),
-          const Text('Booking mode', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+          Text(ot('Booking mode'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
           const SizedBox(height: 8),
           SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'exclusive', label: Text('Exclusive')),
-              ButtonSegment(value: 'shared', label: Text('Shared')),
+            segments: [
+              ButtonSegment(value: 'exclusive', label: Text(ot('Exclusive'))),
+              ButtonSegment(value: 'shared', label: Text(ot('Shared'))),
             ],
             selected: {_mode},
             onSelectionChanged: _saving ? null : (value) => setState(() => _mode = value.first),
@@ -156,8 +157,8 @@ class _SpaceFormScreenState extends State<SpaceFormScreen> {
           const SizedBox(height: 8),
           Text(
             _mode == 'shared'
-                ? 'Overlapping bookings are allowed until capacity is reached. Each booking uses one place.'
-                : 'One confirmed booking at a time. Capacity is stored but not used for exclusive spaces.',
+                ? ot('Overlapping bookings are allowed until capacity is reached. Each booking uses one place.')
+                : ot('One confirmed booking at a time. Capacity is stored but not used for exclusive spaces.'),
             style: const TextStyle(fontSize: 13, color: AppColors.textMuted, height: 1.4),
           ),
           const SizedBox(height: 12),
@@ -165,7 +166,7 @@ class _SpaceFormScreenState extends State<SpaceFormScreen> {
             controller: _capacity,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(labelText: 'Capacity'),
+            decoration: InputDecoration(labelText: ot('Capacity')),
           ),
           if (_error != null) ...[
             const SizedBox(height: 16),
@@ -174,7 +175,7 @@ class _SpaceFormScreenState extends State<SpaceFormScreen> {
           const SizedBox(height: 24),
           ElevatedButton(
             onPressed: _saving ? null : _save,
-            child: Text(_saving ? 'Saving…' : (editing ? 'Save space' : 'Add space')),
+            child: Text(_saving ? ot('Saving…') : (editing ? ot('Save space') : ot('Add space'))),
           ),
         ],
       ),

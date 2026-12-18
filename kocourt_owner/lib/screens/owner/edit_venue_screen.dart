@@ -424,7 +424,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                             children: [
                               Icon(c.icon, size: 14, color: sel ? Colors.white : AppColors.textSecondary),
                               const SizedBox(width: 6),
-                              Text(c.label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: sel ? Colors.white : AppColors.textSecondary)),
+                              Text(ot(c.label), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: sel ? Colors.white : AppColors.textSecondary)),
                             ],
                           ),
                         ),
@@ -432,7 +432,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                     }).toList(),
                   ),
                   const SizedBox(height: 16),
-                  _label('HOURLY RATE (\u20B9)'),
+                  _label(ot('HOURLY RATE (\u20B9)')),
                   TextField(
                     controller: _rateCtrl,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -458,7 +458,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                             borderRadius: BorderRadius.circular(20),
                             border: sel ? Border.all(color: AppColors.primary.withValues(alpha: 0.3)) : null,
                           ),
-                          child: Text(a, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: sel ? AppColors.primary : AppColors.textSecondary)),
+                          child: Text(ot(a), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: sel ? AppColors.primary : AppColors.textSecondary)),
                         ),
                       );
                     }).toList(),

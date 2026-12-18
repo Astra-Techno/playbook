@@ -297,7 +297,7 @@ class _PostEventScreenState extends State<_PostEventScreen> {
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final k in eventKinds.entries)
               ChoiceChip(
-                label: Text(k.value),
+                label: Text(ot(k.value)),
                 selected: _kind == k.key,
                 onSelected: (_) => setState(() {
                   _kind = k.key;
@@ -312,7 +312,7 @@ class _PostEventScreenState extends State<_PostEventScreen> {
             for (final (id, label) in sports)
               ChoiceChip(
                 avatar: SportIcon(id, size: 18),
-                label: Text(label),
+                label: Text(ot(label)),
                 selected: _sport == id,
                 onSelected: (_) => setState(() => _sport = id),
               ),
