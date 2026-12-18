@@ -244,7 +244,7 @@ class _VenueEarningsScreenState extends State<VenueEarningsScreen> {
                 Text(t['guest_name'] ?? t['user_name'] ?? 'Booking', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                 const SizedBox(height: 2),
                 Text(
-                  '${t['space_name'] ?? ''} ${t['start_time'] != null ? '· ${t['start_time']}' : ''}',
+                  venueEarningLine(t),
                   style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -259,4 +259,15 @@ class _VenueEarningsScreenState extends State<VenueEarningsScreen> {
       ),
     );
   }
+}
+
+/// "Court 2 · Today · 6–7 PM": the space (or whole venue) and when, never a raw timestamp.
+String venueEarningLine(Map<String, dynamic> t, {DateTime? now}) {
+  final space = '${t['space_name'] ?? ''}'.trim();
+  final start = DateTime.tryParse('${t['start_time'] ?? ''}'.replaceFirst(' ', 'T'));
+  return [
+    space.isEmpty ? 'Whole venue' : space,
+    if (start != null) friendlyDay(start, now: now),
+    if (start != null) clockRange(t['start_time'], t['end_time']),
+  ].join(' · ');
 }

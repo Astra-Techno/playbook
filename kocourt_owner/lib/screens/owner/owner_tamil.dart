@@ -183,4 +183,14 @@ const ownerTamil = <String, String>{
   'Payout': 'பணப் பரிமாற்றம்',
   'Membership': 'உறுப்பினர் சந்தா',
   'Booking': 'முன்பதிவு',
+  // Ledger
+  'Ledger': 'கணக்கேடு',
+  'Could not load the ledger.': 'கணக்கேட்டை ஏற்ற முடியவில்லை.',
+  'Money in': 'வரவு',
+  'Money out': 'செலவு',
+  'Balance': 'இருப்பு',
+  'No entries yet': 'இன்னும் பதிவுகள் இல்லை',
+  'Online payments, refunds and payouts will show up here': 'ஆன்லைன் கட்டணங்கள், பணத்திருப்பங்கள், பணப் பரிமாற்றங்கள் இங்கே தெரியும்',
+  'Refund': 'பணத்திருப்பம்',
+  'Entry': 'பதிவு',
 };

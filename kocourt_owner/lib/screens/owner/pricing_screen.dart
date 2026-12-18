@@ -4,6 +4,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import '../../widgets/tab_phase.dart';
 import '../../widgets/tab_status.dart';
 import 'schedule_fields.dart';
+import 'walk_in_fields.dart';
 
 class PricingScreen extends StatefulWidget {
   final int courtId;
@@ -158,7 +159,7 @@ class _PricingScreenState extends State<PricingScreen> {
     return DropdownButtonFormField<int>(
       borderRadius: BorderRadius.circular(AppRadius.md),
       initialValue: hours.contains(value) ? value : hours.first,
-      items: [for (final hour in hours) DropdownMenuItem(value: hour, child: Text('$hour:00'))],
+      items: [for (final hour in hours) DropdownMenuItem(value: hour, child: Text(hourLabel(hour)))],
       onChanged: (next) {
         if (next != null) onChanged(next);
       },
@@ -262,7 +263,7 @@ class _PricingScreenState extends State<PricingScreen> {
                 child: DropdownButtonFormField<int>(
                   borderRadius: BorderRadius.circular(AppRadius.md),
                   initialValue: _previewHour,
-                  items: [for (var hour = 0; hour <= 23; hour++) DropdownMenuItem(value: hour, child: Text('$hour:00'))],
+                  items: [for (var hour = 0; hour <= 23; hour++) DropdownMenuItem(value: hour, child: Text(hourLabel(hour)))],
                   onChanged: (value) {
                     if (value != null) setState(() => _previewHour = value);
                   },

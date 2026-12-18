@@ -7,15 +7,11 @@ require_once __DIR__ . '/../PayoutRequest.php';
 
 class EarningsController {
 
-    // GET /earnings?owner_id=X
+    // GET /earnings[?owner_id=X]
     public function index(): void {
         $authUser = Auth::require();
-        $owner_id = (int)($_GET['owner_id'] ?? 0);
-        if (!$owner_id) {
-            http_response_code(400);
-            echo json_encode(['message' => 'owner_id required']);
-            return;
-        }
+        // The signed-in owner by default; an admin may name another owner.
+        $owner_id = (int)($_GET['owner_id'] ?? 0) ?: (int)$authUser['id'];
         if ((int)$authUser['id'] !== $owner_id && ($authUser['role'] ?? '') !== 'admin') {
             http_response_code(403);
             echo json_encode(['message' => 'Forbidden']);
@@ -151,15 +147,11 @@ class EarningsController {
         echo json_encode(['message' => 'Payout recorded', 'id' => $id]);
     }
 
-    // GET /earnings/ledger?owner_id=X[&type=booking|subscription|payout][&from=YYYY-MM-DD][&to=YYYY-MM-DD]
+    // GET /earnings/ledger[?owner_id=X][&type=booking|subscription|payout][&from=YYYY-MM-DD][&to=YYYY-MM-DD]
     public function ledger(): void {
         $authUser = Auth::require();
-        $owner_id = (int)($_GET['owner_id'] ?? 0);
-        if (!$owner_id) {
-            http_response_code(400);
-            echo json_encode(['message' => 'owner_id required']);
-            return;
-        }
+        // The signed-in owner by default; an admin may name another owner.
+        $owner_id = (int)($_GET['owner_id'] ?? 0) ?: (int)$authUser['id'];
         if ((int)$authUser['id'] !== $owner_id && ($authUser['role'] ?? '') !== 'admin') {
             http_response_code(403);
             echo json_encode(['message' => 'Forbidden']);
