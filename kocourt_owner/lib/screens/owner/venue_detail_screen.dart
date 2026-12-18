@@ -236,7 +236,7 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                       final rate = _court!['hourly_rate'] ?? '';
                       final text = '$name\n${location.isNotEmpty ? '$location\n' : ''}'
                           '${rate.toString().isNotEmpty ? '\u20B9$rate/hr\n' : ''}'
-                          '\nBook now on KoCourt!\nhttps://www.kocourt.com/court/${widget.courtId}';
+                          '\nBook now on KoCourt!\nhttps://www.kocourt.com/courts/${widget.courtId}';
                       SharePlus.instance.share(ShareParams(text: text));
                     }),
                   const SizedBox(height: 24),

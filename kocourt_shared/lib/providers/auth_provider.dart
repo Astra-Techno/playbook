@@ -55,7 +55,11 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> logout() async {
+  /// Signs out here and, unless [revoke] is false, ends the session on the server so the
+  /// old token stops working. Pass revoke: false when the server already dropped it (a 401,
+  /// a deleted account).
+  Future<void> logout({bool revoke = true}) async {
+    final oldToken = _token;
     _user = null;
     _token = null;
     Api().setToken(null);
@@ -64,6 +68,26 @@ class AuthProvider extends ChangeNotifier {
     await prefs.remove('user');
     await prefs.remove('token');
     notifyListeners();
+
+    if (revoke && oldToken != null && oldToken.isNotEmpty) {
+      // A bare client: no 401 hook and no error toast if the phone is offline.
+      final dio = Dio(BaseOptions(
+        baseUrl: Api().dio.options.baseUrl,
+        connectTimeout: const Duration(seconds: 5),
+        receiveTimeout: const Duration(seconds: 5),
+      ));
+      try {
+        await dio.post('/auth/logout', options: Options(headers: {
+          'Authorization': 'Bearer $oldToken',
+          'X-Authorization': 'Bearer $oldToken',
+          'X-Auth-Token': oldToken,
+        }));
+      } catch (_) {
+        // Signed out locally either way.
+      } finally {
+        dio.close();
+      }
+    }
   }
 
   Future<void> updateAvatar(String url) async {

@@ -32,6 +32,7 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
   final _nameController = TextEditingController();
   final _bioController = TextEditingController();
   String? _skillLevel;
+  String? _nameError;
   bool _saving = false;
 
   static const _skillLevels = ['beginner', 'intermediate', 'advanced', 'pro'];
@@ -74,7 +75,11 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
 
   Future<void> _save() async {
     final name = _nameController.text.trim();
-    if (name.isEmpty) return;
+    if (name.isEmpty) {
+      // Saving used to do nothing at all here, with no hint why.
+      setState(() => _nameError = 'Enter your name');
+      return;
+    }
 
     setState(() => _saving = true);
     try {
@@ -140,6 +145,10 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
           AppTextField(
             controller: _nameController,
             label: 'Name',
+            errorText: _nameError,
+            onChanged: (_) {
+              if (_nameError != null) setState(() => _nameError = null);
+            },
           ),
           AppTextField(
             controller: _bioController,

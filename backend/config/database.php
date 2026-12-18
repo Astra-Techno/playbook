@@ -7,7 +7,7 @@ class Database {
     private $pdo;
 
     // Bump this number whenever migrate() adds new tables/columns/indexes
-    private const SCHEMA_VERSION = 38;
+    private const SCHEMA_VERSION = 40;
 
     private function __construct() {
         $host    = getenv('DB_HOST') ?: 'localhost';
@@ -27,6 +27,10 @@ class Database {
 
         try {
             $this->pdo = new PDO($dsn, $user, $pass, $options);
+            // KoCourt runs on India time: bookings are stored as IST wall-clock dates and
+            // times, so NOW()/CURDATE() must be IST too (a UTC server made new posts read
+            // "5h ago" and compared bookings against the wrong clock).
+            $this->pdo->exec("SET time_zone = '+05:30'");
             $this->migrate();
         } catch (\PDOException $e) {
             die(json_encode(['status' => 'error', 'message' => 'Database Connection Failed: ' . $e->getMessage()]));
@@ -671,6 +675,84 @@ class Database {
         if (!$this->pdo->query("SHOW COLUMNS FROM equipment_rentals LIKE 'booking_id'")->fetch()) {
             $this->pdo->exec('ALTER TABLE equipment_rentals ADD COLUMN booking_id INT NULL DEFAULT NULL, ADD COLUMN rental_rupees INT NOT NULL DEFAULT 0, ADD COLUMN reserved_start DATETIME NULL DEFAULT NULL, ADD COLUMN reserved_end DATETIME NULL DEFAULT NULL, ADD INDEX idx_rental_booking (booking_id)');
         }
+
+        // v39: schema that controllers used to create lazily on first use. A fresh
+        // install failed bookings (pricing_rules, blocked_slots.sub_court_id) and
+        // notifications (read_at) until an owner happened to open those screens, and the
+        // admin claims list failed until someone had submitted a claim.
+        $this->pdo->exec("CREATE TABLE IF NOT EXISTS pricing_rules (
+            id            INT AUTO_INCREMENT PRIMARY KEY,
+            court_id      INT NOT NULL,
+            sub_court_id  INT DEFAULT NULL,
+            name          VARCHAR(100) NOT NULL,
+            day_type      ENUM('all','weekday','weekend') DEFAULT 'all',
+            start_hour    TINYINT DEFAULT 0,
+            end_hour      TINYINT DEFAULT 23,
+            price         DECIMAL(10,2) NOT NULL,
+            valid_from    DATE DEFAULT NULL,
+            valid_to      DATE DEFAULT NULL,
+            priority      INT DEFAULT 0,
+            created_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_court (court_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        foreach ([
+            ['pricing_rules', 'sub_court_id', 'INT DEFAULT NULL'],
+            ['blocked_slots', 'sub_court_id', 'INT DEFAULT NULL'],
+            ['blocked_slots', 'block_kind', "VARCHAR(32) NOT NULL DEFAULT 'other'"],
+            ['blocked_slots', 'repeat_annually', 'TINYINT(1) NOT NULL DEFAULT 0'],
+            ['blocked_slots', 'tournament_id', 'INT NULL DEFAULT NULL'],
+            ['user_notifications', 'read_at', 'DATETIME NULL DEFAULT NULL'],
+            ['user_notifications', 'data_json', 'TEXT NULL DEFAULT NULL'],
+            ['courts', 'claim_proof_url', 'TEXT NULL'],
+            ['courts', 'claim_rejection_reason', 'TEXT NULL'],
+            // v40: more columns that controllers added on first use. A player could open
+            // Explore before any owner opened sub-courts, and day-strip failed with
+            // "Unknown column 'booking_mode'".
+            ['sub_courts', 'image_url', 'VARCHAR(500) DEFAULT NULL'],
+            ['sub_courts', 'capacity', 'INT DEFAULT 1'],
+            ['sub_courts', 'booking_mode', "VARCHAR(20) DEFAULT 'exclusive'"],
+            ['sub_courts', 'peak_members_override', 'TINYINT(1) NULL DEFAULT NULL'],
+            ['sub_courts', 'sport', 'VARCHAR(30) NULL DEFAULT NULL'],
+            ['bookings', 'sub_court_id', 'INT DEFAULT NULL'],
+            ['bookings', 'guest_name', 'VARCHAR(100) DEFAULT NULL'],
+            ['bookings', 'guest_phone', 'VARCHAR(20) DEFAULT NULL'],
+            ['bookings', 'notes', 'TEXT DEFAULT NULL'],
+            ['blocked_slots', 'coaching_session_id', 'INT NULL DEFAULT NULL'],
+            ['courts', 'claim_status', "ENUM('pending','approved','rejected') NULL DEFAULT NULL"],
+            ['match_requests', 'booking_id', 'INT NULL DEFAULT NULL'],
+            ['user_notifications', 'is_read', 'TINYINT(1) NOT NULL DEFAULT 0'],
+            ['posts', 'images', 'TEXT'],
+            ['posts', 'tags', 'TEXT'],
+            ['posts', 'visibility', "VARCHAR(20) NOT NULL DEFAULT 'public'"],
+            ['posts', 'booking_id', 'INT DEFAULT NULL'],
+            ['user_subscriptions', 'cancelled_at', 'DATETIME DEFAULT NULL'],
+        ] as [$table, $column, $definition]) {
+            if (!$this->pdo->query("SHOW TABLES LIKE '$table'")->fetch()) continue;
+            if (!$this->pdo->query("SHOW COLUMNS FROM `$table` LIKE '$column'")->fetch()) {
+                $this->pdo->exec("ALTER TABLE `$table` ADD COLUMN `$column` $definition");
+            }
+        }
+
+        // v40: court_staff was only created when an owner first opened Staff, but every
+        // venue permission check (StaffAccess) reads it, so booking-players failed with
+        // "Table 'court_staff' doesn't exist" on a venue nobody had added staff to yet.
+        $this->pdo->exec("CREATE TABLE IF NOT EXISTS court_staff (
+            id         INT AUTO_INCREMENT PRIMARY KEY,
+            court_id   INT NOT NULL,
+            user_id    INT NOT NULL,
+            added_by   INT NOT NULL,
+            role       ENUM('manager','viewer') DEFAULT 'manager',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_court_user (court_id, user_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+        // OTP sends per phone, for the send-otp rate limit.
+        $this->pdo->exec("CREATE TABLE IF NOT EXISTS otp_sends (
+            id      INT AUTO_INCREMENT PRIMARY KEY,
+            phone   VARCHAR(20) NOT NULL,
+            sent_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_otp_sends_phone (phone, sent_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
         // Stamp schema version
         $this->pdo->exec("DELETE FROM schema_version");

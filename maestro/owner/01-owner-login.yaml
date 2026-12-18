@@ -1,3 +1,4 @@
+appId: com.kocourt.owner
 # PERSONA: Venue owner opening the management app
 # SCENARIO: Logs in, sees dashboard with venues
 # Like a shop owner opening their POS system in the morning
@@ -10,6 +11,7 @@ tags:
 - takeScreenshot: "owner-dashboard"
 
 # Should see venue list or dashboard
-- assertVisible: "Venues"
-  optional: true
+- assertVisible:
+    text: "Venues"
+    optional: true
 - takeScreenshot: "owner-logged-in"

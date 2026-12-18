@@ -1,5 +1,8 @@
 <?php
 
+// India time for date()/strtotime(), matching the IST data and MySQL session time zone.
+date_default_timezone_set('Asia/Kolkata');
+
 // ── Error reporting (reads APP_DEBUG from .env) ───────────────────────────
 // Set APP_DEBUG=false in production .env to silence errors
 $_debugEnv = @file_get_contents(__DIR__ . '/.env') ?: '';
@@ -280,6 +283,16 @@ if (isset($seg[0]) && $seg[0] === 'auth') {
     if (isset($seg[1]) && $seg[1] === 'fcm-token' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $authController->saveFcmToken(); exit();
     }
+    // POST /auth/logout — end the session on the server too: the token stops working and this
+    // phone stops getting the user's push notifications.
+    if (($seg[1] ?? '') === 'logout' && !isset($seg[2]) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        $authUser = Auth::require();
+        Database::getConnection()
+            ->prepare('UPDATE users SET auth_token = NULL, fcm_token = NULL WHERE id = ?')
+            ->execute([(int)$authUser['id']]);
+        echo json_encode(['message' => 'Signed out']);
+        exit();
+    }
     // DELETE /auth/account — the signed-in player deletes their own account
     if (($seg[1] ?? '') === 'account' && !isset($seg[2]) && $_SERVER['REQUEST_METHOD'] === 'DELETE') {
         $authUser = Auth::require();
@@ -356,6 +369,7 @@ if (isset($seg[0]) && $seg[0] === 'courts') {
     }
     // GET /courts/:id/regulars
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($seg[1]) && is_numeric($seg[1]) && isset($seg[2]) && $seg[2] === 'regulars') {
+        Auth::require(); // names of a venue's regular players: for signed-in players inviting a squad, not the public
         require_once __DIR__ . '/src/CustomerDirectory.php';
         $court_id    = (int)$seg[1];
         $exclude_uid = (int)($_GET['exclude_user'] ?? 0);
@@ -398,6 +412,11 @@ if (isset($seg[0]) && $seg[0] === 'courts') {
         $courtController->listClaims();
         exit();
     }
+    // GET|POST /courts/:id/cancellation — before the catch-all GET index and generic POST create
+    if (isset($seg[1]) && is_numeric($seg[1]) && ($seg[2] ?? '') === 'cancellation' && !isset($seg[3]) && in_array($_SERVER['REQUEST_METHOD'], ['GET', 'POST'], true)) {
+        require_once __DIR__ . '/src/Controllers/SettingsController.php';
+        (new SettingsController())->venueCancellation((int)$seg[1]); exit();
+    }
     if ($_SERVER['REQUEST_METHOD'] === 'GET') { $courtController->index(); exit(); }
     // PUT  /courts/claims/:id/approve
     if ($_SERVER['REQUEST_METHOD'] === 'PUT'  && isset($seg[1]) && $seg[1] === 'claims' && isset($seg[2]) && isset($seg[3]) && $seg[3] === 'approve') { Auth::requireAdmin(); $courtController->approveClaim((int)$seg[2]); exit(); }
@@ -408,11 +427,6 @@ if (isset($seg[0]) && $seg[0] === 'courts') {
     // POST /courts/:id/availability — before generic POST create (create matches any POST)
     if (isset($seg[1]) && is_numeric($seg[1]) && ($seg[2] ?? '') === 'availability' && !isset($seg[3]) && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $courtController->setAvailability((int)$seg[1]); exit();
-    }
-    // GET|POST /courts/:id/cancellation — before generic POST create
-    if (isset($seg[1]) && is_numeric($seg[1]) && ($seg[2] ?? '') === 'cancellation' && !isset($seg[3]) && in_array($_SERVER['REQUEST_METHOD'], ['GET', 'POST'], true)) {
-        require_once __DIR__ . '/src/Controllers/SettingsController.php';
-        (new SettingsController())->venueCancellation((int)$seg[1]); exit();
     }
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($seg[1])) { Auth::requireOwner(); $courtController->create(); exit(); }
     // PUT /courts/:id/verify  (before generic update)
@@ -1116,14 +1130,20 @@ if (isset($seg[0]) && $seg[0] === 'admin') {
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )");
         $input = json_decode(file_get_contents('php://input'), true) ?: [];
+        // Anyone can call this, and the admin page links run_url: keep only a GitHub
+        // Actions run link (never javascript: or another site) and bounded text.
+        $runUrl = (string)($input['run_url'] ?? '');
+        if (!preg_match('#^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs/\d+$#', $runUrl)) $runUrl = '';
+        $trigger = in_array($input['trigger'] ?? '', ['schedule', 'workflow_dispatch', 'push', 'manual'], true) ? $input['trigger'] : 'manual';
+        $count = fn($v) => max(0, min(100000, (int)$v));
         $stmt = $db->prepare("INSERT INTO test_results (passed, failed, total, summary, run_url, trigger_type) VALUES (?, ?, ?, ?, ?, ?)");
         $stmt->execute([
-            (int)($input['passed'] ?? 0),
-            (int)($input['failed'] ?? 0),
-            (int)($input['total'] ?? 0),
-            $input['summary'] ?? '',
-            $input['run_url'] ?? '',
-            $input['trigger'] ?? 'manual',
+            $count($input['passed'] ?? 0),
+            $count($input['failed'] ?? 0),
+            $count($input['total'] ?? 0),
+            mb_substr((string)($input['summary'] ?? ''), 0, 300),
+            $runUrl,
+            $trigger,
         ]);
         // Keep only last 100 results
         $db->exec("DELETE FROM test_results WHERE id NOT IN (SELECT id FROM (SELECT id FROM test_results ORDER BY id DESC LIMIT 100) t)");

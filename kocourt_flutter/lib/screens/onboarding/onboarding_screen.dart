@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../login/login_screen.dart';
 import '../home/widgets/day_strip.dart';
 
 /// Set once the intro has been seen, so it shows on first launch only.
@@ -72,13 +72,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (_page < _pages.length - 1) {
       _pageCtrl.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
     } else {
-      _goToLogin();
+      _finish(signIn: true);
     }
   }
 
-  void _goToLogin() {
-    SharedPreferences.getInstance().then((prefs) => prefs.setBool(onboardingSeenKey, true));
-    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
+  /// Leaves onboarding through the router. Skip lands on Explore as a guest;
+  /// Get started opens login above Explore, so Back returns there. (Pushing
+  /// LoginScreen outside the router left a new user on a phone form with no
+  /// way back: Back closed the app.)
+  Future<void> _finish({required bool signIn}) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(onboardingSeenKey, true);
+    if (!mounted) return;
+    context.go('/');
+    if (signIn) context.push('/login');
   }
 
   @override
@@ -92,7 +99,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             Align(
               alignment: Alignment.topRight,
               child: TextButton(
-                onPressed: _goToLogin,
+                onPressed: () => _finish(signIn: false),
                 child: Text('Skip', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
               ),
             ),

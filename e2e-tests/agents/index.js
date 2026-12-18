@@ -2,7 +2,7 @@
 /**
  * KoCourt AI Agent Test Orchestrator
  *
- * Runs simulated user scenarios against the live API.
+ * Runs simulated user scenarios against the API (a local test server by default).
  * Each persona (owner, player, staff) performs realistic actions
  * in randomized order, like real humans using the app.
  *
@@ -12,7 +12,7 @@
  *   node agents/index.js --rounds=3         # Repeat N times
  *
  * Environment:
- *   E2E_API_BASE_URL=https://www.kocourt.com/api  (default)
+ *   E2E_API_BASE_URL=http://127.0.0.1:8787/api  (default: e2e-tests/local-server)
  */
 
 const { createOwner, createPlayer, pick } = require('./personas');

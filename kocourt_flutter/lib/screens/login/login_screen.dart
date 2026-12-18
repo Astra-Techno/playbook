@@ -58,6 +58,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     }
     final auth = context.read<AuthProvider>();
     final err = await auth.sendOtp(phone);
+    if (!mounted) return;
     if (err != null) {
       setState(() => _error = err);
     } else {
@@ -87,6 +88,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
       _otpString,
       name: name,
     );
+    if (!mounted) return;
 
     if (result['new_user'] == true) {
       setState(() => _step = 3);
@@ -98,14 +100,20 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
   }
 
   void _goBack() {
-    setState(() {
-      _error = null;
-      if (_step > 1) {
+    if (_step > 1) {
+      setState(() {
+        _error = null;
         _step--;
-      } else {
-        context.pop();
-      }
-    });
+      });
+      return;
+    }
+    // Login can be the only page on the stack (opened with go, or by the
+    // auth redirect); pop() would throw there, so fall back to home.
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/');
+    }
   }
 
   @override
@@ -249,6 +257,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                             fontSize: 18,
                             letterSpacing: 0,
                           ),
+                          filled: false,
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,
@@ -477,6 +486,14 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
   }
 
   Widget _backButton() {
+    return Semantics(
+      identifier: 'login_back',
+      button: true,
+      child: _backButtonInner(),
+    );
+  }
+
+  Widget _backButtonInner() {
     return GestureDetector(
       onTap: _goBack,
       child: Container(

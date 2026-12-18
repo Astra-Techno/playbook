@@ -1,6 +1,9 @@
--- Add admin role to users
+-- Roles are free text: the code stores 'user' and 'admin' (config/database.php
+-- creates role VARCHAR(20) DEFAULT 'user'). The former ENUM('player','owner','admin')
+-- failed on servers with users and, on an empty database, blanked every role and
+-- made sign-up fail, so this keeps the column as the code expects it.
 ALTER TABLE users
-    MODIFY COLUMN role ENUM('player','owner','admin') NOT NULL DEFAULT 'player';
+    MODIFY COLUMN role VARCHAR(20) DEFAULT 'user';
 
 -- In-app notifications (venue went live, etc.)
 CREATE TABLE IF NOT EXISTS user_notifications (

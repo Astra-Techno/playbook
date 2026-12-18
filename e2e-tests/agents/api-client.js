@@ -2,7 +2,8 @@
  * KoCourt API Client for agent testing.
  * Thin wrapper around fetch with auth token management.
  */
-const BASE = process.env.E2E_API_BASE_URL || 'https://www.kocourt.com/api';
+// Local test server by default: the agents write data. Never point this at production.
+const BASE = process.env.E2E_API_BASE_URL || 'http://127.0.0.1:8787/api';
 
 class ApiClient {
   constructor(name) {
@@ -15,7 +16,8 @@ class ApiClient {
   /** Authenticate via demo OTP (code=1234) */
   async login(phone, name) {
     await this.post('/auth/send-otp', { phone });
-    const data = await this.post('/auth/verify-otp', { phone, otp: '1234' });
+    // A name lets a new number register in the same call; existing accounts ignore it.
+    const data = await this.post('/auth/verify-otp', { phone, otp: '1234', name: name || 'Test User' });
     this.token = data.token;
     this.userId = data.user?.id;
     this.userName = data.user?.name;

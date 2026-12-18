@@ -10,6 +10,7 @@ require_once __DIR__ . '/../TournamentAnnouncement.php';
 require_once __DIR__ . '/../TournamentRoster.php';
 require_once __DIR__ . '/../TournamentApproval.php';
 require_once __DIR__ . '/../TournamentDraw.php';
+require_once __DIR__ . '/../StaffAccess.php';
 require_once __DIR__ . '/../SlotLock.php';
 require_once __DIR__ . '/../Notify.php';
 
@@ -56,6 +57,13 @@ final class TournamentController
             if (!$court->fetchColumn()) {
                 http_response_code(422);
                 echo json_encode(['message' => 'That venue was not found.']);
+                return;
+            }
+            // Publishing an event at a venue closes its calendar, so only people who may
+            // block that venue's slots can hold an event there. Others name a place instead.
+            if (!StaffAccess::canAtVenue($db, (int)$row['court_id'], $authUser, 'blocks')) {
+                http_response_code(403);
+                echo json_encode(['message' => "Only this venue's owner or managers can hold an event here."]);
                 return;
             }
         }
@@ -458,6 +466,12 @@ final class TournamentController
         }
 
         $courtId = $event['court_id'] !== null && $event['court_id'] !== '' ? (int)$event['court_id'] : null;
+        // Drafts saved before create() checked the venue: the venue still has to agree.
+        if ($courtId !== null && $courtId > 0 && !StaffAccess::canAtVenue($db, $courtId, $authUser, 'blocks')) {
+            http_response_code(403);
+            echo json_encode(['message' => "Only this venue's owner or managers can publish an event here."]);
+            return;
+        }
         $start = $event['start_time'] !== null ? (string)$event['start_time'] : null;
         $end = $event['end_time'] !== null ? (string)$event['end_time'] : null;
         $needsLock = $courtId !== null && $courtId > 0 && $start && $end;

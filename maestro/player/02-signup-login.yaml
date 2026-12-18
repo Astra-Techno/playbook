@@ -1,3 +1,4 @@
+appId: com.kocourt.player
 # PERSONA: New player signing up
 # SCENARIO: Enters phone, receives OTP, enters name, lands on home
 # Like signing up for WhatsApp — phone number is your identity
@@ -6,6 +7,7 @@ tags:
   - signup
 ---
 - launchApp
+- runFlow: subflows/skip-onboarding.yaml
 - runFlow: subflows/login.yaml
 
 # Verify logged in state

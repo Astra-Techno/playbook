@@ -21,7 +21,7 @@ void main() {
     final text = squadInviteText(t, players: 4, perHead: 300, courtId: 12, open: 1);
     expect(text, contains('Game on: Kick Arena (Turf 2)'));
     expect(text, contains('4 in, 1 spot open · ₹300 each'));
-    expect(text, contains('https://www.kocourt.com/court/12'));
+    expect(text, contains('https://www.kocourt.com/courts/12'));
     expect(text, contains('query=Kick+Arena%2C+Anna+Nagar'));
     expect(squadInviteText(t, players: 1), isNot(contains('each')));
   });

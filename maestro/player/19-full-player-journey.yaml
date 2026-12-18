@@ -1,3 +1,4 @@
+appId: com.kocourt.player
 # PERSONA: A real player's complete session — like a 30-minute app session
 # SCENARIO: Login > Browse > Check venue > Book > Feed > Match > Chat > Profile
 # Like how you use Instagram: scroll feed, check stories, DM someone, post
@@ -6,6 +7,7 @@ tags:
   - full
 ---
 - launchApp
+- runFlow: subflows/skip-onboarding.yaml
 
 # 1. Sign up / Login
 - runFlow: subflows/login.yaml
@@ -14,44 +16,50 @@ tags:
 # 2. Browse venues like scrolling a feed
 - tapOn:
     id: "nav_explore"
-- scroll:
-    direction: DOWN
+- swipe:
+    direction: UP
     duration: 2000
 - waitForAnimationToEnd
 - takeScreenshot: "journey-02-browsing"
 
 # 3. Check out a venue
-- scroll:
-    direction: UP
+- swipe:
+    direction: DOWN
     duration: 2000
 - scrollUntilVisible:
     element: "Book"
     direction: DOWN
     timeout: 10000
-  optional: true
-- tapOn: "Book"
-  optional: true
+    optional: true
+- tapOn:
+    text: "Book"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
-- scroll:
-    direction: DOWN
+- swipe:
+    direction: UP
     duration: 3000
 - takeScreenshot: "journey-03-venue-detail"
-- back
+- runFlow: subflows/back.yaml
 
 # 4. Check community feed
 - tapOn:
-    id: "nav_feed"
+    id: "nav_profile"
+- scrollUntilVisible:
+    element: "Community feed"
+- tapOn: "Community feed"
 - waitForAnimationToEnd:
     timeout: 5000
-- scroll:
-    direction: DOWN
+- swipe:
+    direction: UP
     duration: 1500
 - takeScreenshot: "journey-04-feed"
+- runFlow: subflows/back.yaml
 
 # 5. Browse match requests
 - tapOn:
-    id: "nav_matches"
+    id: "nav_play"
+- tapOn: "Games.*"
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "journey-05-matches"
@@ -71,21 +79,22 @@ tags:
 - takeScreenshot: "journey-07-profile"
 
 # 8. Open messages
-- tapOn: "Messages"
-  optional: true
+- tapOn:
+    text: "Messages"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "journey-08-messages"
-- back
+- runFlow: subflows/back.yaml
 
 # 9. Check notifications
-- tapOn: "Open notifications"
-  optional: true
+- tapOn:
+    text: "Open notifications"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "journey-09-notifications"
-- back
-  optional: true
+- runFlow: subflows/back.yaml
 
 # 10. Back to home
 - tapOn:

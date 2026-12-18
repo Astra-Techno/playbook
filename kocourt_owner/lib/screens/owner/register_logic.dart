@@ -13,6 +13,13 @@ bool _blank(Object? v) => v == null || '$v'.trim().isEmpty;
 /// payment_status cannot be used, because the server stores 'paid' on every booking row.
 bool paymentDue(Map<String, dynamic> b) => b['collection_method'] == 'pay_at_venue';
 
+/// Arrival-list payment note: pay-at-venue first, then only paid (or demo) bookings say "Paid".
+String arrivalPaymentLabel(Map<String, dynamic> b) {
+  if (paymentDue(b)) return 'Pay at venue';
+  final status = '${b['payment_status'] ?? 'paid'}';
+  return status == 'paid' || status == 'demo' ? 'Paid' : 'Payment pending';
+}
+
 String playerName(Map<String, dynamic> b) {
   for (final key in ['user_name', 'guest_name']) {
     if (!_blank(b[key])) return '${b[key]}'.trim();

@@ -1,3 +1,4 @@
+appId: com.kocourt.player
 # PERSONA: New user who just downloaded the app
 # SCENARIO: Opens app for the first time, browses without logging in
 # Like someone opening Instagram for the first time — just looking around
@@ -5,27 +6,29 @@ tags:
   - smoke
   - guest
 ---
-- launchApp
+- launchApp:
+    clearState: true
+- runFlow: subflows/skip-onboarding.yaml
 - assertVisible:
     id: "nav_explore"
 - takeScreenshot: "first-launch-home"
 
 # Scroll through venue cards like browsing a social feed
-- scroll:
-    direction: DOWN
+- swipe:
+    direction: UP
     duration: 2000
 - waitForAnimationToEnd
 - takeScreenshot: "first-launch-scrolled"
 
 # Try each tab as guest — some should prompt login
 - tapOn:
-    id: "nav_feed"
+    id: "nav_play"
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "guest-feed"
 
 - tapOn:
-    id: "nav_matches"
+    id: "nav_bookings"
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "guest-matches"
@@ -40,6 +43,13 @@ tags:
     id: "nav_profile"
 - waitForAnimationToEnd:
     timeout: 5000
-# Should see login screen or login prompt
-- assertVisible: "Continue"
+# Guests see a login prompt on Profile
+- assertVisible: "Login to view your profile"
+- tapOn: "Login / Sign Up"
+- assertVisible:
+    id: "phone_input"
+# Android back from login must return to the app, not close it
+- back
+- assertVisible:
+    id: "nav_explore"
 - takeScreenshot: "guest-profile-login-prompt"

@@ -1,3 +1,4 @@
+appId: com.kocourt.player
 # PERSONA: Player chatting with co-players or venue
 # SCENARIO: Opens messages, views conversation, sends a message
 # Like opening WhatsApp — see chat list, tap a chat, type and send
@@ -6,6 +7,7 @@ tags:
   - auth
 ---
 - launchApp
+- runFlow: subflows/skip-onboarding.yaml
 - runFlow: subflows/login.yaml
 
 # Go to Profile > Messages
@@ -13,8 +15,9 @@ tags:
     id: "nav_profile"
 - waitForAnimationToEnd:
     timeout: 3000
-- tapOn: "Messages"
-  optional: true
+- tapOn:
+    text: "Messages"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "chat-list"
@@ -23,26 +26,28 @@ tags:
 - tapOn:
     index: 0
     retryTapIfNoChange: false
-  optional: true
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "chat-conversation"
 
 # Type and send a message
-- inputText: "Hey, what time are we playing tomorrow?"
-  optional: true
-- tapOn: "Send"
-  optional: true
+- inputText:
+    text: "Hey, what time are we playing tomorrow?"
+    optional: true
+- tapOn:
+    text: "Send"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "chat-message-sent"
 
 # Scroll up to see older messages
-- scroll:
-    direction: UP
+- swipe:
+    direction: DOWN
     duration: 1500
-  optional: true
+    optional: true
 - takeScreenshot: "chat-history"
 
 # Go back to chat list
-- back
+- runFlow: subflows/back.yaml

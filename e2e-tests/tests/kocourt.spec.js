@@ -1,7 +1,8 @@
 const { test, expect } = require('@playwright/test');
 
-const BASE = process.env.E2E_BASE_URL || 'https://www.kocourt.com';
-const API = process.env.E2E_API_BASE_URL || 'https://www.kocourt.com/api';
+// Local test server by default: this suite creates accounts, bookings and payments.
+const BASE = process.env.E2E_BASE_URL || 'http://127.0.0.1:8787';
+const API = process.env.E2E_API_BASE_URL || 'http://127.0.0.1:8787/api';
 
 // ── Live server phones ──────────────────────────────────────────────────────
 // User 1 (Mathavan, admin, owns all courts): 9994439081

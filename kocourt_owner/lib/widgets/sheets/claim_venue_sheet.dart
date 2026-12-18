@@ -45,11 +45,12 @@ class _ClaimVenueSheetState extends State<ClaimVenueSheet> {
   Future<void> _pickProofImage() async {
     final picker = ImagePicker();
     final file = await picker.pickImage(source: ImageSource.gallery, maxWidth: 1200);
-    if (file == null) return;
+    if (file == null || !mounted) return;
 
     setState(() => _uploading = true);
     try {
       final res = await Api().uploadFile('/upload', File(file.path));
+      if (!mounted) return;
       setState(() {
         _proofImageUrl = res.data['url'] ?? res.data['file_url'];
         _uploading = false;

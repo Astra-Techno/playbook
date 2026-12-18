@@ -122,7 +122,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     final courtId = _booking?['court_id'];
     await SharePlus.instance.share(ShareParams(
       text: 'I booked ${ticket.venue} for ${ticket.date}, ${ticket.time}. Join my game on KoCourt!'
-          '${courtId != null ? '\nhttps://www.kocourt.com/court/$courtId' : ''}',
+          '${courtId != null ? '\nhttps://www.kocourt.com/courts/$courtId' : ''}',
     ));
   }
 
@@ -526,12 +526,19 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     );
   }
 
+  /// Same rule as [bookingPaymentLine]: only paid (or demo) bookings say "Paid".
+  static String _amountLabel(Map<String, dynamic> booking) {
+    if (paysAtVenue(booking)) return 'To pay';
+    final status = '${booking['payment_status'] ?? 'paid'}';
+    return status == 'paid' || status == 'demo' ? 'Paid' : 'Amount';
+  }
+
   Widget _pass(BookingTicket ticket, Map<String, dynamic> booking, Color brand, List<String> times) {
     final facts = <(String, String)>[
       ('Date', ticket.date),
       ('Kick-off', times.first),
       ('Full time', times.length > 1 ? times.last : '—'),
-      (paysAtVenue(booking) ? 'To pay' : 'Paid', ticket.amount.isEmpty ? '—' : ticket.amount),
+      (_amountLabel(booking), ticket.amount.isEmpty ? '—' : ticket.amount),
       ('Booking', ticket.id > 0 ? '#${ticket.id}' : '—'),
       ('Status', ticket.status[0].toUpperCase() + ticket.status.substring(1)),
     ];

@@ -1,3 +1,4 @@
+appId: com.kocourt.player
 # PERSONA: Player logging out and back in
 # SCENARIO: Logs out from profile, verifies logged out state, logs back in
 # Like logging out of Netflix to switch accounts
@@ -6,6 +7,7 @@ tags:
   - logout
 ---
 - launchApp
+- runFlow: subflows/skip-onboarding.yaml
 - runFlow: subflows/login.yaml
 
 # Go to Profile and logout
@@ -16,21 +18,24 @@ tags:
 
 # Scroll down to find Logout
 - scrollUntilVisible:
-    element: "Logout"
+    element: "Log out"
     direction: DOWN
     timeout: 10000
-- tapOn: "Logout"
+- tapOn: "Log out"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "logout-confirmation"
 
 # Confirm logout
-- tapOn: "Yes"
-  optional: true
-- tapOn: "Confirm"
-  optional: true
-- tapOn: "Logout"
-  optional: true
+- tapOn:
+    text: "Yes"
+    optional: true
+- tapOn:
+    text: "Confirm"
+    optional: true
+- tapOn:
+    text: "Log out"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "logged-out"
@@ -38,7 +43,7 @@ tags:
 # Verify we see login prompt
 - tapOn:
     id: "nav_profile"
-- assertVisible: "Continue"
+- assertVisible: "Login / Sign Up"
 - takeScreenshot: "login-screen-after-logout"
 
 # Log back in

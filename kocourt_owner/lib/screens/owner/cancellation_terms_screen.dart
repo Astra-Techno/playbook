@@ -58,6 +58,16 @@ class _CancellationTermsScreenState extends State<CancellationTermsScreen> {
   }
 
   Future<void> _save() async {
+    // Saving over terms we never read, or with a blank box, would store 0 and refund everything.
+    if (_error != null) {
+      context.toastError('Load the saved terms before changing them. Pull down to try again.');
+      return;
+    }
+    final fields = [_full, _partial, _partialPercent, _latePercent];
+    if (fields.any((c) => num.tryParse(c.text.trim()) == null)) {
+      context.toastError('Fill in all four values. Use 0 for none.');
+      return;
+    }
     setState(() => _saving = true);
     try {
       final res = await Api().post('/courts/${widget.courtId}/cancellation', data: {

@@ -89,6 +89,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
               autofocus: true,
               decoration: const InputDecoration(
                 hintText: "What's on your mind?",
+                filled: false,
                 border: InputBorder.none,
               ),
               style: const TextStyle(fontSize: 16),

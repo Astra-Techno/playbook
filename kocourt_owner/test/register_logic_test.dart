@@ -68,4 +68,11 @@ void main() {
     expect(checkInOpen(rows.first, now), isTrue, reason: '3:30 PM opens at 3 PM');
     expect(checkInOpen(rows.last, now), isFalse, reason: '5 PM opens at 4:30 PM');
   });
+
+  test('arrival label says Paid only for paid bookings', () {
+    expect(arrivalPaymentLabel({'payment_status': 'paid'}), 'Paid');
+    expect(arrivalPaymentLabel({'payment_status': 'demo'}), 'Paid');
+    expect(arrivalPaymentLabel({'payment_status': 'pending'}), 'Payment pending');
+    expect(arrivalPaymentLabel({'payment_status': 'paid', 'collection_method': 'pay_at_venue'}), 'Pay at venue');
+  });
 }

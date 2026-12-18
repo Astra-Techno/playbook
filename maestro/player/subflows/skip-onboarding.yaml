@@ -1,0 +1,10 @@
+# First launch shows an onboarding carousel before Explore. Skip it when present.
+appId: com.kocourt.player
+tags:
+  - subflow
+---
+- tapOn:
+    text: "Skip"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000

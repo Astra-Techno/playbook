@@ -303,7 +303,7 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
                       children: [
                         Text(playerName(b), style: const TextStyle(fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
                         Text(
-                          [_spaceName(b), paymentDue(b) ? 'Pay at venue' : 'Paid'].where((s) => s.isNotEmpty).join(' · '),
+                          [_spaceName(b), arrivalPaymentLabel(b)].where((s) => s.isNotEmpty).join(' · '),
                           style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                         ),
                       ],

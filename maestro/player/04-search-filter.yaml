@@ -1,3 +1,4 @@
+appId: com.kocourt.player
 # PERSONA: Player searching for a specific sport or venue
 # SCENARIO: Uses search bar, opens filter sheet, tries sport chips
 # Like searching "biryani near me" on Swiggy
@@ -6,36 +7,42 @@ tags:
   - search
 ---
 - launchApp
+- runFlow: subflows/skip-onboarding.yaml
 - assertVisible:
     id: "nav_explore"
 
 # Tap search bar and type a query
-- tapOn: "98765 43210"
-  optional: true
-- tapOn: "Open search filters"
-  optional: true
+- tapOn:
+    text: "98765 43210"
+    optional: true
+- tapOn:
+    text: "Open search filters"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "search-filters-open"
-- back
-  optional: true
+- runFlow: subflows/back.yaml
 
 # Try sport filter chips (on login screen they're visible, check home too)
-- tapOn: "Badminton"
-  optional: true
+- tapOn:
+    text: "Badminton"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "filter-badminton"
 
-- tapOn: "Football"
-  optional: true
+- tapOn:
+    text: "Football"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "filter-football"
 
 # Clear filter — tap same chip again or "All"
-- tapOn: "Badminton"
-  optional: true
-- tapOn: "All"
-  optional: true
+- tapOn:
+    text: "Badminton"
+    optional: true
+- tapOn:
+    text: "All"
+    optional: true
 - waitForAnimationToEnd

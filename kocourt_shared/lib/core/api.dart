@@ -67,7 +67,11 @@ class Api {
 
         // Screens already show their own failures. Toasting every 401 as
         // "Unauthenticated" floods the owner shell when several tabs load at once.
-        if (!authFailure) {
+        // verify-otp answers 404 {new_user: true} to ask a new player for a
+        // name: an expected step of sign-up, not a failure to toast.
+        final data = error.response?.data;
+        final expectedStep = data is Map && data['new_user'] == true;
+        if (!authFailure && !expectedStep) {
           ApiErrorBus.publish(failureMessage(error));
         } else if (_token != null && _token!.isNotEmpty) {
           await _notifyUnauthorized();

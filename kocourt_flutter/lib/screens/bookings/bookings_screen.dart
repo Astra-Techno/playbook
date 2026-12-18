@@ -255,7 +255,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
           SizedBox(
             height: 48,
             child: ElevatedButton(
-              onPressed: () => context.go('/login'),
+              onPressed: () => context.push('/login'),
               child: const Text('Login'),
             ),
           ),
@@ -459,7 +459,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 final auth = context.read<AuthProvider>();
                 final userId = auth.userId;
                 if (userId == null) {
-                  if (mounted) context.go('/login');
+                  if (mounted) context.push('/login');
                   return;
                 }
                 final result = await ReviewSheet.show(

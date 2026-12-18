@@ -27,10 +27,32 @@ jobs:
   agent-tests:
     name: Run AI Agent Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    # The agents create posts, matches, reviews and bookings, so they run against
+    # a throwaway API + MySQL on this runner, never against kocourt.com.
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: playbook_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=20
 
     steps:
       - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, curl
+
+      - name: Create and seed the test database
+        run: |
+          printf 'APP_DEBUG=true\nDB_HOST=127.0.0.1\nDB_PORT=3306\nDB_NAME=playbook_test\nDB_USER=root\nDB_PASS=root\n' > backend/.env
+          php e2e-tests/local-server/setup.php
 
       - uses: actions/setup-node@v4
         with:
@@ -42,8 +64,11 @@ jobs:
         run: npm ci
         working-directory: e2e-tests
 
-      - name: Verify API is reachable
-        run: curl --fail --silent --max-time 10 https://www.kocourt.com/api/courts > /dev/null
+      - name: Start the test API
+        run: |
+          nohup php -S 127.0.0.1:8787 e2e-tests/local-server/router.php > api-server.log 2>&1 &
+          sleep 2
+          curl --fail --silent --max-time 10 http://127.0.0.1:8787/api/courts > /dev/null
 
       - name: Run agent tests
         id: agents
@@ -63,7 +88,7 @@ jobs:
           echo "summary=$SUMMARY" >> $GITHUB_OUTPUT
           echo "exit_code=$EXIT_CODE" >> $GITHUB_OUTPUT
 
-          # Post results to kocourt.com
+          # Report the run on the kocourt.com admin Apps page
           PASSED=$(echo "$SUMMARY" | grep -oP '^\d+' || echo "0")
           FAILED=$(echo "$SUMMARY" | grep -oP '\d+ failed' | grep -oP '^\d+' || echo "0")
           TOTAL=$(echo "$SUMMARY" | grep -oP '\d+ total' | grep -oP '^\d+' || echo "0")
@@ -76,12 +101,14 @@ jobs:
           exit $EXIT_CODE
         working-directory: e2e-tests
         env:
-          E2E_API_BASE_URL: https://www.kocourt.com/api
+          E2E_API_BASE_URL: http://127.0.0.1:8787/api
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: agent-test-results
-          path: e2e-tests/results.txt
+          path: |
+            e2e-tests/results.txt
+            api-server.log
           retention-days: 30

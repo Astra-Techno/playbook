@@ -633,6 +633,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 label: 'Open notifications',
                 child: GestureDetector(
                   onTap: () {
+                    // Guests have no notifications: send them to sign in instead of an error screen.
+                    if (!context.read<AuthProvider>().isLoggedIn) {
+                      context.push('/login');
+                      return;
+                    }
                     Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())).then((_) => _loadNotificationCount());
                   },
                   child: Stack(
@@ -672,7 +677,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 button: !auth.isLoggedIn,
                 label: auth.isLoggedIn ? 'Signed in as ${auth.userName}' : 'Sign in',
                 child: GestureDetector(
-                  onTap: auth.isLoggedIn ? null : () => context.go('/login'),
+                  onTap: auth.isLoggedIn ? null : () => context.push('/login'),
                   child: Slanted(
                     child: Container(
                       width: 44,
@@ -802,6 +807,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           fontWeight: FontWeight.w500,
                           fontSize: 14,
                         ),
+                        filled: false,
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
@@ -993,7 +999,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       onFavorite: () {
                         final auth = context.read<AuthProvider>();
                         if (!auth.isLoggedIn) {
-                          context.go('/login');
+                          context.push('/login');
                           return;
                         }
                         venues.toggleFavorite(venue['id'], auth.userId!);
@@ -1039,7 +1045,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     onInterest: () {
                       final auth = context.read<AuthProvider>();
                       if (!auth.isLoggedIn) {
-                        context.go('/login');
+                        context.push('/login');
                         return;
                       }
                       venues.sendInterest(places[i], auth.userId!);

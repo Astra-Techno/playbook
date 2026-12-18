@@ -105,7 +105,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!auth.isLoggedIn) return;
 
     await _resolveReceiver();
-    if (_receiverId == null) return;
+    if (!mounted || _receiverId == null) return;
 
     setState(() => _sending = true);
     _controller.clear();
@@ -234,6 +234,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       onSubmitted: (_) => _sendMessage(),
                       decoration: const InputDecoration(
                         hintText: 'Type a message...',
+                        filled: false,
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
