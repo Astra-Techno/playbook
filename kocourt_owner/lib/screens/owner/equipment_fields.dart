@@ -70,5 +70,5 @@ String equipmentLine(Map<String, dynamic> row) {
   final deposit = int.tryParse('${row['deposit_rupees']}') ?? 0;
   final rent = int.tryParse('${row['rental_rupees']}') ?? 0;
   // Priced items are offered to players as add-ons at checkout.
-  return 'Active · $out of $stock out · Deposit Rs $deposit${rent > 0 ? ' · Rent Rs $rent (player add-on)' : ''}';
+  return 'Active · $out of $stock out · Deposit ₹$deposit${rent > 0 ? ' · Rent ₹$rent (player add-on)' : ''}';
 }

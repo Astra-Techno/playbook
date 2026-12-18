@@ -1,3 +1,4 @@
+import 'package:kocourt_shared/kocourt_shared.dart' show rupees;
 /// One venue's booking prices and collected payments. Payouts are not included.
 class VenueReportFigures {
   final double bookingGross;
@@ -45,7 +46,4 @@ VenueReportFigures? venueReport(Object? data) {
   );
 }
 
-String reportMoney(double amount) {
-  final text = amount.toStringAsFixed(2);
-  return 'Rs $text';
-}
+String reportMoney(double amount) => rupees(amount.toStringAsFixed(2));

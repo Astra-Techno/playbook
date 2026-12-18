@@ -58,7 +58,7 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
         Api().get('/bookings', params: {'owner_id': ownerId}),
         Api().get('/bookings', params: {'staff_id': ownerId}),
       ]);
-      bookings = mergeBookingRows(rows(results[0].data), rows(results[1].data));
+      bookings = ownerBookingOrder(mergeBookingRows(rows(results[0].data), rows(results[1].data)));
     } catch (caught) {
       error = Api.failureMessage(caught, fallback: 'Could not load bookings.');
     }
@@ -180,7 +180,7 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
   }
 
   Widget _bookingTile(Map<String, dynamic> b) {
-    final status = (b['status'] ?? 'confirmed').toString();
+    final status = ownerBookingStatus(b);
     final start = DateTime.tryParse('${b['start_time'] ?? ''}');
     final end = DateTime.tryParse('${b['end_time'] ?? ''}');
     final person = '${b['guest_name'] ?? b['user_name'] ?? ''}'.isNotEmpty ? bookingPerson(b) : '';

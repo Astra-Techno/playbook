@@ -22,7 +22,7 @@ void main() {
     expect(report.collected, 120.5);
     expect(report.cancelRate, 25);
     expect(report.repeatPlayers, 1);
-    expect(reportMoney(report.collected), 'Rs 120.50');
+    expect(reportMoney(report.collected), '₹120.50');
     expect(venueReport({'summary': {'total': 190}}), isNull);
   });
 }

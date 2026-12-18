@@ -1,3 +1,5 @@
+import 'package:kocourt_shared/kocourt_shared.dart' show friendlyDay;
+
 /// Owner list of players who booked a venue. Phone numbers are dropped.
 List<Map<String, dynamic>> customerRows(Object? data) {
   if (data is! Map) return const [];
@@ -20,5 +22,6 @@ String customerLine(Map<String, dynamic> row) {
   final visits = count == 1 ? '1 booking' : '$count bookings';
   final last = row['last_played']?.toString() ?? '';
   if (last.isEmpty) return visits;
-  return '$visits · last $last';
+  final when = DateTime.tryParse(last.replaceFirst(' ', 'T'));
+  return '$visits · last played ${when == null ? last : friendlyDay(when)}';
 }

@@ -179,3 +179,23 @@ String startClock(Map<String, dynamic> booking) {
   final start = _at(booking['start_time']);
   return start == null ? '' : _clock(start);
 }
+
+/// The reason of a closure that overlaps booking [b], or null. A closure with
+/// no space covers the whole venue; one for a space covers that space only.
+String? closureFor(Map<String, dynamic> b, List<Map<String, dynamic>> blocks) {
+  final start = '${b['start_time'] ?? ''}';
+  final end = '${b['end_time'] ?? ''}';
+  if (start.isEmpty || end.isEmpty) return null;
+  for (final block in blocks) {
+    final space = '${block['sub_court_id'] ?? ''}';
+    if (space.isNotEmpty && space != 'null' && space != '${b['sub_court_id'] ?? ''}') continue;
+    final from = '${block['applies_start'] ?? block['start_time'] ?? ''}';
+    final to = '${block['applies_end'] ?? block['end_time'] ?? ''}';
+    if (from.isEmpty || to.isEmpty) continue;
+    if (from.compareTo(end) < 0 && to.compareTo(start) > 0) {
+      final reason = '${block['reason'] ?? ''}'.trim();
+      return reason.isEmpty ? 'venue closed' : reason;
+    }
+  }
+  return null;
+}

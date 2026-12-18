@@ -110,12 +110,15 @@ class KoCard extends StatelessWidget {
           if (middle != null) ...[const SizedBox(height: 12), middle!],
           if (stats.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Row(children: [
-              for (var i = 0; i < stats.length && i < 3; i++) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(child: _StatTile(stats[i])),
-              ],
-            ]),
+            // Even heights when one label wraps to two lines.
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var i = 0; i < stats.length && i < 3; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(child: _StatTile(stats[i])),
+                ],
+              ]),
+            ),
           ],
           if (actionLabel != null) ...[
             const SizedBox(height: 12),

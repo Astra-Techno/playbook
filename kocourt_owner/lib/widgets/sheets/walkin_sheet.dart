@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../../screens/owner/walk_in_fields.dart';
 import '../form_gap.dart';
@@ -79,6 +80,7 @@ class _WalkInSheetState extends State<WalkInSheet> {
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
   late int _hour;
+  List<WalkInHour>? _hours;
   int? _spaceId;
   String _collectionMethod = 'pay_at_venue';
   bool _submitting = false;
@@ -96,6 +98,63 @@ class _WalkInSheetState extends State<WalkInSheet> {
     if ((_spaceId == null || _spaceId! <= 0) && widget.spaces.isNotEmpty) {
       _spaceId = int.tryParse('${widget.spaces.first['id']}');
     }
+    _loadHours(keepHour: parsed != null);
+  }
+
+  /// Offers the venue's open hours only, marking hours already booked or
+  /// closed for the chosen space. If this fails, every hour stays on offer
+  /// and the server still refuses a clash.
+  Future<void> _loadHours({bool keepHour = false}) async {
+    try {
+      final space = _spaceId ?? 0;
+      final results = await Future.wait([
+        Api().get('/courts/${widget.courtId}'),
+        Api().get('/bookings', params: {
+          'court_id': widget.courtId,
+          'date': widget.date,
+          if (space > 0) 'sub_court_id': space,
+        }),
+        Api().get('/blocked-slots', params: {
+          'court_id': widget.courtId,
+          'date': widget.date,
+          if (space > 0) 'sub_court_id': space,
+        }),
+      ]);
+      final court = results[0].data is Map ? results[0].data as Map : const {};
+      final venue = court['court'] is Map ? court['court'] as Map : court;
+      final busy = <(String, String)>[];
+      final bookings = results[1].data is Map ? results[1].data['records'] : null;
+      for (final b in bookings is List ? bookings : const []) {
+        if (b is! Map || '${b['status']}' == 'cancelled') continue;
+        busy.add(('${b['start_time'] ?? ''}', '${b['end_time'] ?? ''}'));
+      }
+      final blocks = results[2].data is Map ? results[2].data['blocks'] : null;
+      for (final b in blocks is List ? blocks : const []) {
+        if (b is! Map) continue;
+        busy.add(('${b['applies_start'] ?? b['start_time'] ?? ''}', '${b['applies_end'] ?? b['end_time'] ?? ''}'));
+      }
+      final hours = walkInHours(
+        date: widget.date,
+        openTime: venue['open_time'],
+        closeTime: venue['close_time'],
+        busy: busy,
+      );
+      if (!mounted) return;
+      setState(() {
+        _hours = hours;
+        final current = hours.where((h) => h.hour == _hour && !h.taken);
+        if (!(keepHour && current.isNotEmpty)) {
+          _hour = defaultWalkInHour(hours, date: widget.date) ?? _hour;
+        }
+      });
+    } catch (_) {
+      // Keep the plain 24-hour list.
+    }
+  }
+
+  String get _dayLabel {
+    final day = DateTime.tryParse(widget.date);
+    return day == null ? widget.date : DateFormat('EEE, d MMM').format(day);
   }
 
   @override
@@ -167,7 +226,7 @@ class _WalkInSheetState extends State<WalkInSheet> {
           const SizedBox(height: 16),
           const Text('Add booking', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
           const SizedBox(height: 4),
-          Text('${widget.date} · $_hour:00', style: const TextStyle(color: AppColors.textMuted)),
+          Text('$_dayLabel · ${hourLabel(_hour)}', style: const TextStyle(color: AppColors.textMuted)),
           const SizedBox(height: 12),
           Text(
             walkInStartHasPassed(widget.date, _hour)
@@ -188,7 +247,10 @@ class _WalkInSheetState extends State<WalkInSheet> {
                       if (int.tryParse('${space['id']}') != null)
                         DropdownMenuItem(value: int.parse('${space['id']}'), child: Text('${space['name'] ?? 'Space'}')),
                   ],
-                  onChanged: (value) => setState(() => _spaceId = value),
+                  onChanged: (value) {
+                    setState(() => _spaceId = value);
+                    _loadHours(keepHour: true);
+                  },
                 ),
               DropdownButtonFormField<String>(
                 borderRadius: BorderRadius.circular(AppRadius.md),
@@ -203,10 +265,27 @@ class _WalkInSheetState extends State<WalkInSheet> {
                 },
               ),
               DropdownButtonFormField<int>(
+                key: ValueKey('hours-${_hours?.length}-$_spaceId-$_hour'),
                 borderRadius: BorderRadius.circular(AppRadius.md),
                 initialValue: _hour,
-                decoration: const InputDecoration(labelText: 'Hour'),
-                items: [for (var hour = 0; hour <= 23; hour++) DropdownMenuItem(value: hour, child: Text('${hour.toString().padLeft(2, '0')}:00'))],
+                decoration: InputDecoration(
+                  labelText: 'Hour',
+                  helperText: _hours == null ? null : 'Open hours only. Booked or closed hours are greyed out.',
+                ),
+                items: [
+                  for (final h in _hours ?? [for (var hour = 0; hour <= 23; hour++) WalkInHour(hour)])
+                    DropdownMenuItem(
+                      value: h.hour,
+                      enabled: !h.taken,
+                      child: Text(
+                        h.taken ? '${hourLabel(h.hour)} · taken' : hourLabel(h.hour),
+                        style: h.taken ? const TextStyle(color: AppColors.textDisabled) : null,
+                      ),
+                    ),
+                  // Keep a preset hour outside open hours selectable rather than crash.
+                  if (_hours != null && !_hours!.any((h) => h.hour == _hour))
+                    DropdownMenuItem(value: _hour, child: Text(hourLabel(_hour))),
+                ],
                 onChanged: (value) {
                   if (value != null) setState(() => _hour = value);
                 },

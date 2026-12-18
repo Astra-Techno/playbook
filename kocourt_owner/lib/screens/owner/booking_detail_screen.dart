@@ -229,7 +229,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   '${kit['quantity']} × ${kit['name']}'
-                  '${(int.tryParse('${kit['deposit_rupees']}') ?? 0) > 0 ? ' · collect Rs ${kit['deposit_rupees']} deposit' : ''}'
+                  '${(int.tryParse('${kit['deposit_rupees']}') ?? 0) > 0 ? ' · collect ₹${kit['deposit_rupees']} deposit' : ''}'
                   ' · ${kit['state'] == 'reserved' ? 'hand over at check-in' : kit['state']}',
                   style: const TextStyle(color: AppColors.textSecondary),
                 ),

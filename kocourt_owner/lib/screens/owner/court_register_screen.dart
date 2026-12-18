@@ -163,7 +163,7 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
                       final arrivals = _arrivals(now);
                       if (!wide) {
                         return ListView(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 112),
                           children: [_till(), const SizedBox(height: 16), _heading('Courts'), courts, const SizedBox(height: 16), arrivals],
                         );
                       }
@@ -173,13 +173,13 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
                         children: [
                           Expanded(
                             child: ListView(
-                              padding: const EdgeInsets.fromLTRB(20, 4, 12, 96),
+                              padding: const EdgeInsets.fromLTRB(20, 4, 12, 112),
                               children: [_till(), const SizedBox(height: 16), _heading('Courts'), courts],
                             ),
                           ),
                           SizedBox(
                             width: 360,
-                            child: ListView(padding: const EdgeInsets.fromLTRB(8, 4, 20, 96), children: [arrivals]),
+                            child: ListView(padding: const EdgeInsets.fromLTRB(8, 4, 20, 112), children: [arrivals]),
                           ),
                         ],
                       );
@@ -306,6 +306,11 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
                           [_spaceName(b), arrivalPaymentLabel(b)].where((s) => s.isNotEmpty).join(' · '),
                           style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                         ),
+                        if (closureFor(b, _blocks) != null)
+                          Text(
+                            'Closed then: ${closureFor(b, _blocks)}. Call the player.',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.error),
+                          ),
                       ],
                     ),
                   ),
