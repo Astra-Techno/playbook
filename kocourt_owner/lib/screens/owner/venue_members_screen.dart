@@ -382,7 +382,7 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
                                 Text(
                                   memberVisitLine(m),
                                   style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     color: AppColors.textMuted,
                                   ),
                                 ),

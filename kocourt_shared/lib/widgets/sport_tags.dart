@@ -96,7 +96,7 @@ class StatusTag extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(5)),
-        child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: fg)),
+        child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: fg)),
       ),
     );
   }
@@ -118,8 +118,9 @@ class TimePlate extends StatelessWidget {
     final brand = tint?.fg ?? context.brand.primary;
     return Slanted(
       child: Container(
-        width: width,
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        // [width] is the least it takes; longer labels (e.g. Tamil) widen it instead of wrapping.
+        constraints: BoxConstraints(minWidth: width),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
         decoration: BoxDecoration(
           color: filled ? brand : (tint?.bg ?? brand.withValues(alpha: 0.1)),
           borderRadius: BorderRadius.circular(10),
@@ -128,11 +129,13 @@ class TimePlate extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(top,
+                maxLines: 1,
                 style: AppFonts.score(fontSize: 17, fontWeight: FontWeight.w900, height: 1, color: filled ? Colors.white : brand)),
             if (bottom.isNotEmpty) ...[
               const SizedBox(height: 3),
               Text(bottom,
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: filled ? (tint == null ? const Color(0xFFE5DAFF) : Colors.white.withValues(alpha: 0.85)) : brand)),
+                  maxLines: 1,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: filled ? (tint == null ? const Color(0xFFE5DAFF) : Colors.white.withValues(alpha: 0.85)) : brand)),
             ],
           ],
         ),

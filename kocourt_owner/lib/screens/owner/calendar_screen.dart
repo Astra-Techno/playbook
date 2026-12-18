@@ -111,7 +111,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: Text(ot('Calendar'), style: TextStyle(fontWeight: FontWeight.w800)),
+        // Shrinks rather than cuts when the actions take the room (Tamil).
+        title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(ot('Calendar'))),
         actions: [
           TextButton(
             onPressed: () {
@@ -323,7 +324,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   Text(bookingPerson(booking), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
                   if (space.isNotEmpty) Text(space, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                   if (recordedAfterPlayLabel(booking) != null)
-                    Text(recordedAfterPlayLabel(booking)!, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
+                    Text(recordedAfterPlayLabel(booking)!, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 4),
                   Wrap(
                     spacing: 6,

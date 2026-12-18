@@ -218,7 +218,7 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
+                  Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(_money(value), style: AppFonts.score(fontSize: 18, fontWeight: FontWeight.w900, color: colour)),
@@ -321,7 +321,7 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
                           style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 12)),
                           child: Text(ot('Check in')),
                         )
-                      : Text(ot('Opens 30 min before'), style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                      : Text(ot('Opens 30 min before'), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                 ],
               ),
             ),
@@ -382,7 +382,7 @@ class _CourtTileCard extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(color: tagBg, borderRadius: BorderRadius.circular(5)),
-                        child: Text(tag, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: tagFg)),
+                        child: Text(tag, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: tagFg)),
                       ),
                     ),
                   ],
@@ -414,7 +414,7 @@ class _CourtTileCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(ot(tile.title), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
-                          Text(ot(tile.subtitle), style: const TextStyle(fontSize: 11, color: AppColors.textSecondary), maxLines: 2, overflow: TextOverflow.ellipsis),
+                          Text(ot(tile.subtitle), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary), maxLines: 2, overflow: TextOverflow.ellipsis),
                         ],
                       ),
                     ),

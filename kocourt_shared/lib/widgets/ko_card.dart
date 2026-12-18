@@ -173,7 +173,7 @@ class _StatTile extends StatelessWidget {
             child: Text(stat.value, maxLines: 1, style: AppFonts.score(fontSize: 24, height: 1, color: AppColors.textPrimary)),
           ),
           const SizedBox(height: 3),
-          Text(stat.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, height: 1.25, color: AppColors.textSecondary)),
+          Text(stat.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.25, color: AppColors.textSecondary)),
         ],
       ),
     );

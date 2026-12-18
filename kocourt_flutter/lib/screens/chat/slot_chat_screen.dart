@@ -203,7 +203,7 @@ class _SlotChatScreenState extends State<SlotChatScreen> {
                       ),
                       child: const Text(
                         'Host',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.accent),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.accent),
                       ),
                     ),
                 ],
@@ -303,13 +303,13 @@ class _SlotChatScreenState extends State<SlotChatScreen> {
                               ? NetworkImage(m['avatar_url'])
                               : null,
                           child: m['avatar_url'] == null || m['avatar_url'].toString().isEmpty
-                              ? Text(name[0].toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))
+                              ? Text(name[0].toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))
                               : null,
                         ),
                         const SizedBox(height: 2),
                         Text(
                           name.split(' ').first,
-                          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMuted),
                         ),
                       ],
                     ),
@@ -358,7 +358,7 @@ class _SlotChatScreenState extends State<SlotChatScreen> {
                                   padding: const EdgeInsets.symmetric(vertical: 12),
                                   child: Text(
                                     _dateBadge(msg['created_at']),
-                                    style: TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w600),
+                                    style: TextStyle(fontSize: 12, color: AppColors.textMuted, fontWeight: FontWeight.w600),
                                   ),
                                 ),
                               _GroupMessageBubble(
@@ -493,7 +493,7 @@ class _GroupMessageBubble extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
                   senderName,
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: color),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: color),
                 ),
               ),
             Text(
@@ -508,7 +508,7 @@ class _GroupMessageBubble extends StatelessWidget {
             Text(
               formatTime(message['created_at']),
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 12,
                 color: isMe ? Colors.white.withValues(alpha: 0.6) : AppColors.textDisabled,
               ),
             ),

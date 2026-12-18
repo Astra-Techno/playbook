@@ -425,7 +425,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 24),
 
                     // Sort by
-                    const Text('SORT BY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.textMuted, letterSpacing: 1.5)),
+                    const Text('SORT BY', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.textMuted, letterSpacing: 1.5)),
                     const SizedBox(height: 10),
                     Wrap(
                       spacing: 8,
@@ -456,7 +456,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                     // Price range
                     Text('PRICE RANGE  \u20B9${minPrice.toInt()} - \u20B9${maxPrice.toInt()}',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.textMuted, letterSpacing: 1.5)),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.textMuted, letterSpacing: 1.5)),
                     const SizedBox(height: 4),
                     RangeSlider(
                       values: RangeValues(minPrice, maxPrice),
@@ -469,7 +469,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                     // Min rating
                     Text('MINIMUM RATING  ${minRating > 0 ? '${minRating.toStringAsFixed(0)}+ stars' : 'Any'}',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.textMuted, letterSpacing: 1.5)),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.textMuted, letterSpacing: 1.5)),
                     const SizedBox(height: 10),
                     Wrap(
                       spacing: 8,
@@ -509,7 +509,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                     // Distance
                     Text('SEARCH RADIUS  ${radius} km',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.textMuted, letterSpacing: 1.5)),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.textMuted, letterSpacing: 1.5)),
                     const SizedBox(height: 4),
                     Slider(
                       value: radius.toDouble(),

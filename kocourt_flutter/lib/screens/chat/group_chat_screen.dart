@@ -284,7 +284,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                                     ),
                                     child: Text(
                                       _dateBadge(msg['created_at']),
-                                      style: TextStyle(fontSize: 11, color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+                                      style: TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w600),
                                     ),
                                   ),
                                 ),
@@ -466,7 +466,7 @@ class _MessageBubble extends StatelessWidget {
                       child: Text(
                         message['sender_name'],
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: isMe ? Colors.white.withValues(alpha: 0.8) : AppColors.primary,
                         ),
@@ -487,7 +487,7 @@ class _MessageBubble extends StatelessWidget {
                         children: [
                           Text(
                             message['reply_sender_name'] ?? '',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: isMe ? Colors.white70 : AppColors.primary),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isMe ? Colors.white70 : AppColors.primary),
                           ),
                           Text(
                             plainText(message['reply_content']),
@@ -521,7 +521,7 @@ class _MessageBubble extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     formatTime(message['created_at']),
-                    style: TextStyle(fontSize: 10, color: isMe ? Colors.white.withValues(alpha: 0.6) : AppColors.textDisabled),
+                    style: TextStyle(fontSize: 12, color: isMe ? Colors.white.withValues(alpha: 0.6) : AppColors.textDisabled),
                   ),
                 ],
               ),

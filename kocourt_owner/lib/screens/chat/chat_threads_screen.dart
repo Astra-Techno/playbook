@@ -218,7 +218,7 @@ class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
                           ),
                           child: Text(
                             unread > 9 ? '9+' : '$unread',
-                            style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w700),
+                            style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w700),
                           ),
                         ),
                       ],

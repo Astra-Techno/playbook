@@ -1,53 +1,75 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-/// Matchday type system. Every screen picks one of three roles, so a later
-/// font change happens here only.
-///  - display: Bricolage Grotesque, for names and headings
-///  - body: Figtree, for reading and controls
-///  - score: Barlow Condensed, for times, prices, counters and stats
+/// One type family for both apps: Noto Sans, with Noto Sans Tamil for Tamil text.
+/// Both ship inside kocourt_shared (assets/fonts, SIL Open Font License), so
+/// nothing downloads at launch and labels are measured in the real font.
+///
+/// Every screen picks one of three roles, so a later font change happens here only.
+///  - display: names and headings (bold)
+///  - body: reading and controls
+///  - score: times, prices, counters and stats (fixed-width figures)
 class AppFonts {
   AppFonts._();
 
-  /// Barlow Condensed is narrow; this keeps its numbers as large as the text around them.
-  static const double scoreScale = 1.1;
+  static const package = 'kocourt_shared';
+  static const family = 'NotoSans';
+  static const tamilFamily = 'NotoSansTamil';
 
-  static TextStyle display({TextStyle? textStyle, Color? color, double? fontSize, FontWeight? fontWeight, double? height, double? letterSpacing, FontStyle? fontStyle}) =>
-      GoogleFonts.bricolageGrotesque(
-        textStyle: textStyle,
-        color: color,
-        fontSize: fontSize,
-        // The family stops at ExtraBold.
-        fontWeight: _cap(fontWeight ?? FontWeight.w800, FontWeight.w800),
-        height: height,
-        letterSpacing: letterSpacing ?? -0.2,
-        fontStyle: fontStyle,
-      );
+  /// Kept for callers that scaled the old condensed numbers; Noto needs no scaling.
+  static const double scoreScale = 1.0;
 
-  static TextStyle body({TextStyle? textStyle, Color? color, double? fontSize, FontWeight? fontWeight, double? height, double? letterSpacing, FontStyle? fontStyle}) =>
-      GoogleFonts.figtree(
-        textStyle: textStyle,
+  /// The smallest text size used anywhere.
+  static const double minSize = 12;
+
+  static TextStyle _base({TextStyle? textStyle, Color? color, double? fontSize, FontWeight? fontWeight, double? height, double? letterSpacing, FontStyle? fontStyle, List<FontFeature>? fontFeatures}) =>
+      (textStyle ?? const TextStyle()).merge(TextStyle(
+        fontFamily: family,
+        package: package,
+        fontFamilyFallback: const [tamilFamily],
         color: color,
         fontSize: fontSize,
         fontWeight: fontWeight,
         height: height,
         letterSpacing: letterSpacing,
         fontStyle: fontStyle,
-      );
+        fontFeatures: fontFeatures,
+      ));
 
-  static TextStyle score({TextStyle? textStyle, Color? color, double? fontSize, FontWeight? fontWeight, double? height, double? letterSpacing, FontStyle? fontStyle}) =>
-      GoogleFonts.barlowCondensed(
+  static TextStyle display({TextStyle? textStyle, Color? color, double? fontSize, FontWeight? fontWeight, double? height, double? letterSpacing, FontStyle? fontStyle}) => _base(
         textStyle: textStyle,
         color: color,
-        fontSize: fontSize == null ? null : fontSize * scoreScale,
-        fontWeight: _cap(fontWeight ?? FontWeight.w700, FontWeight.w700),
+        fontSize: fontSize,
+        fontWeight: cap(fontWeight ?? FontWeight.w700),
+        height: height,
+        letterSpacing: letterSpacing ?? -0.2,
+        fontStyle: fontStyle,
+      );
+
+  static TextStyle body({TextStyle? textStyle, Color? color, double? fontSize, FontWeight? fontWeight, double? height, double? letterSpacing, FontStyle? fontStyle}) => _base(
+        textStyle: textStyle,
+        color: color,
+        fontSize: fontSize,
+        fontWeight: fontWeight == null ? null : cap(fontWeight),
+        height: height,
+        letterSpacing: letterSpacing,
+        fontStyle: fontStyle,
+      );
+
+  static TextStyle score({TextStyle? textStyle, Color? color, double? fontSize, FontWeight? fontWeight, double? height, double? letterSpacing, FontStyle? fontStyle}) => _base(
+        textStyle: textStyle,
+        color: color,
+        fontSize: fontSize,
+        fontWeight: cap(fontWeight ?? FontWeight.w700),
         height: height,
         letterSpacing: letterSpacing,
         fontStyle: fontStyle,
         fontFeatures: const [FontFeature.tabularFigures()],
       );
 
-  static TextTheme bodyTheme([TextTheme? base]) => GoogleFonts.figtreeTextTheme(base);
+  /// Noto Sans and Noto Sans Tamil in every text style of [base].
+  static TextTheme bodyTheme([TextTheme? base]) =>
+      (base ?? ThemeData.light().textTheme).apply(fontFamily: family, fontFamilyFallback: const [tamilFamily], package: package);
 
-  static FontWeight _cap(FontWeight w, FontWeight max) => w.index > max.index ? max : w;
+  /// Bundled weights are 400, 600 and 700; heavier asks render as bold.
+  static FontWeight cap(FontWeight w) => w.value > 700 ? FontWeight.w700 : w;
 }

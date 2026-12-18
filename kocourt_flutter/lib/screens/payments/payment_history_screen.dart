@@ -212,7 +212,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                                       Expanded(
                                         child: Text(
                                           _formatDate(p['created_at']),
-                                          style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                                          style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
@@ -222,7 +222,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                                     const SizedBox(height: 4),
                                     Text(
                                       'Order ${p['cf_order_id']}',
-                                      style: TextStyle(fontSize: 10, color: AppColors.textMuted),
+                                      style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ],

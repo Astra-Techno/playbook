@@ -565,7 +565,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Venue', style: TextStyle(color: Color(0xFFE5DAFF), fontSize: 11, fontWeight: FontWeight.w600)),
+                          const Text('Venue', style: TextStyle(color: Color(0xFFE5DAFF), fontSize: 12, fontWeight: FontWeight.w600)),
                           Text(ticket.venue,
                               style: AppFonts.display(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900),
                               maxLines: 2,
@@ -601,7 +601,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
+                      Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 2),
                       Text(value, style: AppFonts.display(fontSize: 15, fontWeight: FontWeight.w800), maxLines: 1, overflow: TextOverflow.ellipsis),
                     ],
@@ -670,7 +670,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Check-in code', style: TextStyle(fontSize: 11, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
+              const Text('Check-in code', style: TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
               const SizedBox(height: 2),
               Text(
                 '${code.substring(0, 4)} ${code.substring(4)}',

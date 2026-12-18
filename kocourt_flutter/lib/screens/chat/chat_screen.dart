@@ -239,7 +239,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                   padding: const EdgeInsets.symmetric(vertical: 12),
                                   child: Text(
                                     _dateBadge(msg['created_at']),
-                                    style: TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w600),
+                                    style: TextStyle(fontSize: 12, color: AppColors.textMuted, fontWeight: FontWeight.w600),
                                   ),
                                 ),
                               _MessageBubble(message: msg, isMe: isMe, formatTime: _formatTime, venue: _venueTitle),
@@ -352,7 +352,7 @@ class _MessageBubble extends StatelessWidget {
                 // The other side of a booking chat is the venue: say so, with who wrote it.
                 child: Text(
                   venue == null ? '${message['sender_name']}' : '$venue · ${message['sender_name']}',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary),
                 ),
               ),
             Text(
@@ -370,7 +370,7 @@ class _MessageBubble extends StatelessWidget {
                 Text(
                   formatTime(message['created_at']),
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 12,
                     color: isMe ? Colors.white.withValues(alpha: 0.6) : AppColors.textDisabled,
                   ),
                 ),

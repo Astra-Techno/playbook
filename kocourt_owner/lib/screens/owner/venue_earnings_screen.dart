@@ -95,7 +95,8 @@ class _VenueEarningsScreenState extends State<VenueEarningsScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: Text(ot('Venue earnings'), style: TextStyle(fontWeight: FontWeight.w800)),
+        // Shrinks rather than cuts when the actions take the room (Tamil).
+        title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(ot('Venue earnings'))),
         actions: [
           if (_summary != null)
             TextButton(

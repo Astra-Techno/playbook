@@ -270,7 +270,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                     ],
                     if ('${mine['check_in_code'] ?? ''}'.length == 8) ...[
                       const SizedBox(height: 10),
-                      const Text('Entry code', style: TextStyle(fontSize: 11, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
+                      const Text('Entry code', style: TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
                       SelectableText(
                         '${'${mine['check_in_code']}'.substring(0, 4)} ${'${mine['check_in_code']}'.substring(4)}',
                         style: AppFonts.display(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 1.5),

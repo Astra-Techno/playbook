@@ -224,7 +224,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                           child: Text(
                             unread > 99 ? '99+' : '$unread',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w700),
+                            style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w700),
                           ),
                         ),
                       ],

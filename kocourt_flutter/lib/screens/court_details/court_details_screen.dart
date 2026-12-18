@@ -610,7 +610,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                             const SizedBox(width: 5),
                             Text(
                               '${_photos.length} photos',
-                              style: const TextStyle(color: AppColors.textPrimary, fontSize: 11, fontWeight: FontWeight.w700),
+                              style: const TextStyle(color: AppColors.textPrimary, fontSize: 12, fontWeight: FontWeight.w700),
                             ),
                           ],
                         ),
@@ -1027,7 +1027,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                       Text(
                         DateFormat('MMM').format(date).toUpperCase(),
                         style: TextStyle(
-                          fontSize: 9,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: selected ? Colors.white.withValues(alpha: 0.7) : AppColors.textMuted,
                         ),
