@@ -41,4 +41,9 @@ void main() {
     expect(rupees(450), '₹450');
     expect(rupees(99.5), '₹99.50');
   });
+
+  test('the split line says who pays now and what each share is', () {
+    expect(splitLine(300, 4), "You pay ₹300 now. Split 4 ways, that's ₹75 each.");
+    expect(splitLine(500, 3), "You pay ₹500 now. Split 3 ways, that's ₹167 each.");
+  });
 }

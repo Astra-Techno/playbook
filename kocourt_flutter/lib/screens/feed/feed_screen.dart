@@ -292,6 +292,10 @@ class _FeedScreenState extends State<FeedScreen> {
             children: [
               GestureDetector(
                 onTap: () => _likePost(post),
+                behavior: HitTestBehavior.opaque,
+                // 7px of invisible padding takes the 31px pill to a 45px touch area.
+                child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
@@ -326,9 +330,13 @@ class _FeedScreenState extends State<FeedScreen> {
                   ),
                 ),
               ),
+              ),
               const SizedBox(width: 8),
               GestureDetector(
                 onTap: () => _openComments(post),
+                behavior: HitTestBehavior.opaque,
+                child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
                 child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
@@ -355,6 +363,7 @@ class _FeedScreenState extends State<FeedScreen> {
                   ],
                 ),
                 ),
+              ),
               ),
               ),
               const Spacer(),

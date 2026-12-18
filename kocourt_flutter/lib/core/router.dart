@@ -60,6 +60,7 @@ GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
     navigatorKey: _rootNavigatorKey,
     initialLocation: showOnboarding && !auth.isLoggedIn ? '/onboarding' : '/',
     refreshListenable: auth,
+    errorBuilder: (context, state) => NotFoundScreen(onHome: () => context.go('/')),
     redirect: (context, state) {
       final loggedIn = auth.isLoggedIn;
       final isLoginRoute = state.matchedLocation == '/login';

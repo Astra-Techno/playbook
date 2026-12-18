@@ -187,8 +187,9 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
                                               Text(place, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
                                             const SizedBox(height: 6),
                                             Row(children: [
-                                              if (c['hourly_rate'] != null) ...[
-                                                Text(rupees(c['hourly_rate']), style: AppFonts.score(fontSize: 16, color: AppColors.textPrimary)),
+                                              if (venueListRate(c) != null) ...[
+                                                if (venueRateVaries(c)) const Text('from ', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                                                Text(rupees(venueListRate(c)), style: AppFonts.score(fontSize: 16, color: AppColors.textPrimary)),
                                                 const Text('/hr', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
                                                 const SizedBox(width: 10),
                                               ],

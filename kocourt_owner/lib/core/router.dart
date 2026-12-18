@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../screens/app_shell.dart';
+import '../screens/owner/owner_copy.dart';
 import '../screens/login/login_screen.dart';
 import '../screens/owner/owner_dashboard_screen.dart';
 import '../screens/owner/venue_detail_screen.dart';
@@ -59,6 +60,12 @@ GoRouter createOwnerRouter(AuthProvider auth) {
     navigatorKey: GlobalKey<NavigatorState>(),
     initialLocation: '/',
     refreshListenable: auth,
+    errorBuilder: (context, state) => NotFoundScreen(
+      title: ot("We can't find that page"),
+      message: ot('The link may be old or mistyped.'),
+      buttonLabel: ot('Go to Home'),
+      onHome: () => context.go('/'),
+    ),
     redirect: (context, state) => ownerRouteRedirect(
       loggedIn: auth.isLoggedIn,
       isAdmin: auth.isAdmin,

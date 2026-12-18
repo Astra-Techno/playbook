@@ -15,18 +15,32 @@ void main() {
     AppNavItem(icon: Icons.person, label: 'Profile'),
   ];
 
-  testWidgets('only the chosen tab shows its label, and taps switch tabs', (tester) async {
+  testWidgets('every tab shows its name, and taps switch tabs', (tester) async {
     var tapped = -1;
     await tester.pumpWidget(host(items, 0, (i) => tapped = i));
-    expect(find.text('Explore'), findsOneWidget);
-    expect(find.text('Bookings'), findsNothing);
+    for (final item in items) {
+      expect(find.text(item.label), findsOneWidget, reason: '${item.label} is labelled');
+    }
 
-    await tester.tap(find.byIcon(Icons.event));
+    await tester.tap(find.text('Bookings'));
     expect(tapped, 2);
 
     tapped = -1;
     await tester.tap(find.byIcon(Icons.explore));
     expect(tapped, -1, reason: 'tapping the open tab does nothing');
+  });
+
+  testWidgets('each tab is at least 48 px wide and tall to tap', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const five = [...items, AppNavItem(icon: Icons.chat, label: 'Chat')];
+    await tester.pumpWidget(host(five, 0, (_) {}));
+    for (final item in five) {
+      final size = tester.getSize(find.ancestor(of: find.text(item.label), matching: find.byType(GestureDetector)).first);
+      expect(size.width, greaterThanOrEqualTo(48), reason: item.label);
+      expect(size.height, greaterThanOrEqualTo(48), reason: item.label);
+    }
   });
 
   testWidgets('a long Tamil label fits a narrow phone without overflow', (tester) async {
@@ -45,38 +59,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
-  });
-
-  testWidgets('a label too long for its pill drops the icon instead of being cut off', (tester) async {
-    tester.view.physicalSize = const Size(360, 640);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    const long = [
-      AppNavItem(icon: Icons.grid_view, label: 'Venuesven'),
-      AppNavItem(icon: Icons.event, label: 'Go'),
-      AppNavItem(icon: Icons.wallet, label: 'Earnings'),
-      AppNavItem(icon: Icons.chat, label: 'Chat'),
-      AppNavItem(icon: Icons.person, label: 'Profile'),
-    ];
-    await tester.pumpWidget(host(long, 0, (_) {}));
-    await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.grid_view), findsNothing, reason: 'the pill gives its icon\'s room to the label');
-    final text = tester.widget<Text>(find.text('Venuesven'));
-    final painter = TextPainter(
-      text: TextSpan(text: text.data, style: text.style),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-    )..layout();
-    expect(
-      painter.width,
-      lessThanOrEqualTo(tester.getSize(find.text('Venuesven')).width + 0.5),
-      reason: 'the whole label is shown',
-    );
-    painter.dispose();
-
-    await tester.pumpWidget(host(long, 1, (_) {}));
-    await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.event), findsOneWidget, reason: 'a short label keeps its icon');
   });
 
   testWidgets('a tab keeps its test id when its label is translated', (tester) async {

@@ -211,7 +211,7 @@ class _SlotTimelineState extends State<SlotTimeline> {
         ),
         const SizedBox(height: 4),
         const Text(
-          'Tap hours, or press and drag across the pitch to pick a run.',
+          'Tap a time to book it. Drag across to add more hours.',
           style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 12),
@@ -362,7 +362,7 @@ class _SlotTimelineState extends State<SlotTimeline> {
             if (!free)
               Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary))
             else if (picked)
-              const Icon(Icons.sports_score_rounded, size: 18, color: Colors.white)
+              const Icon(Icons.check_rounded, size: 20, color: Colors.white)
             else
               Text(
                 rupees(hourPrice(widget.prices, slotHour(slot), widget.fallbackRate)),
@@ -432,6 +432,10 @@ class _TickPainter extends CustomPainter {
   bool shouldRepaint(_TickPainter oldDelegate) => oldDelegate.cell != cell;
 }
 
+/// "You pay ₹300 now; split 4 ways, that's ₹75 each." Says plainly who pays what.
+String splitLine(double total, int players) =>
+    'You pay ${rupees(total)} now. Split $players ways, that\'s ${rupees((total / players).ceilToDouble())} each.';
+
 /// Booking touch: what each player's share would be. The booker still pays the full amount.
 class SquadSplit extends StatelessWidget {
   const SquadSplit({super.key, required this.total, required this.players, required this.onPlayers});
@@ -443,7 +447,6 @@ class SquadSplit extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand.primary;
-    final share = total / players;
     return Container(
       margin: const EdgeInsets.only(top: 16),
       padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
@@ -459,8 +462,8 @@ class SquadSplit extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Split with $players players', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                const Text('You pay the full amount; this is each share.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                const Text('Sharing the cost?', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                Text(splitLine(total, players), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
               ],
             ),
           ),
@@ -470,7 +473,7 @@ class SquadSplit extends StatelessWidget {
             icon: const Icon(Icons.remove_circle_outline_rounded),
           ),
           Text(
-            '${rupees(share.ceilToDouble())} each',
+            '$players',
             style: AppFonts.score(fontSize: 15, fontWeight: FontWeight.w900, color: brand),
           ),
           IconButton(

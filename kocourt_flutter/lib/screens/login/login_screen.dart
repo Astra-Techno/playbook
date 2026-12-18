@@ -422,8 +422,8 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                     const Text('\u{1F44B}', style: TextStyle(fontSize: 24)),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: RichText(
-                        text: TextSpan(
+                      child: Text.rich(
+                        TextSpan(
                           style: TextStyle(fontSize: 14, color: AppColors.textSecondary, height: 1.4),
                           children: [
                             const TextSpan(text: 'Welcome! Signing up with\n'),

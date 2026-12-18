@@ -72,11 +72,41 @@ class CourtController {
             }
             $courts_arr["records"][] = $item;
         }
+        self::addFromRates($courts_arr["records"]);
         http_response_code(200);
         echo json_encode($courts_arr);
     }
 
     // GET /api/courts/:id
+    /**
+     * Lists show the cheapest bookable rate: a venue whose spaces have their own
+     * rates is never advertised at a base rate nobody can book.
+     * from_rate is that cheapest rate; rate_varies says the spaces differ from it.
+     */
+    private static function addFromRates(array &$records): void {
+        $ids = array_values(array_unique(array_map(fn($r) => (int)$r['id'], $records)));
+        if (!$ids) return;
+        $marks = implode(',', array_fill(0, count($ids), '?'));
+        $db = Database::getConnection();
+        $stmt = $db->prepare(
+            "SELECT sc.court_id,
+                    MIN(COALESCE(sc.hourly_rate, c.hourly_rate)) AS low,
+                    MAX(COALESCE(sc.hourly_rate, c.hourly_rate)) AS high
+             FROM sub_courts sc JOIN courts c ON c.id = sc.court_id
+             WHERE sc.court_id IN ($marks)
+             GROUP BY sc.court_id"
+        );
+        $stmt->execute($ids);
+        $spaces = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) $spaces[(int)$row['court_id']] = $row;
+        foreach ($records as &$r) {
+            $s = $spaces[(int)$r['id']] ?? null;
+            $r['from_rate']   = $s ? $s['low'] : $r['hourly_rate'];
+            $r['rate_varies'] = $s ? ((float)$s['low'] !== (float)$s['high']) : false;
+        }
+        unset($r);
+    }
+
     public function show($id) {
         $db   = Database::getConnection();
         Court::ensureListing($db);

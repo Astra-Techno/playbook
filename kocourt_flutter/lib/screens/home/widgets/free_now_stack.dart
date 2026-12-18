@@ -51,7 +51,7 @@ class _FreeNowStackState extends State<FreeNowStack> {
     return Column(
       children: [
         SizedBox(
-          height: 262 + extra,
+          height: 286 + extra, // room for a two-line venue name
           child: Stack(
             children: [
               if (venues.length > 2)
@@ -59,7 +59,7 @@ class _FreeNowStackState extends State<FreeNowStack> {
                   left: 28,
                   right: 28,
                   top: 0,
-                  height: 236 + extra,
+                  height: 260 + extra,
                   child: Transform.rotate(angle: -0.05, child: _BackCard(color: behind2.bg)),
                 ),
               if (venues.length > 1)
@@ -67,7 +67,7 @@ class _FreeNowStackState extends State<FreeNowStack> {
                   left: 14,
                   right: 14,
                   top: 6,
-                  height: 238 + extra,
+                  height: 262 + extra,
                   child: Transform.rotate(angle: 0.045, child: _BackCard(color: behind1.bg)),
                 ),
               Positioned.fill(
@@ -137,13 +137,12 @@ class _VenueCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rate = venue['hourly_rate'];
     final km = venue['distance_km'];
     final strip = venue['strip'] is String ? venue['strip'] as String : null;
     final hour = freeHour(venue);
     final meta = [
       'Open till ${clockLabel(venue['close_time'] ?? '22:00:00')}',
-      if (rate != null) '${rupees(rate)}/hr',
+      if (venueRateLabel(venue).isNotEmpty) venueRateLabel(venue),
       if (km != null) '$km km',
     ].join(' · ');
 
@@ -223,10 +222,11 @@ class _VenueCard extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            // Two lines, so a long name isn't cut by the Book button beside it.
                             Text('${venue['name'] ?? ''}',
-                                maxLines: 1,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: AppFonts.display(fontSize: 23, fontWeight: FontWeight.w900, height: 1)),
+                                style: AppFonts.display(fontSize: 21, height: 1.15)),
                             const SizedBox(height: 4),
                             Text(meta,
                                 maxLines: 1,
