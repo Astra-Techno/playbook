@@ -127,7 +127,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                           badge: isActive && s['days_remaining'] != null ? '${daysRemaining}d' : null,
                           stats: [
                             if (isActive && s['days_remaining'] != null) KoStat('$daysRemaining', 'days left'),
-                            if (ends != null) KoStat('${ends.day}/${ends.month}', isActive ? 'renews or ends' : 'ended'),
+                            if (ends != null) KoStat('${ends.day} ${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][ends.month - 1]}', isActive ? 'renews or ends' : 'ended'),
                           ],
                           middle: Row(
                             children: [

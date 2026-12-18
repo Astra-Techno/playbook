@@ -57,6 +57,14 @@ String? skippedSlotsNotice(Map<String, dynamic>? data) {
 /// A pay-at-the-venue booking the desk has not collected yet (it is then marked cash or UPI).
 bool paysAtVenue(Map<String, dynamic>? booking) => '${booking?['collection_method'] ?? ''}' == 'pay_at_venue';
 
+/// "to pay" at the venue, "paid" once paid, else "pending": never "paid" for money not received.
+/// Used by Home's next game and the Bookings list, so the two never disagree.
+String bookingPriceLabel(Map<String, dynamic> booking) {
+  if (paysAtVenue(booking)) return 'to pay';
+  final status = '${booking['payment_status'] ?? ''}';
+  return status == 'paid' || status == 'demo' || status.isEmpty ? 'paid' : 'pending';
+}
+
 /// Cancellation terms saved on the booking at checkout (commerce_snapshot.policy), or null.
 Map? bookingPolicy(Map<String, dynamic> booking) {
   final raw = booking['commerce_snapshot'];

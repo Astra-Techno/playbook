@@ -68,4 +68,11 @@ void main() {
     expect(cancelTermsBody(at('2026-12-18 11:00:00'), now: now), startsWith('If you cancel now, nothing is refunded.'));
     expect(cancelTermsBody(at('2026-12-18 16:00:00'), now: now), startsWith('If you cancel now, ₹200 comes back to you.'));
   });
+
+  test('price label never says paid for money not received', () {
+    expect(bookingPriceLabel({'payment_status': 'paid'}), 'paid');
+    expect(bookingPriceLabel({'payment_status': 'demo'}), 'paid');
+    expect(bookingPriceLabel({'payment_status': 'pending'}), 'pending');
+    expect(bookingPriceLabel({'payment_status': 'pending', 'collection_method': 'pay_at_venue'}), 'to pay');
+  });
 }

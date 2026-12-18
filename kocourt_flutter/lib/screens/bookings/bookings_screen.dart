@@ -5,7 +5,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../court_details/court_details_screen.dart';
-import 'booking_ticket.dart' show cancelTermsBody, passCountdown, paysAtVenue;
+import 'booking_ticket.dart' show cancelTermsBody, passCountdown, bookingPriceLabel;
 import '../home/home_logic.dart' show kickoffIn;
 import '../court_details/slot_block.dart';
 import '../chat/chat_screen.dart';
@@ -582,7 +582,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
         stats: isPast && isConfirmed
             ? [
                 if (minutes > 0) KoStat('$minutes', 'minutes'),
-                if (price > 0) KoStat('₹${price.round()}', _priceLabel(booking)),
+                if (price > 0) KoStat('₹${price.round()}', bookingPriceLabel(booking)),
               ]
             : const [],
         middle: Column(
@@ -663,12 +663,6 @@ class _BookingsScreenState extends State<BookingsScreen> {
     );
   }
 
-  /// "to pay" at the venue, "paid" once paid, else "pending": never "paid" for money not received.
-  static String _priceLabel(Map<String, dynamic> booking) {
-    if (paysAtVenue(booking)) return 'to pay';
-    final status = '${booking['payment_status'] ?? ''}';
-    return status == 'paid' || status == 'demo' || status.isEmpty ? 'paid' : 'pending';
-  }
 
   /// Matchday "Next up": the soonest game as a full card.
   Widget _buildNextUp(Map<String, dynamic> booking) {
@@ -691,7 +685,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
         stats: [
           if (left != null && !left.isNegative) KoStat(kickoffIn(left), 'to kick-off'),
           if (minutes > 0) KoStat('$minutes', 'minutes'),
-          if (price > 0) KoStat('₹${price.round()}', _priceLabel(booking)),
+          if (price > 0) KoStat('₹${price.round()}', bookingPriceLabel(booking)),
         ],
         middle: Align(
           alignment: Alignment.centerRight,

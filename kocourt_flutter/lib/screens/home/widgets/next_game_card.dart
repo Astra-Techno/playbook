@@ -6,7 +6,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
 
 import '../../matches/matches_screen.dart';
-import '../../bookings/booking_ticket.dart' show paysAtVenue;
+import '../../bookings/booking_ticket.dart' show bookingPriceLabel;
 import '../home_logic.dart';
 
 
@@ -58,8 +58,6 @@ class _NextGameCardState extends State<NextGameCard> {
     final end = next == null ? null : DateTime.tryParse('${next['end_time']}');
     final left = start?.difference(DateTime.now());
     if (next == null || start == null || left == null || left.isNegative) return const SizedBox.shrink();
-    const weekday = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     final minutes = end?.difference(start).inMinutes;
     final price = num.tryParse('${next['total_price'] ?? ''}');
     void open() => context.push('/booking-confirmation/${next['id']}');
@@ -69,12 +67,12 @@ class _NextGameCardState extends State<NextGameCard> {
         sport: next['court_type'],
         kicker: 'Your next game',
         title: '${next['court_name'] ?? 'Your game'}',
-        meta: '${weekday[start.weekday - 1]} ${start.day} ${month[start.month - 1]}',
+        meta: friendlyDay(start),
         badge: clockLabel('${start.hour}:${start.minute}'),
         stats: [
           KoStat(kickoffIn(left), 'to kick-off'),
           if (minutes != null && minutes > 0) KoStat('$minutes', 'minutes'),
-          if (price != null && price > 0) KoStat('₹${price.round()}', paysAtVenue(next) ? 'to pay' : 'paid'),
+          if (price != null && price > 0) KoStat('₹${price.round()}', bookingPriceLabel(next)),
         ],
         actionLabel: 'Open pass',
         onAction: open,
