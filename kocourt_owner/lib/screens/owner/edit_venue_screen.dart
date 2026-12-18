@@ -7,6 +7,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import 'venue_listing.dart';
 import 'location_pick.dart';
 import '../../widgets/sheets/location_sheet.dart';
+import 'owner_copy.dart';
 
 class EditVenueScreen extends StatefulWidget {
   final int? courtId;
@@ -56,7 +57,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
       final res = await Api().get('/courts/${widget.courtId}');
       final raw = res.data['court'] ?? res.data;
       if (raw is! Map) {
-        _loadError = 'Venue not found.';
+        _loadError = ot('Venue not found.');
       } else {
         final c = Map<String, dynamic>.from(raw);
         if (!mounted) return;
@@ -81,7 +82,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
         }
       }
     } catch (error) {
-      _loadError = Api.failureMessage(error, fallback: 'Could not load this venue.');
+      _loadError = Api.failureMessage(error, fallback: ot('Could not load this venue.'));
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -119,7 +120,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
       if (mounted) setState(() {});
     } catch (error) {
       if (!mounted) return;
-      context.toastError(Api.failureMessage(error, fallback: 'Could not add this photo.'));
+      context.toastError(Api.failureMessage(error, fallback: ot('Could not add this photo.')));
     }
   }
 
@@ -132,7 +133,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
       if (mounted) setState(() {});
     } catch (error) {
       if (!mounted) return;
-      context.toastError(Api.failureMessage(error, fallback: 'Could not remove this photo.'));
+      context.toastError(Api.failureMessage(error, fallback: ot('Could not remove this photo.')));
     }
   }
 
@@ -146,22 +147,22 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
       if (mounted) setState(() => _imageUrl = res.data['url']);
     } catch (error) {
       if (!mounted) return;
-      context.toastError(Api.failureMessage(error, fallback: 'Could not upload this photo.'));
+      context.toastError(Api.failureMessage(error, fallback: ot('Could not upload this photo.')));
     }
   }
 
   Future<void> _save() async {
     if (_nameCtrl.text.trim().isEmpty) {
-      context.toastError('Enter the venue name.');
+      context.toastError(ot('Enter the venue name.'));
       return;
     }
     final rate = double.tryParse(_rateCtrl.text.trim());
     if (rate == null || rate <= 0) {
-      context.toastError('Enter the hourly rate as a number, like 500.');
+      context.toastError(ot('Enter the hourly rate as a number, like 500.'));
       return;
     }
     if (!locationReady(_locationCtrl.text, _lat, _lng)) {
-      context.toastError('Choose a location from search, or use current location.');
+      context.toastError(ot('Choose a location from search, or use current location.'));
       return;
     }
     final String phone;
@@ -195,11 +196,11 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
         await Api().put('/courts/${widget.courtId}', data: data);
       }
       if (mounted) {
-        context.toastSuccess(isCreate ? 'Venue added.' : 'Venue saved.');
+        context.toastSuccess(isCreate ? ot('Venue added.') : ot('Venue saved.'));
         Navigator.pop(context);
       }
     } catch (error) {
-      if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Save failed'));
+      if (mounted) context.toastError(Api.failureMessage(error, fallback: ot('Save failed')));
     }
     if (mounted) setState(() => _saving = false);
   }
@@ -213,13 +214,13 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: Text(isCreate ? 'Add Venue' : 'Edit Venue', style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(isCreate ? ot('Add Venue') : ot('Edit Venue'), style: const TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           TextButton(
             onPressed: _canSave ? _save : null,
             child: _saving
                 ? const AppSpinner(size: 18)
-                : const Text('Save', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
+                : Text(ot('Save'), style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
           ),
         ],
       ),
@@ -234,7 +235,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                     onPressed: _canSave ? _save : null,
                     child: _saving
                         ? const AppSpinner(size: 18, color: Colors.white)
-                        : const Text('Save', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                        : Text(ot('Save'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                   ),
                 ),
               ),
@@ -249,15 +250,15 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(_loadError!, textAlign: TextAlign.center),
-                      TextButton(onPressed: _loadCourt, child: const Text('Try again')),
+                      TextButton(onPressed: _loadCourt, child: Text(ot('Try again'))),
                     ],
                   ),
                 ))
               : !_canManage
-                  ? const Center(child: Padding(
+                  ? Center(child: Padding(
                       padding: EdgeInsets.all(24),
                       child: Text(
-                        'Only the venue owner can edit this venue.',
+                        ot('Only the venue owner can edit this venue.'),
                         textAlign: TextAlign.center,
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
@@ -281,17 +282,17 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                           ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                               Icon(AppIcons.camera, size: 32, color: AppColors.textMuted),
                               const SizedBox(height: 8),
-                              Text('Tap to add photo', style: TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w600)),
+                              Text(ot('Tap to add photo'), style: TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w600)),
                             ])
                           : null,
                     ),
                   ),
                   if (!isCreate) ...[
                     const SizedBox(height: 16),
-                    _label('GALLERY'),
+                    _label(ot('GALLERY')),
                     const SizedBox(height: 4),
-                    const Text(
-                      'These photos appear on the player listing. The cover above stays the venue image.',
+                    Text(
+                      ot('These photos appear on the player listing. The cover above stays the venue image.'),
                       style: TextStyle(fontSize: 12, color: AppColors.textMuted, height: 1.4),
                     ),
                     const SizedBox(height: 8),
@@ -325,17 +326,17 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                           }),
                           OutlinedButton(
                             onPressed: _addGalleryPhoto,
-                            child: const Text('Add'),
+                            child: Text(ot('Add')),
                           ),
                         ],
                       ),
                     ),
                   ],
                   const SizedBox(height: 20),
-                  _label('VENUE NAME'),
+                  _label(ot('VENUE NAME')),
                   TextField(controller: _nameCtrl, decoration: const InputDecoration(hintText: 'e.g. KO Sports Arena')),
                   const SizedBox(height: 16),
-                  _label('LOCATION'),
+                  _label(ot('LOCATION')),
                   const SizedBox(height: 8),
                   Material(
                     color: AppColors.surfaceDim,
@@ -363,7 +364,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                                 children: [
                                   Text(
                                     _locationCtrl.text.trim().isEmpty
-                                        ? 'Search an area or use current location'
+                                        ? ot('Search an area or use current location')
                                         : _locationCtrl.text.trim(),
                                     style: TextStyle(
                                       fontWeight: FontWeight.w600,
@@ -372,7 +373,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                                   ),
                                   if (!locationReady(_locationCtrl.text, _lat, _lng))
                                     Text(
-                                      'Select a search result or current location',
+                                      ot('Select a search result or current location'),
                                       style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                                     ),
                                 ],
@@ -387,24 +388,24 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: _landmarkCtrl,
-                    decoration: const InputDecoration(labelText: 'Landmark (optional)', hintText: 'Near the bus stand, opposite the petrol bunk'),
+                    decoration: InputDecoration(labelText: ot('Landmark (optional)'), hintText: ot('Near the bus stand, opposite the petrol bunk')),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _phoneCtrl,
                     keyboardType: TextInputType.phone,
                     inputFormatters: const [IndianMobileFormatter()],
-                    decoration: const InputDecoration(labelText: 'Phone players can call (optional)', hintText: '10-digit mobile', prefixText: '+91 '),
+                    decoration: InputDecoration(labelText: ot('Phone players can call (optional)'), hintText: '10-digit mobile', prefixText: '+91 '),
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: _payAtVenue,
                     onChanged: (v) => setState(() => _payAtVenue = v),
-                    title: const Text('Let players pay at the venue'),
-                    subtitle: const Text('They book now and pay cash or UPI at the desk. Mark each one collected in the booking.'),
+                    title: Text(ot('Let players pay at the venue')),
+                    subtitle: Text(ot('They book now and pay cash or UPI at the desk. Mark each one collected in the booking.')),
                   ),
                   const SizedBox(height: 16),
-                  _label('SPORT TYPE'),
+                  _label(ot('SPORT TYPE')),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8, runSpacing: 8,
@@ -439,10 +440,10 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                     decoration: const InputDecoration(hintText: 'e.g. 500'),
                   ),
                   const SizedBox(height: 16),
-                  _label('DESCRIPTION'),
-                  TextField(controller: _descCtrl, maxLines: 3, decoration: const InputDecoration(hintText: 'Facilities, parking, etc.')),
+                  _label(ot('DESCRIPTION')),
+                  TextField(controller: _descCtrl, maxLines: 3, decoration: InputDecoration(hintText: ot('Facilities, parking, etc.'))),
                   const SizedBox(height: 16),
-                  _label('AMENITIES'),
+                  _label(ot('AMENITIES')),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8, runSpacing: 8,

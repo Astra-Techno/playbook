@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:intl/intl.dart';
 import 'booking_price_export.dart';
+import 'owner_copy.dart';
 
 class VenueEarningsScreen extends StatefulWidget {
   final int courtId;
@@ -35,7 +36,7 @@ class _VenueEarningsScreenState extends State<VenueEarningsScreen> {
       final data = Map<String, dynamic>.from(res.data as Map);
       final raw = data['summary'];
       if (raw is! Map || !raw.containsKey('total')) {
-        throw const FormatException('Venue booking prices were incomplete.');
+        throw FormatException(ot('Venue booking prices were incomplete.'));
       }
       summary = Map<String, dynamic>.from(raw);
       transactions = List<Map<String, dynamic>>.from(
@@ -44,7 +45,7 @@ class _VenueEarningsScreenState extends State<VenueEarningsScreen> {
     } catch (caught) {
       error = caught is FormatException
           ? caught.message
-          : Api.failureMessage(caught, fallback: 'Could not load booking prices.');
+          : Api.failureMessage(caught, fallback: ot('Could not load booking prices.'));
     }
     if (!mounted) return;
     setState(() {
@@ -70,14 +71,14 @@ class _VenueEarningsScreenState extends State<VenueEarningsScreen> {
       );
       final body = res.data is String ? res.data as String : '';
       if (!bookingPriceCsv(body)) {
-        throw const FormatException('The export was not a booking-price file.');
+        throw FormatException(ot('The export was not a booking-price file.'));
       }
       await Clipboard.setData(ClipboardData(text: body));
-      message = 'Booking prices copied. Paste them into a spreadsheet.';
+      message = ot('Booking prices copied. Paste them into a spreadsheet.');
     } catch (caught) {
       message = caught is FormatException
           ? caught.message
-          : Api.failureMessage(caught, fallback: 'Could not export booking prices.');
+          : Api.failureMessage(caught, fallback: ot('Could not export booking prices.'));
     }
     if (!mounted) return;
     setState(() => _exporting = false);
@@ -94,12 +95,12 @@ class _VenueEarningsScreenState extends State<VenueEarningsScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const Text('Venue earnings', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(ot('Venue earnings'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (_summary != null)
             TextButton(
               onPressed: _exporting ? null : _export,
-              child: Text(_exporting ? 'Exporting' : 'Export CSV'),
+              child: Text(_exporting ? ot('Exporting') : ot('Export CSV')),
             ),
         ],
       ),
@@ -112,8 +113,8 @@ class _VenueEarningsScreenState extends State<VenueEarningsScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(_error ?? 'No booking prices yet', textAlign: TextAlign.center),
-                        TextButton(onPressed: _load, child: const Text('Try again')),
+                        Text(_error ?? ot('No booking prices yet'), textAlign: TextAlign.center),
+                        TextButton(onPressed: _load, child: Text(ot('Try again'))),
                       ],
                     ),
                   ),
@@ -131,28 +132,28 @@ class _VenueEarningsScreenState extends State<VenueEarningsScreen> {
                           Text(_error!, style: const TextStyle(color: AppColors.error)),
                           const SizedBox(height: 12),
                         ],
-                        const Text(
-                          'These are confirmed booking prices, including walk-ins. They are not payments collected and not payouts.',
+                        Text(
+                          ot('These are confirmed booking prices, including walk-ins. They are not payments collected and not payouts.'),
                           style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.textMuted),
                         ),
                         const SizedBox(height: 12),
                         Row(
                           children: [
-                            Expanded(child: _statCard('Booking prices', _formatCurrency(_summary!['total']), AppColors.primary, Icons.receipt_long)),
+                            Expanded(child: _statCard(ot('Booking prices'), _formatCurrency(_summary!['total']), AppColors.primary, Icons.receipt_long)),
                             const SizedBox(width: 12),
-                            Expanded(child: _statCard('Today', _formatCurrency(_summary!['today']), AppColors.secondary, Icons.calendar_today_outlined)),
+                            Expanded(child: _statCard(ot('Today'), _formatCurrency(_summary!['today']), AppColors.secondary, Icons.calendar_today_outlined)),
                           ],
                         ),
                         const SizedBox(height: 12),
                         Row(
                           children: [
-                            Expanded(child: _statCard('This week', _formatCurrency(_summary!['this_week']), AppColors.info, Icons.trending_up)),
+                            Expanded(child: _statCard(ot('This week'), _formatCurrency(_summary!['this_week']), AppColors.info, Icons.trending_up)),
                             const SizedBox(width: 12),
-                            Expanded(child: _statCard('This month', _formatCurrency(_summary!['this_month']), AppColors.primary, Icons.calendar_month_outlined)),
+                            Expanded(child: _statCard(ot('This month'), _formatCurrency(_summary!['this_month']), AppColors.primary, Icons.calendar_month_outlined)),
                           ],
                         ),
                         const SizedBox(height: 24),
-                        const Text('Bookings', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                        Text(ot('Bookings'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 12),
                         if (_transactions.isEmpty)
                           Container(
@@ -166,7 +167,7 @@ class _VenueEarningsScreenState extends State<VenueEarningsScreen> {
                               children: [
                                 Icon(Icons.receipt_long, size: 40, color: AppColors.textDisabled),
                                 const SizedBox(height: 8),
-                                Text('No transactions yet', style: TextStyle(color: AppColors.textMuted)),
+                                Text(ot('No transactions yet'), style: TextStyle(color: AppColors.textMuted)),
                               ],
                             ),
                           )
@@ -241,7 +242,7 @@ class _VenueEarningsScreenState extends State<VenueEarningsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(t['guest_name'] ?? t['user_name'] ?? 'Booking', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                Text(t['guest_name'] ?? t['user_name'] ?? ot('Booking'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                 const SizedBox(height: 2),
                 Text(
                   venueEarningLine(t),
@@ -266,8 +267,8 @@ String venueEarningLine(Map<String, dynamic> t, {DateTime? now}) {
   final space = '${t['space_name'] ?? ''}'.trim();
   final start = DateTime.tryParse('${t['start_time'] ?? ''}'.replaceFirst(' ', 'T'));
   return [
-    space.isEmpty ? 'Whole venue' : space,
-    if (start != null) friendlyDay(start, now: now),
+    space.isEmpty ? ot('Whole venue') : space,
+    if (start != null) otDay(start, now: now),
     if (start != null) clockRange(t['start_time'], t['end_time']),
   ].join(' · ');
 }

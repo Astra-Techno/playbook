@@ -45,7 +45,9 @@ String? ownerRouteRedirect({
 CustomTransitionPage<void> _slideFadePage(Widget child, GoRouterState state) {
   return CustomTransitionPage(
     key: state.pageKey,
-    child: child,
+    // Keyed by path: going from /courts/1 to /courts/2 reuses the page, and without
+    // this the screen kept showing the first id's data.
+    child: KeyedSubtree(key: ValueKey(state.uri.path), child: child),
     transitionDuration: const Duration(milliseconds: 320),
     reverseTransitionDuration: const Duration(milliseconds: 280),
     transitionsBuilder: pushPageTransition,

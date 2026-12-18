@@ -45,7 +45,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       final res = await Api().get('/bookings/busy-days', params: {'court_id': widget.courtId, 'month': month});
       days = busyDayNumbers(res.data);
     } catch (caught) {
-      error = Api.failureMessage(caught, fallback: 'Could not load this month.');
+      error = Api.failureMessage(caught, fallback: ot('Could not load this month.'));
     }
     if (!mounted) return;
     setState(() {
@@ -70,7 +70,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       final rawSpaces = res.data['sub_courts'];
       final rawDates = res.data['dates'];
       if (rawBookings is! List || rawBlocks is! List) {
-        throw const FormatException('Missing day');
+        throw FormatException('Missing day');
       }
       bookings = rawBookings.map((row) => Map<String, dynamic>.from(row as Map)).toList();
       blocks = rawBlocks.map((row) => Map<String, dynamic>.from(row as Map)).toList();
@@ -79,7 +79,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           : <Map<String, dynamic>>[];
       _weekDates = rawDates is List ? rawDates.map((day) => '$day').toList() : <String>[];
     } catch (caught) {
-      error = Api.failureMessage(caught, fallback: 'Could not load this day.');
+      error = Api.failureMessage(caught, fallback: ot('Could not load this day.'));
     }
     if (!mounted) return;
     setState(() {
@@ -111,16 +111,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Calendar', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(ot('Calendar'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           TextButton(
             onPressed: () {
               setState(() => _week = !_week);
               _loadDay();
             },
-            child: Text(_week ? 'Day' : 'Week'),
+            child: Text(_week ? ot('Day') : ot('Week')),
           ),
-          if (widget.canAdd) TextButton(onPressed: _walkIn, child: const Text('Add booking')),
+          if (widget.canAdd) TextButton(onPressed: _walkIn, child: Text(ot('Add booking'))),
         ],
       ),
       body: Column(
@@ -137,7 +137,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   icon: const Icon(AppIcons.chevronLeft, size: 20),
                 ),
                 Text(
-                  _week ? 'Week of ${DateFormat('d MMM').format(_selectedDate)}' : DateFormat('MMMM yyyy').format(_selectedDate),
+                  _week ? otf('Week of {0}', [DateFormat('d MMM').format(_selectedDate)]) : DateFormat('MMMM yyyy').format(_selectedDate),
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                 ),
                 IconButton(
@@ -211,7 +211,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               children: [
                 Text(otDay(_selectedDate), style: AppFonts.display(fontSize: 17, fontWeight: FontWeight.w900)),
                 const Spacer(),
-                Text(_bookings.length == 1 ? '1 booking' : '${_bookings.length} bookings', style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+                Text(_bookings.length == 1 ? ot('1 booking') : otf('{0} bookings', [_bookings.length]), style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
               ],
             ),
           ),
@@ -224,7 +224,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     : _dayError != null && _bookings.isEmpty && _blocks.isEmpty
                     ? Center(child: Padding(padding: const EdgeInsets.all(24), child: TabErrorBanner(message: _dayError!, onRetry: _loadDay)))
                     : _bookings.isEmpty && _blocks.isEmpty
-                        ? Center(child: Text('No bookings', style: TextStyle(color: AppColors.textMuted)))
+                        ? Center(child: Text(ot('No bookings'), style: TextStyle(color: AppColors.textMuted)))
                         : ListView(
                             padding: const EdgeInsets.symmetric(horizontal: 20),
                             children: [
@@ -330,10 +330,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     runSpacing: 4,
                     children: [
                       if (booking['status'] == 'cancelled') StatusTag.forBooking('cancelled'),
-                      if (booking['attendance'] == 'checked_in') const StatusTag('Checked in', tone: TagTone.free),
-                      if (booking['attendance'] == 'no_show') const StatusTag('No-show', tone: TagTone.due),
+                      if (booking['attendance'] == 'checked_in') StatusTag(ot('Checked in'), tone: TagTone.free),
+                      if (booking['attendance'] == 'no_show') StatusTag(ot('No-show'), tone: TagTone.due),
                       if (booking['collection_method'] == 'pay_at_venue' && booking['payment_status'] != 'paid')
-                        const StatusTag('Pay at venue', tone: TagTone.ending),
+                        StatusTag(ot('Pay at venue'), tone: TagTone.ending),
                     ],
                   ),
                 ],
@@ -364,7 +364,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const StatusTag('Closed', tone: TagTone.muted),
+          StatusTag(ot('Closed'), tone: TagTone.muted),
           const SizedBox(height: 6),
           Text('${_clock(block['start_time'])} – ${_clock(block['end_time'])}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
           if ('${block['reason'] ?? ''}'.isNotEmpty)

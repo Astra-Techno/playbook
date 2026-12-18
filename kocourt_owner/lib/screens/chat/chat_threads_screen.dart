@@ -4,6 +4,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import '../../widgets/tab_phase.dart';
 import '../../widgets/tab_status.dart';
 import 'chat_screen.dart';
+import '../owner/owner_copy.dart';
 
 class ChatThreadsScreen extends StatefulWidget {
   final bool active;
@@ -42,7 +43,7 @@ class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
         (res.data['threads'] ?? []).map((e) => Map<String, dynamic>.from(e)),
       );
     } catch (caught) {
-      error = Api.failureMessage(caught, fallback: 'Could not load messages.');
+      error = Api.failureMessage(caught, fallback: ot('Could not load messages.'));
     }
     if (!mounted) return;
     setState(() {
@@ -61,7 +62,7 @@ class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Messages', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(ot('Messages'), style: TextStyle(fontWeight: FontWeight.w800)),
         centerTitle: false,
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
@@ -105,14 +106,14 @@ class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
               padding: const EdgeInsets.all(20),
               children: [
                 if (phase == TabPhase.failed)
-                  TabErrorBanner(message: _error ?? 'Could not load messages.', onRetry: _loadThreads)
+                  TabErrorBanner(message: _error ?? ot('Could not load messages.'), onRetry: _loadThreads)
                 else
-                    const Padding(
+                    Padding(
                     padding: EdgeInsets.only(top: 100),
                     child: TabEmptyMessage(
                       icon: AppIcons.messageCircle,
-                      title: 'No conversations yet',
-                      subtitle: 'Open a booking and tap Message player to start a chat',
+                      title: ot('No conversations yet'),
+                      subtitle: ot('Open a booking and tap Message player to start a chat'),
                     ),
                   ),
               ],
@@ -123,7 +124,7 @@ class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
   Widget _buildThread(Map<String, dynamic> thread) {
     final unread = int.tryParse('${thread['unread_count'] ?? 0}') ?? 0;
     final hasUnread = unread > 0;
-    final otherName = thread['other_user_name'] ?? 'Player';
+    final otherName = thread['other_user_name'] ?? ot('Player');
     final otherAvatar = thread['other_user_avatar'];
     final courtName = thread['court_name'] ?? '';
     final lastMessage = plainText(thread['last_message']);

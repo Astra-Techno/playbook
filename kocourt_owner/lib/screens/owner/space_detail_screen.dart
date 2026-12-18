@@ -8,6 +8,7 @@ import 'venue_listing.dart';
 import 'pricing_screen.dart';
 import 'manage_plans_screen.dart';
 import 'block_slots_screen.dart';
+import 'owner_copy.dart';
 
 class SpaceDetailScreen extends StatefulWidget {
   final int courtId;
@@ -50,9 +51,9 @@ class _SpaceDetailScreenState extends State<SpaceDetailScreen> {
     try {
       final res = await Api().get('/sub-courts/${widget.spaceId}');
       space = spaceRecord(res.data);
-      if (space == null) error = 'Space not found.';
+      if (space == null) error = ot('Space not found.');
     } catch (caught) {
-      error = Api.failureMessage(caught, fallback: 'Could not load this space.');
+      error = Api.failureMessage(caught, fallback: ot('Could not load this space.'));
     }
     if (!mounted) return;
     setState(() {
@@ -89,19 +90,19 @@ class _SpaceDetailScreenState extends State<SpaceDetailScreen> {
 
     if (_space == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Space')),
+        appBar: AppBar(title: Text(ot('Space'))),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(_error ?? 'Space not found.', textAlign: TextAlign.center),
+                Text(_error ?? ot('Space not found.'), textAlign: TextAlign.center),
                 const SizedBox(height: 12),
                 TextButton(onPressed: () {
                   setState(() => _loading = true);
                   _load();
-                }, child: const Text('Try again')),
+                }, child: Text(ot('Try again'))),
               ],
             ),
           ),
@@ -163,7 +164,7 @@ class _SpaceDetailScreenState extends State<SpaceDetailScreen> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          _space!['name'] ?? 'Space',
+                          _space!['name'] ?? ot('Space'),
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 22,
@@ -193,14 +194,14 @@ class _SpaceDetailScreenState extends State<SpaceDetailScreen> {
                     ),
                     child: Column(
                       children: [
-                        _infoRow('Hourly Rate', '\u20B9${_space!['hourly_rate'] ?? '-'}/hr'),
+                        _infoRow(ot('Hourly Rate'), '\u20B9${_space!['hourly_rate'] ?? '-'}/hr'),
                         if (_space!['capacity'] != null) ...[
                           const Divider(height: 24),
-                          _infoRow('Capacity', '${_space!['capacity']} ${_space!['capacity'].toString() == '1' ? 'player' : 'players'}'),
+                          _infoRow(ot('Capacity'), '${_space!['capacity']} ${_space!['capacity'].toString() == '1' ? 'player' : 'players'}'),
                         ],
                         if (_space!['description'] != null && _space!['description'].toString().isNotEmpty) ...[
                           const Divider(height: 24),
-                          _infoRow('Description', _space!['description']),
+                          _infoRow(ot('Description'), _space!['description']),
                         ],
                       ],
                     ),
@@ -209,7 +210,7 @@ class _SpaceDetailScreenState extends State<SpaceDetailScreen> {
                   if (_canManage) ...[
                   const SizedBox(height: 20),
 
-                  Text('Manage', style: AppFonts.display(fontSize: 16, color: AppColors.textSecondary)),
+                  Text(ot('Manage'), style: AppFonts.display(fontSize: 16, color: AppColors.textSecondary)),
                   const SizedBox(height: 12),
 
                   Container(
@@ -222,8 +223,8 @@ class _SpaceDetailScreenState extends State<SpaceDetailScreen> {
                       children: [
                         _menuItem(
                           Icons.currency_rupee_rounded,
-                          'Pricing Rules',
-                          'Set dynamic pricing by day/hour',
+                          ot('Pricing Rules'),
+                          ot('Set dynamic pricing by day/hour'),
                           () => Navigator.push(context, MaterialPageRoute(
                             builder: (_) => PricingScreen(courtId: widget.courtId, spaceId: widget.spaceId),
                           )),
@@ -231,8 +232,8 @@ class _SpaceDetailScreenState extends State<SpaceDetailScreen> {
                         const Divider(height: 1, indent: 56),
                         _menuItem(
                           Icons.card_membership_rounded,
-                          'Plans',
-                          'Membership plans for this space',
+                          ot('Plans'),
+                          ot('Membership plans for this space'),
                           () => Navigator.push(context, MaterialPageRoute(
                             builder: (_) => ManagePlansScreen(courtId: widget.courtId, spaceId: widget.spaceId),
                           )),
@@ -240,8 +241,8 @@ class _SpaceDetailScreenState extends State<SpaceDetailScreen> {
                         const Divider(height: 1, indent: 56),
                         _menuItem(
                           Icons.block_rounded,
-                          'Block Slots',
-                          'Block time slots for maintenance',
+                          ot('Block Slots'),
+                          ot('Block time slots for maintenance'),
                           () => Navigator.push(context, MaterialPageRoute(
                             builder: (_) => BlockSlotsScreen(courtId: widget.courtId, spaceId: widget.spaceId),
                           )),

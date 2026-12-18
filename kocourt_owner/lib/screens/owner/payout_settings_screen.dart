@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import 'owner_copy.dart';
 
 class PayoutSettingsScreen extends StatefulWidget {
   const PayoutSettingsScreen({super.key});
@@ -64,12 +65,12 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
     // Validate
     if (_accountType == 'bank_account') {
       if (_holderCtrl.text.trim().isEmpty || (_accountCtrl.text.trim().isEmpty && _savedAccount == null) || _ifscCtrl.text.trim().isEmpty) {
-        _showError('Please fill account holder, account number, and IFSC code');
+        _showError(ot('Please fill account holder, account number, and IFSC code'));
         return;
       }
     } else {
       if (_upiCtrl.text.trim().isEmpty) {
-        _showError('Enter your UPI ID');
+        _showError(ot('Enter your UPI ID'));
         return;
       }
     }
@@ -89,18 +90,18 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
       if (mounted) {
         setState(() => _cfStatus = status);
         if (status == 'active') {
-          context.toastSuccess('Payout account verified!');
+          context.toastSuccess(ot('Payout account verified!'));
         } else if (status == 'error') {
           context.toastError('Saved, but the bank could not verify it: ${res.data['cf_error'] ?? 'check the details'}');
         } else {
-          context.toastWarning('Details saved. Verification pending.');
+          context.toastWarning(ot('Details saved. Verification pending.'));
         }
       }
       _accountCtrl.clear();
       _panCtrl.clear();
       _load();
     } catch (e) {
-      _showError(Api.failureMessage(e, fallback: 'Failed to save. Please try again.'));
+      _showError(Api.failureMessage(e, fallback: ot('Failed to save. Please try again.')));
     }
     if (mounted) setState(() => _saving = false);
   }
@@ -114,7 +115,7 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Payout settings', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(ot('Payout settings'), style: TextStyle(fontWeight: FontWeight.w800)),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
       ),
@@ -152,7 +153,7 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
                             child: Text(
                               _cfStatus == 'active'
                                   ? 'Payout account verified. You\'ll receive ${(100 - _commission).toStringAsFixed(0)}% of each booking.'
-                                  : 'Verification pending. Payouts will start once verified.',
+                                  : ot('Verification pending. Payouts will start once verified.'),
                               style: TextStyle(
                                 fontSize: 13,
                                 color: _cfStatus == 'active' ? AppColors.secondary : AppColors.warningDark,
@@ -179,7 +180,7 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Platform fee: ${_commission.toStringAsFixed(0)}% · You receive: ${(100 - _commission).toStringAsFixed(0)}% per booking',
+                            otf('Platform fee: {0}% · You receive: {1}% per booking', [_commission.toStringAsFixed(0), (100 - _commission).toStringAsFixed(0)]),
                             style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
                           ),
                         ),
@@ -188,7 +189,7 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
                   ),
 
                   // Account type toggle
-                  const Text('Payout method', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                  Text(ot('Payout method'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -210,7 +211,7 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
                                 Icon(Icons.account_balance_rounded,
                                     color: _accountType == 'bank_account' ? AppColors.primary : AppColors.textMuted, size: 28),
                                 const SizedBox(height: 6),
-                                Text('Bank account',
+                                Text(ot('Bank account'),
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
                                       fontSize: 12,
@@ -240,7 +241,7 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
                                 Icon(Icons.currency_rupee_rounded,
                                     color: _accountType == 'upi' ? AppColors.primary : AppColors.textMuted, size: 28),
                                 const SizedBox(height: 6),
-                                Text('UPI',
+                                Text(ot('UPI'),
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
                                       fontSize: 12,
@@ -257,20 +258,20 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
                   const SizedBox(height: 24),
 
                   // Account holder name (always shown)
-                  _buildField('Account holder name', _holderCtrl, 'Full name as per bank/UPI'),
+                  _buildField(ot('Account holder name'), _holderCtrl, ot('Full name as per bank/UPI')),
 
                   // Bank fields
                   if (_accountType == 'bank_account') ...[
-                    _buildField('Account number', _accountCtrl, _savedAccount == null ? '9 to 18 digits' : 'Saved $_savedAccount. Leave blank to keep it', keyboard: TextInputType.number, digits: 18),
-                    _buildField('IFSC code', _ifscCtrl, 'e.g. SBIN0001234'),
+                    _buildField(ot('Account number'), _accountCtrl, _savedAccount == null ? '9 to 18 digits' : 'Saved $_savedAccount. Leave blank to keep it', keyboard: TextInputType.number, digits: 18),
+                    _buildField(ot('IFSC code'), _ifscCtrl, 'e.g. SBIN0001234'),
                   ],
 
                   // UPI field
                   if (_accountType == 'upi')
-                    _buildField('UPI ID', _upiCtrl, 'e.g. yourname@upi'),
+                    _buildField(ot('UPI ID'), _upiCtrl, 'e.g. yourname@upi'),
 
                   // PAN (optional)
-                  _buildField('PAN number (optional)', _panCtrl, _savedPan == null ? 'For tax purposes, like ABCDE1234F' : 'Saved $_savedPan. Leave blank to keep it'),
+                  _buildField(ot('PAN number (optional)'), _panCtrl, _savedPan == null ? ot('For tax purposes, like ABCDE1234F') : 'Saved $_savedPan. Leave blank to keep it'),
 
                   const SizedBox(height: 32),
 
@@ -282,7 +283,7 @@ class _PayoutSettingsScreenState extends State<PayoutSettingsScreen> {
                       onPressed: _saving ? null : _save,
                       child: _saving
                           ? const AppSpinner(size: 22, color: Colors.white)
-                          : const Text('Save and verify', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                          : Text(ot('Save and verify'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                     ),
                   ),
                 ],
