@@ -34,15 +34,21 @@ class _OwnerAppShellState extends State<OwnerAppShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: [
-          const OwnerDashboardScreen(),
-          OwnerBookingsScreen(active: _currentIndex == 1),
-          OwnerEarningsScreen(active: _currentIndex == 2),
-          ChatThreadsScreen(active: _currentIndex == 3),
-          const OwnerProfileScreen(),
-        ],
+      // Rebuilt when the owner switches language, so open tabs redraw in it.
+      body: ValueListenableBuilder<String>(
+        valueListenable: ownerLanguage,
+        builder: (context, language, _) => IndexedStack(
+          index: _currentIndex,
+          children: [
+            // ignore: prefer_const_constructors
+            OwnerDashboardScreen(),
+            OwnerBookingsScreen(active: _currentIndex == 1),
+            OwnerEarningsScreen(active: _currentIndex == 2),
+            ChatThreadsScreen(active: _currentIndex == 3),
+            // ignore: prefer_const_constructors
+            OwnerProfileScreen(),
+          ],
+        ),
       ),
       bottomNavigationBar: ValueListenableBuilder<String>(
         valueListenable: ownerLanguage,

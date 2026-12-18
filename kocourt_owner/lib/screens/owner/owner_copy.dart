@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'owner_tamil.dart';
+
 /// English and Tamil labels for the owner shell. Any other code stays English.
 const ownerLanguageKey = 'owner_language';
 
@@ -25,6 +27,22 @@ String ownerNoticeLabel(String? language, String title, String body, {required b
   final line = '$title. $body';
   if (!unread) return line;
   return '$line, ${ownerPhrase(language, 'unread')}';
+}
+
+/// [english] in the owner's chosen language. Text with no translation stays English.
+/// [variant] picks another Tamil line for the same English, e.g. a shorter one for a small tile.
+String ot(String english, {String? variant}) {
+  if (ownerLanguage.value != 'ta') return english;
+  return (variant == null ? null : ownerTamil['$variant:$english']) ?? ownerTamil[english] ?? english;
+}
+
+/// A line with values in it: otf('{0} collected', ['₹500']).
+String otf(String template, List<Object> values) {
+  var text = ot(template);
+  for (var i = 0; i < values.length; i++) {
+    text = text.replaceAll('{$i}', '${values[i]}');
+  }
+  return text;
 }
 
 Future<void> loadOwnerLanguage() async {

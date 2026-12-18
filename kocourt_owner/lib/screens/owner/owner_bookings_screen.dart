@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import 'owner_copy.dart';
 import '../../widgets/tab_phase.dart';
 import '../../widgets/tab_status.dart';
 import 'booking_detail_screen.dart';
@@ -39,7 +40,7 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = 'Please sign in again.';
+          _error = ot('Please sign in again.');
         });
       }
       return;
@@ -60,7 +61,7 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
       ]);
       bookings = ownerBookingOrder(mergeBookingRows(rows(results[0].data), rows(results[1].data)));
     } catch (caught) {
-      error = Api.failureMessage(caught, fallback: 'Could not load bookings.');
+      error = Api.failureMessage(caught, fallback: ot('Could not load bookings.'));
     }
     if (!mounted) return;
     setState(() {
@@ -75,7 +76,7 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
     final ownerId = auth.userId;
     if (ownerId == null) {
       if (!mounted) return;
-      context.toastInfo('Please sign in again.');
+      context.toastInfo(ot('Please sign in again.'));
       return;
     }
     try {
@@ -93,7 +94,7 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
       }
       if (!mounted) return;
       if (courts.isEmpty) {
-        context.toastInfo('Add a venue before recording a booking.');
+        context.toastInfo(ot('Add a venue before recording a booking.'));
         return;
       }
       final court = courts.length == 1 ? courts.first : await _pickVenue(courts);
@@ -103,7 +104,7 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
       if (saved && mounted) _load();
     } catch (caught) {
       if (!mounted) return;
-      context.toastError(Api.failureMessage(caught, fallback: 'Could not load your venues.'));
+      context.toastError(Api.failureMessage(caught, fallback: ot('Could not load your venues.')));
     }
   }
 
@@ -114,7 +115,7 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
         child: ListView(
           shrinkWrap: true,
           children: [
-            const ListTile(title: Text('Choose a venue', style: TextStyle(fontWeight: FontWeight.w800))),
+            ListTile(title: Text(ot('Choose a venue'), style: TextStyle(fontWeight: FontWeight.w800))),
             for (final court in courts)
               ListTile(
                 title: Text('${court['name'] ?? 'Venue'}'),
@@ -131,12 +132,12 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const Text('Bookings'),
+        title: Text(ot('Bookings')),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _addBooking,
         icon: const Icon(Icons.add),
-        label: const Text('Add booking'),
+        label: Text(ot('Add booking')),
       ),
       body: _bookingsBody(),
     );
@@ -164,12 +165,12 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
             const SizedBox(height: 16),
           ],
           if (phase == TabPhase.empty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 100),
               child: TabEmptyMessage(
                 icon: AppIcons.calendarDays,
-                title: 'No bookings yet',
-                subtitle: 'Use Add booking to record a guest',
+                title: ot('No bookings yet'),
+                subtitle: ot('Use Add booking to record a guest'),
               ),
             )
           else
@@ -238,10 +239,10 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    StatusTag.forBooking(status),
+                    StatusTag.forBooking(status, label: ot(StatusTag.bookingStatusText(status))),
                     if (b['attendance'] == 'checked_in' && status != 'cancelled') ...[
                       const SizedBox(height: 6),
-                      const StatusTag('Checked in', tone: TagTone.brand),
+                      StatusTag(ot('Checked in'), tone: TagTone.brand),
                     ],
                   ],
                 ),

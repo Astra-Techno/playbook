@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../../screens/owner/owner_copy.dart';
 import '../../screens/owner/walk_in_fields.dart';
 import '../form_gap.dart';
 import '../phone_field.dart';
@@ -35,7 +36,7 @@ class WalkInSheet extends StatefulWidget {
         rows = spaceRows(res.data);
       } catch (caught) {
         if (context.mounted) {
-          context.toastError(Api.failureMessage(caught, fallback: 'Could not load spaces.'));
+          context.toastError(Api.failureMessage(caught, fallback: ot('Could not load spaces.')));
         }
         return false;
       }
@@ -182,10 +183,10 @@ class _WalkInSheetState extends State<WalkInSheet> {
       );
       if (_weekly) {
         final res = await Api().post('/bookings/recurring', data: weeklyWalkInBody(body, weeks: _weeks));
-        if (mounted) context.toastInfo('${res.data['message'] ?? 'Weekly booking saved.'}');
+        if (mounted) context.toastInfo('${res.data['message'] ?? ot('Weekly booking saved.')}');
       } else {
         final res = await Api().post('/bookings', data: body);
-        if (mounted) context.toastSuccess('${(res.data is Map ? res.data['message'] : null) ?? 'Booking saved.'}');
+        if (mounted) context.toastSuccess('${(res.data is Map ? res.data['message'] : null) ?? ot('Booking saved.')}');
       }
       if (mounted) Navigator.pop(context, true);
     } catch (caught) {
@@ -194,7 +195,7 @@ class _WalkInSheetState extends State<WalkInSheet> {
         _submitting = false;
         _error = caught is WalkInFieldError
             ? caught.message
-            : Api.failureMessage(caught, fallback: 'Could not save this walk-in.');
+            : Api.failureMessage(caught, fallback: ot('Could not save this walk-in.'));
       });
     }
   }
@@ -224,14 +225,14 @@ class _WalkInSheetState extends State<WalkInSheet> {
             ),
           ),
           const SizedBox(height: 16),
-          const Text('Add booking', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          Text(ot('Add booking'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
           const SizedBox(height: 4),
           Text('$_dayLabel · ${hourLabel(_hour)}', style: const TextStyle(color: AppColors.textMuted)),
           const SizedBox(height: 12),
           Text(
             walkInStartHasPassed(widget.date, _hour)
-                ? 'This hour has already passed. It will be saved as completed for billing (Recorded after play).'
-                : 'This confirms the hour for the guest. The price is calculated on the server and stored with the method below.',
+                ? ot('This hour has already passed. It will be saved as completed for billing (Recorded after play).')
+                : ot('This confirms the hour for the guest. The price is calculated on the server and stored with the method below.'),
             style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.textMuted),
           ),
           const SizedBox(height: 16),
@@ -241,11 +242,11 @@ class _WalkInSheetState extends State<WalkInSheet> {
                 DropdownButtonFormField<int>(
                   borderRadius: BorderRadius.circular(AppRadius.md),
                   initialValue: _spaceId,
-                  decoration: const InputDecoration(labelText: 'Space'),
+                  decoration: InputDecoration(labelText: ot('Space')),
                   items: [
                     for (final space in widget.spaces)
                       if (int.tryParse('${space['id']}') != null)
-                        DropdownMenuItem(value: int.parse('${space['id']}'), child: Text('${space['name'] ?? 'Space'}')),
+                        DropdownMenuItem(value: int.parse('${space['id']}'), child: Text('${space['name'] ?? ot('Space')}')),
                   ],
                   onChanged: (value) {
                     setState(() => _spaceId = value);
@@ -255,10 +256,10 @@ class _WalkInSheetState extends State<WalkInSheet> {
               DropdownButtonFormField<String>(
                 borderRadius: BorderRadius.circular(AppRadius.md),
                 initialValue: _collectionMethod,
-                decoration: const InputDecoration(labelText: 'How the price is taken'),
+                decoration: InputDecoration(labelText: ot('How the price is taken')),
                 items: [
                   for (final method in walkInCollectionMethods)
-                    DropdownMenuItem(value: method, child: Text(collectionLabel(method) ?? method)),
+                    DropdownMenuItem(value: method, child: Text(ot(collectionLabel(method) ?? method))),
                 ],
                 onChanged: (value) {
                   if (value != null) setState(() => _collectionMethod = value);
@@ -269,8 +270,9 @@ class _WalkInSheetState extends State<WalkInSheet> {
                 borderRadius: BorderRadius.circular(AppRadius.md),
                 initialValue: _hour,
                 decoration: InputDecoration(
-                  labelText: 'Hour',
-                  helperText: _hours == null ? null : 'Open hours only. Booked or closed hours are greyed out.',
+                  labelText: ot('Hour'),
+                  helperText: _hours == null ? null : ot('Open hours only. Booked or closed hours are greyed out.'),
+                  helperMaxLines: 2,
                 ),
                 items: [
                   for (final h in _hours ?? [for (var hour = 0; hour <= 23; hour++) WalkInHour(hour)])
@@ -292,27 +294,27 @@ class _WalkInSheetState extends State<WalkInSheet> {
               ),
               TextField(
                 controller: _nameController,
-                decoration: const InputDecoration(labelText: 'Guest name'),
+                decoration: InputDecoration(labelText: ot('Guest name')),
                 textCapitalization: TextCapitalization.words,
               ),
               PhoneField(
                 controller: _phoneController,
-                label: 'Guest mobile',
-                helperText: 'Optional · 10 digits if entered',
+                label: ot('Guest mobile'),
+                helperText: ot('Optional · 10 digits if entered'),
               ),
               if (!walkInStartHasPassed(widget.date, _hour)) ...[
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   value: _weekly,
                   onChanged: (value) => setState(() => _weekly = value),
-                  title: const Text('Repeat weekly', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('Same hour every week. Taken dates are skipped.'),
+                  title: Text(ot('Repeat weekly'), style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(ot('Same hour every week. Taken dates are skipped.')),
                 ),
                 if (_weekly)
                   DropdownButtonFormField<int>(
                     borderRadius: BorderRadius.circular(AppRadius.md),
                     initialValue: _weeks,
-                    decoration: const InputDecoration(labelText: 'For how many weeks'),
+                    decoration: InputDecoration(labelText: ot('For how many weeks')),
                     items: [for (var w = 2; w <= 12; w++) DropdownMenuItem(value: w, child: Text('$w weeks'))],
                     onChanged: (value) {
                       if (value != null) setState(() => _weeks = value);
@@ -327,7 +329,7 @@ class _WalkInSheetState extends State<WalkInSheet> {
                   child: _submitting
                       ? const AppSpinner(color: Colors.white)
                       : Text(
-                          walkInStartHasPassed(widget.date, _hour) ? 'Save for billing' : 'Add booking',
+                          walkInStartHasPassed(widget.date, _hour) ? ot('Save for billing') : ot('Add booking'),
                           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
                         ),
                 ),

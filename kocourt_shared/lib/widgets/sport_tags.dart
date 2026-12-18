@@ -65,7 +65,14 @@ class StatusTag extends StatelessWidget {
   }
 
   /// Booking status → tag, shared by both apps' booking lists.
-  factory StatusTag.forBooking(String status, {Key? key}) {
+  /// The English words a booking status shows as, e.g. 'no_show' → 'No show'.
+  static String bookingStatusText(String status) {
+    final s = status.toLowerCase();
+    return s.isEmpty ? 'Unknown' : (s[0].toUpperCase() + s.substring(1)).replaceAll('_', ' ');
+  }
+
+  /// [label] replaces the shown words (e.g. a translation); the colour still follows [status].
+  factory StatusTag.forBooking(String status, {Key? key, String? label}) {
     final s = status.toLowerCase();
     final tone = switch (s) {
       'confirmed' || 'paid' || 'checked_in' => TagTone.free,
@@ -73,8 +80,7 @@ class StatusTag extends StatelessWidget {
       'cancelled' || 'failed' || 'no_show' => TagTone.due,
       _ => TagTone.muted,
     };
-    final text = s.isEmpty ? 'Unknown' : (s[0].toUpperCase() + s.substring(1)).replaceAll('_', ' ');
-    return StatusTag(text, key: key, tone: tone);
+    return StatusTag(label ?? bookingStatusText(status), key: key, tone: tone);
   }
 
   @override
