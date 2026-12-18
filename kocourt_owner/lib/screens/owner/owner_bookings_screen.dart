@@ -206,7 +206,7 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
               children: [
                 TimePlate(
                   top: start == null ? '\u2014' : clock(start),
-                  bottom: start == null ? '' : friendlyDay(start),
+                  bottom: start == null ? '' : otDay(start),
                   filled: false,
                   // v5: the plate wears the venue's sport colour.
                   tint: status == 'cancelled' ? null : sportTint(b['court_type']),
