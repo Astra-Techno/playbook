@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../../widgets/tab_status.dart';
 import 'staff_fields.dart';
+import 'owner_copy.dart';
 
 class StaffScreen extends StatefulWidget {
   final int courtId;
@@ -29,7 +30,7 @@ class _StaffScreenState extends State<StaffScreen> {
       final res = await Api().get('/court-staff', params: {'court_id': widget.courtId});
       staff = staffRows(res.data);
     } catch (caught) {
-      error = Api.failureMessage(caught, fallback: 'Could not load staff.');
+      error = Api.failureMessage(caught, fallback: ot('Could not load staff.'));
     }
     if (!mounted) return;
     setState(() {
@@ -56,7 +57,7 @@ class _StaffScreenState extends State<StaffScreen> {
               return;
             }
             if (!isTenDigitMobile(phoneCtrl.text)) {
-              ctx.toastError('Enter a 10-digit mobile number');
+              ctx.toastError(ot('Enter a 10-digit mobile number'));
               return;
             }
             setDialog(() => saving = true);
@@ -79,24 +80,24 @@ class _StaffScreenState extends State<StaffScreen> {
           return FormGap(
             children: [
               Text(
-                'Add staff',
+                ot('Add staff'),
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ctx.brand.ink),
               ),
               AppTextField(
                 controller: nameCtrl,
-                label: 'Staff name',
+                label: ot('Staff name'),
                 autofocus: true,
                 maxLength: 100,
               ),
               PhoneField(
                 controller: phoneCtrl,
-                label: 'Staff mobile',
-                helperText: 'They sign in to the KoCourt Owner app with this number',
+                label: ot('Staff mobile'),
+                helperText: ot('They sign in to the KoCourt Owner app with this number'),
               ),
               SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'viewer', label: Text('Viewer')),
-                  ButtonSegment(value: 'manager', label: Text('Manager')),
+                segments: [
+                  ButtonSegment(value: 'viewer', label: Text(ot('Viewer'))),
+                  ButtonSegment(value: 'manager', label: Text(ot('Manager'))),
                 ],
                 selected: {role},
                 onSelectionChanged: (next) => setDialog(() => role = next.first),
@@ -107,14 +108,14 @@ class _StaffScreenState extends State<StaffScreen> {
                   Expanded(
                     child: OutlinedButton(
                       onPressed: saving ? null : () => Navigator.pop(ctx),
-                      child: const Text('Cancel'),
+                      child: Text(ot('Cancel')),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: FilledButton(
                       onPressed: saving ? null : submit,
-                      child: Text(saving ? 'Adding...' : 'Add'),
+                      child: Text(saving ? ot('Adding...') : ot('Add')),
                     ),
                   ),
                 ],
@@ -137,7 +138,7 @@ class _StaffScreenState extends State<StaffScreen> {
       _load();
     } catch (caught) {
       if (mounted) {
-        context.toastError(Api.failureMessage(caught, fallback: 'Could not change the role'));
+        context.toastError(Api.failureMessage(caught, fallback: ot('Could not change the role')));
       }
     }
   }
@@ -146,10 +147,10 @@ class _StaffScreenState extends State<StaffScreen> {
     final name = '${member['name'] ?? member['phone'] ?? 'this person'}';
     final ok = await AppConfirmDialog.show(
       context,
-      title: 'Remove $name?',
-      body: 'They lose access to this venue straight away. You can add them again later.',
-      cancelLabel: 'Keep',
-      confirmLabel: 'Remove',
+      title: otf('Remove {0}?', [name]),
+      body: ot('They lose access to this venue straight away. You can add them again later.'),
+      cancelLabel: ot('Keep'),
+      confirmLabel: ot('Remove'),
       destructive: true,
       icon: Icons.person_remove_outlined,
     );
@@ -160,7 +161,7 @@ class _StaffScreenState extends State<StaffScreen> {
       _load();
     } catch (caught) {
       if (mounted) {
-        context.toastError(Api.failureMessage(caught, fallback: 'Could not remove staff'));
+        context.toastError(Api.failureMessage(caught, fallback: ot('Could not remove staff')));
       }
     }
   }
@@ -171,9 +172,9 @@ class _StaffScreenState extends State<StaffScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Staff', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(ot('Staff'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
-          IconButton(onPressed: _addStaff, tooltip: 'Add staff', icon: const Icon(AppIcons.plus)),
+          IconButton(onPressed: _addStaff, tooltip: ot('Add staff'), icon: const Icon(AppIcons.plus)),
         ],
       ),
       body: _loading
@@ -187,12 +188,12 @@ class _StaffScreenState extends State<StaffScreen> {
                 children: [
                   if (_error != null) TabErrorBanner(message: _error!, onRetry: _load),
                   if (_error == null && _staff.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 80),
                       child: TabEmptyMessage(
                         icon: AppIcons.users,
-                        title: 'No staff members',
-                        subtitle: 'Add a manager or a viewer with their name and mobile number',
+                        title: ot('No staff members'),
+                        subtitle: ot('Add a manager or a viewer with their name and mobile number'),
                       ),
                     ),
                   for (final member in _staff)
@@ -224,7 +225,7 @@ class _StaffScreenState extends State<StaffScreen> {
                           ),
                           IconButton(
                             onPressed: () => _removeStaff(member),
-                            tooltip: 'Remove',
+                            tooltip: ot('Remove'),
                             icon: Icon(Icons.close, size: 18, color: AppColors.textMuted),
                           ),
                         ],

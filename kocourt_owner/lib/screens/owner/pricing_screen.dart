@@ -5,6 +5,7 @@ import '../../widgets/tab_phase.dart';
 import '../../widgets/tab_status.dart';
 import 'schedule_fields.dart';
 import 'walk_in_fields.dart';
+import 'owner_copy.dart';
 
 class PricingScreen extends StatefulWidget {
   final int courtId;
@@ -39,10 +40,10 @@ class _PricingScreenState extends State<PricingScreen> {
         if (widget.spaceId != null) 'sub_court_id': widget.spaceId,
       });
       final raw = res.data['rules'];
-      if (raw is! List) throw const FormatException('Missing rules');
+      if (raw is! List) throw FormatException('Missing rules');
       rules = raw.map((row) => Map<String, dynamic>.from(row as Map)).toList();
     } catch (caught) {
-      error = Api.failureMessage(caught, fallback: 'Could not load pricing rules.');
+      error = Api.failureMessage(caught, fallback: ot('Could not load pricing rules.'));
     }
     if (!mounted) return;
     setState(() {
@@ -65,13 +66,13 @@ class _PricingScreenState extends State<PricingScreen> {
       final price = res.data['effective_price'];
       final rule = res.data['rule'];
       final ruleName = rule is Map ? '${rule['name'] ?? ''}' : '';
-      final source = ruleName.isEmpty ? 'Base hourly rate' : ruleName;
+      final source = ruleName.isEmpty ? ot('Base hourly rate') : ruleName;
       if (!mounted) return;
       setState(() => _previewText = '₹$price/hr · $source');
     } catch (caught) {
       if (!mounted) return;
       setState(() {
-        _previewText = Api.failureMessage(caught, fallback: 'Could not preview this hour.');
+        _previewText = Api.failureMessage(caught, fallback: ot('Could not preview this hour.'));
       });
     } finally {
       if (mounted) setState(() => _previewing = false);
@@ -90,8 +91,8 @@ class _PricingScreenState extends State<PricingScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => FormSheet(
-          title: 'Add pricing rule',
-          submitLabel: 'Add',
+          title: ot('Add pricing rule'),
+          submitLabel: ot('Add'),
           onSubmit: () async {
                 try {
                   final body = pricingRuleBody(
@@ -110,20 +111,20 @@ class _PricingScreenState extends State<PricingScreen> {
                   if (!ctx.mounted) return;
                   final message = caught is ScheduleFieldError
                       ? caught.message
-                      : Api.failureMessage(caught, fallback: 'Could not save this rule.');
+                      : Api.failureMessage(caught, fallback: ot('Could not save this rule.'));
                   ctx.toastError(message);
                 }
               },
           children: [
-                const Text(
-                  'A space rule is used before a venue rule. Inside one list, the higher priority wins, then the newest rule. Saved bookings keep the price already stored on them.',
+                Text(
+                  ot('A space rule is used before a venue rule. Inside one list, the higher priority wins, then the newest rule. Saved bookings keep the price already stored on them.'),
                   style: TextStyle(fontSize: 12, height: 1.4),
                 ),
-                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Name', hintText: 'e.g. Weekend peak')),
+                TextField(controller: nameCtrl, decoration: InputDecoration(labelText: ot('Name'), hintText: 'e.g. Weekend peak')),
                 TextField(
                   controller: priceCtrl,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Price per hour', prefixText: '₹ '),
+                  decoration: InputDecoration(labelText: ot('Price per hour'), prefixText: '₹ '),
                 ),
                 DropdownButtonFormField<String>(
                   borderRadius: BorderRadius.circular(AppRadius.md),
@@ -133,19 +134,19 @@ class _PricingScreenState extends State<PricingScreen> {
                       DropdownMenuItem(value: day, child: Text(pricingDayLabel(day))),
                   ],
                   onChanged: (value) => setDialogState(() => dayType = value ?? 'all'),
-                  decoration: const InputDecoration(labelText: 'Days'),
+                  decoration: InputDecoration(labelText: ot('Days')),
                 ),
                 Row(
                   children: [
-                    Expanded(child: _hourField('From', startHour, (value) => setDialogState(() => startHour = value))),
+                    Expanded(child: _hourField(ot('From'), startHour, (value) => setDialogState(() => startHour = value))),
                     const SizedBox(width: 8),
-                    Expanded(child: _hourField('Until', endHour, (value) => setDialogState(() => endHour = value), until: true)),
+                    Expanded(child: _hourField(ot('Until'), endHour, (value) => setDialogState(() => endHour = value), until: true)),
                   ],
                 ),
                 TextField(
                   controller: priorityCtrl,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Priority'),
+                  decoration: InputDecoration(labelText: ot('Priority')),
                 ),
           ],
         ),
@@ -169,14 +170,14 @@ class _PricingScreenState extends State<PricingScreen> {
 
   Future<void> _deleteRule(int id) async {
     final ok = await AppConfirmDialog.show(context,
-        title: 'Delete this price rule?', body: 'New bookings will use the venue rate for these hours.', confirmLabel: 'Delete', cancelLabel: 'Keep');
+        title: ot('Delete this price rule?'), body: ot('New bookings will use the venue rate for these hours.'), confirmLabel: ot('Delete'), cancelLabel: ot('Keep'));
     if (ok != true || !mounted) return;
     try {
       await Api().delete('/pricing-rules/$id');
       _load();
     } catch (caught) {
       if (!mounted) return;
-      context.toastError(Api.failureMessage(caught, fallback: 'Could not delete this rule.'));
+      context.toastError(Api.failureMessage(caught, fallback: ot('Could not delete this rule.')));
     }
   }
 
@@ -186,8 +187,8 @@ class _PricingScreenState extends State<PricingScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: Text(widget.spaceId == null ? 'Venue pricing' : 'Space pricing', style: const TextStyle(fontWeight: FontWeight.w800)),
-        actions: [IconButton(onPressed: _addRule, tooltip: 'Add price rule', icon: const Icon(AppIcons.plus))],
+        title: Text(widget.spaceId == null ? ot('Venue pricing') : ot('Space pricing'), style: const TextStyle(fontWeight: FontWeight.w800)),
+        actions: [IconButton(onPressed: _addRule, tooltip: ot('Add price rule'), icon: const Icon(AppIcons.plus))],
       ),
       body: phase == TabPhase.loading
           ? const AppLoader()
@@ -207,12 +208,12 @@ class _PricingScreenState extends State<PricingScreen> {
                       _previewCard(),
                       const SizedBox(height: 16),
                       if (_rules.isEmpty)
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.only(top: 24),
                           child: TabEmptyMessage(
                             icon: Icons.price_change_outlined,
-                            title: 'No pricing rules yet',
-                            subtitle: 'Hours without a rule use the hourly rate.',
+                            title: ot('No pricing rules yet'),
+                            subtitle: ot('Hours without a rule use the hourly rate.'),
                           ),
                         )
                       else
@@ -234,11 +235,11 @@ class _PricingScreenState extends State<PricingScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(Icons.bolt_rounded, size: 18, color: AppColors.warningDark),
               SizedBox(width: 4),
-              Text('Preview one hour', style: TextStyle(fontWeight: FontWeight.w800)),
+              Text(ot('Preview one hour'), style: TextStyle(fontWeight: FontWeight.w800)),
             ],
           ),
           const SizedBox(height: 8),
@@ -272,7 +273,7 @@ class _PricingScreenState extends State<PricingScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          TextButton(onPressed: _previewing ? null : _preview, child: Text(_previewing ? 'Checking…' : 'Check price')),
+          TextButton(onPressed: _previewing ? null : _preview, child: Text(_previewing ? ot('Checking…') : ot('Check price'))),
           if (_previewText != null) Text(_previewText!, style: const TextStyle(fontWeight: FontWeight.w700)),
         ],
       ),

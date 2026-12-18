@@ -7,6 +7,7 @@ import 'space_detail_screen.dart';
 import 'space_fields.dart';
 import 'space_form_screen.dart';
 import 'venue_listing.dart';
+import 'owner_copy.dart';
 
 class SpacesScreen extends StatefulWidget {
   final int courtId;
@@ -51,7 +52,7 @@ class _SpacesScreenState extends State<SpacesScreen> {
         (res.data['sub_courts'] ?? []).map((e) => Map<String, dynamic>.from(e)),
       );
     } catch (caught) {
-      error = Api.failureMessage(caught, fallback: 'Could not load spaces.');
+      error = Api.failureMessage(caught, fallback: ot('Could not load spaces.'));
     }
     if (!mounted) return;
     setState(() {
@@ -81,10 +82,10 @@ class _SpacesScreenState extends State<SpacesScreen> {
     if (id == null) return;
     final confirm = await AppConfirmDialog.show(
       context,
-      title: 'Delete space?',
+      title: ot('Delete space?'),
       body:
-          'This removes the space from the venue. Existing bookings stay on record. A space with an upcoming booking cannot be deleted.',
-      confirmLabel: 'Delete',
+          ot('This removes the space from the venue. Existing bookings stay on record. A space with an upcoming booking cannot be deleted.'),
+      confirmLabel: ot('Delete'),
       destructive: true,
       icon: Icons.delete_forever_rounded,
     );
@@ -94,7 +95,7 @@ class _SpacesScreenState extends State<SpacesScreen> {
       _load();
     } catch (error) {
       if (!mounted) return;
-      context.toastError(Api.failureMessage(error, fallback: 'Could not delete this space.'));
+      context.toastError(Api.failureMessage(error, fallback: ot('Could not delete this space.')));
     }
   }
 
@@ -103,10 +104,10 @@ class _SpacesScreenState extends State<SpacesScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Spaces', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(ot('Spaces'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (_canManage)
-            IconButton(tooltip: 'Add space', onPressed: () => _openForm(), icon: const Icon(AppIcons.plus)),
+            IconButton(tooltip: ot('Add space'), onPressed: () => _openForm(), icon: const Icon(AppIcons.plus)),
         ],
       ),
       body: _body(),
@@ -147,23 +148,23 @@ class _SpacesScreenState extends State<SpacesScreen> {
               padding: const EdgeInsets.all(20),
               children: [
                 if (phase == TabPhase.failed)
-                  TabErrorBanner(message: _error ?? 'Could not load spaces.', onRetry: _load)
+                  TabErrorBanner(message: _error ?? ot('Could not load spaces.'), onRetry: _load)
                 else
                   Padding(
                     padding: const EdgeInsets.only(top: 100),
                     child: Column(
                       children: [
-                        const TabEmptyMessage(
+                        TabEmptyMessage(
                           icon: AppIcons.layoutGrid,
-                          title: 'No spaces yet',
-                          subtitle: 'Add courts, lanes, or rooms',
+                          title: ot('No spaces yet'),
+                          subtitle: ot('Add courts, lanes, or rooms'),
                         ),
                         if (_canManage) ...[
                         const SizedBox(height: 16),
                         ElevatedButton.icon(
                           onPressed: () => _openForm(),
                           icon: const Icon(AppIcons.plus, size: 16),
-                          label: const Text('Add space'),
+                          label: Text(ot('Add space')),
                         ),
                         ],
                       ],
@@ -224,7 +225,7 @@ class _SpacesScreenState extends State<SpacesScreen> {
           ),
           if (_canManage)
             IconButton(
-              tooltip: 'Delete space',
+              tooltip: ot('Delete space'),
               onPressed: () => _deleteSpace(space),
               icon: Icon(Icons.delete_outline, size: 20, color: AppColors.textMuted),
             ),

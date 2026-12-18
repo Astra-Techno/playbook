@@ -6,6 +6,7 @@ import '../../core/phone_fields.dart';
 import '../../widgets/phone_field.dart';
 import '../../widgets/tab_status.dart';
 import 'member_fields.dart';
+import 'owner_copy.dart';
 
 class VenueMembersScreen extends StatefulWidget {
   final int courtId;
@@ -37,7 +38,7 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
       );
       members = memberRows(res.data);
     } catch (caught) {
-      error = Api.failureMessage(caught, fallback: 'Could not load members.');
+      error = Api.failureMessage(caught, fallback: ot('Could not load members.'));
     }
     if (!mounted) return;
     setState(() {
@@ -68,7 +69,7 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
     if (!mounted) return;
     if (plans.isEmpty) {
       context.toastInfo(
-        'Create a subscription plan before recording a desk membership.',
+        ot('Create a subscription plan before recording a desk membership.'),
       );
       return;
     }
@@ -90,8 +91,8 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
         return StatefulBuilder(
           builder: (context, setDialog) {
             return FormSheet(
-          title: 'Membership at the desk',
-          submitLabel: 'Add member',
+          title: ot('Membership at the desk'),
+          submitLabel: ot('Add member'),
           onSubmit: () async {
                     try {
                       final mobile = normalizeIndianMobile(phone.text);
@@ -122,7 +123,7 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
                   DropdownButtonFormField<String>(
                     borderRadius: BorderRadius.circular(AppRadius.md),
                     initialValue: planId,
-                    decoration: const InputDecoration(labelText: 'Plan'),
+                    decoration: InputDecoration(labelText: ot('Plan')),
                     items: [
                       for (final plan in plans)
                         DropdownMenuItem(
@@ -141,19 +142,19 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
                   ),
                   PhoneField(
                     controller: phone,
-                    label: 'Player mobile',
+                    label: ot('Player mobile'),
                     autofocus: true,
                   ),
                   AppTextField(
                     controller: name,
-                    label: 'Name',
-                    helperText: 'Needed only if they are new to KoCourt',
+                    label: ot('Name'),
+                    helperText: ot('Needed only if they are new to KoCourt'),
                     maxLength: 100,
                   ),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.event_outlined),
-                    title: const Text('Starts'),
+                    title: Text(ot('Starts')),
                     subtitle: Text(friendlyDay(start)),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () async {
@@ -169,21 +170,21 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
                   DropdownButtonFormField<String>(
                     borderRadius: BorderRadius.circular(AppRadius.md),
                     initialValue: method,
-                    decoration: const InputDecoration(labelText: 'Paid by'),
-                    items: const [
-                      DropdownMenuItem(value: 'cash', child: Text('Cash')),
-                      DropdownMenuItem(value: 'external_upi', child: Text('UPI')),
-                      DropdownMenuItem(value: 'none', child: Text('Not paid (free or later)')),
+                    decoration: InputDecoration(labelText: ot('Paid by')),
+                    items: [
+                      DropdownMenuItem(value: 'cash', child: Text(ot('Cash'))),
+                      DropdownMenuItem(value: 'external_upi', child: Text(ot('UPI'))),
+                      DropdownMenuItem(value: 'none', child: Text(ot('Not paid (free or later)'))),
                     ],
                     onChanged: (value) => setDialog(() => method = value ?? 'cash'),
                   ),
                   if (method != 'none')
                     AppTextField(
                       controller: amount,
-                      label: 'Amount taken (₹)',
+                      label: ot('Amount taken (₹)'),
                       keyboardType: TextInputType.number,
                       inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-                      helperText: 'Counts in Report and desk takings, not in payouts',
+                      helperText: ot('Counts in Report and desk takings, not in payouts'),
                     ),
           ],
         );
@@ -202,7 +203,7 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
       final res = await Api().post(path, data: data ?? const {});
       if (mounted) {
         context.toastSuccess(
-          '${(res.data is Map ? res.data['message'] : null) ?? 'Done'}',
+          '${(res.data is Map ? res.data['message'] : null) ?? ot('Done')}',
         );
       }
       _load();
@@ -225,33 +226,33 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
           children: [
             ListTile(
               title: Text(
-                '${m['user_name'] ?? 'Member'}',
+                '${m['user_name'] ?? ot('Member')}',
                 style: AppFonts.display(fontSize: 18),
               ),
               subtitle: Text(memberVisitLine(m)),
             ),
             ListTile(
               leading: const Icon(Icons.notifications_active_outlined),
-              title: const Text('Send a reminder'),
-              subtitle: const Text(
-                'Renewal if it ends this week, otherwise "we miss you"',
+              title: Text(ot('Send a reminder')),
+              subtitle: Text(
+                ot('Renewal if it ends this week, otherwise "we miss you"'),
               ),
               onTap: () => Navigator.pop(sheet, 'remind'),
             ),
             if (frozen)
               ListTile(
                 leading: const Icon(Icons.play_circle_outline),
-                title: const Text('End the freeze today'),
-                subtitle: const Text('Unused days go back to the member'),
+                title: Text(ot('End the freeze today')),
+                subtitle: Text(ot('Unused days go back to the member')),
                 onTap: () => Navigator.pop(sheet, 'unfreeze'),
               )
             else
               for (final days in const [7, 14, 30])
                 ListTile(
                   leading: const Icon(Icons.ac_unit_rounded),
-                  title: Text('Freeze for $days days'),
-                  subtitle: const Text(
-                    'The end date moves out by the same days',
+                  title: Text(otf('Freeze for {0} days', [days])),
+                  subtitle: Text(
+                    ot('The end date moves out by the same days'),
                   ),
                   onTap: () => Navigator.pop(sheet, 'freeze:$days'),
                 ),
@@ -275,14 +276,14 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text(
-          'Members',
+        title: Text(
+          ot('Members'),
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
           TextButton(
             onPressed: _loading ? null : _desk,
-            child: const Text('At the desk'),
+            child: Text(ot('At the desk')),
           ),
         ],
       ),
@@ -302,7 +303,7 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
                   Icon(AppIcons.award, size: 48, color: AppColors.textDisabled),
                   const SizedBox(height: 16),
                   Text(
-                    'No active members',
+                    ot('No active members'),
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
                       color: AppColors.textSecondary,
@@ -389,10 +390,10 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
                             ),
                           ),
                           frozen
-                              ? const StatusTag('Frozen', tone: TagTone.brand)
+                              ? StatusTag(ot('Frozen'), tone: TagTone.brand)
                               : isActive
-                              ? const StatusTag('Active', tone: TagTone.free)
-                              : const StatusTag('Expired', tone: TagTone.due),
+                              ? StatusTag(ot('Active'), tone: TagTone.free)
+                              : StatusTag(ot('Expired'), tone: TagTone.due),
                         ],
                       ),
                     ),

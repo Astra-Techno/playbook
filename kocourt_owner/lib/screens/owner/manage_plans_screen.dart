@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import 'owner_copy.dart';
 
 class ManagePlansScreen extends StatefulWidget {
   final int courtId;
@@ -54,10 +55,10 @@ class _ManagePlansScreenState extends State<ManagePlansScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialog) => FormSheet(
-          title: editing ? 'Edit plan' : 'Create plan',
-          submitLabel: editing ? 'Save' : 'Create',
+          title: editing ? ot('Edit plan') : ot('Create plan'),
+          submitLabel: editing ? ot('Save') : ot('Create'),
           onSubmit: () => nameCtrl.text.trim().isEmpty
-              ? setDialog(() => nameError = 'Enter a plan name')
+              ? setDialog(() => nameError = ot('Enter a plan name'))
               : Navigator.pop(ctx, {
                   'name': nameCtrl.text.trim(),
                   'description': detailCtrl.text.trim(),
@@ -67,23 +68,23 @@ class _ManagePlansScreenState extends State<ManagePlansScreen> {
                   if (!editing) 'is_active': active,
                 }),
           children: [
-            AppTextField(controller: nameCtrl, label: 'Plan name', hint: 'e.g. Monthly Pro', errorText: nameError, autofocus: true),
-            AppTextField(controller: detailCtrl, label: 'Benefits and description', maxLines: 2),
+            AppTextField(controller: nameCtrl, label: ot('Plan name'), hint: 'e.g. Monthly Pro', errorText: nameError, autofocus: true),
+            AppTextField(controller: detailCtrl, label: ot('Benefits and description'), maxLines: 2),
             Row(
               children: [
-                Expanded(child: AppTextField(controller: priceCtrl, label: 'Price', prefix: const Padding(padding: EdgeInsets.all(14), child: Text('₹')), keyboardType: TextInputType.number)),
+                Expanded(child: AppTextField(controller: priceCtrl, label: ot('Price'), prefix: const Padding(padding: EdgeInsets.all(14), child: Text('₹')), keyboardType: TextInputType.number)),
                 const SizedBox(width: 12),
-                Expanded(child: AppTextField(controller: durationCtrl, label: 'Duration (days)', keyboardType: TextInputType.number)),
+                Expanded(child: AppTextField(controller: durationCtrl, label: ot('Duration (days)'), keyboardType: TextInputType.number)),
               ],
             ),
             if (editing)
-              Text('Changes apply to new memberships. Members who already paid keep their dates.',
+              Text(ot('Changes apply to new memberships. Members who already paid keep their dates.'),
                   style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.textSecondary)),
             if (!editing)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Active'),
-              subtitle: const Text('Players can buy this plan'),
+              title: Text(ot('Active')),
+              subtitle: Text(ot('Players can buy this plan')),
               value: active,
               activeThumbColor: AppColors.primary,
               onChanged: (value) => setDialog(() => active = value),
@@ -99,22 +100,22 @@ class _ManagePlansScreenState extends State<ManagePlansScreen> {
     try {
       if (editing) {
         await Api().put('/plans/${plan['id']}', data: result);
-        if (mounted) context.toastSuccess('Plan saved');
+        if (mounted) context.toastSuccess(ot('Plan saved'));
       } else {
         await Api().post('/plans', data: {...result, 'court_id': widget.courtId});
       }
       _load();
     } catch (caught) {
-      if (mounted) context.toastError(Api.failureMessage(caught, fallback: editing ? 'Could not save the plan.' : 'Could not create the plan.'));
+      if (mounted) context.toastError(Api.failureMessage(caught, fallback: editing ? ot('Could not save the plan.') : ot('Could not create the plan.')));
     }
   }
 
   Future<void> _deletePlan(int id) async {
     final confirm = await AppConfirmDialog.show(
       context,
-      title: 'Delete plan?',
-      body: 'This removes the membership plan from the venue. Existing members keep their current period.',
-      confirmLabel: 'Delete',
+      title: ot('Delete plan?'),
+      body: ot('This removes the membership plan from the venue. Existing members keep their current period.'),
+      confirmLabel: ot('Delete'),
       destructive: true,
       icon: Icons.delete_forever_rounded,
     );
@@ -123,7 +124,7 @@ class _ManagePlansScreenState extends State<ManagePlansScreen> {
       await Api().delete('/plans/$id');
       _load();
     } catch (caught) {
-      if (mounted) context.toastError(Api.failureMessage(caught, fallback: 'Could not delete the plan.'));
+      if (mounted) context.toastError(Api.failureMessage(caught, fallback: ot('Could not delete the plan.')));
     }
   }
 
@@ -132,8 +133,8 @@ class _ManagePlansScreenState extends State<ManagePlansScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Plans', style: TextStyle(fontWeight: FontWeight.w800)),
-        actions: [IconButton(onPressed: _addPlan, tooltip: 'Create plan', icon: const Icon(AppIcons.plus))],
+        title: Text(ot('Plans'), style: TextStyle(fontWeight: FontWeight.w800)),
+        actions: [IconButton(onPressed: _addPlan, tooltip: ot('Create plan'), icon: const Icon(AppIcons.plus))],
       ),
       body: _loading
           ? const AppLoader()
@@ -144,9 +145,9 @@ class _ManagePlansScreenState extends State<ManagePlansScreen> {
                     children: [
                       Icon(AppIcons.award, size: 48, color: AppColors.textDisabled),
                       const SizedBox(height: 16),
-                      Text('No plans yet', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+                      Text(ot('No plans yet'), style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
                       const SizedBox(height: 16),
-                      ElevatedButton.icon(onPressed: _addPlan, icon: const Icon(AppIcons.plus, size: 16), label: const Text('Create Plan')),
+                      ElevatedButton.icon(onPressed: _addPlan, icon: const Icon(AppIcons.plus, size: 16), label: Text(ot('Create Plan'))),
                     ],
                   ),
                 )
@@ -181,7 +182,7 @@ class _ManagePlansScreenState extends State<ManagePlansScreen> {
                                   Text(p['name'] ?? '', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                                   const SizedBox(height: 4),
                                   Text('\u20B9${p['price'] ?? 0} \u2022 ${p['duration_days'] ?? 30} days', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-                                  Text('${p['is_active']}' == '0' ? 'Inactive' : 'Active', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                                  Text('${p['is_active']}' == '0' ? ot('Inactive') : ot('Active'), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                                 ],
                               ),
                             ),
@@ -192,14 +193,14 @@ class _ManagePlansScreenState extends State<ManagePlansScreen> {
                                   await Api().post('/plans/${p['id']}/active', data: {'active': next});
                                   _load();
                                 } catch (caught) {
-                                  if (context.mounted) context.toastError(Api.failureMessage(caught, fallback: 'Could not change this plan.'));
+                                  if (context.mounted) context.toastError(Api.failureMessage(caught, fallback: ot('Could not change this plan.')));
                                 }
                               },
-                              tooltip: '${p['is_active']}' == '0' ? 'Show to players' : 'Hide from players',
+                              tooltip: '${p['is_active']}' == '0' ? ot('Show to players') : ot('Hide from players'),
                               icon: Icon('${p['is_active']}' == '0' ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20, color: AppColors.textSecondary),
                             ),
-                            IconButton(onPressed: () => _editPlan(p), tooltip: 'Edit plan', icon: Icon(Icons.edit_outlined, size: 20, color: AppColors.textSecondary)),
-                            IconButton(onPressed: () => _deletePlan(int.tryParse('${p['id']}') ?? 0), tooltip: 'Delete plan', icon: Icon(Icons.delete_outline, size: 20, color: AppColors.textMuted)),
+                            IconButton(onPressed: () => _editPlan(p), tooltip: ot('Edit plan'), icon: Icon(Icons.edit_outlined, size: 20, color: AppColors.textSecondary)),
+                            IconButton(onPressed: () => _deletePlan(int.tryParse('${p['id']}') ?? 0), tooltip: ot('Delete plan'), icon: Icon(Icons.delete_outline, size: 20, color: AppColors.textMuted)),
                           ],
                         ),
                       );
