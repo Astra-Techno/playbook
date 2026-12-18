@@ -23,7 +23,7 @@ $spaces = OccupancyMath::summarize('2026-11-02', '06:00:00', '22:00:00', 2, [
     ['start' => '2026-11-02 18:00:00', 'end' => '2026-11-02 19:00:00', 'status' => 'confirmed', 'sub_court_id' => 8],
     ['start' => '2026-11-02 18:00:00', 'end' => '2026-11-02 19:00:00', 'status' => 'confirmed', 'sub_court_id' => null],
 ]);
-check($spaces['open_minutes'] === 1920 && $spaces['booked_minutes'] === 60 && $spaces['confirmed_count'] === 1, 'each space adds open time and a venue-level row does not fill a space');
+check($spaces['open_minutes'] === 1920 && $spaces['booked_minutes'] === 60 && $spaces['confirmed_count'] === 2, 'each space adds open time; a venue-level row does not fill a space but is still a booking today');
 
 $edge = OccupancyMath::summarize('2026-11-02', '06:00:00', '22:00:00', 0, [
     ['start' => '2026-11-02 21:00:00', 'end' => '2026-11-02 23:00:00', 'status' => 'confirmed'],

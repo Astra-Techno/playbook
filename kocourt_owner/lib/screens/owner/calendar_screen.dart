@@ -210,7 +210,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               children: [
                 Text(DateFormat('EEE, MMM d').format(_selectedDate), style: AppFonts.display(fontSize: 17, fontWeight: FontWeight.w900)),
                 const Spacer(),
-                Text('${_bookings.length} bookings', style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+                Text(_bookings.length == 1 ? '1 booking' : '${_bookings.length} bookings', style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
               ],
             ),
           ),

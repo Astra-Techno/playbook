@@ -16,12 +16,34 @@ class CommerceCheckout {
         if ($policy['booking.advance_hours'] > 0 && $notice > $policy['booking.advance_hours'] * 60) throw new InvalidArgumentException('Booking exceeds the advance booking window');
     }
 
+    /**
+     * A booking must sit inside the venue's opening hours. The apps only offer open hours,
+     * but the server accepted any time (a 2-3 AM slot at a venue open 5 AM-11 PM, or an
+     * owner's walk-in before opening). Close 00:00 means midnight; overnight hours
+     * (close before open) are not checked.
+     */
+    public static function validateOpenHours(array $court, string $start, string $end): void {
+        $open = substr((string)($court['open_time'] ?? ''), 0, 5);
+        $close = substr((string)($court['close_time'] ?? ''), 0, 5);
+        if (!preg_match('/^\d\d:\d\d$/', $open) || !preg_match('/^\d\d:\d\d$/', $close)) return;
+        if ($close === '00:00') $close = '24:00';
+        if ($close <= $open) return;
+        $startDay = substr($start, 0, 10);
+        $from = substr($start, 11, 5);
+        $to = substr($end, 0, 10) === $startDay ? substr($end, 11, 5) : (substr($end, 11, 5) === '00:00' ? '24:00' : '99:99');
+        if ($from < $open || $to > $close) {
+            $label = fn(string $t) => $t === '24:00' ? 'midnight' : date('g:i A', strtotime("2000-01-01 $t"));
+            throw new InvalidArgumentException('This venue is open ' . $label($open) . ' to ' . $label($close) . '.');
+        }
+    }
+
     public static function quote(PDO $db, string $type, array $payload): array {
         require_once __DIR__ . '/Controllers/BookingController.php';
         $courtId = (int)($payload['court_id'] ?? 0);
-        $stmt = $db->prepare('SELECT id FROM courts WHERE id = ?');
+        $stmt = $db->prepare('SELECT id, open_time, close_time FROM courts WHERE id = ?');
         $stmt->execute([$courtId]);
-        if (!$stmt->fetchColumn()) throw new InvalidArgumentException('Venue not found');
+        $court = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$court) throw new InvalidArgumentException('Venue not found');
         $policy = CommerceSettings::load($db, $courtId);
         if (!$policy['checkout.enabled']) throw new InvalidArgumentException('Online payments are currently paused');
         $subCourtId = !empty($payload['sub_court_id']) ? (int)$payload['sub_court_id'] : null;
@@ -39,6 +61,7 @@ class CommerceCheckout {
             $calculator = new BookingController();
             foreach ($slots as $i => $slot) {
                 self::validateTime((string)($slot['start_time'] ?? ''), (string)($slot['end_time'] ?? ''), $policy);
+                self::validateOpenHours($court, (string)$slot['start_time'], (string)$slot['end_time']);
                 foreach (array_slice($slots, 0, $i) as $other) {
                     if ($slot['start_time'] < $other['end_time'] && $slot['end_time'] > $other['start_time']) throw new InvalidArgumentException('Selected time ranges overlap');
                 }

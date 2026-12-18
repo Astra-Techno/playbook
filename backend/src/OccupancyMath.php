@@ -56,15 +56,18 @@ class OccupancyMath
             }
             $sub = $booking['sub_court_id'] ?? null;
             $hasSpace = $sub !== null && $sub !== '' && (int)$sub > 0;
-            if ($spaceCount > 0 && !$hasSpace) {
-                continue;
-            }
             $minutes = self::overlapMinutes((string)$booking['start'], (string)$booking['end'], $winStart, $winEnd);
             if ($minutes <= 0) {
                 continue;
             }
-            $booked += $minutes;
+            // Players book the venue, not a space, so their bookings have no sub_court_id.
+            // Such a row cannot fill a particular space's time, but it is still a booking
+            // today: skipping it showed owners "0 bookings today" on venues with spaces.
             $count++;
+            if ($spaceCount > 0 && !$hasSpace) {
+                continue;
+            }
+            $booked += $minutes;
         }
         return [
             'booked_minutes' => $booked,

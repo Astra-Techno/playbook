@@ -658,6 +658,9 @@ class BookingController {
                 return;
             }
             try {
+            require_once __DIR__ . '/../CommerceCheckout.php';
+            try { CommerceCheckout::validateOpenHours($court ?: [], (string)$data->start_time, (string)$data->end_time); }
+            catch (InvalidArgumentException $e) { http_response_code(422); echo json_encode(['message' => $e->getMessage()]); return; }
             if (!$booking->isSlotAvailable($data->court_id, $data->start_time, $data->end_time, $sub_court_id)) {
                 http_response_code(409);
                 echo json_encode(["message" => "Time slot not available."]);
