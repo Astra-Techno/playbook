@@ -5,7 +5,10 @@ import 'group_chat_screen.dart';
 import 'new_chat_screen.dart';
 
 class ChatListScreen extends StatefulWidget {
-  const ChatListScreen({super.key});
+  const ChatListScreen({super.key, this.embedded = false});
+
+  /// Shown as a tab inside Messages, which has its own title bar.
+  final bool embedded;
 
   @override
   State<ChatListScreen> createState() => _ChatListScreenState();
@@ -55,10 +58,12 @@ class _ChatListScreenState extends State<ChatListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: AppBar(
-        title: const Text('Chats'),
-        centerTitle: false,
-      ),
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              title: const Text('Chats'),
+              centerTitle: false,
+            ),
       floatingActionButton: FloatingActionButton(
         onPressed: _openNewChat,
         backgroundColor: AppColors.primary,

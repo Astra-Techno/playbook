@@ -87,6 +87,11 @@ String selectionLabel(List<Map<String, dynamic>> slots, Set<String> selected) {
   return '${sameHalf ? start.substring(0, start.length - 3) : start} – $end · $count';
 }
 
+/// The ticket after paying, carrying the split the player chose ("4 ways")
+/// so its squad card shows the same share the booking screen did.
+String confirmationPath(Object id, int split) =>
+    '/booking-confirmation/$id${split > 1 ? '?split=$split' : ''}';
+
 /// The line on the sign-in screen when a guest taps Continue to pay:
 /// "Sign in to book HAP Sports Trust, today 10–11 AM."
 String bookSignInReason(String venue, DateTime day, String selection, DateTime now) {

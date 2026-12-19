@@ -18,8 +18,7 @@ import '../screens/matches/matches_screen.dart';
 import '../screens/search/find_courts_screen.dart';
 import '../screens/reviews/reviews_screen.dart';
 import '../screens/chat/chat_screen.dart';
-import '../screens/chat/chat_threads_screen.dart';
-import '../screens/chat/chat_list_screen.dart';
+import '../screens/chat/messages_screen.dart';
 import '../screens/chat/group_chat_screen.dart';
 import '../screens/chat/group_info_screen.dart';
 import '../screens/static/faq_screen.dart';
@@ -122,6 +121,10 @@ GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
         pageBuilder: (_, state) => _slideFadePage(
           CourtDetailsScreen(
             courtId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
+            // ?date=YYYY-MM-DD&hour=18 opens that day with the hour picked
+            // (Book the court, straight after posting a game).
+            initialDate: state.uri.queryParameters['date'],
+            initialHour: int.tryParse(state.uri.queryParameters['hour'] ?? ''),
           ),
           state,
         ),
@@ -135,7 +138,10 @@ GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
       GoRoute(
         path: '/booking-confirmation/:bookingId',
         pageBuilder: (_, state) => _ticketPage(
-          BookingConfirmationScreen(bookingId: int.tryParse(state.pathParameters['bookingId'] ?? '') ?? 0),
+          BookingConfirmationScreen(
+            bookingId: int.tryParse(state.pathParameters['bookingId'] ?? '') ?? 0,
+            plannedSplit: int.tryParse(state.uri.queryParameters['split'] ?? ''),
+          ),
           state,
         ),
       ),
@@ -162,7 +168,8 @@ GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
       GoRoute(path: '/games', pageBuilder: (_, state) => _slideFadePage(const MatchesScreen(), state)),
 
       // Chat (new system)
-      GoRoute(path: '/chats', pageBuilder: (_, state) => _slideFadePage(const ChatListScreen(), state)),
+      // One inbox: People and Venues tabs. /messages opens it on Venues.
+      GoRoute(path: '/chats', pageBuilder: (_, state) => _slideFadePage(const MessagesScreen(), state)),
       GoRoute(
         path: '/chats/:groupId',
         pageBuilder: (_, state) => _slideFadePage(
@@ -179,7 +186,7 @@ GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
       ),
 
       // Legacy chat (booking-based)
-      GoRoute(path: '/messages', pageBuilder: (_, state) => _slideFadePage(const ChatThreadsScreen(), state)),
+      GoRoute(path: '/messages', pageBuilder: (_, state) => _slideFadePage(const MessagesScreen(initialTab: 1), state)),
       GoRoute(
         path: '/chat/:bookingId',
         pageBuilder: (_, state) => _slideFadePage(

@@ -604,7 +604,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 isPast && isConfirmed ? const StatusTag('Played', tone: TagTone.muted) : StatusTag.forBooking('$status'),
                 if (countdown.isNotEmpty) ...[
                   const SizedBox(width: 8),
-                  // One line: shrinks instead of wrapping "Kick-off in 3h 12m" under itself.
+                  // One line: shrinks instead of wrapping "Starts in 3h 12m" under itself.
                   Flexible(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
@@ -694,7 +694,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
         meta: start == null || end == null ? null : '${friendlyDay(start)} · ${DateFormat('h:mm').format(start)} – ${DateFormat('h:mm a').format(end)}',
         badge: start == null ? null : DateFormat('h a').format(start),
         stats: [
-          if (left != null && !left.isNegative) KoStat(kickoffIn(left), 'to kick-off'),
+          if (left != null && !left.isNegative) KoStat(kickoffIn(left), 'to start'),
           if (minutes > 0) KoStat('$minutes', 'minutes'),
           if (price > 0) KoStat('₹${price.round()}', bookingPriceLabel(booking)),
         ],

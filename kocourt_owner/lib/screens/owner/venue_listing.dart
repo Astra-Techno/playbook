@@ -35,6 +35,9 @@ String venueListingLabel(dynamic claimStatus) {
   }
 }
 
+/// Players can see the venue: its claim is approved, or it never needed one.
+bool venueIsListed(dynamic claimStatus) => claimStatus == null || claimStatus == 'approved';
+
 String venueVerificationLabel(dynamic isVerified) {
   if (venueIsVerified(isVerified)) return 'Verified by KoCourt.';
   return 'Not verified. Only KoCourt can verify a venue.';

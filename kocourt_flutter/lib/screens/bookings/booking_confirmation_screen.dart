@@ -16,7 +16,9 @@ import '../feed/create_post_screen.dart';
 class BookingConfirmationScreen extends StatefulWidget {
   final int bookingId;
   final Map<String, dynamic>? booking;
-  const BookingConfirmationScreen({super.key, this.bookingId = 0, this.booking});
+  /// How many ways the player said they'd split the cost before paying.
+  final int? plannedSplit;
+  const BookingConfirmationScreen({super.key, this.bookingId = 0, this.booking, this.plannedSplit});
 
   @override
   State<BookingConfirmationScreen> createState() => _BookingConfirmationScreenState();
@@ -129,15 +131,19 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
   int get _players => _squad.length + 1;
   int get _openSpots => int.tryParse('${_openMatch?['spots_left'] ?? 0}') ?? 0;
 
+  /// Ways the cost is split: who is in plus open spots, or the split the
+  /// player chose while booking if that is more.
+  int get _splitWays => squadSplitWays(_players + _openSpots, widget.plannedSplit);
+
   Future<void> _inviteOnWhatsApp(BookingTicket ticket) async {
     final text = squadInviteText(
       ticket,
       players: _players,
-      perHead: perHeadRupees(_booking?['total_price'], _players + _openSpots),
+      perHead: perHeadRupees(_booking?['total_price'], _splitWays),
       courtId: _booking?['court_id'],
       open: _openSpots,
       payLink: _isBooker
-          ? upiPayLink(_upiId, payee: context.read<AuthProvider>().userName, amount: perHeadRupees(_booking?['total_price'], _players + _openSpots))
+          ? upiPayLink(_upiId, payee: context.read<AuthProvider>().userName, amount: perHeadRupees(_booking?['total_price'], _splitWays))
           : null,
     );
     final wa = Uri.parse('https://wa.me/?text=${Uri.encodeComponent(text)}');
@@ -476,7 +482,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
             const SizedBox(height: 16),
             _squadCard(ticket, brand),
             // Opt-in recap once the game is over: opens the post editor prefilled.
-            if (!cancelled && countdown == 'Full time') ...[
+            if (!cancelled && countdown == 'Finished') ...[
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: () async {
@@ -536,8 +542,8 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
   Widget _pass(BookingTicket ticket, Map<String, dynamic> booking, Color brand, List<String> times) {
     final facts = <(String, String)>[
       ('Date', ticket.date),
-      ('Kick-off', times.first),
-      ('Full time', times.length > 1 ? times.last : '—'),
+      ('Starts', times.first),
+      ('Ends', times.length > 1 ? times.last : '—'),
       (_amountLabel(booking), ticket.amount.isEmpty ? '—' : ticket.amount),
       ('Booking', ticket.id > 0 ? '#${ticket.id}' : '—'),
       ('Status', ticket.status[0].toUpperCase() + ticket.status.substring(1)),
@@ -678,7 +684,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Booking #${ticket.id} · show the QR at the desk. Check-in opens 30 min before kick-off.',
+                'Booking #${ticket.id} · show the QR at the desk. Check-in opens 30 min before it starts.',
                 style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.35),
               ),
             ],
@@ -694,16 +700,21 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     final canAdd = _isBooker && live;
     final me = context.read<AuthProvider>().userName;
     final booker = _isBooker ? (me.isEmpty ? 'You' : me) : '${_booking?['user_name'] ?? 'Booker'}';
-    final perHead = perHeadRupees(_booking?['total_price'], _players + _openSpots);
+    final perHead = perHeadRupees(_booking?['total_price'], _splitWays);
+    final planned = _splitWays > _players + _openSpots;
     final note = [
       if (perHead != null) '\u20B9$perHead each',
       if (_openSpots > 0) '$_openSpots spot${_openSpots == 1 ? '' : 's'} open',
     ].join(' · ');
     return KoCard(
       sport: _booking?['court_type'],
-      kicker: 'Squad',
-      title: '$_players player${_players == 1 ? '' : 's'}${_openSpots > 0 ? ' · need $_openSpots' : ''}',
-      meta: _isBooker ? 'You booked this game' : 'Booked by $booker',
+      kicker: 'Players',
+      title: planned
+          ? '$_players of $_splitWays players'
+          : '$_players player${_players == 1 ? '' : 's'}${_openSpots > 0 ? ' · need $_openSpots' : ''}',
+      meta: planned
+          ? 'Splitting $_splitWays ways. Add the others so they see their share.'
+          : (_isBooker ? 'You booked this game' : 'Booked by $booker'),
       badge: perHead == null ? null : '\u20B9$perHead',
       middle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

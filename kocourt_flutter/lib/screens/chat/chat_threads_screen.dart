@@ -4,7 +4,10 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import 'chat_screen.dart';
 
 class ChatThreadsScreen extends StatefulWidget {
-  const ChatThreadsScreen({super.key});
+  const ChatThreadsScreen({super.key, this.embedded = false});
+
+  /// Shown as a tab inside Messages, which has its own title bar.
+  final bool embedded;
 
   @override
   State<ChatThreadsScreen> createState() => _ChatThreadsScreenState();
@@ -40,12 +43,14 @@ class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text('Chats with venues', style: TextStyle(fontWeight: FontWeight.w800)),
-        centerTitle: false,
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-      ),
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              title: const Text('Chats with venues', style: TextStyle(fontWeight: FontWeight.w800)),
+              centerTitle: false,
+              backgroundColor: Colors.white,
+              surfaceTintColor: Colors.transparent,
+            ),
       body: _loading
           ? const AppLoader()
           : _error != null && _threads.isEmpty

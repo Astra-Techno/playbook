@@ -6,9 +6,9 @@ import '../home/home_logic.dart' show kickoffIn;
 /// Countdown line on the pass: before, during and after the game.
 String passCountdown(DateTime? start, DateTime? end, DateTime now) {
   if (start == null) return '';
-  if (now.isBefore(start)) return 'Kick-off in ${kickoffIn(start.difference(now))}';
+  if (now.isBefore(start)) return 'Starts in ${kickoffIn(start.difference(now))}';
   if (end != null && now.isBefore(end)) return 'Live now · ends in ${kickoffIn(end.difference(now))}';
-  return 'Full time';
+  return 'Finished';
 }
 
 class BookingTicket {
@@ -171,12 +171,16 @@ BookingTicket ticketFromBooking(Map<String, dynamic> booking) {
     date: _day(start.isNotEmpty ? start : '${booking['date'] ?? ''}'),
     time: end.isEmpty ? _clock(start) : '${_clock(start)} – ${_clock(end)}',
     space: space,
-    amount: amount == null || '$amount'.isEmpty ? '' : '₹$amount',
+    amount: amount == null || '$amount'.isEmpty ? '' : rupees(amount),
     status: '${booking['status'] ?? 'confirmed'}',
   );
 }
 
 /// Rounded-up share per player, or null when there is no price or nobody yet.
+/// Ways to split the cost: the people in (plus open spots), or the split the
+/// player picked while booking when that is larger.
+int squadSplitWays(int inGame, int? planned) => planned != null && planned > inGame ? planned : inGame;
+
 int? perHeadRupees(Object? totalPrice, int players) {
   final total = num.tryParse('${totalPrice ?? ''}') ?? 0;
   if (total <= 0 || players <= 0) return null;

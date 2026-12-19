@@ -141,7 +141,7 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _walkIn(),
         icon: const Icon(Icons.add_rounded),
-        label: Text(ot('Walk-in')),
+        label: Text(ot('Add booking')),
       ),
       body: _loading
           ? const AppLoader()
@@ -201,7 +201,8 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
       (ot('Cash'), till.cash, AppColors.textPrimary),
       ('UPI', till.upi, AppColors.textPrimary),
       (ot('Online'), till.online, AppColors.textPrimary),
-      (ot('To collect'), till.toCollect, AppColors.error),
+      // Red only when something is actually owed.
+      (ot('To collect'), till.toCollect, till.toCollect > 0 ? AppColors.error : AppColors.textPrimary),
     ];
     return Row(
       children: [

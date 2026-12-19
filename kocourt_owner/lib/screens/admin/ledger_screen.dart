@@ -43,7 +43,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
     final totals = _totals;
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(title: Text(ot('Ledger'), style: const TextStyle(fontWeight: FontWeight.w800))),
+      appBar: AppBar(title: Text(ot('All payments'), style: const TextStyle(fontWeight: FontWeight.w800))),
       body: _loading
           ? const AppLoader()
           : RefreshIndicator(

@@ -629,11 +629,16 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        first.isNotEmpty ? 'Game on, $first' : 'Find your game',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppFonts.display(fontSize: 26, fontWeight: FontWeight.w900, height: 1.05, color: AppColors.textPrimary),
+                      // Shrinks a little rather than cutting the greeting when the
+                      // header is shared with the Sign in button or a long name.
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          first.isNotEmpty ? 'Game on, $first' : 'Find your game',
+                          maxLines: 1,
+                          style: AppFonts.display(fontSize: 26, fontWeight: FontWeight.w900, height: 1.05, color: AppColors.textPrimary),
+                        ),
                       ),
                     ],
                   ),
@@ -684,9 +689,23 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(width: 10),
+              // A guest sees a plain Sign in button, not a "?" avatar.
+              if (!auth.isLoggedIn)
+                SizedBox(
+                  height: 44,
+                  child: FilledButton(
+                    onPressed: () => context.push('/login'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: brand,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                    ),
+                    child: const Text('Sign in', style: TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                )
+              else
               Semantics(
-                button: !auth.isLoggedIn,
-                label: auth.isLoggedIn ? 'Signed in as ${auth.userName}' : 'Sign in',
+                label: 'Signed in as ${auth.userName}',
                 child: GestureDetector(
                   onTap: auth.isLoggedIn ? null : () => context.push('/login'),
                   child: Slanted(
@@ -742,7 +761,7 @@ class _HomeScreenState extends State<HomeScreen> {
           if (free.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(loaded ? 'Nothing free nearby for this time. Try another chip.' : 'Checking free hours…',
+              child: Text(loaded ? 'Nothing free nearby at this time. Try another time.' : 'Checking free hours…',
                   style: const TextStyle(color: AppColors.textSecondary)),
             )
           else
