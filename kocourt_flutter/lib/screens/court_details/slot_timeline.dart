@@ -87,6 +87,24 @@ String selectionLabel(List<Map<String, dynamic>> slots, Set<String> selected) {
   return '${sameHalf ? start.substring(0, start.length - 3) : start} – $end · $count';
 }
 
+/// The line on the sign-in screen when a guest taps Continue to pay:
+/// "Sign in to book HAP Sports Trust, today 10–11 AM."
+String bookSignInReason(String venue, DateTime day, String selection, DateTime now) {
+  final name = venue.trim().isEmpty ? 'this court' : venue.trim();
+  final today = DateTime(now.year, now.month, now.day);
+  final diff = DateTime(day.year, day.month, day.day).difference(today).inDays;
+  const week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  final dayWord = diff == 0
+      ? 'today'
+      : diff == 1
+          ? 'tomorrow'
+          : '${week[day.weekday - 1]} ${day.day} ${months[day.month - 1]}';
+  final time = selection.split(' · ').first.replaceAll(' – ', '–');
+  final when = selection.contains(' – ') ? '$dayWord $time' : dayWord;
+  return 'Sign in to book $name, $when.';
+}
+
 // ── Widget ──────────────────────────────────────────────────────────────────
 
 /// Turf-striped day timeline: tap hours or press-and-drag to pick a run.
@@ -357,8 +375,10 @@ class _SlotTimelineState extends State<SlotTimeline> {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            if (picked && !prevPicked) const Positioned(left: 4, child: _Handle()),
-            if (picked && !nextPicked) const Positioned(right: 4, child: _Handle()),
+            // Handles mark the ends of a run of two or more hours. A single
+            // hour shows only the tick: with both handles it read as a pause sign.
+            if (picked && !prevPicked && nextPicked) const Positioned(left: 4, child: _Handle()),
+            if (picked && !nextPicked && prevPicked) const Positioned(right: 4, child: _Handle()),
             if (!free)
               Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary))
             else if (picked)

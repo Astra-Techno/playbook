@@ -80,6 +80,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
   @override
   void initState() {
     super.initState();
+    _auth = context.read<AuthProvider>()..addListener(_onAuthChanged);
     _scroll.addListener(_onScroll);
     _tabController = TabController(length: 3, vsync: this);
     final day = widget.initialDate;
@@ -90,9 +91,44 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
 
   @override
   void dispose() {
+    _auth?.removeListener(_onAuthChanged);
     _tabController.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  AuthProvider? _auth;
+
+  /// What to carry on with once a guest has signed in (book the picked
+  /// hours, join a plan). The sign-in screen is closed by then.
+  VoidCallback? _afterSignIn;
+
+  void _onAuthChanged() {
+    final next = _afterSignIn;
+    if (next == null || !(_auth?.isLoggedIn ?? false)) return;
+    _afterSignIn = null;
+    _whenOnTop(next);
+  }
+
+  /// Runs [action] once this page is on top again (the sign-in screen has
+  /// closed), checking for up to a few seconds.
+  Future<void> _whenOnTop(VoidCallback action) async {
+    for (var i = 0; i < 20; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      if (!mounted) return;
+      if (ModalRoute.of(context)?.isCurrent ?? false) {
+        action();
+        return;
+      }
+    }
+  }
+
+  /// Opens sign-in with [reason] and carries on with [then] after it.
+  Future<void> _signInThen(String reason, VoidCallback then) async {
+    _afterSignIn = then;
+    final signedIn = await context.push<bool>(Uri(path: '/login', queryParameters: {'return': '1', 'reason': reason}).toString());
+    // Closed without signing in: forget the pending step.
+    if (signedIn == false && mounted && !(_auth?.isLoggedIn ?? false)) _afterSignIn = null;
   }
 
   Future<void> _loadCourt() async {
@@ -310,7 +346,9 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
     }
     final auth = context.read<AuthProvider>();
     if (!auth.isLoggedIn) {
-      context.push('/login');
+      // Sign in, then come straight back here with the same day and hours picked.
+      final reason = bookSignInReason('${_court?['name'] ?? ''}', DateTime.tryParse(_selectedDate) ?? now, selectionLabel(_slots, _selectedSlots), now);
+      await _signInThen(reason, _book);
       return;
     }
 
@@ -1159,7 +1197,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
   Future<void> _subscribeToPlan(Map<String, dynamic> plan) async {
     final auth = context.read<AuthProvider>();
     if (!auth.isLoggedIn) {
-      context.push('/login');
+      await _signInThen('Sign in to join ${plan['name'] ?? 'this plan'}.', () => _subscribeToPlan(plan));
       return;
     }
 

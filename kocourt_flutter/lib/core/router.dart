@@ -75,8 +75,11 @@ GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
           state.matchedLocation.startsWith('/courts/') ||
           state.matchedLocation.startsWith('/feed');
 
-      // Guest-only routes (login, onboarding)
-      if (loggedIn && (isLoginRoute || isGuestRoute)) return '/';
+      // Guest-only routes (login, onboarding). A sign-in opened from a page
+      // (?return=1) closes itself and goes back to that page, so the player
+      // keeps what they picked there.
+      final returning = isLoginRoute && state.uri.queryParameters['return'] == '1';
+      if (loggedIn && (isLoginRoute || isGuestRoute) && !returning) return '/';
 
       // Auth-required routes
       if (!loggedIn && !isPublic && !isLoginRoute && !isGuestRoute) return '/login';
@@ -93,7 +96,13 @@ GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
       // Auth
       GoRoute(
         path: '/login',
-        pageBuilder: (_, state) => _slideFadePage(const LoginScreen(), state),
+        pageBuilder: (_, state) => _slideFadePage(
+          LoginScreen(
+            returnOnSuccess: state.uri.queryParameters['return'] == '1',
+            reason: state.uri.queryParameters['reason'],
+          ),
+          state,
+        ),
       ),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
 

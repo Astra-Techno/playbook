@@ -7,7 +7,14 @@ import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.returnOnSuccess = false, this.reason});
+
+  /// Opened from a page that needs sign-in: close with `true` once signed in,
+  /// so that page can carry on where the player left it.
+  final bool returnOnSuccess;
+
+  /// Why sign-in is needed, e.g. "Sign in to book HAP Sports Trust, 10–11 AM".
+  final String? reason;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -45,6 +52,21 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     for (final c in _otpControllers) c.dispose();
     for (final f in _otpFocusNodes) f.dispose();
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // Signing in refreshes the router, which can build this screen afresh
+    // after the old one finished. Opened from a page, close and go back there.
+    if (widget.returnOnSuccess) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _returnIfSignedIn());
+    }
+  }
+
+  void _returnIfSignedIn() {
+    if (!mounted || !context.read<AuthProvider>().isLoggedIn) return;
+    if (ModalRoute.of(context)?.isCurrent == true && context.canPop()) context.pop(true);
   }
 
   String get _otpString => _otpControllers.map((c) => c.text).join();
@@ -93,7 +115,12 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     if (result['new_user'] == true) {
       setState(() => _step = 3);
     } else if (result['success'] == true) {
-      if (mounted) context.go('/');
+      if (!mounted) return;
+      if (widget.returnOnSuccess && context.canPop()) {
+        _returnIfSignedIn();
+      } else {
+        context.go('/');
+      }
     } else {
       setState(() => _error = result['error'] ?? 'Something went wrong');
       // A wrong code: empty the boxes and start again from the first one.
@@ -149,6 +176,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     required String subtitle,
     required String title,
     Widget? leading,
+    Widget? trailing,
     String? description,
   }) {
     final brand = context.brand.primary;
@@ -182,6 +210,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                   ],
                 ),
               ],
+              if (trailing != null) ...[const Spacer(), trailing],
             ],
           ),
           const SizedBox(height: 28),
@@ -204,6 +233,14 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
         _buildBrandHeader(
           subtitle: 'Get started',
           title: 'Enter your mobile\nnumber',
+          description: widget.reason,
+          trailing: context.canPop()
+              ? IconButton(
+                  tooltip: 'Close',
+                  onPressed: () => context.pop(false),
+                  icon: const Icon(Icons.close_rounded),
+                )
+              : null,
         ),
 
         Padding(

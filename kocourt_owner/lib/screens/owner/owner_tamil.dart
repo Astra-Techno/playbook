@@ -514,4 +514,6 @@ const ownerTamil = <String, String>{
   'Players': 'வீரர்கள்',
   'Money': 'பணம்',
   'Venue settings': 'இட அமைப்புகள்',
+  'Payment': 'கட்டணம் முறை',
+  'Price for {0}': '{0} கட்டணம்',
 };

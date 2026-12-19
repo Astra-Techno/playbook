@@ -184,4 +184,17 @@ void main() {
     );
     expect(merged.map((r) => r['id']), [2, 1]);
   });
+
+  test('the hour range reads like a clock', () {
+    expect(hourRangeLabel(5), '5–6 AM');
+    expect(hourRangeLabel(11), '11 AM–12 PM');
+    expect(hourRangeLabel(23), '11 PM–12 AM');
+  });
+
+  test('day prices come back as hour to price, or null', () {
+    expect(walkInPrices({'prices': [0, 0, 0, 0, 0, 600, 800]}), {5: 600.0, 6: 800.0});
+    expect(walkInPrices({'prices': {'7': '450.00'}}), {7: 450.0});
+    expect(walkInPrices(null), isNull);
+    expect(walkInPrices({'prices': []}), isNull);
+  });
 }

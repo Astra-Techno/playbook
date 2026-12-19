@@ -46,4 +46,12 @@ void main() {
     expect(splitLine(300, 4), "You pay ₹300 now. Split 4 ways, that's ₹75 each.");
     expect(splitLine(500, 3), "You pay ₹500 now. Split 3 ways, that's ₹167 each.");
   });
+
+  test('the sign-in line names the venue, day and hours', () {
+    final now = DateTime(2026, 12, 19, 9);
+    expect(bookSignInReason('HAP Sports Trust', DateTime(2026, 12, 19), '10 – 11 AM · 1 hr', now),
+        'Sign in to book HAP Sports Trust, today 10–11 AM.');
+    expect(bookSignInReason('HAP', DateTime(2026, 12, 20), '5 – 7 PM · 2 hrs', now), 'Sign in to book HAP, tomorrow 5–7 PM.');
+    expect(bookSignInReason('', DateTime(2026, 12, 23), '2 hrs', now), 'Sign in to book this court, Wed 23 Dec.');
+  });
 }
