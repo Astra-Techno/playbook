@@ -245,6 +245,8 @@ class PaymentService {
   static Future<PaymentResult> _verifyPayment(String orderId) async {
     // Verify books the slots after asking Cashfree, so it can outlast the 15 s default.
     // The server answers a repeat verify with the first result, so retrying is safe.
+    // The same order ID is sent every time; the server also confirms it on its own
+    // if the app never gets an answer.
     for (var attempt = 1;; attempt++) {
       try {
         final res = await Api().dio.post('/payments/verify',
@@ -256,8 +258,11 @@ class PaymentService {
           verifyData: Map<String, dynamic>.from(res.data),
         );
       } on DioException catch (e) {
-        if (attempt < 3 && shouldRetryVerify(e)) continue;
-        final msg = e.response == null
+        if (attempt < maxVerifyAttempts && shouldRetryVerify(e)) {
+          await Future<void>.delayed(verifyRetryDelay(attempt));
+          continue;
+        }
+        final msg = e.response == null || isTemporaryVerifyFailure(e)
             ? 'We could not confirm your payment. If you were charged, do not pay again: check My Bookings and Payments, or contact support with order $orderId.'
             : _extractDioError(e);
         return PaymentResult(success: false, orderId: orderId, error: msg);
@@ -267,14 +272,34 @@ class PaymentService {
     }
   }
 
-  /// No reply reached the app (timeout or dropped connection): the server may still have booked.
+  /// Verify calls per payment, the first included.
   @visibleForTesting
-  static bool shouldRetryVerify(DioException e) =>
-      e.response == null &&
-      (e.type == DioExceptionType.connectionTimeout ||
+  static const maxVerifyAttempts = 4;
+
+  /// Wait a little longer before each retry: 2 s, 4 s, 6 s.
+  @visibleForTesting
+  static Duration verifyRetryDelay(int attempt) => Duration(seconds: 2 * attempt);
+
+  /// The server or the payment gateway was briefly unavailable (502, 503, 504):
+  /// the payment may be fine and the same order can be verified again.
+  @visibleForTesting
+  static bool isTemporaryVerifyFailure(DioException e) {
+    final status = e.response?.statusCode;
+    return status == 502 || status == 503 || status == 504;
+  }
+
+  /// No reply reached the app (timeout or dropped connection), or the server or
+  /// gateway was briefly unavailable: the server may still have booked, or will.
+  @visibleForTesting
+  static bool shouldRetryVerify(DioException e) {
+    if (e.response == null) {
+      return e.type == DioExceptionType.connectionTimeout ||
           e.type == DioExceptionType.receiveTimeout ||
           e.type == DioExceptionType.sendTimeout ||
-          e.type == DioExceptionType.connectionError);
+          e.type == DioExceptionType.connectionError;
+    }
+    return isTemporaryVerifyFailure(e);
+  }
 
   static String _extractDioError(DioException e) {
     if (e.response?.data is Map) {

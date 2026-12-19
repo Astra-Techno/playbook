@@ -56,8 +56,11 @@ final class BookingAddons
         return ['lines' => $lines, 'paise' => $paise];
     }
 
-    /** Units free for [$start, $end): on hand minus kit reserved for overlapping live bookings. */
-    public static function free(PDO $db, int $courtId, string $start, string $end): array
+    /**
+     * Units free for [$start, $end): on hand minus kit reserved for overlapping live bookings.
+     * $ignoreBookingId leaves out one booking's own kit (used when that booking moves).
+     */
+    public static function free(PDO $db, int $courtId, string $start, string $end, int $ignoreBookingId = 0): array
     {
         // shortcut: ad-hoc counter lends (state 'out', no booking) are not counted; they are short and same-session. Count them if venues lend kit for long.
         $stmt = $db->prepare("
@@ -65,11 +68,11 @@ final class BookingAddons
                 SELECT SUM(r.quantity) FROM equipment_rentals r
                 INNER JOIN bookings b ON b.id = r.booking_id
                 WHERE r.item_id = i.id AND r.state IN ('reserved', 'out') AND b.status <> 'cancelled'
-                  AND r.reserved_start < ? AND r.reserved_end > ?
+                  AND r.reserved_start < ? AND r.reserved_end > ? AND b.id <> ?
             ), 0) AS free
             FROM equipment_items i WHERE i.court_id = ?
         ");
-        $stmt->execute([$end, $start, $courtId]);
+        $stmt->execute([$end, $start, $ignoreBookingId, $courtId]);
         $free = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) $free[(int)$row['id']] = (int)$row['free'];
         return $free;
@@ -107,6 +110,45 @@ final class BookingAddons
         ");
         foreach ($lines as $line) {
             $ins->execute([(int)$line['item_id'], (int)$line['quantity'], (int)$line['deposit_rupees'], (int)$line['rental_rupees'], $start, $end, $bookingId]);
+        }
+        return true;
+    }
+
+    /** A rental window moved by the same amount as its booking, as Y-m-d H:i:s. */
+    public static function shiftWindow(string $start, string $end, int $seconds): array
+    {
+        $zone = new DateTimeZone('Asia/Kolkata');
+        $move = fn (string $at) => (new DateTimeImmutable($at, $zone))->modify(($seconds >= 0 ? '+' : '') . $seconds . ' seconds')->format('Y-m-d H:i:s');
+        return ['start' => $move($start), 'end' => $move($end)];
+    }
+
+    /**
+     * Moves a booking's reserved kit with the booking (same length, same shift).
+     * Returns false and changes nothing when the kit is not free at the new time.
+     * Call under the court's SlotLock, inside the transaction that moves the booking.
+     */
+    public static function moveWithBooking(PDO $db, int $courtId, int $bookingId, int $shiftSeconds): bool
+    {
+        $stmt = $db->prepare("SELECT item_id, quantity, reserved_start, reserved_end FROM equipment_rentals WHERE booking_id = ? AND state = 'reserved'");
+        $stmt->execute([$bookingId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if (!$rows || $shiftSeconds === 0) return true;
+        $windows = [];
+        foreach ($rows as $row) {
+            $key = $row['reserved_start'] . '|' . $row['reserved_end'];
+            $windows[$key]['from'] = [(string)$row['reserved_start'], (string)$row['reserved_end']];
+            $windows[$key]['to'] = self::shiftWindow((string)$row['reserved_start'], (string)$row['reserved_end'], $shiftSeconds);
+            $windows[$key]['need'][(int)$row['item_id']] = ($windows[$key]['need'][(int)$row['item_id']] ?? 0) + (int)$row['quantity'];
+        }
+        foreach ($windows as $window) {
+            $free = self::free($db, $courtId, $window['to']['start'], $window['to']['end'], $bookingId);
+            foreach ($window['need'] as $itemId => $quantity) {
+                if ($quantity > ($free[$itemId] ?? 0)) return false;
+            }
+        }
+        $upd = $db->prepare("UPDATE equipment_rentals SET reserved_start = ?, reserved_end = ? WHERE booking_id = ? AND state = 'reserved' AND reserved_start = ? AND reserved_end = ?");
+        foreach ($windows as $window) {
+            $upd->execute([$window['to']['start'], $window['to']['end'], $bookingId, $window['from'][0], $window['from'][1]]);
         }
         return true;
     }
