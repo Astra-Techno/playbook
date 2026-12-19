@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'ledger_screen.dart';
+import 'venue_reviews_screen.dart';
 
 class AdminScreen extends StatefulWidget {
   const AdminScreen({super.key});
@@ -70,6 +71,11 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
       appBar: AppBar(
         title: const Text('Admin', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
+          IconButton(
+            tooltip: 'Venue onboarding',
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VenueReviewsScreen())),
+            icon: const Icon(Icons.storefront_outlined),
+          ),
           IconButton(
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LedgerScreen())),
             icon: const Icon(Icons.receipt_long),

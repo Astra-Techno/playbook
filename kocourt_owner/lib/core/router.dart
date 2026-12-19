@@ -25,6 +25,8 @@ import '../screens/admin/ledger_screen.dart';
 import '../screens/owner/payout_settings_screen.dart';
 import '../screens/owner/events_screen.dart';
 import '../screens/owner/event_detail_screen.dart';
+import '../screens/onboarding/onboarding_cases_screen.dart';
+import '../screens/onboarding/onboarding_case_screen.dart';
 
 /// Auth redirects for the owner shell. Public legal pages stay reachable
 /// while signed out. A signed-in non-admin is sent home from `/admin`.
@@ -154,6 +156,15 @@ GoRouter createOwnerRouter(AuthProvider auth) {
         path: '/venues/:id/block',
         builder: (_, state) => BlockSlotsScreen(
           courtId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
+        ),
+      ),
+
+      // Venue onboarding: an executive's setups, and one setup (the owner confirms it there)
+      GoRoute(path: '/onboarding', builder: (context, state) => const OnboardingCasesScreen()),
+      GoRoute(
+        path: '/onboarding/:id',
+        builder: (_, state) => OnboardingCaseScreen(
+          caseId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
         ),
       ),
 

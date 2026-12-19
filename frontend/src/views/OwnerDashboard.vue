@@ -437,6 +437,9 @@ const handleAvatarUpload = async (event) => {
                                 <X :size="12" class="text-due shrink-0" />
                                 <p class="text-xs font-bold text-due">Claim rejected · please contact support</p>
                             </div>
+                            <div v-else-if="court.is_public === false || (court.publication_state && court.publication_state !== 'live')" class="mb-3 flex items-center gap-2 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
+                                <p class="text-xs font-bold text-ending">Private · players can't find it yet. Start taking bookings from the KoCourt Owner app.</p>
+                            </div>
 
                             <!-- Name + Rating -->
                             <div class="flex justify-between items-start mb-1">

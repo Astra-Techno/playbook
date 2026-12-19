@@ -24,6 +24,8 @@ import 'block_slots_screen.dart';
 import 'pricing_screen.dart';
 import 'manage_plans_screen.dart';
 import 'cancellation_terms_screen.dart';
+import 'daily_ledger_screen.dart';
+import '../onboarding/venue_go_live_card.dart';
 
 class VenueDetailScreen extends StatefulWidget {
   final int courtId;
@@ -166,13 +168,17 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                       ],
                     ),
                   ],
-                  if (canManage) ...[
+                  const SizedBox(height: 16),
+                  // Private or public, what is missing, and Start taking bookings.
+                  VenueGoLiveCard(courtId: widget.courtId, isOwner: canManage, onChanged: _load),
+                  // The pause switch is for a public venue; it never publishes a private one.
+                  if (canManage && (_court!['publication_state'] ?? 'live') == 'live') ...[
                     const SizedBox(height: 16),
                     _bookingSwitch(),
                   ],
                   const SizedBox(height: 16),
                   _statusCard(
-                    venueListingLabel(_court!['claim_status']),
+                    venueListingLabel(_court!['claim_status'], publicationState: _court!['publication_state']),
                     venueVerificationLabel(_court!['is_verified']),
                     _court!['claim_rejection_reason']?.toString(),
                   ),
@@ -183,6 +189,9 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                     }),
                   if (can.desk) ...[
                     _sectionLabel(ot('Bookings')),
+                    _menuItem(Icons.menu_book_outlined, ot('Today’s ledger'), ot('One line per court and hour, like the paper ledger'), () {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => DailyLedgerScreen(courtId: widget.courtId)));
+                    }),
                     _menuItem(Icons.block, ot('Block Slots'), ot('Block venue for a period'), () {
                       Navigator.push(context, MaterialPageRoute(builder: (_) => BlockSlotsScreen(courtId: widget.courtId)));
                     }),
@@ -196,7 +205,7 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                       Navigator.push(context, MaterialPageRoute(builder: (_) => VenueCustomersScreen(courtId: widget.courtId)));
                     }),
                     _menuItem(AppIcons.award, ot('Members'), ot('Active subscribers'), () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => VenueMembersScreen(courtId: widget.courtId)));
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => VenueMembersScreen(courtId: widget.courtId, isOwner: can.settings)));
                     }),
                     if (releaseFlags.shows('coaching'))
                       _menuItem(Icons.sports, ot('Coach'), ot('Add a class and a coach name'), () {
