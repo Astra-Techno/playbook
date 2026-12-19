@@ -888,15 +888,9 @@ class BookingController {
         $guestPhone = $isWalkIn && !empty($data->guest_phone) ? trim($data->guest_phone) : null;
         $collectionMethod = null;
 
-        $startTs  = strtotime($start_time);
-        $endTs    = strtotime($end_time);
-        $limitTs  = strtotime($end_date_str . ' 23:59:59');
-        $maxLimit = strtotime('+12 weeks', $startTs);
-        if ($limitTs > $maxLimit) $limitTs = $maxLimit;
-
-        $startDateTs = mktime(0,0,0, date('n',$startTs), date('j',$startTs), date('Y',$startTs));
-        $startH      = date('H:i:s', $startTs);
-        $endH        = date('H:i:s', $endTs);
+        require_once __DIR__ . '/../WeeklySeries.php';
+        try { $plan = WeeklySeries::slots((string)$start_time, (string)$end_time, (array)$rec_days, (string)$end_date_str); }
+        catch (InvalidArgumentException $e) { http_response_code(400); echo json_encode(['message' => $e->getMessage()]); return; }
 
         $booking_model = new Booking();
         $booked  = [];
@@ -928,45 +922,62 @@ class BookingController {
             return;
         }
         try {
-        $cursor = $startDateTs;
-        while ($cursor <= $limitTs) {
-            $dow = (int)date('w', $cursor); // 0=Sun .. 6=Sat
-            if (in_array($dow, (array)$rec_days)) {
-                $dateStr = date('Y-m-d', $cursor);
-                $slotStart = "$dateStr $startH";
-                $slotEnd   = "$dateStr $endH";
-
-                if (!$booking_model->isSlotAvailable($court_id, $slotStart, $slotEnd, $sub_court_id)) {
-                    $skipped[] = $dateStr;
-                } elseif ($this->peakSubscriptionViolation($court, $subCourt, $slotStart, $user_id, $isWalkIn)) {
-                    $skipped[] = $dateStr;
-                } else {
-                    $price = $this->calculateBookingPrice($court_id, $sub_court_id, $slotStart, $slotEnd);
-                    $booking_model->user_id      = $user_id;
-                    $booking_model->court_id     = $court_id;
-                    $booking_model->sub_court_id = $sub_court_id;
-                    $booking_model->start_time   = $slotStart;
-                    $booking_model->end_time     = $slotEnd;
-                    $booking_model->type         = 'hourly';
-                    $booking_model->total_price  = $price > 0 ? $price : 0;
-                    $booking_model->guest_name   = $guestName;
-                    $booking_model->guest_phone  = $guestPhone;
-                    $booking_model->collection_method = $collectionMethod;
-                    $booking_model->notes        = $isWalkIn ? 'Weekly walk-in' : 'Recurring booking';
-                    if ($booking_model->create()) {
-                        $booked[] = (int)$booking_model->conn->lastInsertId();
-                    }
-                }
+        $policy = $isWalkIn ? null : CommerceSettings::load($dbPeak, (int)$court_id);
+        foreach ($plan as $slot) {
+            $dateStr = $slot['date'];
+            $slotStart = $slot['start'];
+            // The end keeps the first slot's length, so 11 PM to midnight ends the next day.
+            $slotEnd = $slot['end'];
+            try {
+                CommerceCheckout::validateOpenHours($court, $slotStart, $slotEnd);
+            } catch (InvalidArgumentException $e) {
+                $skipped[] = ['date' => $dateStr, 'reason' => 'closed', 'message' => $e->getMessage()];
+                continue;
             }
-            $cursor += 86400;
+            if (!$booking_model->isSlotAvailable($court_id, $slotStart, $slotEnd, $sub_court_id)) {
+                $skipped[] = ['date' => $dateStr, 'reason' => 'taken', 'message' => 'That time is already booked or blocked.'];
+                continue;
+            }
+            if ($this->peakSubscriptionViolation($court, $subCourt, $slotStart, $user_id, $isWalkIn)) {
+                $skipped[] = ['date' => $dateStr, 'reason' => 'members_only', 'message' => 'Peak hours are for members of this venue.'];
+                continue;
+            }
+            $price = $this->calculateBookingPrice($court_id, $sub_court_id, $slotStart, $slotEnd);
+            $booking_model->user_id      = $user_id;
+            $booking_model->court_id     = $court_id;
+            $booking_model->sub_court_id = $sub_court_id;
+            $booking_model->start_time   = $slotStart;
+            $booking_model->end_time     = $slotEnd;
+            $booking_model->type         = 'hourly';
+            $booking_model->total_price  = $price > 0 ? $price : 0;
+            $booking_model->guest_name   = $guestName;
+            $booking_model->guest_phone  = $guestPhone;
+            $booking_model->collection_method = $collectionMethod;
+            $booking_model->notes        = $isWalkIn ? 'Weekly walk-in' : 'Recurring booking';
+            // Same terms as a single booking: a player booking keeps the cancellation terms
+            // and price breakdown it was made under; a walk-in is settled at the desk.
+            $booking_model->commerce_snapshot = $policy
+                ? ['version' => 1, 'policy' => $policy, 'price' => CommerceSettings::price((int)round($booking_model->total_price * 100), $policy)]
+                : null;
+            try {
+                $saved = $booking_model->create();
+            } catch (PDOException $e) {
+                error_log('recurring booking ' . $court_id . ' ' . $slotStart . ': ' . $e->getMessage());
+                $saved = false;
+            }
+            if ($saved) {
+                $booked[] = (int)$booking_model->conn->lastInsertId();
+            } else {
+                $skipped[] = ['date' => $dateStr, 'reason' => 'not_saved', 'message' => 'This date could not be saved. Try it again on its own.'];
+            }
         }
         } finally {
             SlotLock::release($dbPeak, $court_id);
         }
 
-        http_response_code(201);
-        echo json_encode(['bookings' => $booked, 'skipped' => $skipped,
-                          'message' => count($booked) . ' booking(s) created' . (count($skipped) ? ', ' . count($skipped) . ' date(s) skipped (conflict)' : '')]);
+        $result = WeeklySeries::result($booked, $skipped);
+        http_response_code($result['http']);
+        echo json_encode($result['json']);
     }
 
 }
