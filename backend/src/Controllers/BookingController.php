@@ -174,8 +174,12 @@ class BookingController {
     }
 
     // PUT /api/bookings/:id  { start_time, end_time }
-    // Moves a confirmed booking. The price stored on the row stays as it is.
+    // Moves a confirmed booking. The price stored on the row stays as it is, so the
+    // move keeps the booking's length, the opening hours, members-only peak hours
+    // and any rented kit (which moves with it).
     public function reschedule($id) {
+        require_once __DIR__ . '/../BookingMove.php';
+        require_once __DIR__ . '/../BookingAddons.php';
         $authUser = Auth::user();
         $userId = (int)$authUser['id'];
         $data = json_decode(file_get_contents('php://input'));
@@ -216,9 +220,40 @@ class BookingController {
             echo json_encode(['message' => 'Choose a future time. A booking that has started stays where it is.']);
             return;
         }
+        // BUG-004: the stored price is for the booked length.
+        $lengthProblem = BookingMove::lengthProblem((string)$booking['start_time'], (string)$booking['end_time'], $start, $end);
+        if ($lengthProblem !== null) {
+            http_response_code(422);
+            echo json_encode(['message' => $lengthProblem]);
+            return;
+        }
 
         $courtId = (int)$booking['court_id'];
         $subCourtId = $booking['sub_court_id'] !== null && $booking['sub_court_id'] !== '' ? (int)$booking['sub_court_id'] : null;
+        $courtStmt = $db->prepare('SELECT * FROM courts WHERE id = ?');
+        $courtStmt->execute([$courtId]);
+        $court = $courtStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+        // BUG-006: the same opening-hours rule as a new booking.
+        try { CommerceCheckout::validateOpenHours($court, $start, $end); }
+        catch (InvalidArgumentException $e) { http_response_code(422); echo json_encode(['message' => $e->getMessage()]); return; }
+        // BUG-005: members-only peak hours, checked for the booking's player.
+        $isWalkIn = trim((string)($booking['guest_name'] ?? '')) !== '';
+        if (BookingMove::peakCheckApplies($isWalkIn, $isCourtOwner || $isStaff || $isAdmin)) {
+            $subCourt = null;
+            if ($subCourtId) {
+                $scStmt = $db->prepare('SELECT * FROM sub_courts WHERE id = ? AND court_id = ?');
+                $scStmt->execute([$subCourtId, $courtId]);
+                $subCourt = $scStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+            }
+            $peakErr = $this->peakSubscriptionViolation($court, $subCourt, $start, (int)$booking['user_id'], false);
+            if ($peakErr) {
+                http_response_code($peakErr['http']);
+                $peakErr['json']['message'] = 'That time is in peak hours, which are for members of this venue. The booking stays at its current time.';
+                echo json_encode($peakErr['json']);
+                return;
+            }
+        }
+
         if (!SlotLock::hold($db, $courtId)) {
             http_response_code(409);
             echo json_encode(['message' => 'This time is being booked. Try again.']);
@@ -241,12 +276,27 @@ class BookingController {
                 echo json_encode(['message' => 'That time is not available.']);
                 return;
             }
-            $upd = $db->prepare("UPDATE bookings SET start_time = ?, end_time = ? WHERE id = ? AND status = 'confirmed'");
-            $upd->execute([$start, $end, $id]);
-            if ($upd->rowCount() !== 1) {
-                http_response_code(409);
-                echo json_encode(['message' => 'This booking could not be moved.']);
-                return;
+            // BUG-007: the booking and its rented kit move together, or neither moves.
+            $db->beginTransaction();
+            try {
+                $upd = $db->prepare("UPDATE bookings SET start_time = ?, end_time = ? WHERE id = ? AND status = 'confirmed'");
+                $upd->execute([$start, $end, $id]);
+                if ($upd->rowCount() !== 1) {
+                    $db->rollBack();
+                    http_response_code(409);
+                    echo json_encode(['message' => 'This booking could not be moved.']);
+                    return;
+                }
+                if (!BookingAddons::moveWithBooking($db, $courtId, (int)$id, BookingMove::shiftSeconds((string)$booking['start_time'], $start))) {
+                    $db->rollBack();
+                    http_response_code(409);
+                    echo json_encode(['message' => 'The equipment rented with this booking is not free at that time. The booking stays at its current time.']);
+                    return;
+                }
+                $db->commit();
+            } catch (Throwable $e) {
+                if ($db->inTransaction()) $db->rollBack();
+                throw $e;
             }
             http_response_code(200);
             echo json_encode([

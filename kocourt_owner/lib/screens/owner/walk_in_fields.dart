@@ -82,9 +82,20 @@ String? collectionLabel(dynamic raw) {
   }
 }
 
-Map<String, String> rescheduleBody({required String date, required int startHour}) {
+/// Body for `PUT /bookings/:id`. The server keeps the booking's length (its stored
+/// price is for that length), so the new end is the new start plus [minutes].
+Map<String, String> rescheduleBody({required String date, required int startHour, int minutes = 60}) {
   final window = hourWindow(date, startHour);
-  return {'start_time': window.start, 'end_time': window.end};
+  final start = DateTime.parse(window.start.replaceFirst(' ', 'T'));
+  return {'start_time': window.start, 'end_time': sqlDateTime(start.add(Duration(minutes: minutes)))};
+}
+
+/// Length of a booking row in minutes (60 when its times cannot be read).
+int bookingMinutes(Map<String, dynamic> booking) {
+  final start = DateTime.tryParse('${booking['start_time'] ?? ''}'.replaceFirst(' ', 'T'));
+  final end = DateTime.tryParse('${booking['end_time'] ?? ''}'.replaceFirst(' ', 'T'));
+  if (start == null || end == null || !end.isAfter(start)) return 60;
+  return end.difference(start).inMinutes;
 }
 
 int rowsOnDate(List<Map<String, dynamic>> rows, String day, {bool annual = false}) {
@@ -147,7 +158,8 @@ String? recordedAfterPlayLabel(Map<String, dynamic> booking, [DateTime? now]) {
 Map<String, dynamic> weeklyWalkInBody(Map<String, dynamic> body, {required int weeks}) {
   final start = DateTime.parse('${body['start_time']}'.replaceFirst(' ', 'T'));
   final end = DateTime.parse('${body['end_time']}'.replaceFirst(' ', 'T'));
-  if (end.day != start.day) {
+  final endsAtMidnight = end.hour == 0 && end.minute == 0 && end.difference(start) <= const Duration(hours: 24);
+  if (end.day != start.day && !endsAtMidnight) {
     throw const WalkInFieldError('A weekly booking must end on the same day. Choose an earlier hour.');
   }
   if (weeks < 2 || weeks > 12) {
