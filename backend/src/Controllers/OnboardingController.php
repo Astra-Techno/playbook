@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../OnboardingCase.php';
 require_once __DIR__ . '/../OnboardingSetup.php';
 require_once __DIR__ . '/../MemberImport.php';
+require_once __DIR__ . '/../VenuePublication.php';
 
 /**
  * /onboarding/... routes (plan PR 2). Thin: every rule lives in OnboardingCase and the
@@ -130,6 +131,8 @@ class OnboardingController
         return function (PDO $db, array $case, int $ownerId, int $courtId): array {
             $setup = OnboardingSetup::materialize($db, $case, $ownerId, $courtId);
             $setup['members'] = MemberImport::commit($db, $case, $ownerId, $courtId, $setup['plans']);
+            // Desk-only first week starts now; KoCourt's check happens in the background.
+            $setup['publication_state'] = VenuePublication::afterSetupConfirmed($db, $courtId);
             return $setup;
         };
     }

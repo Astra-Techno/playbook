@@ -6,6 +6,7 @@ final class OnboardingSchema
     public const FILES = [
         '051_onboarding_cases.sql',
         '052_member_import.sql',
+        '053_venue_review.sql',
     ];
 
     public static function ensure(PDO $db): void
