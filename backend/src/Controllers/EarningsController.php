@@ -449,6 +449,18 @@ class EarningsController {
             // Columns arrive with schema v41.
         }
         try {
+            // Dues brought over from the ledger and collected at the desk since $from.
+            $dues = $db->prepare("
+                SELECT COALESCE(SUM(-ob.amount_paise), 0) / 100
+                FROM opening_balances ob JOIN courts c ON c.id = ob.court_id
+                WHERE c.owner_id = ? AND ob.kind = 'collection' AND ob.collected_at >= ?
+            ");
+            $dues->execute([$ownerId, $from]);
+            $bookings += (float)$dues->fetchColumn();
+        } catch (PDOException $e) {
+            // Table arrives with schema v45.
+        }
+        try {
             $classes = $db->prepare("
                 SELECT COALESCE(SUM(e.fee_amount), 0)
                 FROM coaching_enrollments e

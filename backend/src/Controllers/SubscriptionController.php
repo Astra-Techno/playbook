@@ -11,6 +11,12 @@ require_once __DIR__ . '/../MembershipCare.php';
 require_once __DIR__ . '/../Notify.php';
 
 class SubscriptionController {
+    /**
+     * The members list: active memberships, plus memberships brought over from the ledger whose
+     * term ended in the last 30 days, so the owner can call them to renew.
+     */
+    private const LISTED = "(us.status = 'active' OR (us.status = 'expired' AND us.source = 'import' AND us.end_date >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)))";
+
 
     // GET /subscriptions                       → list auth user's subscriptions
     // GET /subscriptions?court_id=Y            → check active sub for court
@@ -54,12 +60,14 @@ class SubscriptionController {
                 SELECT us.id, us.user_id, us.plan_id, us.status, us.start_date, us.end_date,
                        us.slot_type, us.frozen_from, us.frozen_until, us.freeze_days_used, u.name AS user_name,
                        p.name AS plan_name, p.price AS plan_price,
+                       (u.phone IS NULL) AS no_phone, us.source,
+                       (SELECT COALESCE(SUM(ob.amount_paise), 0) FROM opening_balances ob WHERE ob.court_id = us.court_id AND ob.user_id = us.user_id) AS owes_paise,
                        (SELECT COUNT(*) FROM member_visits mv WHERE mv.subscription_id = us.id AND mv.visit_date >= DATE_FORMAT(CURDATE(), '%Y-%m-01')) AS visits_this_month,
                        (SELECT MAX(mv.visited_at) FROM member_visits mv WHERE mv.subscription_id = us.id) AS last_visit
                 FROM user_subscriptions us
                 JOIN users u  ON u.id  = us.user_id
                 JOIN plans p  ON p.id  = us.plan_id
-                WHERE us.court_id = ? AND p.sub_court_id = ? AND us.status = 'active'
+                WHERE us.court_id = ? AND p.sub_court_id = ? AND " . self::LISTED . "
                 ORDER BY us.end_date ASC
             ");
             $stmt->execute([$court_id, $sub_court_id]);
@@ -68,12 +76,14 @@ class SubscriptionController {
                 SELECT us.id, us.user_id, us.plan_id, us.status, us.start_date, us.end_date,
                        us.slot_type, us.frozen_from, us.frozen_until, us.freeze_days_used, u.name AS user_name,
                        p.name AS plan_name, p.price AS plan_price, p.sub_court_id,
+                       (u.phone IS NULL) AS no_phone, us.source,
+                       (SELECT COALESCE(SUM(ob.amount_paise), 0) FROM opening_balances ob WHERE ob.court_id = us.court_id AND ob.user_id = us.user_id) AS owes_paise,
                        (SELECT COUNT(*) FROM member_visits mv WHERE mv.subscription_id = us.id AND mv.visit_date >= DATE_FORMAT(CURDATE(), '%Y-%m-01')) AS visits_this_month,
                        (SELECT MAX(mv.visited_at) FROM member_visits mv WHERE mv.subscription_id = us.id) AS last_visit
                 FROM user_subscriptions us
                 JOIN users u  ON u.id  = us.user_id
                 JOIN plans p  ON p.id  = us.plan_id
-                WHERE us.court_id = ? AND us.status = 'active'
+                WHERE us.court_id = ? AND " . self::LISTED . "
                 ORDER BY us.end_date ASC
             ");
             $stmt->execute([$court_id]);

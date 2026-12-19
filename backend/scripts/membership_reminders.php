@@ -14,6 +14,7 @@ require_once __DIR__ . '/../config/env.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../src/MembershipCare.php';
 require_once __DIR__ . '/../src/Notify.php';
+require_once __DIR__ . '/../src/MemberImport.php'; // imported members wait for the owner's switch
 
 $db = Database::getConnection();
 MemberCheckIn::ensureSchema($db);
@@ -24,7 +25,9 @@ $stmt = $db->prepare("
     SELECT us.id, us.user_id, us.court_id, us.end_date, c.name AS venue_name
     FROM user_subscriptions us
     JOIN courts c ON c.id = us.court_id
+    JOIN users u ON u.id = us.user_id
     WHERE us.status = 'active' AND us.end_date IN (?, ?)
+      AND " . MemberImport::REMINDER_FILTER . "
 ");
 $stmt->execute([$today, $soon]);
 $sent = 0;

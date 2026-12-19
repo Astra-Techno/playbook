@@ -11,7 +11,7 @@ class Database {
     private $pdo;
 
     // Bump this number whenever migrate() adds new tables/columns/indexes
-    private const SCHEMA_VERSION = 44;
+    private const SCHEMA_VERSION = 45;
 
     /** The schema version this code migrates to (the staging rehearsal checks against it). */
     public static function targetVersion(): int {

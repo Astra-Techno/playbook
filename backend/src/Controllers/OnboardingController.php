@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../OnboardingCase.php';
 require_once __DIR__ . '/../OnboardingSetup.php';
+require_once __DIR__ . '/../MemberImport.php';
 
 /**
  * /onboarding/... routes (plan PR 2). Thin: every rule lives in OnboardingCase and the
@@ -16,6 +17,9 @@ require_once __DIR__ . '/../OnboardingSetup.php';
  *   POST /onboarding/cases/{id}/owner-phone admin: { phone }
  *   POST /onboarding/cases/{id}/cancel
  *   POST /onboarding/cases/{id}/accept     owner on their own phone: { revision }
+ *   GET  /onboarding/cases/{id}/members    the member grid, checked, with plan words and counts
+ *   PUT  /onboarding/cases/{id}/members    { rows: [{name, phone, plan, paid_on, ends_on, still_owes, price, set_aside, keep_both}] }
+ *   PUT  /onboarding/cases/{id}/member-plans { map: { plan word: plan client_id } }
  *   GET  /onboarding/agents                admin
  *   POST /onboarding/agents                admin: { phone, active }
  */
@@ -72,6 +76,15 @@ class OnboardingController
                     $this->json(['case' => $this->full($db, $case, $user)]);
                     return;
                 }
+            } elseif ($action === 'members' && $method === 'GET') {
+                $this->json(['members' => MemberImport::review($db, OnboardingCase::loadFor($db, $id, $user))]);
+                return;
+            } elseif ($action === 'members' && ($method === 'PUT' || $method === 'POST')) {
+                $this->json(['members' => MemberImport::saveRows($db, $user, $id, is_array($body['rows'] ?? null) ? $body['rows'] : [])]);
+                return;
+            } elseif ($action === 'member-plans' && ($method === 'PUT' || $method === 'POST')) {
+                $this->json(['members' => MemberImport::savePlanMap($db, $user, $id, is_array($body['map'] ?? null) ? $body['map'] : [])]);
+                return;
             } elseif ($method === 'POST') {
                 switch ($action) {
                     case 'assign':
@@ -115,7 +128,9 @@ class OnboardingController
     protected function materializer(): ?callable
     {
         return function (PDO $db, array $case, int $ownerId, int $courtId): array {
-            return OnboardingSetup::materialize($db, $case, $ownerId, $courtId);
+            $setup = OnboardingSetup::materialize($db, $case, $ownerId, $courtId);
+            $setup['members'] = MemberImport::commit($db, $case, $ownerId, $courtId, $setup['plans']);
+            return $setup;
         };
     }
 
@@ -137,7 +152,8 @@ class OnboardingController
     /** The member import's counts for the summary card (PR 4), or null when there is none. */
     protected function memberSummary(PDO $db, array $case): ?array
     {
-        return null;
+        $review = MemberImport::review($db, $case);
+        return $review['counts'];
     }
 
     private function body(): array
