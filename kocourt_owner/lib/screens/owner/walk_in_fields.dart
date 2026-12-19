@@ -231,6 +231,34 @@ String hourLabel(int hour) {
   return '$twelve ${h < 12 ? 'AM' : 'PM'}';
 }
 
+/// "5–6 AM", "11 AM–12 PM": the one hour a walk-in takes.
+String hourRangeLabel(int hour) {
+  final start = hourLabel(hour);
+  final end = hourLabel(hour + 1);
+  final sameHalf = start.endsWith(end.substring(end.length - 2));
+  return sameHalf ? '${start.substring(0, start.length - 3)}–$end' : '$start–$end';
+}
+
+/// Reads GET /pricing-rules/calculate-day into hour → price. Null when the
+/// reply is missing or odd, so the sheet simply shows no price.
+Map<int, double>? walkInPrices(Object? data) {
+  final raw = data is Map ? data['prices'] : null;
+  final out = <int, double>{};
+  if (raw is Map) {
+    raw.forEach((k, v) {
+      final h = int.tryParse('$k');
+      final p = double.tryParse('${v ?? ''}');
+      if (h != null && p != null && p > 0) out[h] = p;
+    });
+  } else if (raw is List) {
+    for (var h = 0; h < raw.length; h++) {
+      final p = double.tryParse('${raw[h] ?? ''}');
+      if (p != null && p > 0) out[h] = p;
+    }
+  }
+  return out.isEmpty ? null : out;
+}
+
 /// Owner list order: bookings still to come (today first, soonest first),
 /// then past ones, most recent first.
 List<Map<String, dynamic>> ownerBookingOrder(List<Map<String, dynamic>> rows, {DateTime? now}) {

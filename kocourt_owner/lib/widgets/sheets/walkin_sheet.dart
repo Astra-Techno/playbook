@@ -85,6 +85,9 @@ class _WalkInSheetState extends State<WalkInSheet> {
   String _collectionMethod = 'pay_at_venue';
   bool _submitting = false;
   bool _weekly = false;
+  /// What each hour costs for the chosen space and day (pricing rules
+  /// included), from the same server rules that price the booking.
+  Map<int, double>? _prices;
   int _weeks = 4;
   String? _error;
 
@@ -120,6 +123,17 @@ class _WalkInSheetState extends State<WalkInSheet> {
           if (space > 0) 'sub_court_id': space,
         }),
       ]);
+      Map<int, double>? prices;
+      try {
+        final priced = await Api().get('/pricing-rules/calculate-day', params: {
+          'court_id': widget.courtId,
+          'date': widget.date,
+          if (space > 0) 'sub_court_id': space,
+        });
+        prices = walkInPrices(priced.data);
+      } catch (_) {
+        // No price line; the booking is still priced by the server.
+      }
       final court = results[0].data is Map ? results[0].data as Map : const {};
       final venue = court['court'] is Map ? court['court'] as Map : court;
       final busy = <(String, String)>[];
@@ -142,6 +156,7 @@ class _WalkInSheetState extends State<WalkInSheet> {
       if (!mounted) return;
       setState(() {
         _hours = hours;
+        _prices = prices;
         final current = hours.where((h) => h.hour == _hour && !h.taken);
         if (!(keepHour && current.isNotEmpty)) {
           _hour = defaultWalkInHour(hours, date: widget.date) ?? _hour;
@@ -228,12 +243,11 @@ class _WalkInSheetState extends State<WalkInSheet> {
           const SizedBox(height: 4),
           Text('$_dayLabel · ${hourLabel(_hour)}', style: const TextStyle(color: AppColors.textMuted)),
           const SizedBox(height: 12),
-          Text(
-            walkInStartHasPassed(widget.date, _hour)
-                ? ot('This hour has already passed. It will be saved as completed for billing (Recorded after play).')
-                : ot('This confirms the hour for the guest. The price is calculated on the server and stored with the method below.'),
-            style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.textMuted),
-          ),
+          if (walkInStartHasPassed(widget.date, _hour))
+            Text(
+              ot('This hour has already passed. It will be saved as completed for billing (Recorded after play).'),
+              style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.textMuted),
+            ),
           const SizedBox(height: 16),
           FormGap(
             children: [
@@ -255,7 +269,7 @@ class _WalkInSheetState extends State<WalkInSheet> {
               DropdownButtonFormField<String>(
                 borderRadius: BorderRadius.circular(AppRadius.md),
                 initialValue: _collectionMethod,
-                decoration: InputDecoration(labelText: ot('How the price is taken')),
+                decoration: InputDecoration(labelText: ot('Payment')),
                 items: [
                   for (final method in walkInCollectionMethods)
                     DropdownMenuItem(value: method, child: Text(ot(collectionLabel(method) ?? method))),
@@ -320,6 +334,28 @@ class _WalkInSheetState extends State<WalkInSheet> {
                     },
                   ),
               ],
+              if (_prices?[_hour] != null)
+                Semantics(
+                  identifier: 'walkin_price',
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: context.brand.primary.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            otf('Price for {0}', [hourRangeLabel(_hour)]),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        Text(rupees(_prices![_hour]), style: AppFonts.score(fontSize: 20, color: context.brand.primary)),
+                      ],
+                    ),
+                  ),
+                ),
               if (_error != null) Text(_error!, style: const TextStyle(color: AppColors.error)),
               SizedBox(
                 height: 52,
