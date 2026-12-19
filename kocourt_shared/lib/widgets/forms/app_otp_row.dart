@@ -3,6 +3,25 @@ import 'package:flutter/services.dart';
 import '../../core/theme.dart';
 
 /// Digit OTP boxes. Controllers and focus nodes must match [length].
+/// Spreads what landed in box [index] across the boxes: a pasted or
+/// autofilled code, or a second digit typed before the focus moved on.
+/// Returns the new box values and the box to focus next.
+({List<String> boxes, int focus}) otpSpread(List<String> boxes, int index, String typed, int count) {
+  final out = [...boxes];
+  final digits = typed.replaceAll(RegExp(r'\D'), '');
+  if (digits.isEmpty) {
+    out[index] = '';
+    return (boxes: out, focus: index > 0 ? index - 1 : 0);
+  }
+  var at = index;
+  for (final d in digits.split('')) {
+    if (at >= count) break;
+    out[at] = d;
+    at++;
+  }
+  return (boxes: out, focus: at >= count ? count - 1 : at);
+}
+
 class AppOtpRow extends StatelessWidget {
   final List<TextEditingController> controllers;
   final List<FocusNode> focusNodes;
@@ -40,9 +59,11 @@ class AppOtpRow extends StatelessWidget {
               fontWeight: FontWeight.w800,
               color: brand.ink,
             ),
+            // More than one digit is allowed in, then spread across the
+            // boxes: a pasted code, or fast typing before the focus moves.
             inputFormatters: [
               FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(1),
+              LengthLimitingTextInputFormatter(count),
             ],
             decoration: InputDecoration(
               filled: true,
@@ -63,12 +84,19 @@ class AppOtpRow extends StatelessWidget {
               counterText: '',
             ),
             onChanged: (v) {
-              if (v.isNotEmpty && i < count - 1) {
-                focusNodes[i + 1].requestFocus();
-              } else if (v.isEmpty && i > 0) {
-                focusNodes[i - 1].requestFocus();
+              // "12" in one box: the old digit plus a fast second one. Spread it.
+              final before = [for (var k = 0; k < count; k++) controllers[k].text];
+              final next = otpSpread(before, i, v, count);
+              for (var k = 0; k < count; k++) {
+                if (controllers[k].text != next.boxes[k]) {
+                  controllers[k].value = TextEditingValue(
+                    text: next.boxes[k],
+                    selection: TextSelection.collapsed(offset: next.boxes[k].length),
+                  );
+                }
               }
-              final joined = controllers.take(count).map((c) => c.text).join();
+              focusNodes[next.focus].requestFocus();
+              final joined = next.boxes.join();
               if (joined.length == count) onCompleted?.call(joined);
             },
           ),

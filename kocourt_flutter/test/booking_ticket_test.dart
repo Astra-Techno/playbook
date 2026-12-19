@@ -23,7 +23,7 @@ void main() {
     expect(ticket.date, '7 Nov 2026');
     expect(ticket.time, '6:00 PM – 7:00 PM');
     expect(ticket.space, 'Court 1');
-    expect(ticket.amount, '₹500.00');
+    expect(ticket.amount, '₹500');
     expect(ticket.id, 12);
   });
 
@@ -74,5 +74,12 @@ void main() {
     expect(bookingPriceLabel({'payment_status': 'demo'}), 'paid');
     expect(bookingPriceLabel({'payment_status': 'pending'}), 'pending');
     expect(bookingPriceLabel({'payment_status': 'pending', 'collection_method': 'pay_at_venue'}), 'to pay');
+  });
+
+  test('the split is who is in, or the planned split when larger', () {
+    expect(squadSplitWays(1, 4), 4);
+    expect(squadSplitWays(5, 4), 5);
+    expect(squadSplitWays(2, null), 2);
+    expect(perHeadRupees(300, squadSplitWays(1, 4)), 75);
   });
 }

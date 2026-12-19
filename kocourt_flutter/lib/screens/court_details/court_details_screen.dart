@@ -441,7 +441,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         final skipped = skippedSlotsNotice(result.verifyData);
         if (skipped != null) context.toastInfo(skipped);
         if (bookingIds.isNotEmpty) {
-          context.go('/booking-confirmation/${bookingIds.first}');
+          context.go(confirmationPath(bookingIds.first, _squad));
         } else {
           context.go('/bookings');
         }
@@ -509,7 +509,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
     if (failed.isNotEmpty) context.toastError('Not booked: ${failed.join(', ')}');
     if (ids.isNotEmpty) {
       HapticFeedback.heavyImpact();
-      context.go('/booking-confirmation/${ids.first}');
+      context.go(confirmationPath(ids.first, _squad));
     }
   }
 

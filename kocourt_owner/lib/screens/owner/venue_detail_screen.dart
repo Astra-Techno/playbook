@@ -170,12 +170,17 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                     const SizedBox(height: 16),
                     _bookingSwitch(),
                   ],
-                  const SizedBox(height: 16),
-                  _statusCard(
-                    venueListingLabel(_court!['claim_status']),
-                    venueVerificationLabel(_court!['is_verified']),
-                    _court!['claim_rejection_reason']?.toString(),
-                  ),
+                  // A listed venue needs no separate card: the switch says it and
+                  // the verification line sits under it. A claim under review or
+                  // rejected keeps its own card, since players can't see the venue.
+                  if (!canManage || !venueIsListed(_court!['claim_status'])) ...[
+                    const SizedBox(height: 16),
+                    _statusCard(
+                      ot(venueListingLabel(_court!['claim_status'])),
+                      ot(venueVerificationLabel(_court!['is_verified'])),
+                      _court!['claim_rejection_reason']?.toString(),
+                    ),
+                  ],
                   const SizedBox(height: 24),
                   if (!can.desk)
                     _menuItem(AppIcons.calendarDays, ot('Booking calendar'), ot('Day view'), () {
@@ -360,6 +365,11 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                 Text(
                   on ? ot('Players can find and book this venue.') : ot('Hidden from players. Turn on to take bookings again.'),
                   style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.3),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  ot(venueVerificationLabel(_court!['is_verified'])),
+                  style: TextStyle(fontSize: 13, color: AppColors.textMuted, height: 1.3),
                 ),
               ],
             ),

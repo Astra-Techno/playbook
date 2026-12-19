@@ -44,7 +44,7 @@ class PaymentService {
         else if (policy['cancellation.enabled'] == true) ...[
           'Full refund up to ${policy['cancellation.full_hours']} h before play',
           '${policy['cancellation.partial_percent']}% refund up to ${policy['cancellation.partial_hours']} h before',
-          '${policy['cancellation.late_percent']}% refund after that',
+          num.tryParse('${policy['cancellation.late_percent']}') == 0 ? 'No refund after that' : '${policy['cancellation.late_percent']}% refund after that',
         ] else
           'This venue does not allow cancellations by players',
         'If the venue cancels, you get the full amount back',

@@ -38,7 +38,7 @@ tags:
       visible: "YOUR FULL NAME"
     commands:
       - inputText: "Venue Owner"
-      - tapOn: "Create Account"
+      - tapOn: "Create account"
 
 - waitForAnimationToEnd:
     timeout: 5000

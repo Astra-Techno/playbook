@@ -85,9 +85,10 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
           // Type chips
           SizedBox(
             height: 40,
-            child: ListView(
+            child: EdgeFade(
+              child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.fromLTRB(16, 0, 32, 0),
               children: sportCategories.map((c) {
                 final sel = _selectedType == c.id;
                 return Padding(
@@ -113,6 +114,7 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
                   ),
                 );
               }).toList(),
+              ),
             ),
           ),
           const SizedBox(height: 8),

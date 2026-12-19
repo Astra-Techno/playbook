@@ -114,7 +114,7 @@ class _OwnerProfileScreenState extends State<OwnerProfileScreen> {
                     ),
                     const SizedBox(height: 20),
 
-            _menuItem(Icons.person_outline, 'Edit Profile', () {
+            _menuItem(Icons.person_outline, ot('Edit profile'), () {
               showModalBottomSheet(
                 context: context,
                 isScrollControlled: true,
@@ -162,31 +162,31 @@ class _OwnerProfileScreenState extends State<OwnerProfileScreen> {
                 ),
               ),
             ),
-            _menuItem(Icons.emoji_events_outlined, 'Events', () {
+            _menuItem(Icons.emoji_events_outlined, ot('Events'), () {
               context.push('/events');
             }),
-            _menuItem(Icons.account_balance_outlined, 'Payout Settings', () {
+            _menuItem(Icons.account_balance_outlined, ot('Payout settings'), () {
               context.push('/payout-settings');
             }),
             if (auth.isAdmin)
-              _menuItem(Icons.admin_panel_settings_outlined, 'Admin Panel', () {
+              _menuItem(Icons.admin_panel_settings_outlined, ot('Admin panel'), () {
                 context.push('/admin');
               }),
             const Divider(height: 32),
-            _menuItem(Icons.receipt_long_outlined, 'Refund & Cancellation', () {
+            _menuItem(Icons.receipt_long_outlined, ot('Refunds and cancellations'), () {
               context.push('/refund-policy');
             }),
-            _menuItem(Icons.support_agent_outlined, 'Contact Support', () {
+            _menuItem(Icons.support_agent_outlined, ot('Contact support'), () {
               context.push('/contact');
             }),
             const Divider(height: 32),
-            _menuItem(Icons.logout, 'Logout', () async {
+            _menuItem(Icons.logout, ot('Log out'), () async {
               final authProvider = context.read<AuthProvider>();
               final confirm = await AppConfirmDialog.show(
                 context,
-                title: 'Log out?',
+                title: ot('Log out?'),
                 body: 'Are you sure you want to log out of KoCourt Owner?',
-                confirmLabel: 'Log out',
+                confirmLabel: ot('Log out'),
                 destructive: true,
                 icon: Icons.logout_rounded,
               );

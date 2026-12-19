@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 
 class CreateMatchSheet extends StatefulWidget {
@@ -113,11 +114,23 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
         'notes': _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
       });
       HapticFeedback.mediumImpact();
-      if (mounted) {
-        context.read<ToastProvider>().success('Match created!');
-        Navigator.pop(context);
-        widget.onCreated();
-      }
+      if (!mounted) return;
+      final router = GoRouter.of(context);
+      final courtId = _selectedCourt!['id'];
+      // Posting a game finds players; the court is booked separately. Offer
+      // that next step straight away, with the same day and start hour.
+      final book = await AppConfirmDialog.show(
+        context,
+        title: 'Game posted',
+        body: 'Players can now find it. Book the court too, so the time is held for your game.',
+        cancelLabel: 'Later',
+        confirmLabel: 'Book the court',
+        icon: Icons.event_available_rounded,
+      );
+      if (!mounted) return;
+      Navigator.pop(context);
+      widget.onCreated();
+      if (book == true) router.push(Uri(path: '/courts/$courtId', queryParameters: {'date': date, 'hour': '${_startTime.hour}'}).toString());
     } catch (e) {
       if (mounted) context.read<ToastProvider>().error(Api.failureMessage(e, fallback: 'Failed to create match'));
     }
@@ -195,7 +208,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
             ],
             const SizedBox(height: 6),
             Text(
-              'This finds players. It does not book the court: book the slot too so it is held for your game.',
+              'Posting a game finds players. You can book the court right after.',
               style: TextStyle(color: AppColors.textSecondary, fontSize: 12, height: 1.4),
             ),
             const SizedBox(height: 16),
@@ -216,8 +229,10 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
             const SizedBox(height: 8),
             SizedBox(
               height: 44,
-              child: ListView(
+              child: EdgeFade(
+                child: ListView(
                 scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.only(right: 24),
                 children: sportCategories.where((s) => s.id != 'All').map((sport) {
                   final selected = _selectedSport == sport.id;
                   return Padding(
@@ -251,6 +266,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
                     ),
                   );
                 }).toList(),
+                ),
               ),
             ),
             const SizedBox(height: 16),
