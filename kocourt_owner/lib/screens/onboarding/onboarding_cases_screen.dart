@@ -7,6 +7,7 @@ import '../../widgets/tab_status.dart';
 import '../owner/owner_copy.dart';
 import 'onboarding_case_screen.dart';
 import 'onboarding_fields.dart';
+import '../help/help_screen.dart';
 
 /// The executive's venue setups: open ones first, and a button to start a new one.
 class OnboardingCasesScreen extends StatefulWidget {
@@ -128,7 +129,16 @@ class _OnboardingCasesScreenState extends State<OnboardingCasesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: AppBar(title: Text(ot('Venue setups'), style: const TextStyle(fontWeight: FontWeight.w800))),
+      appBar: AppBar(
+        title: Text(ot('Venue setups'), style: const TextStyle(fontWeight: FontWeight.w800)),
+        actions: [
+          IconButton(
+            tooltip: ot('How to set up a venue'),
+            icon: const Icon(Icons.help_outline),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpTopicScreen(topicId: 'setup'))),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _newSetup,
         icon: const Icon(AppIcons.plus),

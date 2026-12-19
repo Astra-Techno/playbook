@@ -625,4 +625,7 @@ const ownerTamil = <String, String>{
   'Add phone': 'போன் சேர்',
   'Send reminders to members': 'உறுப்பினர்களுக்கு நினைவூட்டல் அனுப்பு',
   'Undo the member import': 'உறுப்பினர் சேர்ப்பைத் திரும்பப் பெறு',
+  'Help': 'உதவி',
+  'How to set up a venue': 'அரங்கத்தை அமைப்பது எப்படி',
+  'How the first week works': 'முதல் வாரம் எப்படி நடக்கும்',
 };

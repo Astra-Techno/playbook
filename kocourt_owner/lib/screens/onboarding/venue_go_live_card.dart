@@ -4,6 +4,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 
 import '../owner/owner_copy.dart';
 import 'onboarding_fields.dart';
+import '../help/help_screen.dart';
 
 /// The owner's status card on a venue: private or public, what is missing, the first-week day,
 /// KoCourt's note, and the one button that fits: send for a check, or Start taking bookings.
@@ -96,6 +97,14 @@ class _VenueGoLiveCardState extends State<VenueGoLiveCard> {
             Text(ot('Still needed:'), style: const TextStyle(fontWeight: FontWeight.w700)),
             for (final m in s.missing) Text('• ${ot(m)}', style: const TextStyle(fontSize: 14, height: 1.4)),
           ],
+          if (private)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpTopicScreen(topicId: 'first-week'))),
+                child: Text(ot('How the first week works')),
+              ),
+            ),
           if (widget.isOwner && s.canSubmit) ...[
             const SizedBox(height: 12),
             SizedBox(
