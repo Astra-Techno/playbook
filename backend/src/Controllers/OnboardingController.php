@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../OnboardingCase.php';
+require_once __DIR__ . '/../OnboardingSetup.php';
 
 /**
  * /onboarding/... routes (plan PR 2). Thin: every rule lives in OnboardingCase and the
@@ -83,6 +84,8 @@ class OnboardingController
                         $this->json(['case' => $this->full($db, OnboardingCase::cancel($db, $user, $id), $user)]);
                         return;
                     case 'accept':
+                        $ready = OnboardingSetup::summary(OnboardingCase::draft(OnboardingCase::loadFor($db, $id, $user)), $this->memberSummary($db, OnboardingCase::loadFor($db, $id, $user)));
+                        if (!$ready['can_confirm']) OnboardingCase::fail(422, 'SETUP_INCOMPLETE', 'The setup is not finished yet: ' . implode(', ', $ready['missing']) . '.');
                         $result = OnboardingCase::accept($db, $user, $id, (int)($body['revision'] ?? 0), $this->materializer());
                         $this->json([
                             'message'  => 'Your venue is set up. It stays private until you start taking bookings.',
@@ -105,13 +108,15 @@ class OnboardingController
     /** Checks a step's value before it is saved. Filled in by the setup service (PR 3). */
     protected function validator(string $step): ?callable
     {
-        return null;
+        return fn($value) => OnboardingSetup::validate($step, $value);
     }
 
     /** Builds the venue's courts, prices, plans and members at acceptance (PR 3, PR 4). */
     protected function materializer(): ?callable
     {
-        return null;
+        return function (PDO $db, array $case, int $ownerId, int $courtId): array {
+            return OnboardingSetup::materialize($db, $case, $ownerId, $courtId);
+        };
     }
 
     protected function summary(PDO $db, array $case, array $user): array
@@ -124,7 +129,15 @@ class OnboardingController
 
     protected function full(PDO $db, array $case, array $user): array
     {
-        return OnboardingCase::present($db, $case, $user);
+        $out = OnboardingCase::present($db, $case, $user);
+        $out['summary'] = OnboardingSetup::summary(OnboardingCase::draft($case), $this->memberSummary($db, $case));
+        return $out;
+    }
+
+    /** The member import's counts for the summary card (PR 4), or null when there is none. */
+    protected function memberSummary(PDO $db, array $case): ?array
+    {
+        return null;
     }
 
     private function body(): array
