@@ -86,34 +86,37 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_sqlite
+          extensions: pdo_sqlite, pdo_mysql
       - name: PHP syntax check
         run: find backend -name '*.php' -print0 | xargs -0 -n1 php -l
-      - name: Commercial settings and checkout checks
+      - name: Start MySQL for the two-connection lock test
         run: |
-          php backend/tests/commerce_settings_test.php
-          php backend/tests/commerce_checkout_test.php
-          php backend/tests/commerce_cancellation_test.php
-          php backend/tests/refund_service_test.php
-          php backend/tests/booking_squad_test.php
-          php backend/tests/subscription_renewal_test.php
-          php backend/tests/booking_check_in_test.php
-          php backend/tests/slot_privacy_test.php
-          php backend/tests/free_soon_test.php
-          php backend/tests/booking_addons_test.php
-          php backend/tests/player_crew_test.php
-          php backend/tests/squad_match_test.php
-          php backend/tests/player_stats_test.php
-          php backend/tests/desk_membership_test.php
-          php backend/tests/payout_details_test.php
-          php backend/tests/account_deletion_test.php
-          php backend/tests/push_test.php
-          php backend/tests/membership_directory_test.php
-          php backend/tests/payout_request_test.php
-          php backend/tests/post_visibility_test.php
-          php backend/tests/notify_test.php
-          php backend/tests/collection_method_test.php
-          php backend/tests/payment_replay_test.php
+          sudo systemctl start mysql.service
+          mysql -h127.0.0.1 -uroot -proot -e "CREATE DATABASE IF NOT EXISTS kocourt_test"
+      - name: PHP tests (every backend/tests/*_test.php)
+        env:
+          KOCOURT_TEST_MYSQL_HOST: 127.0.0.1
+          KOCOURT_TEST_MYSQL_USER: root
+          KOCOURT_TEST_MYSQL_PASS: root
+          KOCOURT_TEST_MYSQL_DB: kocourt_test
+        run: |
+          # Every test file runs, so a new test cannot be left out of CI by mistake.
+          shopt -s nullglob
+          tests=(backend/tests/*_test.php)
+          if [ ${#tests[@]} -eq 0 ]; then echo "::error::No PHP tests found"; exit 1; fi
+          failed=0
+          for test in "${tests[@]}"; do
+            echo "::group::$test"
+            out=$(php "$test" 2>&1) && status=0 || status=$?
+            echo "$out"
+            echo "::endgroup::"
+            if [ $status -ne 0 ] || grep -q '^FAIL' <<< "$out"; then
+              echo "::error file=$test::$test failed (exit $status)"
+              failed=$((failed + 1))
+            fi
+          done
+          echo "${#tests[@]} PHP test files, $failed failed"
+          [ $failed -eq 0 ]
 
   publish-web-build:
     name: Publish verified web build

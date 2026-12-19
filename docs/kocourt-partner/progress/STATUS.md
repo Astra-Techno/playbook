@@ -2,7 +2,9 @@
 
 ## Current phase
 
-Phase 9 — Staging. `playbook_staging` is schema version 36 and holds one booking. `playbook` was not changed.
+Phase 9 — Staging. `playbook_staging` was recorded at schema version 36 and holds one booking. `playbook` was not changed.
+
+Not re-verified (19 December 2026): the backend code now targets schema version 42 (`Database::targetVersion()`), so the version-36 record below is out of date. `scripts/staging_rehearsal.php` now checks against the code's own target instead of a fixed 36 and prints `schema_version=`. Re-run it on staging and replace the version-36 lines with the version it prints.
 
 ## Current task
 
