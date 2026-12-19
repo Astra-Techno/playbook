@@ -1,6 +1,7 @@
 /// Owner-only venue actions and the listing labels the customer app already uses.
 ///
-/// Public search shows a venue when `claim_status` is null or `approved`.
+/// Public search shows a venue when it is live (`publication_state`), `claim_status` is null or
+/// `approved`, it is not suspended, and the owner has not paused bookings.
 /// `is_verified` is a KoCourt badge. Owners cannot set it.
 int? asVenueId(dynamic raw) {
   if (raw is int) return raw;
@@ -21,7 +22,11 @@ bool venueIsVerified(dynamic value) {
 }
 
 /// What the player app does with this venue. Not a control the owner can flip.
-String venueListingLabel(dynamic claimStatus) {
+/// A venue that is not live yet (draft, under review, approved) is private whatever its claim says.
+String venueListingLabel(dynamic claimStatus, {dynamic publicationState}) {
+  if (publicationState != null && publicationState != 'live') {
+    return publicationState == 'suspended' ? 'Not listed for players. KoCourt suspended it.' : 'Not listed for players yet. It is private until you start taking bookings.';
+  }
   switch (claimStatus) {
     case 'pending':
       return 'Not listed for players. This claim is waiting for review.';

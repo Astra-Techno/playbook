@@ -12,6 +12,9 @@ import 'edit_venue_screen.dart';
 import 'earnings_figures.dart';
 import 'occupancy_figures.dart';
 import '../../widgets/sheets/claim_venue_sheet.dart';
+import '../onboarding/onboarding_case_screen.dart';
+import '../onboarding/onboarding_cases_screen.dart';
+import '../onboarding/onboarding_fields.dart';
 
 class OwnerDashboardScreen extends StatefulWidget {
   const OwnerDashboardScreen({super.key});
@@ -31,6 +34,10 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   String? _collectedError;
   Map<int, TodayOccupancy> _occupancy = {};
   String? _occupancyError;
+
+  /// Venue setups waiting for this person's confirm, and whether they set venues up for KoCourt.
+  List<SetupCase> _waiting = [];
+  bool _isExecutive = false;
 
   List<VenueListing> get _listings => mergeVenueListings(owned: _owned, assigned: _assigned);
 
@@ -98,6 +105,17 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     final staffError = together.staff.error;
     if (together.ghosts != null) _ghostPlaces = together.ghosts!;
 
+    var waiting = _waiting;
+    var isExecutive = _isExecutive;
+    try {
+      final res = await Api().get('/onboarding/me');
+      final me = asMap(res.data);
+      waiting = asMapList(me['waiting']).map(SetupCase.fromJson).toList();
+      isExecutive = me['is_executive'] == true;
+    } catch (_) {
+      // Onboarding is optional on this screen; the venues still load.
+    }
+
     DayCollected? collected;
     String? collectedError;
     final showCollections = owned != null && owned.isNotEmpty;
@@ -134,6 +152,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
 
     if (!mounted) return;
     setState(() {
+      _waiting = waiting;
+      _isExecutive = isExecutive;
       if (owned != null) _owned = owned;
       if (assigned != null) _assigned = assigned;
       _ownedError = ownedError;
@@ -238,7 +258,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     final owned = listings.where((venue) => venue.isOwner).toList();
     final assigned = listings.where((venue) => !venue.isOwner).toList();
     final loadFailed = _ownedError != null || _staffError != null;
-    final showEmpty = listings.isEmpty && _ghostPlaces.isEmpty && !loadFailed;
+    final showEmpty = listings.isEmpty && _ghostPlaces.isEmpty && !loadFailed && _waiting.isEmpty && !_isExecutive;
 
     if (showEmpty) {
       return ListView(
@@ -274,6 +294,26 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           _loadErrorCard(),
           const SizedBox(height: 16),
         ],
+        for (final c in _waiting) ...[
+          KoCard(
+            kicker: ot('Your venue setup is ready to check'),
+            title: c.venueName.isEmpty ? ot('Your venue') : c.venueName,
+            meta: ot('One summary and one button. Takes two minutes.'),
+            actionLabel: ot('Check it'),
+            onAction: () => _openSetup(c.id),
+            onTap: () => _openSetup(c.id),
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (_isExecutive) ...[
+          KoCard(
+            kicker: ot('For the KoCourt team'),
+            title: ot('Venue setups'),
+            meta: ot('Set up a venue with the owner beside you'),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OnboardingCasesScreen())).then((_) => _load()),
+          ),
+          const SizedBox(height: 16),
+        ],
         if (listings.isNotEmpty) ...[
           _todayCard(owned.length, assigned.length),
           for (final error in [?_collectedError, ?_occupancyError]) ...[
@@ -306,6 +346,11 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         ],
       ],
     );
+  }
+
+  Future<void> _openSetup(int id) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => OnboardingCaseScreen(caseId: id)));
+    if (mounted) _load();
   }
 
   Widget _loadErrorCard() {
@@ -375,7 +420,11 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: KoCard(
         sport: c['type'],
-        kicker: venueTakingBookings(c) ? ot(venue.accessLabel) : otf('Not taking bookings · {0}', [ot(venue.accessLabel)]),
+        kicker: c['is_public'] == false
+            ? otf('Private · {0}', [ot(venue.accessLabel)])
+            : venueTakingBookings(c)
+                ? ot(venue.accessLabel)
+                : otf('Not taking bookings · {0}', [ot(venue.accessLabel)]),
         title: '${c['name'] ?? ''}',
         meta: '${c['location'] ?? ''}',
         stats: [

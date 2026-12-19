@@ -67,8 +67,10 @@ class CourtController {
                 $item["claim_status"] = $row["claim_status"] ?? null;
             }
             if ($owner_id !== null || $adminList) {
-                // The owner's own list shows which venues are switched off.
+                // The owner's own list shows which venues are switched off and which are still private.
                 $item["accepting_bookings"] = (int)($row["accepting_bookings"] ?? 1);
+                $item["publication_state"]  = VenuePublicationPolicy::state($row);
+                $item["is_public"]          = VenuePublicationPolicy::visible($row);
             }
             $courts_arr["records"][] = $item;
         }
@@ -123,6 +125,18 @@ class CourtController {
         $stmt->execute([$id]);
         $row  = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$row) { http_response_code(404); echo json_encode(['message' => 'Not found']); return; }
+        // A private venue (draft, under review, pending claim, suspended) is "not found" to the
+        // public. Its owner, staff and admins get a read-only preview of the same page.
+        $preview = false;
+        if (!VenuePublicationPolicy::visible($row)) {
+            if (!VenuePublicationPolicy::canPreview($db, (int)$id, Auth::user())) {
+                http_response_code(404); echo json_encode(['message' => 'Not found']); return;
+            }
+            $preview = true;
+        }
+        $row['publication_state'] = VenuePublicationPolicy::state($row);
+        $row['bookable']     = VenuePublicationPolicy::bookable($row);
+        $row['preview']      = $preview;
         $row['amenities']    = $row['amenities'] ? json_decode($row['amenities'], true) : [];
         $row['avg_rating']   = $row['avg_rating']   !== null ? round((float)$row['avg_rating'], 1) : null;
         $row['review_count'] = (int)$row['review_count'];
@@ -156,8 +170,15 @@ class CourtController {
             echo json_encode(['message' => 'Forbidden']);
             return;
         }
+        // Only the pause switch changes here. It never publishes a draft: a private venue
+        // stays private whatever this is set to (VenuePublicationPolicy::bookable).
         $db->prepare('UPDATE courts SET accepting_bookings = ? WHERE id = ?')->execute([$open, $id]);
-        echo json_encode(['accepting_bookings' => $open]);
+        $row = VenuePublicationPolicy::load($db, $id) ?? [];
+        echo json_encode([
+            'accepting_bookings' => $open,
+            'publication_state'  => VenuePublicationPolicy::state($row),
+            'is_public'          => VenuePublicationPolicy::visible($row),
+        ]);
     }
 
     /**
@@ -246,6 +267,8 @@ class CourtController {
             return;
         }
         $booking = new Booking();
+        $ids = VenuePublicationPolicy::filterIds($booking->conn, $ids);
+        if (!$ids) { echo json_encode(['free_from' => (object)[]]); return; }
         $marks = implode(',', array_fill(0, count($ids), '?'));
         $stmt = $booking->conn->prepare("SELECT id, open_time, close_time FROM courts WHERE id IN ($marks)");
         $stmt->execute($ids);
@@ -278,6 +301,13 @@ class CourtController {
             return;
         }
         $booking = new Booking();
+        $ids = VenuePublicationPolicy::filterIds($booking->conn, $ids);
+        if (!$ids) {
+            $empty = ['date' => $date, 'first_hour' => FreeSoon::STRIP_FIRST_HOUR, 'strips' => (object)[]];
+            if (($_GET['from'] ?? '') === 'auto') $empty['first_hours'] = (object)[];
+            echo json_encode($empty);
+            return;
+        }
         $marks = implode(',', array_fill(0, count($ids), '?'));
         $stmt = $booking->conn->prepare("SELECT * FROM courts WHERE id IN ($marks)");
         $stmt->execute($ids);
@@ -393,14 +423,21 @@ class CourtController {
             if ($court->create()) {
                 $db    = Database::getConnection();
                 $newId = (int)$db->lastInsertId();
+                $isLive = $court->publication_state === VenuePublicationPolicy::LIVE;
                 if ($newId && $court->lat && $court->lng) {
-                    $this->autoLinkPlace($newId, (float)$court->lat, (float)$court->lng, (string)$court->name, $db);
+                    // A private venue links its place but tells nobody it is live yet;
+                    // players who asked for it hear when the owner starts taking bookings.
+                    $this->autoLinkPlace($newId, (float)$court->lat, (float)$court->lng, (string)$court->name, $db, $isLive);
                 }
                 if ($newId) {
                     $this->saveContact($db, $newId, $data); // a bad phone here is dropped; the edit form says why
                 }
                 http_response_code(201);
-                echo json_encode(["message" => "Court was created.", "id" => $newId]);
+                echo json_encode([
+                    "message"           => $isLive ? "Court was created." : "Venue saved. It stays private until you start taking bookings.",
+                    "id"                => $newId,
+                    "publication_state" => $court->publication_state,
+                ]);
             } else {
                 http_response_code(503);
                 echo json_encode(["message" => "Unable to create court."]);
@@ -544,8 +581,14 @@ class CourtController {
         $db->prepare("UPDATE places SET status = 'onboarded' WHERE court_id = ?")
            ->execute([$court_id]);
 
+        $row = VenuePublicationPolicy::load($db, (int)$court_id) ?? [];
         http_response_code(200);
-        echo json_encode(['message' => 'Claim approved. Court is now live.']);
+        echo json_encode([
+            'message' => VenuePublicationPolicy::visible($row)
+                ? 'Claim approved. Court is now live.'
+                : 'Claim approved. The venue stays private until the owner starts taking bookings.',
+            'publication_state' => VenuePublicationPolicy::state($row),
+        ]);
     }
 
     public function rejectClaim($court_id) {
@@ -579,7 +622,7 @@ class CourtController {
     }
 
     // Auto-link newly created court to a nearby ghost place (within ~200 m)
-    private function autoLinkPlace(int $courtId, float $lat, float $lng, string $courtName, PDO $db): void
+    private function autoLinkPlace(int $courtId, float $lat, float $lng, string $courtName, PDO $db, bool $notify = true): void
     {
         // 0.002 deg ≈ 200 m
         $delta = 0.002;
@@ -597,6 +640,14 @@ class CourtController {
         if (!$place) return;
 
         $placeId = (int)$place['id'];
+
+        if (!$notify) {
+            // Private venue: link it so the place is not offered for claiming, but it is not onboarded yet.
+            $db->prepare(
+                "UPDATE places SET court_id = ?, status = 'contacted', updated_at = NOW() WHERE id = ?"
+            )->execute([$courtId, $placeId]);
+            return;
+        }
 
         // Link and mark onboarded
         $db->prepare(

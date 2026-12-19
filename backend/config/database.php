@@ -11,7 +11,7 @@ class Database {
     private $pdo;
 
     // Bump this number whenever migrate() adds new tables/columns/indexes
-    private const SCHEMA_VERSION = 42;
+    private const SCHEMA_VERSION = 46;
 
     /** The schema version this code migrates to (the staging rehearsal checks against it). */
     public static function targetVersion(): int {
@@ -783,6 +783,15 @@ class Database {
         // v42: players can block and report each other from chat.
         require_once __DIR__ . '/../src/UserBlocks.php';
         \UserBlocks::ensureTables($this->pdo);
+
+        // v43: venue publication state (onboarding plan PR 1). New venues start private;
+        // every venue that existed before this version keeps its current listing rules.
+        require_once __DIR__ . '/../src/VenuePublicationSchema.php';
+        \VenuePublicationSchema::ensure($this->pdo);
+
+        // v44+: onboarding cases, grants and audit (plan PR 2 onward).
+        require_once __DIR__ . '/../src/OnboardingSchema.php';
+        \OnboardingSchema::ensure($this->pdo);
 
         // Stamp schema version
         $this->pdo->exec("DELETE FROM schema_version");

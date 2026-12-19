@@ -558,7 +558,14 @@ class BookingController {
             // Always use token's user — ignoring query param prevents user spoofing
             $stmt = $booking->readByUser($authId);
         } elseif (isset($_GET['court_id']) && isset($_GET['date'])) {
-            // Slot availability — no user filter needed
+            // Slot availability — no user filter needed. A private venue's day is shown only
+            // to its owner, staff and admins.
+            require_once __DIR__ . '/../VenuePublicationPolicy.php';
+            $slotCourt = VenuePublicationPolicy::load($booking->conn, (int)$_GET['court_id']);
+            if (!$slotCourt || (!VenuePublicationPolicy::visible($slotCourt) && !VenuePublicationPolicy::canPreview($booking->conn, (int)$_GET['court_id'], $authUser))) {
+                echo json_encode(['records' => []]);
+                return;
+            }
             $sub_court_id = isset($_GET['sub_court_id']) ? (int)$_GET['sub_court_id'] : null;
             $stmt = $booking->readByCourtAndDate((int)$_GET['court_id'], $_GET['date'], $sub_court_id);
             $publicSlots = true;
@@ -637,6 +644,12 @@ class BookingController {
         $end   = date('Y-m-t', strtotime($start)); // last day of month
 
         $db   = Database::getConnection();
+        require_once __DIR__ . '/../VenuePublicationPolicy.php';
+        $busyCourt = VenuePublicationPolicy::load($db, $court_id);
+        if (!$busyCourt || (!VenuePublicationPolicy::visible($busyCourt) && !VenuePublicationPolicy::canPreview($db, $court_id, Auth::user()))) {
+            echo json_encode(['busy_days' => []]);
+            return;
+        }
         $stmt = $db->prepare(
             "SELECT DISTINCT DAY(start_time) AS day
              FROM bookings
@@ -682,6 +695,16 @@ class BookingController {
             if ($isWalkIn) {
                 if (!$court || !StaffAccess::canAtVenue($db, $courtId, $authUser, 'walk_in')) {
                     http_response_code(403); echo json_encode(['message' => 'Only the venue owner or manager can record walk-ins']); return;
+                }
+            } else {
+                // A player booking: only at a venue that is public and taking bookings.
+                // Walk-ins above keep working at a private venue (its desk-only first week).
+                require_once __DIR__ . '/../VenuePublicationPolicy.php';
+                if (!$court || (!VenuePublicationPolicy::bookable($court) && !VenuePublicationPolicy::canPreview($db, $courtId, $authUser))) {
+                    $visible = $court && VenuePublicationPolicy::visible($court);
+                    http_response_code($visible ? 409 : 404);
+                    echo json_encode(['message' => $court ? VenuePublicationPolicy::closedMessage($court) : 'Venue not found']);
+                    return;
                 }
             }
 

@@ -456,6 +456,7 @@ class ChatGroupController {
             JOIN user_subscriptions us2 ON us2.court_id = us1.court_id
                 AND us2.user_id != us1.user_id
                 AND us2.end_date >= CURDATE()
+            JOIN users mate ON mate.id = us2.user_id AND mate.placeholder_court_id IS NULL
             WHERE us1.user_id = ? AND us1.end_date >= CURDATE()
         ");
         $stmt->execute([$userId]);

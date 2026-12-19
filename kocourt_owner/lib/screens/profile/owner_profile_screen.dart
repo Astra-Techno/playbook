@@ -5,6 +5,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import '../../widgets/tab_phase.dart';
 import '../../widgets/tab_status.dart';
 import '../owner/owner_copy.dart';
+import '../help/help_screen.dart';
 
 class OwnerProfileScreen extends StatefulWidget {
   const OwnerProfileScreen({super.key});
@@ -173,6 +174,9 @@ class _OwnerProfileScreenState extends State<OwnerProfileScreen> {
                 context.push('/admin');
               }),
             const Divider(height: 32),
+            _menuItem(Icons.help_outline, ot('Help'), () {
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpScreen()));
+            }),
             _menuItem(Icons.receipt_long_outlined, ot('Refunds and cancellations'), () {
               context.push('/refund-policy');
             }),

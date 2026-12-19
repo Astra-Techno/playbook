@@ -4,6 +4,7 @@ require_once __DIR__ . '/../CoachingSession.php';
 require_once __DIR__ . '/../Notify.php';
 require_once __DIR__ . '/../StaffAccess.php';
 require_once __DIR__ . '/../SlotLock.php';
+require_once __DIR__ . '/../VenuePublicationPolicy.php';
 
 class CoachingController
 {
@@ -218,7 +219,7 @@ class CoachingController
             JOIN courts c ON c.id = s.court_id
             LEFT JOIN sub_courts sc ON sc.id = s.sub_court_id
             WHERE s.status = 'scheduled' AND s.start_time >= NOW()
-              AND (c.claim_status IS NULL OR c.claim_status = 'approved')";
+              AND " . VenuePublicationPolicy::visibleSql('c');
         $params = [];
         $courtId = (int)($_GET['court_id'] ?? 0);
         if ($courtId > 0) {

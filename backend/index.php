@@ -125,6 +125,11 @@ if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'refund-requests') {
     require_once __DIR__ . '/src/Controllers/RefundController.php';
     (new RefundController())->admin($seg); exit();
 }
+// Venue onboarding: cases, setup, member import (plan PRs 2-4)
+if (($seg[0] ?? '') === 'onboarding') {
+    require_once __DIR__ . '/src/Controllers/OnboardingController.php';
+    (new OnboardingController())->handle($seg); exit();
+}
 if (($seg[0] ?? '') === 'payments' && in_array($seg[1] ?? '', ['refund-webhook','refunds'], true)) {
     require_once __DIR__ . '/src/Controllers/RefundController.php';
     $controller = new RefundController();
@@ -305,6 +310,12 @@ if (isset($seg[0]) && $seg[0] === 'auth') {
     }
 }
 
+// Venue onboarding routes on a venue (members' dues and phones, reminders, undo, go-public)
+require_once __DIR__ . '/src/Controllers/VenueOnboardingController.php';
+if (VenueOnboardingController::matches($seg)) {
+    (new VenueOnboardingController())->handle($seg); exit();
+}
+
 // Court Routes
 if (isset($seg[0]) && $seg[0] === 'courts') {
     require_once __DIR__ . '/src/Controllers/CourtController.php';
@@ -345,7 +356,14 @@ if (isset($seg[0]) && $seg[0] === 'courts') {
     // GET /courts/:id/addons — public: rentable kit a player can add at checkout
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($seg[1]) && is_numeric($seg[1]) && ($seg[2] ?? '') === 'addons' && !isset($seg[3])) {
         require_once __DIR__ . '/src/BookingAddons.php';
-        $rows = BookingAddons::catalog(Database::getConnection(), (int)$seg[1]);
+        require_once __DIR__ . '/src/VenuePublicationPolicy.php';
+        $addonDb = Database::getConnection();
+        $addonCourt = VenuePublicationPolicy::load($addonDb, (int)$seg[1]);
+        if (!$addonCourt || (!VenuePublicationPolicy::visible($addonCourt) && !VenuePublicationPolicy::canPreview($addonDb, (int)$seg[1], Auth::user()))) {
+            echo json_encode(['addons' => []]);
+            exit();
+        }
+        $rows = BookingAddons::catalog($addonDb, (int)$seg[1]);
         echo json_encode(['addons' => array_map(fn ($r) => [
             'id' => (int)$r['id'], 'name' => $r['name'], 'rental_rupees' => (int)$r['rental_rupees'], 'deposit_rupees' => (int)$r['deposit_rupees'],
         ], $rows)]);
@@ -988,10 +1006,11 @@ if (isset($seg[0]) && $seg[0] === 'admin') {
         $db     = Database::getConnection();
         $search = $_GET['search'] ?? '';
         if ($search) {
-            $stmt = $db->prepare("SELECT id, name, phone, role, avatar_url, created_at FROM users WHERE name LIKE ? OR phone LIKE ? ORDER BY created_at DESC LIMIT 200");
+            // Name-only members from a ledger import are venue records, not accounts: left out.
+            $stmt = $db->prepare("SELECT id, name, phone, role, avatar_url, created_at FROM users WHERE placeholder_court_id IS NULL AND (name LIKE ? OR phone LIKE ?) ORDER BY created_at DESC LIMIT 200");
             $stmt->execute(["%$search%", "%$search%"]);
         } else {
-            $stmt = $db->prepare("SELECT id, name, phone, role, avatar_url, created_at FROM users ORDER BY created_at DESC LIMIT 200");
+            $stmt = $db->prepare("SELECT id, name, phone, role, avatar_url, created_at FROM users WHERE placeholder_court_id IS NULL ORDER BY created_at DESC LIMIT 200");
             $stmt->execute();
         }
         echo json_encode(['users' => $stmt->fetchAll(PDO::FETCH_ASSOC)]); exit();
@@ -1226,12 +1245,13 @@ if (isset($seg[0]) && $seg[0] === 'tag-search' && $_SERVER['REQUEST_METHOD'] ===
     $db   = Database::getConnection();
     $out  = [];
     if ($type === 'users' || $type === 'all') {
-        $s = $db->prepare("SELECT id, name, avatar_url, 'user' AS kind FROM users WHERE name LIKE ? LIMIT 6");
+        $s = $db->prepare("SELECT id, name, avatar_url, 'user' AS kind FROM users WHERE name LIKE ? AND placeholder_court_id IS NULL LIMIT 6");
         $s->execute([$q]);
         $out = array_merge($out, $s->fetchAll(PDO::FETCH_ASSOC));
     }
     if ($type === 'courts' || $type === 'all') {
-        $s = $db->prepare("SELECT id, name, type AS subtype, image_url, 'court' AS kind FROM courts WHERE name LIKE ? LIMIT 6");
+        require_once __DIR__ . '/src/VenuePublicationPolicy.php';
+        $s = $db->prepare("SELECT c.id, c.name, c.type AS subtype, c.image_url, 'court' AS kind FROM courts c WHERE c.name LIKE ? AND " . VenuePublicationPolicy::visibleSql('c') . " LIMIT 6");
         $s->execute([$q]);
         $out = array_merge($out, $s->fetchAll(PDO::FETCH_ASSOC));
     }

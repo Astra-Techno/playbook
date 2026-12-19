@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/CommerceSettings.php';
 require_once __DIR__ . '/BookingAddons.php';
+require_once __DIR__ . '/VenuePublicationPolicy.php';
 
 class CommerceCheckout {
     public static function validateTime(string $start, string $end, array $policy): void {
@@ -59,10 +60,14 @@ class CommerceCheckout {
     public static function quote(PDO $db, string $type, array $payload): array {
         require_once __DIR__ . '/Controllers/BookingController.php';
         $courtId = (int)($payload['court_id'] ?? 0);
-        $stmt = $db->prepare('SELECT id, open_time, close_time FROM courts WHERE id = ?');
+        $stmt = $db->prepare('SELECT * FROM courts WHERE id = ?');
         $stmt->execute([$courtId]);
         $court = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$court) throw new InvalidArgumentException('Venue not found');
+        // Quotes and new orders only for venues players can book. A private (draft,
+        // under review, pending claim, suspended) venue reads as not found; a paused one says so.
+        // Paying an order that already exists goes through settle(), which this does not block.
+        if (!VenuePublicationPolicy::bookable($court)) throw new InvalidArgumentException(VenuePublicationPolicy::closedMessage($court));
         $policy = CommerceSettings::load($db, $courtId);
         if (!$policy['checkout.enabled']) throw new InvalidArgumentException('Online payments are currently paused');
         $subCourtId = !empty($payload['sub_court_id']) ? (int)$payload['sub_court_id'] : null;

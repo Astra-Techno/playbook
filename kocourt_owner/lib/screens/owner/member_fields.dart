@@ -90,3 +90,18 @@ String membershipSlotLabel(Object? slot) {
       return 'Peak hours';
   }
 }
+
+/// What a member still owes from the ledger import, in rupees. 0 when nothing.
+double memberOwes(Map<String, dynamic> m) => double.tryParse('${m['owes'] ?? 0}') ?? 0;
+
+/// A name-only member brought over from the ledger: no phone, cannot sign in.
+bool memberNoPhone(Map<String, dynamic> m) => m['no_phone'] == true || m['no_phone'] == 1 || m['no_phone'] == '1';
+
+/// "500" for 500.0, "499.50" otherwise.
+String rupeeInput(double value) => value == value.roundToDouble() ? value.round().toString() : value.toStringAsFixed(2);
+
+/// Body for POST /courts/{id}/members/{user}/collect-due.
+Map<String, dynamic> collectDueBody(String amount, String method) => {
+      'amount': double.tryParse(amount.replaceAll(',', '').replaceAll('₹', '').trim()) ?? 0,
+      'method': method == 'external_upi' ? 'external_upi' : 'cash',
+    };

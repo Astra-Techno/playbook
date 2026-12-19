@@ -37,6 +37,16 @@ class PlanController {
             }
         }
 
+        if (!$manage) {
+            // A private venue's plans are for its owner, staff and admins.
+            require_once __DIR__ . '/../VenuePublicationPolicy.php';
+            $pdb = Database::getConnection();
+            $venue = VenuePublicationPolicy::load($pdb, (int)$court_id);
+            if (!$venue || (!VenuePublicationPolicy::visible($venue) && !VenuePublicationPolicy::canPreview($pdb, (int)$court_id, Auth::user()))) {
+                echo json_encode(['records' => []]);
+                return;
+            }
+        }
         $plan = new Plan();
         $stmt = $plan->readByCourt($court_id, $sub_court_id, !$manage);
 

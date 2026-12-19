@@ -82,7 +82,22 @@ class VenueReportController
             // Columns arrive with schema v41.
         }
 
-        $collected = (float)$bookingPay->fetchColumn() + (float)$subscriptionPay->fetchColumn() + $deskMembership;
+        // What members paid against dues brought over from the ledger, on the day it was collected.
+        // The imported memberships themselves carry no desk amount, so they add nothing here.
+        $dueCollections = 0.0;
+        try {
+            $due = $db->prepare("
+                SELECT COALESCE(SUM(-amount_paise), 0) / 100 FROM opening_balances
+                WHERE court_id = ? AND kind = 'collection'
+                  AND DATE(collected_at) >= ? AND DATE(collected_at) <= ?
+            ");
+            $due->execute([$courtId, $from, $to]);
+            $dueCollections = (float)$due->fetchColumn();
+        } catch (PDOException $e) {
+            // Table arrives with schema v45.
+        }
+
+        $collected = (float)$bookingPay->fetchColumn() + (float)$subscriptionPay->fetchColumn() + $deskMembership + $dueCollections;
         echo json_encode([
             'from' => $from,
             'to' => $to,
