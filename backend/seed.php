@@ -150,8 +150,8 @@ $venues = [
 
 $courtIds = [];
 $insertCourt = $db->prepare(
-    "INSERT INTO courts (owner_id, name, type, location, hourly_rate, description, lat, lng, open_time, close_time, amenities, is_verified, created_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NOW())"
+    "INSERT INTO courts (owner_id, name, type, location, hourly_rate, description, lat, lng, open_time, close_time, amenities, is_verified, publication_state, created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'live',NOW())"
 );
 // Check existing
 $findCourt = $db->prepare("SELECT id FROM courts WHERE name = ? AND owner_id = ?");

@@ -75,9 +75,11 @@ $courtRow = $db->prepare('SELECT id FROM courts WHERE owner_id = ? AND name = ?'
 $courtRow->execute([$userId, 'Staging Court']);
 $courtId = (int)$courtRow->fetchColumn();
 if ($courtId <= 0) {
-    $db->prepare('INSERT INTO courts (owner_id, name, type, hourly_rate) VALUES (?, ?, ?, ?)')->execute([$userId, 'Staging Court', 'badminton', 400]);
+    // Live, so the rehearsal can quote and book it like a public venue.
+    $db->prepare("INSERT INTO courts (owner_id, name, type, hourly_rate, publication_state) VALUES (?, ?, ?, ?, 'live')")->execute([$userId, 'Staging Court', 'badminton', 400]);
     $courtId = (int)$db->lastInsertId();
 }
+$db->prepare("UPDATE courts SET publication_state = 'live' WHERE id = ? AND publication_state <> 'live'")->execute([$courtId]);
 
 $spaceRow = $db->prepare('SELECT id FROM sub_courts WHERE court_id = ? AND name = ?');
 $spaceRow->execute([$courtId, 'Court 1']);

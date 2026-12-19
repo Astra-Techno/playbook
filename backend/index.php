@@ -345,7 +345,14 @@ if (isset($seg[0]) && $seg[0] === 'courts') {
     // GET /courts/:id/addons — public: rentable kit a player can add at checkout
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($seg[1]) && is_numeric($seg[1]) && ($seg[2] ?? '') === 'addons' && !isset($seg[3])) {
         require_once __DIR__ . '/src/BookingAddons.php';
-        $rows = BookingAddons::catalog(Database::getConnection(), (int)$seg[1]);
+        require_once __DIR__ . '/src/VenuePublicationPolicy.php';
+        $addonDb = Database::getConnection();
+        $addonCourt = VenuePublicationPolicy::load($addonDb, (int)$seg[1]);
+        if (!$addonCourt || (!VenuePublicationPolicy::visible($addonCourt) && !VenuePublicationPolicy::canPreview($addonDb, (int)$seg[1], Auth::user()))) {
+            echo json_encode(['addons' => []]);
+            exit();
+        }
+        $rows = BookingAddons::catalog($addonDb, (int)$seg[1]);
         echo json_encode(['addons' => array_map(fn ($r) => [
             'id' => (int)$r['id'], 'name' => $r['name'], 'rental_rupees' => (int)$r['rental_rupees'], 'deposit_rupees' => (int)$r['deposit_rupees'],
         ], $rows)]);
@@ -1231,7 +1238,8 @@ if (isset($seg[0]) && $seg[0] === 'tag-search' && $_SERVER['REQUEST_METHOD'] ===
         $out = array_merge($out, $s->fetchAll(PDO::FETCH_ASSOC));
     }
     if ($type === 'courts' || $type === 'all') {
-        $s = $db->prepare("SELECT id, name, type AS subtype, image_url, 'court' AS kind FROM courts WHERE name LIKE ? LIMIT 6");
+        require_once __DIR__ . '/src/VenuePublicationPolicy.php';
+        $s = $db->prepare("SELECT c.id, c.name, c.type AS subtype, c.image_url, 'court' AS kind FROM courts c WHERE c.name LIKE ? AND " . VenuePublicationPolicy::visibleSql('c') . " LIMIT 6");
         $s->execute([$q]);
         $out = array_merge($out, $s->fetchAll(PDO::FETCH_ASSOC));
     }

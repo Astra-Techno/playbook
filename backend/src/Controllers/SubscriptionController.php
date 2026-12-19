@@ -198,6 +198,14 @@ class SubscriptionController {
         if ((float)$planRow['price'] > 0 && $authUser['role'] !== 'admin') {
             http_response_code(409); echo json_encode(['message' => 'Purchase paid plans through checkout']); return;
         }
+        require_once __DIR__ . '/../VenuePublicationPolicy.php';
+        $planCourt = VenuePublicationPolicy::load($db, (int)$planRow['court_id']);
+        if (!$planCourt || (!VenuePublicationPolicy::bookable($planCourt) && !VenuePublicationPolicy::canPreview($db, (int)$planRow['court_id'], $authUser))) {
+            $visible = $planCourt && VenuePublicationPolicy::visible($planCourt);
+            http_response_code($visible ? 409 : 404);
+            echo json_encode(['message' => $planCourt ? VenuePublicationPolicy::closedMessage($planCourt) : 'Plan not found']);
+            return;
+        }
         $sub = new Subscription();
 
         // Check for duplicate active subscription

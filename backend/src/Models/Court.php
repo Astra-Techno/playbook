@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../VenuePublicationPolicy.php';
 
 class Court {
     private $conn;
@@ -24,6 +25,8 @@ class Court {
     public $evening_peak_end;
     public $peak_members_only;
     public $amenities;
+    /** Null means VenuePublicationPolicy::initialState() (private by default). */
+    public $publication_state;
     public $created_at;
 
     public function __construct() {
@@ -52,8 +55,7 @@ class Court {
         if ($lat !== null && $lng !== null && !$owner_id) {
             $conditions = ['c.lat IS NOT NULL', 'c.lng IS NOT NULL'];
             if (!$for_admin) {
-                $conditions[] = "(c.claim_status IS NULL OR c.claim_status = 'approved')";
-                $conditions[] = "c.accepting_bookings = 1";
+                $conditions[] = VenuePublicationPolicy::bookableSql('c');
             }
             if ($type && $type !== 'All') $conditions[] = "(c.type = ? OR EXISTS (SELECT 1 FROM sub_courts sc WHERE sc.court_id = c.id AND sc.sport = ?))";
             if ($featured)                $conditions[] = "c.is_featured = 1";
@@ -87,10 +89,10 @@ class Court {
 
         // Text / owner filter search
         $conditions = [];
-        // Only exclude pending courts for public searches (not owner's own dashboard or admin list)
+        // Public searches show bookable venues only (not drafts, pending claims, suspended or paused);
+        // the owner's own dashboard and the admin list show everything
         if (!$owner_id && !$for_admin) {
-            $conditions[] = "(c.claim_status IS NULL OR c.claim_status = 'approved')";
-            $conditions[] = "c.accepting_bookings = 1";
+            $conditions[] = VenuePublicationPolicy::bookableSql('c');
         }
         if ($location && $location !== 'All') $conditions[] = "c.location LIKE ?";
         if ($type     && $type     !== 'All') $conditions[] = "(c.type = ? OR EXISTS (SELECT 1 FROM sub_courts sc WHERE sc.court_id = c.id AND sc.sport = ?))";
@@ -122,7 +124,8 @@ class Court {
                       open_time=:open_time, close_time=:close_time,
                       morning_peak_start=:mps, morning_peak_end=:mpe,
                       evening_peak_start=:eps, evening_peak_end=:epe,
-                      peak_members_only=:pmo, amenities=:amenities";
+                      peak_members_only=:pmo, amenities=:amenities,
+                      publication_state=:pstate";
 
         $stmt = $this->conn->prepare($query);
 
@@ -161,6 +164,10 @@ class Court {
         $stmt->bindParam(":pmo",         $pmo);
         $amenitiesVal = $this->amenities ?? null;
         $stmt->bindParam(":amenities",   $amenitiesVal);
+        $pstate = in_array($this->publication_state, VenuePublicationPolicy::STATES, true)
+            ? $this->publication_state : VenuePublicationPolicy::initialState();
+        $this->publication_state = $pstate;
+        $stmt->bindParam(":pstate",      $pstate);
 
         return $stmt->execute();
     }
