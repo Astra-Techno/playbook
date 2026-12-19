@@ -400,7 +400,7 @@ class PaymentController {
         if (!$isDemo && (($cfOrder['order_currency'] ?? '') !== 'INR' || (int)round(($cfOrder['order_amount'] ?? -1)*100) !== (int)round($payment['amount']*100))) {
             $response = ['http' => 409, 'json' => ['message'=>'Payment amount mismatch. Contact support.']];
             $db->commit();
-            PaymentAlert::raise($db, $orderId, 'amount_mismatch', 'Cashfree amount or currency does not match the order. Nothing was booked or refunded.');
+            PaymentAlert::raise($db, $orderId, 'amount_mismatch', 'Cashfree amount or currency does not match the order. Nothing was booked or refunded.', null, false);
             return $response;
         }
 
