@@ -125,6 +125,11 @@ if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'refund-requests') {
     require_once __DIR__ . '/src/Controllers/RefundController.php';
     (new RefundController())->admin($seg); exit();
 }
+// Venue onboarding: cases, setup, member import (plan PRs 2-4)
+if (($seg[0] ?? '') === 'onboarding') {
+    require_once __DIR__ . '/src/Controllers/OnboardingController.php';
+    (new OnboardingController())->handle($seg); exit();
+}
 if (($seg[0] ?? '') === 'payments' && in_array($seg[1] ?? '', ['refund-webhook','refunds'], true)) {
     require_once __DIR__ . '/src/Controllers/RefundController.php';
     $controller = new RefundController();
