@@ -54,4 +54,9 @@ void main() {
     expect(bookSignInReason('HAP', DateTime(2026, 12, 20), '5 – 7 PM · 2 hrs', now), 'Sign in to book HAP, tomorrow 5–7 PM.');
     expect(bookSignInReason('', DateTime(2026, 12, 23), '2 hrs', now), 'Sign in to book this court, Wed 23 Dec.');
   });
+
+  test('the ticket link carries the split the player chose', () {
+    expect(confirmationPath(15, 4), '/booking-confirmation/15?split=4');
+    expect(confirmationPath(15, 1), '/booking-confirmation/15');
+  });
 }

@@ -519,7 +519,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 builder: (context, auth, _) => _buildPrimaryButton(
                   onPressed: _verifyOtp,
                   isLoading: auth.isLoading,
-                  label: 'Create Account',
+                  label: 'Create account',
                 ),
               ),
             ],

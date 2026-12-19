@@ -10,8 +10,8 @@ List<KoStat> playerCardStats(Map<String, dynamic>? stats) {
   final rate = (stats['show_up_rate'] as num?)?.toInt();
   final mates = (stats['squad_mates'] as num?)?.toInt() ?? 0;
   return [
-    KoStat(hours == hours.roundToDouble() ? '${hours.round()}' : hours.toStringAsFixed(1), 'hours this season'),
+    KoStat(hours == hours.roundToDouble() ? '${hours.round()}' : hours.toStringAsFixed(1), 'hours this year'),
     rate == null ? KoStat('$games', games == 1 ? 'game played' : 'games played') : KoStat('$rate%', 'show-up rate'),
-    KoStat('$mates', mates == 1 ? 'squad mate' : 'squad mates'),
+    KoStat('$mates', 'played with'),
   ];
 }

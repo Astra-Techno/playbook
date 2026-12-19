@@ -100,7 +100,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
       appBar: AppBar(
         title: Text(ot('Earnings')),
         actions: [
-          TextButton(onPressed: () => context.push('/ledger'), child: Text(ot('Ledger'))),
+          TextButton(onPressed: () => context.push('/ledger'), child: Text(ot('All payments'))),
         ],
       ),
       body: _earningsBody(),
@@ -142,7 +142,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
               )
             else if (summary != null) ...[
               Text(
-                ot('Collected is online payments for venues you own, after refunds; payouts come from this. Cash and UPI taken at the desk are shown separately below and are not part of payouts.'),
+                ot('Online payments, after refunds. KoCourt transfers these to you. Cash and UPI taken at the desk are already yours.'),
                 style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.textMuted),
               ),
               const SizedBox(height: 12),
@@ -263,7 +263,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(ot('Collected'), style: TextStyle(color: Color(0xFFE5DAFF), fontSize: 13, fontWeight: FontWeight.w600)),
+                Text(ot('Paid online'), style: TextStyle(color: Color(0xFFE5DAFF), fontSize: 13, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -281,7 +281,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(ot('Not yet paid out'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.brand.primaryDark)),
+                  Text(ot('Due to you'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.brand.primaryDark)),
                   Text(_formatCurrency(split?.notYetPaidOut),
                       style: AppFonts.display(fontSize: 16, fontWeight: FontWeight.w900, color: context.brand.primaryDark)),
                 ],
@@ -300,7 +300,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          ot('A request asks for a manual transfer. It does not mark the money as paid out.'),
+          ot('Ask KoCourt to transfer what is due. It shows under Payouts once it is sent.'),
           style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.textMuted),
         ),
         const SizedBox(height: 8),

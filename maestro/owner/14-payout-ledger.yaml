@@ -9,22 +9,22 @@ tags:
 - launchApp
 - runFlow: subflows/login.yaml
 
-# Navigate to Payout Settings (from profile or menu)
+# Navigate to Payout settings (from profile or menu)
 - tapOn:
     text: "Profile"
     optional: true
 - tapOn:
-    text: "Payout Settings"
+    text: "Payout settings"
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "payout-settings"
 
-# Go back and check Ledger
+# Go back and check All payments (the ledger)
 - back:
     optional: true
 - tapOn:
-    text: "Ledger"
+    text: "All payments"
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000

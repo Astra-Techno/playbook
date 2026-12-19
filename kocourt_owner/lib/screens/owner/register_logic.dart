@@ -145,7 +145,7 @@ CourtTile courtTile({
   final next = _nextStart(mine, myBlocks, now);
   return CourtTile(
     kind: TileKind.free,
-    title: 'Add walk-in',
+    title: 'Add booking',
     subtitle: next == null ? 'Free for the rest of today' : otf('Free till {0}', [_clock(next.$1)]),
   );
 }

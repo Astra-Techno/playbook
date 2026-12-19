@@ -218,7 +218,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           TextButton.icon(
             onPressed: () => context.push('/scan'),
             icon: Icon(Icons.qr_code_scanner_rounded, color: context.brand.primary),
-            label: Text(ot('Scan'), style: TextStyle(color: context.brand.primary, fontWeight: FontWeight.w700)),
+            label: Text(ot('Check in'), style: TextStyle(color: context.brand.primary, fontWeight: FontWeight.w700)),
           ),
           GestureDetector(
             onTap: () => Navigator.push(context, MaterialPageRoute(

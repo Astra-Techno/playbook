@@ -35,7 +35,7 @@ tags:
             - tapOn:
                 id: "name_input"
             - inputText: "Test Player"
-            - tapOn: "Create Account"
+            - tapOn: "Create account"
 - assertVisible:
     id: "nav_explore"
 - assertNotVisible: "Login / Sign Up"

@@ -70,7 +70,7 @@ class _NextGameCardState extends State<NextGameCard> {
         meta: friendlyDay(start),
         badge: clockLabel('${start.hour}:${start.minute}'),
         stats: [
-          KoStat(kickoffIn(left), 'to kick-off'),
+          KoStat(kickoffIn(left), 'to start'),
           if (minutes != null && minutes > 0) KoStat('$minutes', 'minutes'),
           if (price != null && price > 0) KoStat('₹${price.round()}', bookingPriceLabel(next)),
         ],
