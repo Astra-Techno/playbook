@@ -83,6 +83,15 @@ void main() {
     );
   });
 
+  test('a move keeps the booking length', () {
+    expect(
+      rescheduleBody(date: '2026-11-02', startHour: 18, minutes: 120),
+      {'start_time': '2026-11-02 18:00:00', 'end_time': '2026-11-02 20:00:00'},
+    );
+    expect(bookingMinutes({'start_time': '2026-11-02 18:00:00', 'end_time': '2026-11-02 19:30:00'}), 90);
+    expect(bookingMinutes({'start_time': 'x'}), 60);
+  });
+
   test('week occupancy counts a start date and a yearly closure', () {
     expect(
       rowsOnDate([
@@ -173,8 +182,15 @@ void main() {
     expect(weekly['recurrence_end_date'], '2026-11-23');
     expect(weekly['guest_name'], 'Asha');
     expect(() => weeklyWalkInBody(body, weeks: 1), throwsA(isA<WalkInFieldError>()));
+  });
+
+  test('weekly walk-in at 11 PM keeps its midnight end', () {
+    // The server keeps the next-day end for each date (BUG-009).
     final lastHour = walkInBody(courtId: 4, date: '2026-11-02', startHour: 23, guestName: 'Asha');
-    expect(() => weeklyWalkInBody(lastHour, weeks: 4), throwsA(isA<WalkInFieldError>()));
+    expect(lastHour['end_time'], '2026-11-03 00:00:00');
+    final weekly = weeklyWalkInBody(lastHour, weeks: 4);
+    expect(weekly['recurrence_days'], [1]);
+    expect(weekly['recurrence_end_date'], '2026-11-23');
   });
 
   test('bookings tab lists owned and staffed venues once, newest first', () {

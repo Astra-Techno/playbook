@@ -176,7 +176,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
               onPressed: () async {
                 try {
                   final date = DateFormat('yyyy-MM-dd').format(when);
-                  await Api().put('/bookings/${widget.bookingId}', data: rescheduleBody(date: date, startHour: hour));
+                  await Api().put('/bookings/${widget.bookingId}', data: rescheduleBody(date: date, startHour: hour, minutes: bookingMinutes(booking)));
                   if (ctx.mounted) Navigator.pop(ctx, true);
                 } catch (caught) {
                   if (!ctx.mounted) return;

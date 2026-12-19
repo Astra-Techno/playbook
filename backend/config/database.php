@@ -13,6 +13,11 @@ class Database {
     // Bump this number whenever migrate() adds new tables/columns/indexes
     private const SCHEMA_VERSION = 42;
 
+    /** The schema version this code migrates to (the staging rehearsal checks against it). */
+    public static function targetVersion(): int {
+        return self::SCHEMA_VERSION;
+    }
+
     private function __construct() {
         $host    = getenv('DB_HOST') ?: 'localhost';
         $port    = getenv('DB_PORT') ?: '3306';

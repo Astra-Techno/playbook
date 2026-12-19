@@ -37,6 +37,25 @@ class CommerceCheckout {
         }
     }
 
+    /**
+     * A booking's stored price after part of it was refunded at payment time
+     * (add-ons sold out before the payment landed). Cancellation refunds are
+     * worked out from this snapshot, so it must no longer count the refunded part.
+     * Amounts are paise; tax shrinks in proportion to each component's total.
+     */
+    public static function withoutRefundedPart(array $snapshot, int $venuePaise, int $feePaise, string $reason): array {
+        foreach (['venue' => $venuePaise, 'fee' => $feePaise] as $component => $cut) {
+            $part = $snapshot['price'][$component] ?? ['base' => 0, 'tax' => 0, 'total' => 0];
+            $total = (int)($part['total'] ?? 0);
+            $left = max(0, $total - max(0, $cut));
+            $tax = $total > 0 ? (int)round((int)($part['tax'] ?? 0) * $left / $total) : 0;
+            $snapshot['price'][$component] = ['base' => $left - $tax, 'tax' => $tax, 'total' => $left];
+        }
+        $snapshot['price']['total'] = $snapshot['price']['venue']['total'] + $snapshot['price']['fee']['total'];
+        $snapshot['refunded_at_payment'][] = ['reason' => $reason, 'venue' => max(0, $venuePaise), 'fee' => max(0, $feePaise)];
+        return $snapshot;
+    }
+
     public static function quote(PDO $db, string $type, array $payload): array {
         require_once __DIR__ . '/Controllers/BookingController.php';
         $courtId = (int)($payload['court_id'] ?? 0);

@@ -9,6 +9,7 @@ require_once __DIR__ . '/../RefundService.php';
 require_once __DIR__ . '/../SlotLock.php';
 require_once __DIR__ . '/../PaymentHold.php';
 require_once __DIR__ . '/../TournamentPayment.php';
+require_once __DIR__ . '/../PaymentAlert.php';
 
 class PaymentController {
 
@@ -317,28 +318,46 @@ class PaymentController {
             return;
         }
 
+        $result = $this->settle($orderId, $authUser);
+        http_response_code($result['http']);
+        echo json_encode($result['json']);
+    }
+
+    /** True when real Cashfree credentials are set (the reconciliation script only runs then). */
+    public function gatewayConfigured(): bool {
+        return !$this->isDemoMode();
+    }
+
+    /**
+     * Confirm a paid order exactly once: book the slots, activate the membership or
+     * confirm the tournament entry, or record a refund for what could not be delivered.
+     * Called by POST /payments/verify ($actor = the signed-in user) and by
+     * scripts/payment_reconcile.php ($actor = null) for orders whose app never came back.
+     * The payment row is locked FOR UPDATE, so two callers never fulfil one order twice.
+     *
+     * @return array{http:int, json:array<string,mixed>}
+     */
+    public function settle(string $orderId, ?array $actor): array {
         $db = Database::getConnection();
+        $actorId = $actor ? (int)$actor['id'] : 0;
 
         // ── Demo mode: skip Cashfree verification ─────────────────────────────
         $isDemo = str_starts_with($orderId, 'demo_');
+        $cfOrder = null;
 
         if (!$isDemo) {
             // ── 1. Verify with Cashfree ────────────────────────────────────────
-            $result = $this->cfRequest('GET', '/orders/' . $orderId);
+            $result = $this->cfRequest('GET', '/orders/' . rawurlencode($orderId));
 
             if ($result['code'] !== 200) {
-                http_response_code(502);
-                echo json_encode(['message' => 'Could not verify payment with Cashfree']);
-                return;
+                return ['http' => 502, 'json' => ['message' => 'Could not verify payment with Cashfree', 'order_id' => $orderId]];
             }
 
             $cfOrder     = $result['data'];
             $orderStatus = $cfOrder['order_status'] ?? 'UNKNOWN';
 
             if ($orderStatus !== 'PAID') {
-                http_response_code(402);
-                echo json_encode(['message' => 'Payment not completed. Status: ' . $orderStatus]);
-                return;
+                return ['http' => 402, 'json' => ['message' => 'Payment not completed. Status: ' . $orderStatus]];
             }
         }
 
@@ -348,10 +367,15 @@ class PaymentController {
             foreach (($attempts['data'] ?? []) as $attempt) {
                 if (($attempt['payment_status'] ?? '') === 'SUCCESS') { $cfPaymentId = $attempt['cf_payment_id']; break; }
             }
-            if (!$cfPaymentId) { http_response_code(502); echo json_encode(['message'=>'Successful payment could not be verified. Try verification again.']); return; }
+            if (!$cfPaymentId) return ['http' => 502, 'json' => ['message' => 'Successful payment could not be verified. Try verification again.', 'order_id' => $orderId]];
         }
         $refundQueue = [];
         $verifiedForRecovery = false;
+        $payment = null;
+        // The venue lock is released only after the booking rows are committed (or
+        // rolled back), so a competing request never checks availability in between.
+        $lockedCourt = null;
+        $response = null;
 
         // ── 2. Load our payment record ────────────────────────────────────────
         $db->beginTransaction();
@@ -364,29 +388,40 @@ class PaymentController {
 
         if (!$payment) {
             // A retry after a timed-out verify gets the first call's result instead of an error.
-            $replay = $this->replayFulfilled($db, $orderId, $authUser);
-            http_response_code($replay['http'] ?? 404);
-            echo json_encode($replay['json'] ?? ['message' => 'Payment record not found or already processed']);
-            return;
+            $replay = $this->replayFulfilled($db, $orderId, $actor);
+            return $replay ?? ['http' => 404, 'json' => ['message' => 'Payment record not found or already processed']];
         }
 
-        // Verify the caller owns this payment
-        if ((int)$payment['user_id'] !== (int)$authUser['id'] && $authUser['role'] !== 'admin') {
-            http_response_code(403);
-            echo json_encode(['message' => 'Forbidden']);
-            return;
+        // Verify the caller owns this payment (the server's own reconciliation has no caller)
+        if ($actor !== null && (int)$payment['user_id'] !== (int)$actor['id'] && ($actor['role'] ?? '') !== 'admin') {
+            return ['http' => 403, 'json' => ['message' => 'Forbidden']];
         }
 
         if (!$isDemo && (($cfOrder['order_currency'] ?? '') !== 'INR' || (int)round(($cfOrder['order_amount'] ?? -1)*100) !== (int)round($payment['amount']*100))) {
-            http_response_code(409); echo json_encode(['message'=>'Payment amount mismatch. Contact support.']); return;
+            $response = ['http' => 409, 'json' => ['message'=>'Payment amount mismatch. Contact support.']];
+            $db->commit();
+            PaymentAlert::raise($db, $orderId, 'amount_mismatch', 'Cashfree amount or currency does not match the order. Nothing was booked or refunded.', null, false);
+            return $response;
         }
+
+        $payload = json_decode($payment['payload'], true);
+
+        // Take the venue lock before marking the order paid. If the venue is busy,
+        // nothing is saved and the order stays open for the app's retry or the reconciler.
+        if ($payment['type'] === 'booking') {
+            $courtId = (int)$payload['court_id'];
+            if (!SlotLock::hold($db, $courtId)) {
+                $db->rollBack();
+                return ['http' => 503, 'json' => ['message' => 'Payment received. The venue is busy right now; we are still confirming your booking. Do not pay again.', 'order_id' => $orderId, 'retry' => true]];
+            }
+            $lockedCourt = $courtId;
+        }
+
         $verifiedForRecovery = true;
         // Mark as paid
         $db->prepare(
             "UPDATE payments SET cf_payment_id = ?, status = 'paid' WHERE id = ?"
         )->execute([$cfPaymentId, $payment['id']]);
-
-        $payload = json_decode($payment['payload'], true);
 
         // ── 3a. Create Booking ────────────────────────────────────────────────
         if ($payment['type'] === 'booking') {
@@ -421,9 +456,6 @@ class PaymentController {
             $commerce = json_decode($payment['commerce_snapshot'] ?? 'null', true);
             $fulfilled = [];
             $courtId = (int)$payload['court_id'];
-            $locked = SlotLock::hold($db, $courtId);
-            try {
-            if ($locked) {
             foreach ($slots as $slotIndex => $slot) {
                 // Race-condition guard per slot
                 if (!$booking->isSlotAvailable($payload['court_id'], $slot['start_time'], $slot['end_time'], $subCourtId, null, (int)$payment['id'])) {
@@ -458,17 +490,18 @@ class PaymentController {
                 require_once __DIR__ . '/../BookingAddons.php';
                 $kit = $commerce['addons'];
                 if (!BookingAddons::reserve($db, $courtId, $bookingIds[0], $kit['lines'], $kit['start'], $kit['end'])) {
-                    // shortcut: the booking's commerce_snapshot still includes the add-ons; a later cancellation refund could repay them twice. Rare race (two players paying for the last kit); fix if refunds report it.
-                    $missedVenue += (int)$kit['refund']['venue'];
-                    $missedFee += (int)$kit['refund']['fee'];
-                    $db->prepare('UPDATE bookings SET total_price = GREATEST(0, total_price - ?) WHERE id = ?')
-                        ->execute([$kit['refund']['venue'] / 100, $bookingIds[0]]);
+                    $kitVenue = (int)$kit['refund']['venue'];
+                    $kitFee = (int)$kit['refund']['fee'];
+                    $missedVenue += $kitVenue;
+                    $missedFee += $kitFee;
+                    // The booking's stored terms drop the refunded kit in the same transaction,
+                    // so a later cancellation does not refund it a second time.
+                    $firstTerms = $commerce['slots'][0] ?? null;
+                    $adjusted = $firstTerms ? json_encode(CommerceCheckout::withoutRefundedPart($firstTerms, $kitVenue, $kitFee, 'addons_sold_out'), JSON_THROW_ON_ERROR) : null;
+                    $db->prepare('UPDATE bookings SET total_price = GREATEST(0, total_price - ?), commerce_snapshot = COALESCE(?, commerce_snapshot) WHERE id = ?')
+                        ->execute([$kitVenue / 100, $adjusted, $bookingIds[0]]);
                     $takenSlots[] = 'add-ons (sold out, refunded)';
                 }
-            }
-            }
-            } finally {
-                if ($locked) SlotLock::release($db, $courtId);
             }
             PaymentHold::releasePayment($db, (int)$payment['id'], (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:i:s'));
 
@@ -480,25 +513,22 @@ class PaymentController {
                 }
             }
             if ($missedVenue + $missedFee > 0) {
-                $unfulfilledRefund = (new RefundService($db))->enqueue((int)$payment['id'], null, 'fulfilment:' . $payment['id'], 'unfulfilled_slots', $missedVenue, $missedFee, (int)$authUser['id']);
+                $unfulfilledRefund = (new RefundService($db))->enqueue((int)$payment['id'], null, 'fulfilment:' . $payment['id'], 'unfulfilled_slots', $missedVenue, $missedFee, $actorId);
                 $refundQueue[] = (int)$unfulfilledRefund['id'];
             }
             if (empty($bookingIds)) {
                 $db->prepare("UPDATE payments SET status = 'refund_pending' WHERE id = ?")->execute([$payment['id']]);
-                http_response_code(409);
-                echo json_encode(['message' => 'Selected slots could not be booked. Refund has been recorded.' , 'refund'=>$unfulfilledRefund ? RefundService::publicStatus($unfulfilledRefund) : ['status'=>'manual_review']]);
-                return;
+                return ['http' => 409, 'json' => ['message' => 'Selected slots could not be booked. Refund has been recorded.' , 'refund'=>$unfulfilledRefund ? RefundService::publicStatus($unfulfilledRefund) : ['status'=>'manual_review']]];
             }
 
             // Link first booking to payment record
             $db->prepare("UPDATE payments SET reference_id = ? WHERE id = ?")->execute([$bookingIds[0], $payment['id']]);
-            http_response_code(200);
-            echo json_encode([
+            return ['http' => 200, 'json' => [
                 'message'     => count($bookingIds) . ' slot(s) booked!',
                 'booking_ids' => $bookingIds,
                 'skipped'     => $takenSlots,
                 'refund' => $unfulfilledRefund ? RefundService::publicStatus($unfulfilledRefund) : null,
-            ]);
+            ]];
 
         // ── 3b. Activate Subscription ─────────────────────────────────────────
         } elseif ($payment['type'] === 'subscription') {
@@ -519,61 +549,96 @@ class PaymentController {
                 $db->prepare(
                     "UPDATE payments SET reference_id = ? WHERE id = ?"
                 )->execute([$subId, $payment['id']]);
-                http_response_code(200);
-                echo json_encode(['message' => 'Subscription activated!']);
-            } else {
-                http_response_code(503);
-                $snapshot = json_decode($payment['commerce_snapshot'] ?? 'null', true);
-                $refund = (new RefundService($db))->enqueue((int)$payment['id'], null, 'fulfilment:' . $payment['id'], 'activation_failed', (int)$snapshot['price']['venue']['total'], (int)$snapshot['price']['fee']['total'], (int)$authUser['id']);
-                $refundQueue[] = (int)$refund['id'];
-                $db->prepare("UPDATE payments SET status='refund_pending' WHERE id=?")->execute([$payment['id']]);
-                echo json_encode(['message'=>'Subscription activation failed. Refund has been recorded.', 'refund'=>RefundService::publicStatus($refund)]);
+                return ['http' => 200, 'json' => ['message' => 'Subscription activated!']];
             }
+            $snapshot = json_decode($payment['commerce_snapshot'] ?? 'null', true);
+            $refund = (new RefundService($db))->enqueue((int)$payment['id'], null, 'fulfilment:' . $payment['id'], 'activation_failed', (int)$snapshot['price']['venue']['total'], (int)$snapshot['price']['fee']['total'], $actorId);
+            $refundQueue[] = (int)$refund['id'];
+            $db->prepare("UPDATE payments SET status='refund_pending' WHERE id=?")->execute([$payment['id']]);
+            return ['http' => 503, 'json' => ['message'=>'Subscription activation failed. Refund has been recorded.', 'refund'=>RefundService::publicStatus($refund)]];
         } elseif ($payment['type'] === 'tournament') {
-            $this->confirmTournamentEntry($db, $payment, $authUser, $refundQueue);
+            return $this->confirmTournamentEntry($db, $payment, $actorId, $refundQueue);
         }
+        return ['http' => 422, 'json' => ['message' => 'Unknown payment type']];
         } catch (Throwable $e) {
             if ($db->inTransaction()) $db->rollBack();
             $refundQueue = [];
+            $paymentId = (int)($payment['id'] ?? 0);
+            $outcome = 'fulfilment failed before the payment was marked paid; the order is still open and will be retried';
+            $recoveryError = null;
             // All fulfilment writes were rolled back. Reserve a full refund only if
             // another verifier has not fulfilled this payment in the meantime.
-            if ($verifiedForRecovery) {
+            if ($verifiedForRecovery && $paymentId > 0) {
+                $outcome = 'fulfilment failed and another check had already settled the order';
                 try {
                     $db->beginTransaction();
                     $recover = $db->prepare("SELECT * FROM payments WHERE id=? AND status IN ('created','demo') FOR UPDATE");
-                    $recover->execute([$payment['id']]);
+                    $recover->execute([$paymentId]);
                     if ($original = $recover->fetch(PDO::FETCH_ASSOC)) {
                         $terms = json_decode($original['commerce_snapshot'] ?? 'null', true);
+                        $outcome = 'fulfilment failed and the order has no stored price to refund from';
                         if (isset($terms['price'])) {
-                            $db->prepare("UPDATE payments SET status='refund_pending', cf_payment_id=? WHERE id=?")->execute([$cfPaymentId,$payment['id']]);
-                            $refund = (new RefundService($db))->enqueue((int)$payment['id'],null,'fulfilment:'.$payment['id'],'fulfilment_failed',(int)$terms['price']['venue']['total'],(int)$terms['price']['fee']['total'],(int)$authUser['id']);
+                            $db->prepare("UPDATE payments SET status='refund_pending', cf_payment_id=? WHERE id=?")->execute([$cfPaymentId,$paymentId]);
+                            $refund = (new RefundService($db))->enqueue($paymentId,null,'fulfilment:'.$paymentId,'fulfilment_failed',(int)$terms['price']['venue']['total'],(int)$terms['price']['fee']['total'],$actorId);
                             $refundQueue[] = (int)$refund['id'];
+                            $outcome = 'fulfilment failed; a full refund was recorded (' . $refund['refund_id'] . ', ' . $refund['status'] . ')';
                         }
                     }
                     $db->commit();
-                } catch (Throwable $recoveryError) { if ($db->inTransaction()) $db->rollBack(); }
+                } catch (Throwable $recoveryError) {
+                    if ($db->inTransaction()) $db->rollBack();
+                    $refundQueue = [];
+                    $outcome = 'fulfilment failed and the refund could not be recorded; the customer may have paid without a booking';
+                }
             }
-            http_response_code(503);
-            echo json_encode(['message'=>'Payment fulfilment failed. Check your payment/refund status or contact support.']);
+            if ($lockedCourt !== null) { SlotLock::release($db, $lockedCourt); $lockedCourt = null; }
+            PaymentAlert::raise($db, $orderId, 'fulfilment_failed', $outcome, $e);
+            if ($recoveryError) PaymentAlert::raise($db, $orderId, 'refund_reservation_failed', 'refund reservation failed', $recoveryError);
+            $response = ['http' => 503, 'json' => ['message'=>'Payment fulfilment failed. Check your payment/refund status or contact support.', 'order_id' => $orderId]];
         } finally {
             if ($db->inTransaction()) $db->commit();
+            if ($lockedCourt !== null) SlotLock::release($db, $lockedCourt);
             foreach ($refundQueue as $refundId) {
-                try { (new RefundService($db))->process($refundId); } catch (Throwable $e) { /* Cron retries. */ }
+                try { (new RefundService($db))->process($refundId); } catch (Throwable $e) { /* scripts/payment_reconcile.php retries the outbox. */ }
             }
         }
+        return $response;
     }
 
     /** @return array{http:int, json:array<string,mixed>}|null */
-    private function replayFulfilled(PDO $db, string $orderId, array $authUser): ?array
+    private function replayFulfilled(PDO $db, string $orderId, ?array $actor): ?array
     {
         require_once __DIR__ . '/../PaymentReplay.php';
-        $stmt = $db->prepare('SELECT id, user_id, type, status FROM payments WHERE cf_order_id = ?');
+        $stmt = $db->prepare('SELECT id, user_id, type, status, payload, reference_id FROM payments WHERE cf_order_id = ?');
         $stmt->execute([$orderId]);
         $done = $stmt->fetch(PDO::FETCH_ASSOC);
-        if (!$done || ((int)$done['user_id'] !== (int)$authUser['id'] && $authUser['role'] !== 'admin')) return null;
-        $ids = $db->prepare('SELECT id FROM bookings WHERE payment_id = ? ORDER BY id');
-        $ids->execute([(int)$done['id']]);
-        return PaymentReplay::reply($done, array_map('intval', $ids->fetchAll(PDO::FETCH_COLUMN)));
+        if (!$done || ($actor !== null && (int)$done['user_id'] !== (int)$actor['id'] && ($actor['role'] ?? '') !== 'admin')) return null;
+        $rows = $db->prepare('SELECT id, start_time FROM bookings WHERE payment_id = ? ORDER BY id');
+        $rows->execute([(int)$done['id']]);
+        $booked = $rows->fetchAll(PDO::FETCH_ASSOC);
+        $ids = array_map(fn ($row) => (int)$row['id'], $booked);
+        $refundRow = $db->prepare('SELECT * FROM refund_requests WHERE request_key = ?');
+        $refundRow->execute(['fulfilment:' . $done['id']]);
+        $refund = $refundRow->fetch(PDO::FETCH_ASSOC);
+        $context = ['refund' => $refund ? RefundService::publicStatus($refund) : null];
+        $payload = json_decode((string)($done['payload'] ?? ''), true) ?: [];
+        if ($done['type'] === 'booking') {
+            $paid = isset($payload['slots']) && is_array($payload['slots'])
+                ? array_map(fn ($slot) => (string)($slot['start_time'] ?? ''), $payload['slots'])
+                : [(string)($payload['start_time'] ?? '')];
+            $reserved = false;
+            if ($ids && !empty($payload['addons'])) {
+                $kit = $db->prepare('SELECT COUNT(*) FROM equipment_rentals WHERE booking_id = ?');
+                $kit->execute([$ids[0]]);
+                $reserved = (int)$kit->fetchColumn() > 0;
+            }
+            $context['skipped'] = PaymentReplay::skipped($paid, array_column($booked, 'start_time'), !empty($payload['addons']), $reserved);
+        } elseif ($done['type'] === 'tournament') {
+            $entry = $db->prepare('SELECT id, state FROM tournament_registrations WHERE id = ? AND payment_id = ?');
+            $entry->execute([(int)($payload['registration_id'] ?? $done['reference_id'] ?? 0), (int)$done['id']]);
+            $context['registration'] = $entry->fetch(PDO::FETCH_ASSOC) ?: null;
+        }
+        return PaymentReplay::reply($done, $ids, $context);
     }
 
     private function createTournamentOrder(array $authUser, $data): void
@@ -654,7 +719,8 @@ class PaymentController {
         echo json_encode(['order_id' => $orderId, 'demo' => true, 'amount' => $fee]);
     }
 
-    private function confirmTournamentEntry(PDO $db, array $payment, array $authUser, array &$refundQueue): void
+    /** @return array{http:int, json:array<string,mixed>} */
+    private function confirmTournamentEntry(PDO $db, array $payment, int $actorId, array &$refundQueue): array
     {
         require_once __DIR__ . '/../TournamentRegistration.php';
         $payload = json_decode($payment['payload'] ?? 'null', true);
@@ -676,8 +742,7 @@ class PaymentController {
             ? TournamentPayment::paise((float)$entry['fee_amount'])
             : TournamentPayment::paise((float)$payment['amount']);
         if (!$entry) {
-            $this->refundTournamentPayment($db, $payment, $authUser, $refundQueue, $feePaise, 'Entry not found');
-            return;
+            return $this->refundTournamentPayment($db, $payment, $actorId, $refundQueue, $feePaise, 'Entry not found');
         }
         $lock = $db->prepare('SELECT id FROM tournament_categories WHERE id = ? FOR UPDATE');
         $lock->execute([(int)$entry['category_id']]);
@@ -696,15 +761,13 @@ class PaymentController {
             (int)($entry['approval'] ?? 0) === 1
         );
         if (!$decision['ok']) {
-            $this->refundTournamentPayment($db, $payment, $authUser, $refundQueue, $feePaise, (string)$decision['message']);
-            return;
+            return $this->refundTournamentPayment($db, $payment, $actorId, $refundQueue, $feePaise, (string)$decision['message']);
         }
         if ($entry['state'] !== 'confirmed') {
             $upd = $db->prepare("UPDATE tournament_registrations SET state = ?, payment_id = ? WHERE id = ? AND state = 'pending'");
             $upd->execute([$decision['state'], (int)$payment['id'], (int)$entry['id']]);
             if (!$upd->rowCount()) {
-                $this->refundTournamentPayment($db, $payment, $authUser, $refundQueue, $feePaise, 'This entry cannot be confirmed.');
-                return;
+                return $this->refundTournamentPayment($db, $payment, $actorId, $refundQueue, $feePaise, 'This entry cannot be confirmed.');
             }
             if (($decision['hold'] ?? '') === 'consumed') {
                 $db->prepare("UPDATE tournament_capacity_holds SET state = 'consumed' WHERE category_id = ? AND request_key = ? AND state = 'active'")
@@ -714,8 +777,7 @@ class PaymentController {
         $message = ($decision['state'] ?? '') === 'pending_approval'
             ? 'Payment received. The organizer still needs to approve the entry.'
             : 'Entry confirmed.';
-        http_response_code(200);
-        echo json_encode(['message' => $message, 'registration_id' => (int)$entry['id'], 'state' => $decision['state']]);
+        return ['http' => 200, 'json' => ['message' => $message, 'registration_id' => (int)$entry['id'], 'state' => $decision['state']]];
     }
 
     private function otherEntrySeats(PDO $db, int $categoryId, int $registrationId, string $now): int
@@ -740,12 +802,12 @@ class PaymentController {
         return $taken;
     }
 
-    private function refundTournamentPayment(PDO $db, array $payment, array $authUser, array &$refundQueue, int $feePaise, string $message): void
+    /** @return array{http:int, json:array<string,mixed>} */
+    private function refundTournamentPayment(PDO $db, array $payment, int $actorId, array &$refundQueue, int $feePaise, string $message): array
     {
-        $refund = (new RefundService($db))->enqueue((int)$payment['id'], null, 'fulfilment:' . $payment['id'], 'entry_unfulfilled', $feePaise, 0, (int)$authUser['id']);
+        $refund = (new RefundService($db))->enqueue((int)$payment['id'], null, 'fulfilment:' . $payment['id'], 'entry_unfulfilled', $feePaise, 0, $actorId);
         $refundQueue[] = (int)$refund['id'];
         $db->prepare("UPDATE payments SET status = 'refund_pending' WHERE id = ?")->execute([$payment['id']]);
-        http_response_code(409);
-        echo json_encode(['message' => $message, 'refund' => RefundService::publicStatus($refund)]);
+        return ['http' => 409, 'json' => ['message' => $message, 'refund' => RefundService::publicStatus($refund)]];
     }
 }

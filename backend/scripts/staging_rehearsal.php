@@ -1,6 +1,7 @@
 <?php
 /**
- * Rehearse schema 36 on playbook_staging, then place one booking.
+ * Rehearse the code's schema version (Database::targetVersion()) on playbook_staging,
+ * then place one booking. It prints the version it found, for the rehearsal record.
  * Does not connect to the playbook database and does not call Cashfree.
  *
  *   php scripts/staging_rehearsal.php
@@ -55,8 +56,9 @@ foreach ($needles as $label => $sql) {
         $missing[] = $label;
     }
 }
-if ($version !== 36 || $missing) {
-    fwrite(STDERR, "Schema version is $version. Missing: " . ($missing ? implode(', ', $missing) : 'none') . ".\n");
+$target = Database::targetVersion();
+if ($version !== $target || $missing) {
+    fwrite(STDERR, "Schema version is $version (code expects $target). Missing: " . ($missing ? implode(', ', $missing) : 'none') . ".\n");
     exit(1);
 }
 
