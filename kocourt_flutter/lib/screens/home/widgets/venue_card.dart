@@ -431,7 +431,7 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                                   Icon(Icons.chat_bubble_outline_rounded, size: 13, color: AppColors.textMuted),
                                   const SizedBox(width: 4),
                                   Text(
-                                    '$reviewCount reviews',
+                                    '$reviewCount ${reviewCount == 1 ? 'review' : 'reviews'}',
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,

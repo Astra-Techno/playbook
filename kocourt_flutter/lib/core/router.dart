@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../screens/feed/feed_screen.dart';
+import '../screens/home/not_on_kocourt_screen.dart';
 import '../screens/events/event_detail_screen.dart';
 import '../screens/events/events_screen.dart';
 import '../screens/app_shell.dart';
@@ -71,6 +72,7 @@ GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
           state.matchedLocation == '/refund-policy' ||
           state.matchedLocation == '/contact' ||
           state.matchedLocation == '/find-courts' ||
+          state.matchedLocation == '/not-on-kocourt' ||
           state.matchedLocation.startsWith('/courts/') ||
           state.matchedLocation.startsWith('/feed');
 
@@ -162,6 +164,7 @@ GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
       GoRoute(path: '/payment-history', pageBuilder: (_, state) => _slideFadePage(const PaymentHistoryScreen(), state)),
       GoRoute(path: '/notifications', pageBuilder: (_, state) => _slideFadePage(const NotificationsScreen(), state)),
       GoRoute(path: '/find-courts', pageBuilder: (_, state) => _slideFadePage(const FindCourtsScreen(), state)),
+      GoRoute(path: '/not-on-kocourt', pageBuilder: (_, state) => _slideFadePage(const NotOnKoCourtScreen(), state)),
       GoRoute(path: '/reviews', pageBuilder: (_, state) => _slideFadePage(const ReviewsScreen(), state)),
 
       // Map

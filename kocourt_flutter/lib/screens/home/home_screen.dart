@@ -12,6 +12,7 @@ import 'package:shimmer/shimmer.dart';
 import '../court_details/court_details_screen.dart';
 import '../notifications/notifications_screen.dart';
 import 'widgets/venue_card.dart';
+import 'ghost_places.dart';
 import 'widgets/ghost_card.dart';
 import 'widgets/sport_chips.dart';
 import 'widgets/next_game_card.dart';
@@ -553,7 +554,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.surface,
-      body: RefreshIndicator(
+      body: StatusBarScrim(child: RefreshIndicator(
         onRefresh: () async {
           await _detectLocation();
         },
@@ -586,7 +587,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SliverToBoxAdapter(child: SizedBox(height: 100)),
           ],
         ),
-      ),
+      )),
     );
   }
 
@@ -1058,45 +1059,38 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// "Not on KoCourt yet": one compact swipeable row, so it never crowds out real venues.
+  /// "Not on KoCourt yet": set apart on grey, never looks bookable, and each
+  /// place can still be called, found on a map, or asked to join.
   Widget _buildGhostSection() {
     return Consumer<VenueProvider>(
       builder: (context, venues, _) {
-        if (venues.ghostPlaces.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
-        final places = venues.ghostPlaces.take(8).toList();
+        final all = placesToShow(venues.ghostPlaces, venues.userLat, venues.userLng);
+        if (all.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
+        final shown = all.take(3).toList();
         return SliverToBoxAdapter(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 28, 20, 4),
-                child: Text('Not on KoCourt yet', style: AppFonts.display(fontSize: 18)),
-              ),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
-                child: Text('Tell us which places you want to book here', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-              ),
-              SizedBox(
-                height: 176,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  itemCount: places.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 12),
-                  itemBuilder: (context, i) => GhostCard(
-                    place: places[i],
-                    onInterest: () {
-                      final auth = context.read<AuthProvider>();
-                      if (!auth.isLoggedIn) {
-                        context.push('/login');
-                        return;
-                      }
-                      venues.sendInterest(places[i], auth.userId!);
-                    },
-                  ),
+          child: Container(
+            margin: const EdgeInsets.only(top: 28),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+            color: AppColors.surfaceDim,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Not on KoCourt yet', style: AppFonts.display(fontSize: 18)),
+                const SizedBox(height: 2),
+                const Text(
+                  "You can't book these here. Call them, or ask them to join so you can book next time.",
+                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
                 ),
-              ),
-            ],
+                const SizedBox(height: 12),
+                for (final p in shown) ...[GhostRow(place: p), const SizedBox(height: 10)],
+                if (all.length > shown.length)
+                  TextButton(
+                    onPressed: () => context.push('/not-on-kocourt'),
+                    style: TextButton.styleFrom(minimumSize: const Size(0, 44), padding: EdgeInsets.zero),
+                    child: Text('See all ${all.length} places', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+              ],
+            ),
           ),
         );
       },
@@ -1117,6 +1111,32 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Keeps the clock and battery readable once the header has scrolled away:
+/// a strip the height of the status bar, in the page colour, over the content.
+class StatusBarScrim extends StatelessWidget {
+  const StatusBarScrim({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    return Stack(
+      children: [
+        child,
+        if (top > 0)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: top,
+            child: const IgnorePointer(child: ColoredBox(color: AppColors.surface)),
+          ),
+      ],
     );
   }
 }

@@ -687,7 +687,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                         if (_avgRating != null) const SizedBox(width: 8),
                         if (_reviewCount > 0)
                           Text(
-                            '$_reviewCount reviews',
+                            '$_reviewCount ${_reviewCount == 1 ? 'review' : 'reviews'}',
                             style: TextStyle(
                               color: AppColors.textSecondary,
                               fontSize: 13,
