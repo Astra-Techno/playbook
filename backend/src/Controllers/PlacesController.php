@@ -512,7 +512,7 @@ class PlacesController
      * Order matters — check most-specific first before falling through to gym/other.
      * Indian-specific terms are marked with (IN).
      */
-    private function inferType(string $name, array $types = []): string
+    public static function inferType(string $name, array $types = []): string
     {
         $n = strtolower($name . ' ' . implode(' ', $types));
 
@@ -582,6 +582,10 @@ class PlacesController
         if (strpos($n, 'crossfit')      !== false) return 'gym';
         if (strpos($n, 'fitness_center')!== false) return 'gym';
         if (strpos($n, 'workout')       !== false) return 'gym';
+
+        // Halls for weddings and functions (day booking). Checked after every sport, so a
+        // "badminton hall" or "indoor sports hall" stays a court; a bare "hall" is not enough.
+        if (preg_match('/\\b(kalyana|thirumana|mandapam|mandapa|mahal|banquet|marriage hall|wedding hall|party hall|function hall|community hall|convention (centre|center|hall))\\b|wedding_venue|banquet_hall|event_venue|மண்டபம்|மஹால்|திருமண/u', $n)) return 'hall';
 
         return 'other';
     }

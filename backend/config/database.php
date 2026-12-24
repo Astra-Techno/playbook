@@ -11,7 +11,7 @@ class Database {
     private $pdo;
 
     // Bump this number whenever migrate() adds new tables/columns/indexes
-    private const SCHEMA_VERSION = 46;
+    private const SCHEMA_VERSION = 47;
 
     /** The schema version this code migrates to (the staging rehearsal checks against it). */
     public static function targetVersion(): int {
@@ -792,6 +792,10 @@ class Database {
         // v44+: onboarding cases, grants and audit (plan PR 2 onward).
         require_once __DIR__ . '/../src/OnboardingSchema.php';
         \OnboardingSchema::ensure($this->pdo);
+
+        // v47: day booking for mahals and halls (docs/day-booking/DESIGN.md, PR 1).
+        require_once __DIR__ . '/../src/DayBookingSchema.php';
+        \DayBookingSchema::ensure($this->pdo);
 
         // Stamp schema version
         $this->pdo->exec("DELETE FROM schema_version");
