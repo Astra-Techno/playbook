@@ -45,6 +45,8 @@ $row = fn(int $id) => VenuePublicationPolicy::load($db, $id);
 // The owner's confirm sends a ready venue for review in the background.
 check(VenuePublication::afterSetupConfirmed($db, 1) === 'pending_review', 'a confirmed, ready setup goes for KoCourt’s check');
 check(VenuePublication::afterSetupConfirmed($db, 2) === 'draft', 'a setup without a map pin stays a draft');
+// The confirm stamps today's date; pin it so the first-week count below doesn't depend on when the test runs.
+$db->exec("UPDATE courts SET setup_confirmed_at = '2026-12-19 10:00:00' WHERE id = 1");
 $status = VenuePublication::status($db, $row(2), '2026-12-19');
 $missing = array_column(array_filter($status['checks'], fn($c) => !$c['ok']), 'code');
 check($missing === ['LOCATION'] && !$status['can_submit'], 'the owner sees exactly what is missing');
