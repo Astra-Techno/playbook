@@ -1,0 +1,275 @@
+# Day booking for mahals and halls: design
+
+Status: proposal, phase 1 of "every local business, bookable".
+Pilot: Sivakasi. Scope: kalyana mandapams, marriage halls, party halls, small convention centres.
+
+## 1. What is different from courts
+
+| | Courts today | Mahals |
+|---|---|---|
+| Unit of sale | One hour on a court | A session (morning, evening, full day) on a date, often two days for a wedding |
+| How people decide | Tap and pay | Enquire, visit, agree a price, then pay an advance |
+| Money | Full price up front, ₹300–₹1,500 | An advance (often 25–50% of ₹30,000–₹3,00,000), balance before the event |
+| Price changes by | Hour of day (peak) | Date: muhurtham days and the wedding season cost more |
+| Cancellation window | Hours | Weeks or months |
+| Owner's existing records | Few | A diary of dates already booked, often a year ahead |
+| What players filter on | Sport, distance, time | Date free, guest capacity, AC, dining, rooms, parking |
+
+The design keeps what already works and adds only what halls need.
+
+## 2. Reuse, don't fork
+
+The hall is a **venue** (`courts` row) and each bookable hall inside it is a **space** (`sub_courts` row, `booking_mode = 'exclusive'`). A session booking is an ordinary `bookings` row whose `start_time`/`end_time` cover the session. That means these keep working unchanged:
+
+- **Overlap checks**: `Booking::isSlotAvailable`, `SlotLock` and `blocked_slots` already stop two bookings of the same space overlapping.
+- **Checkout**: `CommerceCheckout::quote` already accepts up to 48 time ranges in one order, so a two-day wedding (reception evening + muhurtham morning) is one order with two ranges.
+- **Money**:
+  - `CommerceSettings` already supports per-venue policy overrides (`commerce_policy.venue.<id>`).
+  - Payments already use integer paise and keep a snapshot of the policy at booking time.
+  - Cashfree Easy Split and `RefundService` already handle settlement and refunds.
+- **Venue lifecycle**: `VenuePublicationPolicy` already covers draft → review → approved → live.
+- **Setup and staff**: onboarding cases (field executive and handover), `court_staff`, chat and notifications are all reused as they are.
+
+New code is about **sessions, date prices, the advance/balance split, enquiries and quotes, and hall facts**.
+
+## 3. Data model (migration `054_day_booking.sql`, schema v47)
+
+All additive; every `ALTER` wrapped for idempotency like the existing migrations.
+
+```sql
+-- Which kind of business a venue is. Existing rows stay 'sports'.
+ALTER TABLE courts ADD COLUMN category VARCHAR(20) NOT NULL DEFAULT 'sports';  -- 'sports' | 'hall'
+ALTER TABLE courts ADD INDEX idx_category (category);
+
+-- A day booking is its own booking type.
+ALTER TABLE bookings MODIFY type ENUM('hourly','subscription','day') NOT NULL;
+ALTER TABLE bookings ADD COLUMN event_type VARCHAR(30) NULL;    -- wedding, reception, engagement, birthday, meeting, other
+ALTER TABLE bookings ADD COLUMN guests INT NULL;
+ALTER TABLE bookings ADD COLUMN enquiry_id INT NULL;
+
+-- Facts players filter on. One row per hall venue.
+CREATE TABLE hall_profiles (
+  court_id          INT PRIMARY KEY,
+  seating_capacity  INT NOT NULL,          -- main hall, seated
+  dining_capacity   INT NULL,              -- per sitting
+  ac                VARCHAR(10) NOT NULL DEFAULT 'none',  -- none | partial | full
+  rooms             INT NOT NULL DEFAULT 0,               -- bride/groom/guest rooms
+  parking_cars      INT NULL,
+  generator_backup  TINYINT(1) NOT NULL DEFAULT 0,
+  own_catering      VARCHAR(12) NOT NULL DEFAULT 'optional', -- required | optional | none
+  outside_catering  TINYINT(1) NOT NULL DEFAULT 1,
+  veg_only          TINYINT(1) NOT NULL DEFAULT 0,
+  decoration        VARCHAR(12) NOT NULL DEFAULT 'allowed',  -- included | allowed | own_only
+  advance_percent   DECIMAL(5,2) NOT NULL DEFAULT 25,
+  balance_due_days  INT NOT NULL DEFAULT 7,     -- balance due this many days before the event
+  balance_online    TINYINT(1) NOT NULL DEFAULT 0, -- 0 = balance paid at the venue
+  instant_booking   TINYINT(1) NOT NULL DEFAULT 0, -- 0 = enquiry first
+  updated_at        DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- The sessions a hall sells, e.g. Morning 6:00–15:00, Evening 16:00–23:30, Full day.
+CREATE TABLE hall_sessions (
+  id            INT AUTO_INCREMENT PRIMARY KEY,
+  court_id      INT NOT NULL,
+  sub_court_id  INT NULL,              -- NULL = every hall in the venue
+  name          VARCHAR(40) NOT NULL,
+  start_time    TIME NOT NULL,
+  end_time      TIME NOT NULL,
+  ends_next_day TINYINT(1) NOT NULL DEFAULT 0,  -- a reception that runs past midnight
+  price         DECIMAL(10,2) NOT NULL,
+  sort_order    INT NOT NULL DEFAULT 0,
+  active        TINYINT(1) NOT NULL DEFAULT 1,
+  INDEX idx_court (court_id)
+);
+
+-- Date-specific prices: muhurtham days, season, or a one-off.
+CREATE TABLE hall_date_rates (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  court_id    INT NOT NULL,
+  session_id  INT NULL,                -- NULL = every session that day
+  date_from   DATE NOT NULL,
+  date_to     DATE NOT NULL,
+  price       DECIMAL(10,2) NULL,      -- fixed price, or
+  percent     DECIMAL(6,2) NULL,       -- +/- % on the session price
+  label       VARCHAR(40) NULL,        -- 'Muhurtham', 'Season'
+  INDEX idx_court_dates (court_id, date_from, date_to)
+);
+
+-- Advance and balance for one day booking. Paid online or collected at the venue.
+CREATE TABLE booking_installments (
+  id                 INT AUTO_INCREMENT PRIMARY KEY,
+  booking_group      VARCHAR(40) NOT NULL,  -- one order can create several bookings (two days)
+  kind               VARCHAR(10) NOT NULL,  -- advance | balance
+  amount_paise       BIGINT NOT NULL,
+  due_at             DATETIME NULL,
+  status             VARCHAR(12) NOT NULL DEFAULT 'due',  -- due | paid | waived | refunded
+  payment_id         INT NULL,             -- payments.id when paid online
+  collection_method  VARCHAR(32) NULL,     -- cash, upi_at_venue… (CollectionMethod)
+  paid_at            DATETIME NULL,
+  recorded_by        INT NULL,
+  INDEX idx_group (booking_group), INDEX idx_due (status, due_at)
+);
+
+-- Enquiries and quotes.
+CREATE TABLE hall_enquiries (
+  id                INT AUTO_INCREMENT PRIMARY KEY,
+  court_id          INT NOT NULL,
+  user_id           INT NOT NULL,
+  sub_court_id      INT NULL,
+  ranges            JSON NOT NULL,         -- [{date, session_id}] — one or more days
+  event_type        VARCHAR(30) NOT NULL,
+  guests            INT NULL,
+  message           VARCHAR(500) NULL,
+  status            VARCHAR(12) NOT NULL DEFAULT 'new', -- new | quoted | accepted | booked | declined | expired | withdrawn
+  quote_paise       BIGINT NULL,           -- the agreed venue price for all ranges
+  quote_note        VARCHAR(300) NULL,
+  quote_expires_at  DATETIME NULL,
+  hold_key          VARCHAR(64) NULL,      -- booking_holds row keeping the dates while the quote is open
+  booking_group     VARCHAR(40) NULL,
+  created_at        DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at        DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_court_status (court_id, status), INDEX idx_user (user_id)
+);
+
+ALTER TABLE payments MODIFY type ENUM('booking','subscription','tournament','balance') NOT NULL DEFAULT 'booking';
+```
+
+Notes
+- **Sessions in one venue may overlap** (Full day covers Morning + Evening). Availability falls out of the time overlap, so booking Morning automatically makes Full day unavailable.
+- **`booking_group`** reuses the order's hold key, so the advance and balance belong to every booking the order created. One cancellation then covers both days.
+- **No new state on `bookings.status`.** A day booking is `confirmed` once the advance is paid. "Balance due" and "fully paid" are read from `booking_installments`, so screens that list bookings keep working.
+
+## 4. Availability and price (`DayBooking` service)
+
+`DayBooking::calendar(PDO $db, int $courtId, ?int $subCourtId, string $month): array` returns, per date and session:
+
+- `free` | `booked` | `held` (an open quote or a payment in progress) | `blocked` (owner closed it)
+- `price` after `hall_date_rates`, and its `label` ("Muhurtham")
+
+It reuses the overlap rules of `Booking::isSlotAvailable`, including holds and `blocked_slots`. Being a calendar, it reads a whole month in one query per table, not one query per day.
+
+`DayBooking::price(...)` is used by `CommerceCheckout::quote` when `type = 'day'`. The order of precedence is:
+1. An accepted quote's price.
+2. A date-rate fixed price.
+3. A date-rate percentage applied to the session price.
+4. The session price.
+
+## 5. Money
+
+### Advance and balance
+- **Advance** = `advance_percent` of the venue price, rounded to ₹100. The online order charges the advance plus the full platform fee.
+- **Balance** = venue price − advance, due `balance_due_days` before the first session.
+- **If `balance_online = 0`,** the owner records the balance at the venue in the Owner app (the same collection methods as walk-ins), and the app shows it as paid.
+- **If `balance_online = 1`,** the player gets a "Pay balance" button. It creates a `payments` row of type `balance` that references the group; no new bookings are created.
+
+### Policy for halls
+Today's cancellation settings are in hours, with a maximum of 720 (30 days). Halls need months, so:
+- **Longer limits.** Raise `cancellation.*_hours` maxima to 8760 (one year).
+- **Category defaults.** Add a category layer: `CommerceSettings::load` reads global → `commerce_policy.category.hall` → `commerce_policy.venue.<id>`. Suggested hall defaults, which the owner can change in setup:
+  - Full refund of everything paid when cancelled 60+ days before.
+  - 50% between 60 and 30 days.
+  - Nothing after that.
+  - The platform fee is refunded only on a full refund.
+  - A venue cancellation always refunds 100%.
+- **Fixed fee.** For halls, the fee is a fixed amount per confirmed booking (`fee.mode = fixed`), charged once on the advance and never on the balance.
+- **Refunds cover what was actually paid.** `CommerceSettings::refund` applies the percentage to the advance and any balance paid online. A balance collected at the venue is outside this; the owner refunds it in person, and the app records that.
+- **Manual review for large refunds.** Auto refunds are capped at `refund.auto_limit_inr` (₹10,000 today), so most hall refunds go to admin review, which is right for these amounts.
+- **Settlement is unchanged.** Easy Split sends the advance (less commission) to the owner's vendor account.
+
+## 6. Enquiry, quote, advance
+
+Most mahals agree a price after talking, and many players want to visit first. So, unless the owner turns on instant booking, the flow is:
+
+```
+Player: pick dates + sessions, guests, event type, message → Send enquiry
+   → enquiry 'new'; dates show as free (no hold yet); owner notified (push + in-app)
+   → a chat thread between player and owner opens (enquiry counts as a connection)
+Owner: reply in chat, or Send quote (price for all ranges, note, valid for 24/48/72 h)
+   → enquiry 'quoted'; dates HELD for the player until the quote expires
+Player: Pay advance → normal checkout with the quoted price (quote/review/order/verify)
+   → bookings created, enquiry 'booked', advance installment 'paid', balance 'due'
+Expiry: the hold stops blocking at quote_expires_at on its own (PaymentHold::blocks checks expires_at);
+   a scheduled script, alongside scripts/payment_reconcile.php and membership_reminders.php, marks the
+   enquiry 'expired' and sends the reminders
+```
+
+- **Holds.** These reuse `booking_holds`, with `expires_at` set to the quote expiry instead of the 10-minute payment hold. `PaymentHold::blocks` already honours any `expires_at`.
+- **Instant booking venues** skip the enquiry. The player picks sessions and pays the advance at the listed price.
+- **Booked outside the app.** If two players enquire for the same date, the first paid advance wins. When the owner records an offline booking for a held date, they're asked to decline the open quote first.
+
+## 7. Owner app (KoCourt Owner)
+
+1. **Hall setup**, an onboarding case so a field executive can fill it in with the owner (six steps, like sports setup):
+   1. Halls and capacity (seated, dining).
+   2. Sessions and prices.
+   3. Muhurtham and season prices.
+   4. Advance %, balance due days and whether the balance is paid online.
+   5. Cancellation terms, shown in plain words.
+   6. Facilities: AC, rooms, parking, catering, decoration, veg-only, generator.
+2. **Bring the diary over.** A month calendar where the owner taps dates that are already booked, with the guest's name and phone and the advance already received. These become offline `day` bookings with an advance installment collected at the venue, so no date gets double-booked on day one.
+3. **Calendar (main screen):** a month view with each session free, held, booked or blocked. Tap a date to add an offline booking, block it, or open the booking.
+4. **Enquiries inbox:** new, quoted and expiring, with Reply (chat), Send quote and Decline.
+5. **Balance due list:** who owes how much and by when, with "Record payment".
+6. **Earnings:** advances paid online flow into the existing "Paid online" and "Due to you" totals.
+
+All new owner strings get Tamil, as the rest of the Owner app has.
+
+## 8. Player app (KoCourt)
+
+1. **Home** gets a category switch, "Play | Halls", which remembers the last choice. Under Halls:
+   - Search is date-first: "Free on [date] for [guests]".
+   - Filters: AC, rooms, veg-only and dining capacity.
+2. **Hall card:** photo, name, distance, "Seats 600 · AC · 8 rooms", "From ₹45,000 / session", and the next free date.
+3. **Hall page:** facts, photos, location and contact (Call, WhatsApp and Map, as on venue pages today), plus a month calendar of sessions with prices and Muhurtham labels. Then either **Send enquiry**, or **Book and pay advance** when instant booking is on.
+4. **Checkout review** spells out the advance, the balance, when the balance is due and the cancellation terms with real dates ("Cancel before 14 Jan: full refund").
+5. **Ticket** shows the dates, sessions and the advance paid. When the balance is due it shows a "₹X due by [date]" banner, and "Pay balance" if the venue takes it online.
+6. **Reminders:** balance due in 7 days and 1 day, the event tomorrow, and a quote expiring in 6 hours.
+
+## 9. Finding halls (supply)
+
+- **Recognise halls.** `PlacesController::inferType` returns `hall` for: kalyana mandapam, mandapam, mahal, marriage hall, wedding hall, party hall, function hall, banquet, convention centre and community hall. (It currently returns `other` for these, so the sports list never shows them.)
+- **Search for halls.** In the pilot town, run the Places text search for those terms, plus Google's event and banquet venue types (check the current type names in the Places API).
+- **Show them on the Halls tab.** "Not on app yet" rows (Call, Map, Ask to join) feed the admin demand list, and the field person visits the most-asked halls first.
+- **Respect Google's caching terms.** Keep the stored-data window within them (see the plan's note on the 60-day cache).
+
+## 10. API
+
+| Method | Path | Who | Purpose |
+|---|---|---|---|
+| GET | `/halls?lat&lng&date&guests&ac` | public | Hall list for the Halls tab |
+| GET | `/halls/:id` | public | Profile, sessions, policy in words |
+| GET | `/halls/:id/calendar?month=YYYY-MM&sub_court_id=` | public | Session status and price per date |
+| POST | `/halls/:id/enquiries` | player | Send enquiry |
+| GET | `/enquiries/mine` | player | Player's enquiries and quotes |
+| POST | `/enquiries/:id/withdraw` | player | Withdraw |
+| GET | `/owner/halls/:id/enquiries` | owner/staff | Inbox |
+| POST | `/owner/enquiries/:id/quote` | owner/staff | Send quote (holds dates) |
+| POST | `/owner/enquiries/:id/decline` | owner/staff | Decline (releases hold) |
+| PUT | `/owner/halls/:id/profile`, `/sessions`, `/date-rates` | owner | Setup |
+| POST | `/owner/halls/:id/offline-booking` | owner/staff | Diary entry with advance collected |
+| POST | `/owner/installments/:id/record` | owner/staff | Balance collected at venue |
+| POST | `/payments/quote` (`type: day`) | player | Advance quote (from enquiry or instant) |
+| POST | `/payments/quote` (`type: balance`) | player | Balance quote |
+
+Auth: owner endpoints use `StaffAccess`, the same rule as courts. The user is always taken from the token, never from the request body.
+
+## 11. Pull requests
+
+| PR | Scope | Tests |
+|---|---|---|
+| 1 | Migration 054, `category`, hall tables, `inferType` → `hall`, schema v47 | Migration idempotency; `inferType` cases |
+| 2 | `DayBooking` calendar and price; `GET /halls`, `/halls/:id`, `/calendar` | Overlapping sessions, past-midnight sessions, date rates, holds and blocks |
+| 3 | Advance/balance checkout, category policy layer, refunds on paid parts, longer cancellation windows | Quote maths in paise, refund at 61/45/10 days, fee once, balance payment |
+| 4 | Enquiries, quotes, holds until expiry, expiry job, notifications, chat connection | Two players on one date, quote expiry releases hold, decline, withdraw |
+| 5 | Owner app: hall setup case, diary import, month calendar, enquiries inbox, balance list (+ Tamil) | Logic tests like `walk_in_fields_test` |
+| 6 | Player app: Halls tab, hall card and page, enquiry, advance checkout, ticket with balance, reminders | Logic tests and a local web walk-through at 360 px |
+| 7 | Pilot supply: hall search for Sivakasi, Halls "Not on app yet", admin demand by category | Places parsing test |
+
+PRs 1–4 are server-side and can ship before any app change, because nothing is visible until a venue has `category = 'hall'`. The Vue web app follows after the Flutter apps, as agreed.
+
+## 12. Decisions needed before PR 3
+
+1. **Default advance %** (suggested 25%) and **balance due** (suggested 7 days before).
+2. **Hall cancellation defaults** (suggested above): the owner can change them, but we need sensible starting values.
+3. **The fixed platform fee per hall booking.** Pick the amount after the pilot, but it must be set before the first live hall.
+4. **GST:** most mahals are GST-registered and hall rent is taxable. The existing per-venue GST settings cover this, but the setup must ask for the GSTIN.
