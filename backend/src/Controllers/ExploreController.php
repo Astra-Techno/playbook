@@ -51,7 +51,7 @@ class ExploreController
      */
     public static function sections(PDO $db, ?float $lat, ?float $lng): array
     {
-        $bookable = array_keys(array_filter(BusinessCategory::ALL, fn($c) => !empty(BusinessCategory::MODELS[$c['model']])));
+        $bookable = array_values(array_filter(array_keys(BusinessCategory::ALL), [BusinessCategory::class, 'bookable']));
         $counts = [];
         // Courts booked by the hour: every live venue whose kind is a sport.
         $stmt = $db->query('SELECT c.category, c.lat, c.lng FROM courts c WHERE ' . VenuePublicationPolicy::visibleSql('c') . ' AND ' . Court::hourlyOnlySql('c'));
@@ -110,17 +110,25 @@ class ExploreController
      *   day       a hall or service order  {payment_id (null when entered at the desk), venue, court_id, category, model,
      *             start, end, sessions, event_type, balance: {installment_id, amount, due_at} while one is due, or null}
      *   quote     a price to pay           {enquiry_id, venue, court_id, price, expires_at, start}
+ *   appointment  at a salon, garage…    {appointment_id, venue, court_id, category, start, end, services, total}
      * Things to act on (a quote, a balance due within 7 days) come before the rest.
      */
     public static function upcoming(PDO $db, int $userId, string $now): array
     {
         $items = [];
-        $stmt = $db->prepare("SELECT b.id, b.type, b.payment_id, b.court_id, b.start_time, b.end_time, b.event_type, c.name AS venue, c.category
+        $stmt = $db->prepare("SELECT b.id, b.type, b.payment_id, b.court_id, b.start_time, b.end_time, b.event_type, b.total_price, b.guest_name, c.name AS venue, c.category
             FROM bookings b JOIN courts c ON c.id = b.court_id
             WHERE b.user_id = ? AND b.status = 'confirmed' AND b.end_time > ? ORDER BY b.start_time LIMIT 60");
         $stmt->execute([$userId, $now]);
         $orders = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $b) {
+            if ($b['type'] === 'appointment') {
+                // A business's own phone or walk-in booking is not the business owner's appointment.
+                if ($b['guest_name'] !== null) continue;
+                $items[] = ['kind' => 'appointment', 'appointment_id' => (int)$b['id'], 'venue' => $b['venue'], 'court_id' => (int)$b['court_id'], 'category' => $b['category'],
+                    'start' => $b['start_time'], 'end' => $b['end_time'], 'services' => $b['event_type'], 'total' => (float)$b['total_price']];
+                continue;
+            }
             if ($b['type'] === 'day') {
                 // One order of many sessions or dates is one item; one entered without a payment stands alone.
                 $key = $b['payment_id'] ? (int)$b['payment_id'] : 'b' . $b['id'];

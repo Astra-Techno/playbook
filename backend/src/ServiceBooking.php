@@ -189,17 +189,21 @@ final class ServiceBooking
         $holds = array_map(fn($r) => [$r['start_time'], $r['end_time']], $stmt->fetchAll(PDO::FETCH_ASSOC));
         $confirmed = self::peak($booked, $start, $end);
         $held = self::peak(array_merge($booked, $holds), $start, $end) - $confirmed;
+        return [$confirmed, $held, self::blocked($db, $courtId, $start, $end)];
+    }
+
+    /** Whether the business stopped taking work at any moment of [start, end): a blocked date, or one blocked every year. */
+    public static function blocked(PDO $db, int $courtId, string $start, string $end): bool
+    {
         $stmt = $db->prepare('SELECT COUNT(*) FROM blocked_slots WHERE court_id = ? AND COALESCE(repeat_annually, 0) = 0 AND start_time < ? AND end_time > ?');
         $stmt->execute([$courtId, $end, $start]);
-        $blocked = (int)$stmt->fetchColumn() > 0;
-        if (!$blocked) {
-            $stmt = $db->prepare('SELECT start_time, end_time FROM blocked_slots WHERE court_id = ? AND COALESCE(repeat_annually, 0) = 1');
-            $stmt->execute([$courtId]);
-            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $t) {
-                if (ScheduleRules::annualTemplateHits($start, $end, (string)$t['start_time'], (string)$t['end_time'])) { $blocked = true; break; }
-            }
+        if ((int)$stmt->fetchColumn() > 0) return true;
+        $stmt = $db->prepare('SELECT start_time, end_time FROM blocked_slots WHERE court_id = ? AND COALESCE(repeat_annually, 0) = 1');
+        $stmt->execute([$courtId]);
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $t) {
+            if (ScheduleRules::annualTemplateHits($start, $end, (string)$t['start_time'], (string)$t['end_time'])) return true;
         }
-        return [$confirmed, $held, $blocked];
+        return false;
     }
 
     /** Statuses of picked windows (DayBooking constants), in order. */
