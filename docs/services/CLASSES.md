@@ -1,0 +1,95 @@
+# Classes: tuition, music, dance, abacus, spoken English, silambam
+
+Draft, 25 Dec 2026. The fourth booking method for local businesses, after quotes (`WEDDING_SERVICES.md`), appointments (`APPOINTMENTS.md`) and visits (`VISITS.md`). It is for businesses that teach a group the same thing every week and charge by the month. A customer, often a parent, joins a **batch** for a student and pays the monthly fee at the class. These are the `class` kinds in `BusinessCategory` (see `CATEGORIES.md`).
+
+Sports coaching at a venue (`CoachingSession`) stays as it is: one-off sessions at a court. A class is different. It is the same group, on the same days, every week, for months.
+
+## 1. Who it is for, first
+
+| Kind | Example batches |
+|---|---|
+| Tuition | Class 10 Maths, Mon Wed Fri 5–6 PM, 15 seats, ₹1,200 a month |
+| Abacus | Level 1, Sat Sun 10–11 AM, 12 seats, ₹800 a month |
+| Spoken English | Beginners, Tue Thu 7–8 PM, 20 seats, ₹1,500 a month |
+| Bharatanatyam | Juniors (6–10 years), Sat 4–6 PM, 20 seats, ₹1,000 a month |
+| Carnatic music | Vocal beginners, Sun 9–10 AM, 8 seats, ₹1,000 a month |
+| Silambam | Morning batch, Mon to Sat 6–7 AM, 25 seats, ₹600 a month |
+
+All six are in the Classes section on Home. None needs a licence check.
+
+## 2. How it works for a customer
+
+1. They find a class near them from **Classes** on Home, as with every section. Each card shows the fee from the cheapest batch and how many batches have seats.
+2. The business page lists its **batches**. Each shows the name, the days and the time, who it is for (an age or level, if set), the monthly fee, the seats left, and whether it is at the class or online.
+3. They tap **Join** on a batch. The sheet asks for the **student's name** (filled with their own name) and, optionally, the age. It also says which day this month's fee is due and how much.
+4. The seat is confirmed at once, and they **pay the fee at the class**.
+5. It shows in Bookings, and in Upcoming on Home when the next class is today or tomorrow. The class page shows the next class, the fee and when it is due, Call and Directions, and **Leave the batch**.
+6. They are reminded the day before a fee is due, until the business marks it paid.
+
+A parent can join more than one child to the same batch, up to 3 students.
+
+## 3. How it works for the business
+
+- **Setup** (the same Business setup screen): what it is, its details, and whether it teaches at the class, online or both. There are no opening hours: each batch has its own days and time.
+- **Batches:** add, change or close a batch. Each batch has:
+  - a name
+  - the weekdays and a start and end time
+  - the seats
+  - the monthly fee
+  - who it is for (optional)
+  - at the class or online
+  - the date it starts (optional, for a new batch)
+
+  At least one open batch is needed before customers can join.
+- **Students** (one batch at a time): each student with the parent's name, Call, the date joined, and whether this month is **Paid**. Tapping **Paid** marks the month. The business can remove a student with a reason, and the parent is told.
+- **Add a student** taken by phone or at the door: a name, a phone number, the student's name, and whether the first month is paid. This takes a seat like an app booking.
+- **Fees due:** the students whose fee is due or overdue across all batches, with Call and Paid.
+
+## 4. Decisions
+
+| Question | Decision |
+|---|---|
+| Payment | **Pay at the class** for now. The business marks each month paid. Paying online comes later, through the same checkout as courts |
+| Confirmation | Instant: a seat is held while seats are left |
+| Fee day | The day of the month the student joined (the 29th, 30th and 31st count as the 28th). A batch that hasn't started yet counts from its start date |
+| When a month is paid | `paid_until` moves one month ahead. A fee is **due** on the fee day and **overdue** 7 days after |
+| Reminder | One push and notification the day before the fee day, if unpaid (the hourly reminders script, once a day) |
+| Trial class | Not yet. Many classes offer a free first class; that comes with the customer app's second round |
+| Students per customer | Up to 3 in one batch, and up to 10 across all classes |
+| Leaving | The customer can leave at any time and the seat is freed. Nothing was paid online, so there is nothing to refund |
+| Removing | The business can remove a student with a reason, and the parent is told |
+| Changing a batch | Days, time and fee can change, and the students are told. Seats can't go below the students already in it |
+| Closing a batch | Closed batches take no new students. The students already in it stay until they leave or are removed |
+| Attendance | Not yet. It comes with a later round, from the coaching attendance marks |
+
+## 5. How it is built
+
+### Server (PR C1, done)
+
+- **Tables** (migration `062_classes.sql`):
+  - `class_batches`: court_id, name, for_whom, weekdays (`1,3,5`, Monday = 1), start_time, end_time, seats, monthly_fee, mode (`place` or `online`), starts_on, status (`open` or `closed`), created_at.
+  - `class_students`: batch_id, user_id (null for a phone student), parent_name, phone, student_name, student_age, source (`app` or `team`), state (`active`, `left` or `removed`), reason, joined_on, paid_until, created_at. Fee reminders are sent once each through the notifications log.
+- **`ClassBatch`** (the logic, unit-tested): clean a batch, the next class, seats left, the fee day, due and overdue, mark paid, the limits.
+- **API** (`ClassController`):
+  - `GET /places/:id/batches`: the open batches with seats left (public). The team also sees closed batches.
+  - `POST /places/:id/batches` and `POST /batches/:id`: add and change a batch (the team).
+  - `POST /batches/:id/join {student_name, student_age}`: a customer joins.
+  - `POST /batches/:id/students`: the team adds a phone student.
+  - `GET /batches/:id/students`: the students of a batch (the team).
+  - `GET /places/:id/fees`: the fees due and overdue (the team).
+  - `POST /students/:id/paid`, `POST /students/:id/remove {reason}` (the team), and `POST /students/:id/leave` (the customer).
+  - `GET /classes/mine` and `GET /students/:id`: the customer's classes.
+- **Wiring:**
+  - `PlaceSetup`: the class kinds have no hours, and need at least one batch.
+  - `PlaceController`: the list's fee from the cheapest batch and the batches with seats; the page's `class` part.
+  - `ExploreController::upcoming`: kind `class`, for a class today or tomorrow, or a fee due within 2 days.
+  - Bookings: the customer's classes in their own list (they aren't rows in `bookings`, which are for times).
+  - The reminders script: fee reminders.
+
+### Business app (PR C2)
+
+The class kinds in Business setup, the Batches screen, the Students screen with Paid and Remove, Add a student, Fees due, quick actions on the venue page, and Tamil.
+
+### Customer app (PR C3)
+
+The class kinds in Classes, the business page with batches and Join, the class page with Leave, Bookings and Upcoming.

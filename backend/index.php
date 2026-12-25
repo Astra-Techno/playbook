@@ -148,6 +148,19 @@ if (($seg[0] ?? '') === 'appointments') {
     require_once __DIR__ . '/src/Controllers/AppointmentController.php';
     (new AppointmentController())->handle($seg); exit();
 }
+// Classes: batches, seats and monthly fees
+if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && in_array($seg[2], ['batches', 'fees'], true)) {
+    require_once __DIR__ . '/src/Controllers/ClassController.php';
+    (new ClassController())->forPlace((int)$seg[1], $seg); exit();
+}
+if (($seg[0] ?? '') === 'batches') {
+    require_once __DIR__ . '/src/Controllers/ClassController.php';
+    (new ClassController())->batches($seg); exit();
+}
+if (in_array($seg[0] ?? '', ['students', 'classes'], true)) {
+    require_once __DIR__ . '/src/Controllers/ClassController.php';
+    (new ClassController())->students($seg); exit();
+}
 // Visits (home services): arrival windows, booking, the business's day
 if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && in_array($seg[2], ['windows', 'visits'], true)) {
     require_once __DIR__ . '/src/Controllers/VisitController.php';

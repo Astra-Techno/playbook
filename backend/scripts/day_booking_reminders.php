@@ -23,6 +23,7 @@ require_once __DIR__ . '/../src/DayBookingMoney.php';
 require_once __DIR__ . '/../src/ServiceBooking.php';
 require_once __DIR__ . '/../src/Appointment.php';
 require_once __DIR__ . '/../src/Visit.php';
+require_once __DIR__ . '/../src/ClassBatch.php';
 
 $db = Database::getConnection();
 $now = DayBooking::now();
@@ -104,5 +105,6 @@ foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $b) {
 
 $counts['appointment'] = Appointment::reminders($db, $now);
 $counts['visit'] = Visit::reminders($db, $now);
+$counts['class_fee'] = ClassBatch::reminders($db, $now);
 
 echo date('c') . ' day booking: ' . json_encode($counts) . "\n";

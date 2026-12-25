@@ -8,6 +8,7 @@ require_once __DIR__ . '/../BusinessCategory.php';
 require_once __DIR__ . '/../ServiceBooking.php';
 require_once __DIR__ . '/../Appointment.php';
 require_once __DIR__ . '/../Visit.php';
+require_once __DIR__ . '/../ClassBatch.php';
 
 /**
  * Places booked by the session (halls, farm houses, studios…) and businesses priced per job
@@ -51,7 +52,7 @@ class PlaceController
     /** Every kind served here: places by the session, then services priced per job. */
     private static function kinds(): array
     {
-        return array_merge(BusinessCategory::withModel(BusinessCategory::SESSION), BusinessCategory::withModel(BusinessCategory::QUOTE), Appointment::kinds(), Visit::kinds());
+        return array_merge(BusinessCategory::withModel(BusinessCategory::SESSION), BusinessCategory::withModel(BusinessCategory::QUOTE), Appointment::kinds(), Visit::kinds(), ClassBatch::kinds());
     }
 
     private function place(PDO $db, int $id): ?array
@@ -90,6 +91,7 @@ class PlaceController
                        p.service_area_km,
                        COALESCE((SELECT MIN(s.price) FROM hall_sessions s WHERE s.court_id = c.id AND s.active = 1),
                                 (SELECT MIN(a.price_paise) / 100 FROM appointment_services a WHERE a.court_id = c.id AND a.active = 1),
+                                (SELECT MIN(cb.fee_paise) / 100 FROM class_batches cb WHERE cb.court_id = c.id AND cb.status = 'open'),
                                 p.price_from_paise / 100) AS from_price,
                        p.closed_days, c.open_time, c.close_time
                 FROM courts c JOIN booking_profiles p ON p.court_id = c.id
@@ -122,9 +124,22 @@ class PlaceController
             // A visit business always has a travel distance (the default until it sets one).
             if (Visit::isVisit($r['category']) && $r['area_km'] === null) $r['area_km'] = Visit::DEFAULT_AREA_KM;
             unset($r['service_area_km'], $r['closed_days'], $r['open_time'], $r['close_time']);
+            $isClass = ClassBatch::isClass($r['category']);
+            if ($isClass) {
+                // A class lists its batches with seats left, and on a date those meeting that day.
+                $batches = ClassBatch::batches($db, (int)$r['id'], false);
+                $r['batches'] = count($batches);
+                $r['with_seats'] = count(array_filter($batches, fn($b) => $b['left'] > 0));
+                if ($date !== null) {
+                    $weekday = (int)date('N', strtotime($date));
+                    $r['free_sessions'] = count(array_filter($batches, fn($b) => $b['left'] > 0 && in_array($weekday, $b['weekdays'], true)
+                        && ($b['starts_on'] === null || $b['starts_on'] <= $date)));
+                    if ($r['free_sessions'] === 0) continue;
+                }
+            }
             // A service lists only near enough to come, when it says how far it travels.
             if ($r['area_km'] !== null && $r['distance_km'] !== null && $r['distance_km'] > $r['area_km']) continue;
-            if ($date !== null) {
+            if ($date !== null && !$isClass) {
                 // Free on that date in any space of the place.
                 // An appointment business counts as free on a day it is open.
                 $r['free_sessions'] = $byTime
@@ -189,7 +204,8 @@ class PlaceController
             ] : null,
             'appointment' => Appointment::isAppointment($c['category']) ? Appointment::setup($db, $c) : null,
             'visit' => Visit::isVisit($c['category']) ? Visit::setup($db, $c) : null,
-            'spaces' => ServiceBooking::isService($c['category']) || Appointment::isAppointment($c['category']) || Visit::isVisit($c['category']) ? [] : $spaces,
+            'class' => ClassBatch::isClass($c['category']) ? ClassBatch::summary($db, (int)$c['id']) : null,
+            'spaces' => ServiceBooking::isService($c['category']) || Appointment::isAppointment($c['category']) || Visit::isVisit($c['category']) || ClassBatch::isClass($c['category']) ? [] : $spaces,
             'sessions' => array_map(fn($s) => [
                 'id' => (int)$s['id'], 'sub_court_id' => $s['sub_court_id'] !== null ? (int)$s['sub_court_id'] : null,
                 'name' => $s['name'], 'start_time' => $s['start_time'], 'end_time' => $s['end_time'],
@@ -206,6 +222,11 @@ class PlaceController
         if (!$range) { $this->fail(400, 'month must be YYYY-MM'); return; }
         if (ServiceBooking::isService($c['category'])) {
             $this->json(['month' => $month, 'days' => ServiceBooking::days($db, (int)$c['id'], $range[0], $range[1], $now)]);
+            return;
+        }
+        if (ClassBatch::isClass($c['category'])) {
+            // A class has batches, not dates to book.
+            $this->json(['month' => $month, 'days' => []]);
             return;
         }
         if (Appointment::isAppointment($c['category']) || Visit::isVisit($c['category'])) {
