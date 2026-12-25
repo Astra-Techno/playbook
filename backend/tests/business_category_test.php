@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../src/BusinessCategory.php';
 require_once __DIR__ . '/../src/CommerceSettings.php';
 require_once __DIR__ . '/../src/DayBookingSchema.php';
+require_once __DIR__ . '/../src/Models/Court.php';
 
 $failed = 0;
 function check(bool $ok, string $message): void
@@ -18,14 +19,21 @@ function rejected(callable $fn): bool
 }
 
 // ── The registry is well formed ────────────────────────────────────────────
+$tamil = require __DIR__ . '/../lang/ta.php';
 foreach (BusinessCategory::ALL as $key => $c) {
-    $ok = preg_match('/^[a-z_]{2,20}$/', $key) && isset(BusinessCategory::MODELS[$c['model']]) && $c['label'] !== '' && $c['label_ta'] !== '';
+    $ok = preg_match('/^[a-z_]{2,20}$/', $key) && isset(BusinessCategory::MODELS[$c['model']]) && $c['label'] !== ''
+        && isset(BusinessCategory::SECTORS[$c['sector']]) && in_array($c['price'], BusinessCategory::PRICES, true)
+        && $c['where'] && !array_diff($c['where'], BusinessCategory::WHERE)
+        && $c['regions'] && !array_filter($c['regions'], fn($r) => $r !== 'all' && !preg_match('/^[A-Z]{2}$/', $r))
+        && ($tamil['category'][$key] ?? '') !== '' && $tamil['category'][$key] !== $c['label'];
     foreach ($c['details'] as $field => $f) {
         $ok = $ok && preg_match('/^[a-z_]+$/', $field) && in_array($f['type'], ['bool', 'number', 'enum'], true)
             && ($f['type'] !== 'enum' || !empty($f['options']));
     }
-    check((bool)$ok, "$key: a known booking model, labels in English and Tamil, valid details");
+    check((bool)$ok, "$key: a known model, sector, price and places, regions as country codes, a Tamil name, valid details");
 }
+foreach (BusinessCategory::SECTORS as $key => $label) check(($tamil['sector'][$key] ?? '') !== '', "sector $key has a Tamil name");
+check(!array_diff_key($tamil['category'], BusinessCategory::ALL) && !array_diff_key($tamil['sector'], BusinessCategory::SECTORS), 'the Tamil file names no kind or sector that does not exist');
 check(strlen('farmhouse') <= 20, 'category keys fit courts.category (VARCHAR 20)');
 
 // ── Booking models ─────────────────────────────────────────────────────────
@@ -34,7 +42,15 @@ check(BusinessCategory::model('sports') === 'slot' && BusinessCategory::model(nu
 check(BusinessCategory::withModel('session') === ['hall', 'farmhouse', 'studio'], 'the session API serves every session category');
 $cat = BusinessCategory::catalogue();
 check(count($cat) === count(BusinessCategory::ALL) && $cat[1]['key'] === 'hall' && $cat[1]['bookable'] === true && $cat[1]['details'][1]['key'] === 'ac' && $cat[1]['details'][1]['filter'] === true, 'the catalogue lists each kind with its model, details and filters');
-check(BusinessCategory::MODELS['appointment'] === false && BusinessCategory::MODELS['visit'] === false, 'appointments and home visits are planned, not bookable yet');
+check(BusinessCategory::MODELS['appointment'] === false && BusinessCategory::MODELS['visit'] === false && BusinessCategory::MODELS['quote'] === false, 'appointments, home visits and quotes are planned, not bookable yet');
+check($cat[1]['label_ta'] === 'திருமண மண்டபம்' && $cat[1]['sector'] === 'venues' && $cat[1]['sector_label_ta'] !== '' && $cat[1]['where'] === ['place'], 'the catalogue gives Tamil names, sector and where');
+check(BusinessCategory::label('caterer', 'ta') === 'கேட்டரிங் சேவை' && BusinessCategory::label('caterer', 'hi') === 'Caterers' && BusinessCategory::label('caterer', '../x') === 'Caterers', 'a missing language or a bad code falls back to English');
+$keys = fn($list) => array_column($list, 'key');
+check(in_array('nadaswaram', $keys(BusinessCategory::catalogue('IN')), true) && !in_array('nadaswaram', $keys(BusinessCategory::catalogue('GB')), true) && in_array('caterer', $keys(BusinessCategory::catalogue('GB')), true), 'a country sees only the kinds that make sense there');
+check(count(BusinessCategory::catalogue()) === count(BusinessCategory::ALL), 'without a country, every kind is listed');
+check(BusinessCategory::withModel('session') === ['hall', 'farmhouse', 'studio'] && BusinessCategory::withModel('quote') !== [], 'new kinds do not join the session API');
+$sql = Court::hourlyOnlySql('c');
+check(str_contains($sql, "'hall'") && str_contains($sql, "'caterer'") && str_contains($sql, "'salon'") && !str_contains(explode('NOT IN', $sql)[1], "'sports'"), 'sports lists hide every kind not booked by the hour');
 
 // ── Details ────────────────────────────────────────────────────────────────
 $hall = BusinessCategory::cleanDetails('hall', ['ac' => 'full', 'rooms' => '8', 'veg_only' => true, 'parking_cars' => null]);

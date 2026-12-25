@@ -49,12 +49,13 @@ class Court {
      * - If $for_admin: include courts with pending/rejected claims (public API hides pending).
      */
     /**
-     * Public court searches list places booked by the hour. Halls, farm houses and studios are
-     * booked by the session and are found through /places instead.
+     * Public court searches list places booked by the hour. Every other kind (halls, caterers,
+     * salons…) is found through its own list. Unknown or empty categories read as courts.
      */
     public static function hourlyOnlySql(string $alias): string
     {
-        $kinds = implode(', ', array_map(fn($k) => "'" . preg_replace('/[^a-z_]/', '', $k) . "'", BusinessCategory::withModel(BusinessCategory::SESSION)));
+        $others = array_keys(array_filter(BusinessCategory::ALL, fn($c) => $c['model'] !== BusinessCategory::SLOT));
+        $kinds = implode(', ', array_map(fn($k) => "'" . preg_replace('/[^a-z_]/', '', $k) . "'", $others));
         return $kinds === '' ? '1 = 1' : "COALESCE($alias.category, 'sports') NOT IN ($kinds)";
     }
 

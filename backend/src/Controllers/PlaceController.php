@@ -137,7 +137,7 @@ class PlaceController
                 'contact_phone' => $c['contact_phone'], 'accepting_bookings' => (int)($c['accepting_bookings'] ?? 1) === 1,
                 'photos' => $photos,
             ],
-            'category' => ['key' => $c['category'], 'label' => $category['label'], 'label_ta' => $category['label_ta'],
+            'category' => ['key' => $c['category'], 'label' => $category['label'], 'label_ta' => BusinessCategory::label($c['category'], 'ta'),
                 'model' => $category['model'], 'capacity_label' => $category['capacity_label']],
             'profile' => [
                 'capacity' => $c['capacity'] !== null ? (int)$c['capacity'] : null,
