@@ -97,7 +97,7 @@ class _CancellationTermsScreenState extends State<CancellationTermsScreen> {
               padding: const EdgeInsets.all(20),
               children: [
                 if (_error != null) Text(_error!, style: const TextStyle(color: AppColors.error)),
-                const Text('Players see these windows when they cancel a booking at this venue.'),
+                const Text('Customers see these windows when they cancel a booking at this venue.'),
                 const SizedBox(height: 16),
                 _field(_full, 'Full refund window (hours)', 'Full refund if they cancel at least this many hours before play'),
                 _field(_partial, 'Partial refund window (hours)', 'Partial refund if they cancel at least this many hours before play'),

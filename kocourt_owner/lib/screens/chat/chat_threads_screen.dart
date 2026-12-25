@@ -113,7 +113,7 @@ class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
                     child: TabEmptyMessage(
                       icon: AppIcons.messageCircle,
                       title: ot('No conversations yet'),
-                      subtitle: ot('Open a booking and tap Message player to start a chat'),
+                      subtitle: ot('Open a booking and tap Message customer to start a chat'),
                     ),
                   ),
               ],

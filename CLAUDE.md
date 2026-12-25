@@ -6,8 +6,8 @@ A full-stack sports court booking platform with three client apps sharing a PHP 
 | Component | Stack | Location |
 |-----------|-------|----------|
 | Vue Web App | Vue 3, Vite, Tailwind CSS, Pinia | `frontend/` |
-| Player App | Flutter (Android/iOS) | `kocourt_flutter/` |
-| Owner App | Flutter (Android/iOS) | `kocourt_owner/` |
+| Customer app "KoCourt" (was Player) | Flutter (Android/iOS) | `kocourt_flutter/` |
+| Business app "KoCourt Partner" (was Owner) | Flutter (Android/iOS) | `kocourt_owner/` |
 | Shared Dart Package | Provider, Dio, GoRouter | `kocourt_shared/` |
 | API Backend | PHP 8.3, PDO, MySQL | `backend/` |
 | Live Site | | https://www.kocourt.com |

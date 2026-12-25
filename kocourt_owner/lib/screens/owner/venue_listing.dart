@@ -25,18 +25,18 @@ bool venueIsVerified(dynamic value) {
 /// A venue that is not live yet (draft, under review, approved) is private whatever its claim says.
 String venueListingLabel(dynamic claimStatus, {dynamic publicationState}) {
   if (publicationState != null && publicationState != 'live') {
-    return publicationState == 'suspended' ? 'Not listed for players. KoCourt suspended it.' : 'Not listed for players yet. It is private until you start taking bookings.';
+    return publicationState == 'suspended' ? 'Not listed for customers. KoCourt suspended it.' : 'Not listed for customers yet. It is private until you start taking bookings.';
   }
   switch (claimStatus) {
     case 'pending':
-      return 'Not listed for players. This claim is waiting for review.';
+      return 'Not listed for customers. This claim is waiting for review.';
     case 'rejected':
-      return 'Not listed for players. This claim was rejected.';
+      return 'Not listed for customers. This claim was rejected.';
     case 'approved':
     case null:
-      return 'Listed for players.';
+      return 'Listed for customers.';
     default:
-      return 'Not listed for players.';
+      return 'Not listed for customers.';
   }
 }
 

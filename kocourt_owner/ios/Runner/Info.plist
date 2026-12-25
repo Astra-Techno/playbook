@@ -7,7 +7,7 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>$(DEVELOPMENT_LANGUAGE)</string>
     <key>CFBundleDisplayName</key>
-    <string>KoCourt Owner</string>
+    <string>KoCourt Partner</string>
     <key>CFBundleExecutable</key>
     <string>$(EXECUTABLE_NAME)</string>
     <key>CFBundleIdentifier</key>
@@ -67,7 +67,7 @@
       <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
     <key>NSLocationWhenInUseUsageDescription</key>
-    <string>KoCourt Owner uses your location when you choose the current location for a venue.</string>
+    <string>KoCourt Partner uses your location when you choose the current location for a venue.</string>
     <key>NSCameraUsageDescription</key>
     <string>Take photos for your profile and venues, and scan players' booking passes to check them in.</string>
     <key>NSPhotoLibraryUsageDescription</key>

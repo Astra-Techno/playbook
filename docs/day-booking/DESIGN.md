@@ -214,7 +214,7 @@ Expiry: the hold stops blocking at quote_expires_at on its own (PaymentHold::blo
 - **Instant booking venues** skip the enquiry. The player picks sessions and pays the advance at the listed price.
 - **Booked outside the app.** If two players enquire for the same date, the first paid advance wins. When the owner records an offline booking for a held date, they're asked to decline the open quote first.
 
-## 7. Owner app (KoCourt Owner)
+## 7. Owner app (KoCourt Partner)
 
 1. **Hall setup**, an onboarding case so a field executive can fill it in with the owner (six steps, like sports setup):
    1. Halls and capacity (seated, dining).

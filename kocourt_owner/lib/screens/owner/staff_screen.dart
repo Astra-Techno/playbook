@@ -92,7 +92,7 @@ class _StaffScreenState extends State<StaffScreen> {
               PhoneField(
                 controller: phoneCtrl,
                 label: ot('Staff mobile'),
-                helperText: ot('They sign in to the KoCourt Owner app with this number'),
+                helperText: ot('They sign in to the KoCourt Partner app with this number'),
               ),
               SegmentedButton<String>(
                 segments: [

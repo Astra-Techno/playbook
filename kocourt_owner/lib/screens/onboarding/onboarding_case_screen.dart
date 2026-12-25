@@ -196,7 +196,7 @@ class _OnboardingCaseScreenState extends State<OnboardingCaseScreen> {
           Text(ot('Hand over to the owner'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           const SizedBox(height: 6),
           Text(
-            otf('Ask the owner to sign in to KoCourt Owner on their own phone with {0}. Their phone shows this summary with one button.', [spokenPhone(c.ownerPhone)]),
+            otf('Ask the owner to sign in to KoCourt Partner on their own phone with {0}. Their phone shows this summary with one button.', [spokenPhone(c.ownerPhone)]),
             style: const TextStyle(fontSize: 15, height: 1.4),
           ),
         ],
@@ -275,7 +275,7 @@ class _OnboardingCaseScreenState extends State<OnboardingCaseScreen> {
             AppTextField(controller: landmark, label: ot('Landmark (optional)'), maxLength: 160),
             AppTextField(
               controller: phone,
-              label: ot('Venue phone for players (optional)'),
+              label: ot('Venue phone for customers (optional)'),
               keyboardType: TextInputType.phone,
               inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]'))],
             ),

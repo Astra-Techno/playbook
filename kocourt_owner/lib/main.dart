@@ -47,7 +47,7 @@ class _KoCourtOwnerAppState extends State<KoCourtOwnerApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'KoCourt Owner',
+      title: 'KoCourt Partner',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.owner,
       routerConfig: _router,

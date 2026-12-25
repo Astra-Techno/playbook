@@ -508,7 +508,7 @@ class GoLiveStatus {
     if (suspended) return 'Suspended by KoCourt';
     switch (state) {
       case 'live':
-        return bookable ? 'Players can find and book this venue' : 'Not taking new bookings';
+        return bookable ? 'Customers can find and book this venue' : 'Not taking new bookings';
       case 'approved':
         return 'Checked by KoCourt. Ready when you are';
       case 'pending_review':
@@ -522,7 +522,7 @@ class GoLiveStatus {
 
   /// One line under the headline.
   String get detail {
-    if (suspended) return 'Players cannot see it or book. Contact KoCourt.';
+    if (suspended) return 'Customers cannot see it or book. Contact KoCourt.';
     switch (state) {
       case 'live':
         return bookable ? 'Use the switch below to pause new bookings.' : 'Turn bookings back on with the switch below.';
@@ -533,7 +533,7 @@ class GoLiveStatus {
       case 'changes_requested':
         return 'Fix the point below, then send it again.';
       default:
-        return 'Players cannot find it yet. Walk-ins, members and the court register all work.';
+        return 'Customers cannot find it yet. Walk-ins, members and the court register all work.';
     }
   }
 }
