@@ -9,6 +9,8 @@ import '../screens/app_shell.dart';
 import '../screens/login/login_screen.dart';
 import '../screens/onboarding/onboarding_screen.dart';
 import '../screens/court_details/court_details_screen.dart';
+import '../screens/places/my_enquiries_screen.dart';
+import '../screens/places/place_screen.dart';
 import '../screens/bookings/bookings_screen.dart';
 import '../screens/bookings/booking_confirmation_screen.dart';
 import '../screens/feed/create_post_screen.dart';
@@ -74,6 +76,7 @@ GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
           state.matchedLocation == '/find-courts' ||
           state.matchedLocation == '/not-on-kocourt' ||
           state.matchedLocation.startsWith('/courts/') ||
+          state.matchedLocation.startsWith('/places/') ||
           state.matchedLocation.startsWith('/feed');
 
       // Guest-only routes (login, onboarding). A sign-in opened from a page
@@ -131,6 +134,13 @@ GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
           state,
         ),
       ),
+
+      // Halls, farm houses and studios
+      GoRoute(
+        path: '/places/:id',
+        pageBuilder: (_, state) => _slideFadePage(PlaceScreen(placeId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0), state),
+      ),
+      GoRoute(path: '/enquiries', pageBuilder: (_, state) => _slideFadePage(const MyEnquiriesScreen(), state)),
 
       // Bookings
       GoRoute(

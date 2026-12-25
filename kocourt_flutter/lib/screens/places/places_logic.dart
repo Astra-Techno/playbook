@@ -1,0 +1,264 @@
+/// Plain logic for halls, farm houses and studios in the player app: card facts, search
+/// filters, the month grid, enquiry bodies and words. No widgets, so it is unit tested.
+library;
+
+import 'package:kocourt_shared/kocourt_shared.dart';
+
+/// Kinds of place booked by the session (the server's BusinessCategory "session" model).
+const sessionKinds = ['hall', 'farmhouse', 'studio'];
+
+bool isSessionPlace(Object? category) => sessionKinds.contains('$category');
+
+/// Category entries from GET /places/categories that are booked by the session.
+List<Map<String, dynamic>> placeKinds(Object? reply) {
+  final list = reply is Map ? reply['categories'] : null;
+  if (list is! List) return const [];
+  return [
+    for (final c in list)
+      if (c is Map && c['model'] == 'session') Map<String, dynamic>.from(c),
+  ];
+}
+
+/// Short tab labels for the kinds of place.
+String kindTab(String key) => const {'hall': 'Halls', 'farmhouse': 'Farm houses', 'studio': 'Studios'}[key] ?? key;
+
+/// "Seats 600", "Up to 40 guests", "Up to 10 people", from the category's capacity label.
+String? capacityLine(Object? capacity, Object? label) {
+  final n = int.tryParse('${capacity ?? ''}');
+  if (n == null || n <= 0) return null;
+  return switch ('$label') {
+    'Seating' => 'Seats $n',
+    'Guests' => 'Up to $n guests',
+    'People' => 'Up to $n people',
+    _ => 'For $n',
+  };
+}
+
+/// What a card says about a place: "Seats 600 · AC · 8 rooms · Veg only".
+String placeFacts(Map place, {Object? capacityLabel}) {
+  final d = place['details'] is Map ? place['details'] as Map : const {};
+  final rooms = int.tryParse('${d['rooms'] ?? ''}') ?? 0;
+  return [
+    ?capacityLine(place['capacity'], capacityLabel ?? _defaultLabel('${place['category']}')),
+    if (d['ac'] == 'full' || d['ac'] == true) 'AC',
+    if (d['ac'] == 'partial') 'Part AC',
+    if (rooms > 0) rooms == 1 ? '1 room' : '$rooms rooms',
+    if (d['pool'] == true) 'Pool',
+    if (d['veg_only'] == true) 'Veg only',
+  ].join(' · ');
+}
+
+String _defaultLabel(String category) => const {'hall': 'Seating', 'farmhouse': 'Guests', 'studio': 'People'}[category] ?? '';
+
+/// "From ₹40,000 / session", or null when the place has no prices yet.
+String? fromPrice(Object? price) {
+  final n = num.tryParse('${price ?? ''}');
+  return n == null || n <= 0 ? null : 'From ${rupees(n)} / session';
+}
+
+/// Quick filters for a kind of place, from its details marked `filter`: (label, query key, value).
+List<(String, String, String)> quickFilters(Map? kind) {
+  final out = <(String, String, String)>[];
+  for (final f in (kind?['details'] as List? ?? const [])) {
+    if (f is! Map || f['filter'] != true) continue;
+    final key = '${f['key']}';
+    switch ('${f['type']}') {
+      case 'bool':
+        out.add((_filterLabel(key, '${f['label']}'), key, '1'));
+      case 'enum':
+        if (key == 'ac') out.add(('Full AC', key, 'full'));
+      case 'number':
+        if (key == 'rooms') out.add(('5+ rooms', key, '5'));
+    }
+  }
+  return out;
+}
+
+String _filterLabel(String key, String label) => const {'veg_only': 'Veg only', 'pool': 'Pool', 'ac': 'AC'}[key] ?? label;
+
+/// Query for GET /places.
+Map<String, dynamic> placesQuery({required String category, DateTime? date, int? guests, Map<String, String> filters = const {}, double? lat, double? lng}) => {
+  'category': category,
+  if (date != null) 'date': ymd(date),
+  if (guests != null && guests > 0) 'guests': guests,
+  ...filters,
+  if (lat != null && lng != null) ...{'lat': lat, 'lng': lng},
+};
+
+String ymd(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+String ym(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}';
+
+/// The weeks of a month, Monday first; null for days of other months.
+List<List<DateTime?>> monthWeeks(DateTime month) {
+  final first = DateTime(month.year, month.month, 1);
+  final days = DateTime(month.year, month.month + 1, 0).day;
+  final cells = <DateTime?>[for (var i = 1; i < first.weekday; i++) null, for (var d = 1; d <= days; d++) DateTime(month.year, month.month, d)];
+  while (cells.length % 7 != 0) {
+    cells.add(null);
+  }
+  return [for (var i = 0; i < cells.length; i += 7) cells.sublist(i, i + 7)];
+}
+
+/// Calendar days from GET /places/:id/calendar, by date.
+Map<String, Map<String, dynamic>> calendarDays(Object? reply) {
+  final days = reply is Map ? reply['days'] : null;
+  if (days is! List) return const {};
+  return {
+    for (final d in days)
+      if (d is Map) '${d['date']}': Map<String, dynamic>.from(d),
+  };
+}
+
+/// A date's state for the grid: free (all sessions), some, full, past, or none (no sessions).
+String dayState(Map? day) {
+  final sessions = (day?['sessions'] as List? ?? const []).whereType<Map>().toList();
+  if (sessions.isEmpty) return 'none';
+  if (sessions.every((s) => s['status'] == 'past')) return 'past';
+  final free = sessions.where((s) => s['status'] == 'free').length;
+  if (free == 0) return 'full';
+  return free == sessions.length ? 'free' : 'some';
+}
+
+/// A special label on a date (a muhurtham day), from any of its sessions.
+String? dayLabel(Map? day) {
+  for (final s in (day?['sessions'] as List? ?? const [])) {
+    if (s is Map && '${s['label'] ?? ''}'.trim().isNotEmpty) return '${s['label']}';
+  }
+  return null;
+}
+
+/// What the player sees for a session's status.
+String sessionWord(String status) => const {'free': 'Free', 'booked': 'Booked', 'held': 'Taken', 'blocked': 'Not available', 'past': 'Past'}[status] ?? status;
+
+/// The sum of the listed prices of the chosen sessions.
+num listedTotal(List<Map> sessions) => sessions.fold<num>(0, (sum, s) => sum + (num.tryParse('${s['price'] ?? ''}') ?? 0));
+
+/// Body for POST /places/:id/enquiries, or why it can't be sent yet.
+({Map<String, dynamic>? body, String? error}) enquiryBody({
+  required List<Map> sessions,
+  required String eventType,
+  required String guests,
+  required String message,
+  int? spaceId,
+}) {
+  if (sessions.isEmpty) return (body: null, error: 'Choose at least one session');
+  final event = eventType.trim();
+  if (event.length < 2) return (body: null, error: 'Say what the event is');
+  if (event.length > 60) return (body: null, error: 'Keep the event under 60 characters');
+  final g = guests.trim();
+  final n = g.isEmpty ? null : int.tryParse(g);
+  if (g.isNotEmpty && (n == null || n <= 0 || n > 100000)) return (body: null, error: 'Enter the number of guests');
+  if (message.trim().length > 500) return (body: null, error: 'Keep the message under 500 characters');
+  return (
+    body: {
+      'sub_court_id': ?spaceId,
+      'sessions': [
+        for (final s in sessions) {'date': '${s['start']}'.substring(0, 10), 'session_id': s['session_id']},
+      ],
+      'event_type': event,
+      'guests': ?n,
+      if (message.trim().isNotEmpty) 'message': message.trim(),
+    },
+    error: null,
+  );
+}
+
+/// Common events, offered as chips on the enquiry form.
+const eventTypes = ['Wedding', 'Reception', 'Engagement', 'Birthday', 'Party', 'Meeting'];
+
+/// Enquiries from GET /enquiries/mine.
+List<Map<String, dynamic>> myEnquiries(Object? reply) {
+  final list = reply is Map ? reply['enquiries'] : null;
+  if (list is! List) return const [];
+  return [
+    for (final e in list)
+      if (e is Map) Map<String, dynamic>.from(e),
+  ];
+}
+
+/// What the player sees for an enquiry's state.
+String enquiryWord(String status) =>
+    const {
+      'new': 'Waiting for the place',
+      'quoted': 'Price ready',
+      'booked': 'Booked',
+      'declined': 'Not available',
+      'expired': 'Expired',
+      'withdrawn': 'Withdrawn',
+    }[status] ??
+    status;
+
+bool enquiryOpen(Map e) => e['status'] == 'new' || e['status'] == 'quoted';
+
+/// A quote can be paid while it is open and has not run out.
+bool canPayQuote(Map e, DateTime now) {
+  if (e['status'] != 'quoted' || e['quote'] is! Map) return false;
+  final at = DateTime.tryParse('${e['quote']['expires_at'] ?? ''}'.replaceFirst(' ', 'T'));
+  return at == null || at.isAfter(now);
+}
+
+/// The first session's start, for dates on the checkout terms.
+DateTime? firstStart(Map e) {
+  DateTime? best;
+  for (final s in (e['sessions'] as List? ?? const [])) {
+    final d = s is Map ? DateTime.tryParse('${s['start'] ?? ''}'.replaceFirst(' ', 'T')) : null;
+    if (d != null && (best == null || d.isBefore(best))) best = d;
+  }
+  return best;
+}
+
+/// Dates and sessions of an enquiry, one line per date: "Sat 20 Mar 2027 · Morning, Evening".
+List<String> enquiryLines(Map e, {DateTime? now}) {
+  final byDate = <String, List<String>>{};
+  for (final s in (e['sessions'] as List? ?? const [])) {
+    if (s is Map) (byDate['${s['date']}'] ??= []).add('${s['name'] ?? ''}');
+  }
+  return [for (final MapEntry(:key, :value) in byDate.entries) '${friendlyDay(DateTime.parse(key), now: now)} · ${value.join(', ')}'];
+}
+
+/// A place's details as plain lines, using the category's field list for labels.
+List<String> detailLines(Map? details, List? fields) {
+  final d = details ?? const {};
+  final out = <String>[];
+  for (final f in (fields ?? const [])) {
+    if (f is! Map) continue;
+    final key = '${f['key']}';
+    final v = d[key];
+    if (v == null || v == '') continue;
+    final label = '${f['label']}';
+    switch ('${f['type']}') {
+      case 'bool':
+        if (v == true) out.add(label);
+      case 'number':
+        final n = num.tryParse('$v');
+        if (n != null && n > 0) out.add('$label: ${n.round()}');
+      case 'enum':
+        final word = optionLine(key, '$v');
+        if (word != null) out.add(word);
+    }
+  }
+  return out;
+}
+
+/// An option of a detail as a full phrase, or null when it says nothing worth showing.
+String? optionLine(String key, String option) => const {
+  'ac.none': 'No air conditioning',
+  'ac.partial': 'Partly air-conditioned',
+  'ac.full': 'Fully air-conditioned',
+  'own_catering.optional': 'Hall catering available',
+  'own_catering.mandatory': 'Hall catering only',
+  'decoration.allowed': 'Your own decoration allowed',
+  'decoration.in_house': 'Decoration by the hall only',
+  'decoration.not_allowed': 'No decoration',
+}['$key.$option'];
+
+/// "25% advance to book · balance 7 days before".
+String termsLine(Map? profile) {
+  final pct = num.tryParse('${profile?['advance_percent'] ?? ''}');
+  final days = int.tryParse('${profile?['balance_due_days'] ?? ''}');
+  if (pct == null) return '';
+  if (pct >= 100) return 'Pay in full to book';
+  final due = days == null ? '' : (days == 0 ? ' · balance on the day' : ' · balance $days ${days == 1 ? 'day' : 'days'} before');
+  return '${pct.round()}% advance to book$due';
+}

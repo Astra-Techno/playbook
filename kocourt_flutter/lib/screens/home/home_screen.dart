@@ -22,6 +22,7 @@ import 'widgets/crew_card.dart';
 import 'widgets/day_strip.dart' show DayStripLegend;
 import 'home_logic.dart';
 import '../events/events_screen.dart';
+import '../places/places_body.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -48,6 +49,8 @@ class _HomeScreenState extends State<HomeScreen> {
     _detectLocation();
     _loadNotificationCount();
     playTimeChoice.addListener(_onPlayTime);
+    homeHalls.addListener(_onPlayTime);
+    loadHomeSide();
   }
 
   void _onPlayTime() {
@@ -57,6 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     playTimeChoice.removeListener(_onPlayTime);
+    homeHalls.removeListener(_onPlayTime);
     _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
@@ -564,6 +568,11 @@ class _HomeScreenState extends State<HomeScreen> {
           cacheExtent: 500,
           slivers: [
             _buildHeader(),
+            const SliverToBoxAdapter(child: HomeSideSwitch()),
+            if (homeHalls.value) ...[
+              const SliverToBoxAdapter(child: PlacesBody()),
+              const SliverToBoxAdapter(child: SizedBox(height: 100)),
+            ] else ...[
             SliverToBoxAdapter(child: _buildSearchBar()),
             SliverToBoxAdapter(child: _buildOpenNow()),
             const SliverToBoxAdapter(
@@ -585,6 +594,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _buildVenueList(),
             _buildGhostSection(),
             const SliverToBoxAdapter(child: SizedBox(height: 100)),
+            ],
           ],
         ),
       )),
