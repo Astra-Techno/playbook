@@ -437,6 +437,13 @@ final class Appointment
             'done' => count(array_filter($live, fn($r) => $r['attendance'] === 'done')),
             'closed' => $closed,
             'blocked' => ServiceBooking::blocked($db, (int)$court['id'], "$date 00:00:00", date('Y-m-d', strtotime("$date +1 day")) . ' 00:00:00'),
+            // The block that stops bookings on this date, so the business can lift it.
+            'block_id' => (function () use ($db, $court, $date) {
+                $stmt = $db->prepare('SELECT id FROM blocked_slots WHERE court_id = ? AND COALESCE(repeat_annually, 0) = 0 AND start_time < ? AND end_time > ? ORDER BY id LIMIT 1');
+                $stmt->execute([(int)$court['id'], date('Y-m-d', strtotime("$date +1 day")) . ' 00:00:00', "$date 00:00:00"]);
+                $id = $stmt->fetchColumn();
+                return $id ? (int)$id : null;
+            })(),
         ];
     }
 

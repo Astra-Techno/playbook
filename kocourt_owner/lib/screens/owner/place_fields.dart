@@ -4,6 +4,8 @@
 // The kinds of place come from the server (GET /places/:id/setup → categories); the
 // set below only decides which menu a venue shows before anything is loaded, and
 // must match the session kinds in backend/src/BusinessCategory.php.
+import 'appointment_fields.dart';
+
 const sessionKinds = {'hall', 'farmhouse', 'studio'};
 
 bool isSessionPlace(Object? category) => sessionKinds.contains('$category');
@@ -39,7 +41,7 @@ List<Map<String, dynamic>> sessionCategories(Object? setup) => _categories(setup
 List<Map<String, dynamic>> serviceCategories(Object? setup) => _categories(setup, 'quote');
 
 Map<String, dynamic>? categoryOf(Object? setup, String? key) {
-  for (final c in [...sessionCategories(setup), ...serviceCategories(setup)]) {
+  for (final c in [...sessionCategories(setup), ...serviceCategories(setup), ...appointmentCategories(setup)]) {
     if (c['key'] == key) return c;
   }
   return null;
@@ -64,6 +66,8 @@ List<String> missingSteps(Object? setup) {
     'profile': 'Save the details and terms',
     'sessions': 'Add at least one session, with its price',
     'events_at_once': 'Say how many events you can cover at the same time',
+    'at_once': 'Say how many customers you serve at once',
+    'menu': 'Add at least one service to your menu',
   };
   return [
     for (final k in ready)
@@ -90,6 +94,7 @@ Map<String, dynamic> setupBody({
   String eventsAtOnce = '',
   String priceFrom = '',
   String areaKm = '',
+  Map<String, dynamic>? appointment,
 }) {
   final clean = <String, Object?>{};
   for (final f in fields) {
@@ -113,9 +118,11 @@ Map<String, dynamic> setupBody({
     'balance_due_days': int.tryParse(balanceDueDays.trim()),
     'balance_online': balanceOnline,
     // A service always quotes first, so it never takes instant bookings.
-    'instant_booking': service ? false : instantBooking,
+    'instant_booking': service ? false : (appointment != null || instantBooking),
     'gst_registered': gstRegistered,
     'gstin': gstin.trim().toUpperCase(),
+    // Appointments are booked straight away and paid at the shop.
+    ...?appointment,
     if (service) ...{
       'events_at_once': int.tryParse(eventsAtOnce.trim()),
       'price_from': num.tryParse(priceFrom.replaceAll(',', '').trim()),

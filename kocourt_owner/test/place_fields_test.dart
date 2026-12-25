@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kocourt_owner/screens/owner/owner_tamil.dart';
 import 'package:kocourt_owner/screens/owner/place_fields.dart';
+import 'package:kocourt_owner/screens/owner/appointment_fields.dart';
 
 void main() {
   final setup = {
@@ -213,6 +214,8 @@ void main() {
       'lib/screens/owner/place_enquiries_screen.dart',
       'lib/screens/owner/place_balances_screen.dart',
       'lib/screens/owner/service_month_screen.dart',
+      'lib/screens/owner/appointment_screens.dart',
+      'lib/screens/owner/venue_detail_screen.dart',
     ]) {
       final src = File(f).readAsStringSync();
       for (final m in RegExp(r"\bot[f]?\(\s*'((?:[^'\\]|\\.)*)'").allMatches(src)) {
@@ -228,7 +231,10 @@ void main() {
     for (final o in ['none', 'partial', 'full', 'optional', 'mandatory', 'allowed', 'in_house', 'not_allowed', 'veg', 'non_veg', 'both']) {
       keys.add(optionWord(o));
     }
-    keys.addAll(missingSteps({'ready': ['kind', 'profile', 'sessions', 'events_at_once']}));
+    keys.addAll(missingSteps({'ready': ['kind', 'profile', 'sessions', 'events_at_once', 'at_once', 'menu']}));
+    for (final e in _appointmentMessages()) {
+      keys.add(e);
+    }
     for (final s in ['free', 'some', 'full', 'blocked', 'past']) {
       keys.add(serviceDayWord(s));
     }
@@ -320,6 +326,20 @@ void main() {
     expect(job(advance: '', method: null).body!.containsKey('method'), isFalse);
   });
 }
+
+/// Every appointment message the business app can show, for the Tamil check.
+List<String> _appointmentMessages() => [
+  for (final (n, m, p) in [('', '30', '1'), ('Cut', '7', '1'), ('Cut', '30', '-1')]) menuItemBody(name: n, minutes: m, price: p).error!,
+  for (final (t, ids, n, ph) in [('10:00', <int>[], 'A', ''), (null, [1], 'Ravi', ''), ('10:00', [1], '', ''), ('10:00', [1], 'Ravi', '123')])
+    phoneBookingBody(date: '2027-01-06', time: t, serviceIds: ids, name: n, phone: ph, note: '').error!,
+  for (final a in ['arrived', 'done', 'no_show']) attendanceWord(a),
+  for (final c in ['closed', 'not_taking', 'too_late', 'too_long']) noTimesReason({'closed': c})!,
+  ...weekdayNames,
+  for (final k in appointmentKinds)
+    for (final s in menuSuggestions(k)) s.$1,
+  'Marked arrived.', 'Marked done.', 'Marked as a no-show.',
+  for (final g in timeGroups(['09:00', '13:00', '18:00'])) g.$1,
+];
 
 /// Every message serviceDiaryBody can give, for the Tamil check.
 List<String> _jobErrors() {
