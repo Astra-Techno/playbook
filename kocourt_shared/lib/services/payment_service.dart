@@ -53,7 +53,8 @@ class PaymentService {
 
   /// A hall's cancellation terms as dates before the event: "Cancel by Mon 18 Jan 2027: full refund".
   /// Hours in the policy count back from the start of the first session.
-  static List<String> dayTermLines(Map policy, DateTime eventStart) {
+  /// With [now], deadlines already passed are left out (a booking's ticket, later on).
+  static List<String> dayTermLines(Map policy, DateTime eventStart, {DateTime? now}) {
     if (policy['cancellation.enabled'] != true) {
       return ['This place does not take cancellations in the app', 'If the place cancels, you get the full amount back'];
     }
@@ -68,10 +69,14 @@ class PaymentService {
     final partial = num.tryParse('${policy['cancellation.partial_hours']}') ?? 0;
     final partialPct = num.tryParse('${policy['cancellation.partial_percent']}') ?? 0;
     final late = num.tryParse('${policy['cancellation.late_percent']}') ?? 0;
+    bool open(num hours) => now == null || eventStart.subtract(Duration(hours: hours.round())).isAfter(now);
+    final fullOpen = open(full);
+    final partialOpen = partial > 0 && partial < full && partialPct > 0 && open(partial);
+    final lateLine = late == 0 ? 'no refund' : '$late% refund';
     return [
-      'Cancel by ${day(full)}: full refund',
-      if (partial > 0 && partial < full && partialPct > 0) 'Cancel by ${day(partial)}: $partialPct% refund',
-      late == 0 ? 'After that: no refund' : 'After that: $late% refund',
+      if (fullOpen) 'Cancel by ${day(full)}: full refund',
+      if (partialOpen) 'Cancel by ${day(partial)}: $partialPct% refund',
+      fullOpen || partialOpen ? 'After that: $lateLine' : 'Cancel now: $lateLine',
       'If the place cancels, you get the full amount back',
       'Refunds reach your payment method in about ${policy['refund.expected_days']} working days',
     ];
@@ -99,7 +104,7 @@ class PaymentService {
       String money(dynamic v) => rupees(paise(v) / 100);
       final total = paise(price['total']);
       final day = quote['snapshot']['day'] is Map ? quote['snapshot']['day'] as Map : null;
-      final policyLines = day != null && eventStart != null
+      final policyLines = (day != null || type == 'balance') && eventStart != null
           ? dayTermLines(policy, eventStart)
           : refundTermLines(policy, membership: type == 'subscription');
       String dueBy(Object? at) {
@@ -164,7 +169,8 @@ class PaymentService {
                             const Divider(height: 20),
                           ],
                           // A hall's advance is already listed above; only its tax and fee follow.
-                          if (day == null) row(type == 'subscription' ? 'Membership' : 'Court booking', price['venue']['base']),
+                          if (day == null)
+                            row(type == 'subscription' ? 'Membership' : (type == 'balance' ? 'Balance' : 'Court booking'), price['venue']['base']),
                           if (quote['snapshot']['addons'] is Map) row('   incl. kit rental', quote['snapshot']['addons']['paise']),
                           row('GST', price['venue']['tax']),
                           row('KoCourt fee', price['fee']['base']),

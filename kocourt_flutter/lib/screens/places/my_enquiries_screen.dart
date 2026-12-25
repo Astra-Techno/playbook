@@ -142,6 +142,15 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
                 style: TextStyle(fontSize: 13, color: brand.primary, fontWeight: FontWeight.w600),
               ),
           ],
+          if (status == 'booked' && bookedPaymentId(e) != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => context.push('/hall-booking/${bookedPaymentId(e)}'),
+                icon: const Icon(Icons.confirmation_number_outlined, size: 18),
+                label: const Text('View booking'),
+              ),
+            ),
           if (status == 'new')
             const Padding(
               padding: EdgeInsets.only(top: 8),
