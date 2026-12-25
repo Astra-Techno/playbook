@@ -106,6 +106,19 @@ DateTime? _at(Object? v) => DateTime.tryParse('${v ?? ''}'.replaceFirst(' ', 'T'
         urgent: false,
         route: item['appointment_id'] != null ? '/appointments/${item['appointment_id']}' : '/bookings',
       );
+    case 'visit':
+      // A home service coming to the customer: the arrival window leads.
+      return (
+        top: item['attendance'] == 'on_the_way' ? 'On the way now' : when(),
+        title: venue,
+        line: [
+          if (start != null && end != null) 'arrives ${clockRange(start, end)}',
+          if ('${item['services'] ?? ''}'.isNotEmpty) '${item['services']}',
+          if (item['total'] != null) '${rupees(item['total'])} after the work',
+        ].join(' · '),
+        urgent: item['attendance'] == 'on_the_way',
+        route: item['visit_id'] != null ? '/visits/${item['visit_id']}' : '/bookings',
+      );
     default:
       return (
         top: when(),

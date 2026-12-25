@@ -5,10 +5,13 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
 import '../court_details/venue_contact.dart';
 import 'appointment_logic.dart';
-import 'places_logic.dart' show detailLines;
+import 'places_logic.dart' show detailLines, travelLine;
+import 'visit_logic.dart';
+import 'visit_view.dart';
 
 /// A salon, garage or similar: its hours and menu, then services, a day and a free time.
-/// Booking is straight away and paid at the shop.
+/// Booking is straight away and paid at the shop. A home service (AC, plumbing, cleaning)
+/// uses the same page with arrival windows and the customer's address, paid after the work.
 class AppointmentView extends StatefulWidget {
   const AppointmentView({super.key, required this.placeId, required this.data, this.fields});
   final int placeId;
@@ -30,14 +33,16 @@ class _AppointmentViewState extends State<AppointmentView> {
 
   Map get _place => (widget.data['place'] as Map?) ?? const {};
   Map get _category => (widget.data['category'] as Map?) ?? const {};
-  Map get _appointment => (widget.data['appointment'] as Map?) ?? const {};
+  /// A home service: windows instead of times, and the address at booking.
+  bool get _visit => widget.data['visit'] != null;
+  Map get _appointment => (widget.data['visit'] ?? widget.data['appointment']) as Map? ?? const {};
   List<Map<String, dynamic>> get _menu => menuOf(_appointment);
   Set<int> get _closed => closedDaysOf(_appointment);
 
   @override
   void initState() {
     super.initState();
-    _day = firstOpenDay(closedDaysOf(widget.data['appointment']));
+    _day = firstOpenDay(closedDaysOf(widget.data['visit'] ?? widget.data['appointment']));
   }
 
   Future<void> _loadTimes() async {
@@ -55,7 +60,7 @@ class _AppointmentViewState extends State<AppointmentView> {
     });
     try {
       final res = await Api().get(
-        '/places/${widget.placeId}/slots',
+        _visit ? '/places/${widget.placeId}/windows' : '/places/${widget.placeId}/slots',
         params: {
           'date': bookBody(day: _day, time: '', serviceIds: const [])['date'],
           'services': _picked.join(','),
@@ -64,13 +69,14 @@ class _AppointmentViewState extends State<AppointmentView> {
       if (!mounted || request != _request) return;
       setState(() {
         _slots = res.data;
-        if (!freeTimes(_slots).contains(_time)) _time = null;
+        final free = _visit ? [for (final w in windowsOf(_slots)) if (w.free) w.from] : freeTimes(_slots);
+        if (!free.contains(_time)) _time = null;
         _loadingTimes = false;
       });
     } catch (e) {
       if (!mounted || request != _request) return;
       setState(() {
-        _timesError = Api.failureMessage(e, fallback: 'The times could not be loaded.');
+        _timesError = Api.failureMessage(e, fallback: _visit ? 'The windows could not be loaded.' : 'The times could not be loaded.');
         _loadingTimes = false;
       });
     }
@@ -78,7 +84,7 @@ class _AppointmentViewState extends State<AppointmentView> {
 
   void _toggle(int id) {
     if (!_picked.contains(id) && _picked.length >= maxServices) {
-      context.toastError('Up to $maxServices services in one booking.');
+      context.toastError(_visit ? 'Up to $maxServices jobs in one visit.' : 'Up to $maxServices services in one booking.');
       return;
     }
     HapticFeedback.selectionClick();
@@ -109,9 +115,10 @@ class _AppointmentViewState extends State<AppointmentView> {
 
   Future<void> _book() async {
     if (!context.read<AuthProvider>().isLoggedIn) {
-      context.push(Uri(path: '/login', queryParameters: {'return': '1', 'reason': 'Sign in to book your appointment'}).toString());
+      context.push(Uri(path: '/login', queryParameters: {'return': '1', 'reason': _visit ? 'Sign in to book your visit' : 'Sign in to book your appointment'}).toString());
       return;
     }
+    if (_visit) return _bookVisit();
     // Fixed now: the sheet rebuilds while it closes, after the choice below is cleared.
     final choice = picked(_menu, _picked);
     final day = _day;
@@ -142,12 +149,47 @@ class _AppointmentViewState extends State<AppointmentView> {
     context.push('/appointments/$id');
   }
 
+  Future<void> _bookVisit() async {
+    final choice = picked(_menu, _picked);
+    final day = _day;
+    final from = _time!;
+    final to = windowsOf(_slots).firstWhere((w) => w.from == from).to;
+    final id = await showAppSheet<int>(
+      context: context,
+      builder: (_) => VisitConfirmSheet(
+        placeId: widget.placeId,
+        place: _place,
+        day: day,
+        from: from,
+        to: to,
+        serviceIds: [for (final m in choice.items) (m['id'] as num).toInt()],
+        services: [for (final m in choice.items) '${m['name']}'].join(', '),
+        total: choice.total,
+        placeLat: _place['lat'],
+        placeLng: _place['lng'],
+        areaKm: _appointment['area_km'],
+      ),
+    );
+    if (!mounted) return;
+    if (id == null) {
+      _loadTimes();
+      return;
+    }
+    setState(() {
+      _picked.clear();
+      _slots = null;
+      _time = null;
+    });
+    context.push('/visits/$id');
+  }
+
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
     final image = '${_place['image_url'] ?? ''}';
-    final details = detailLines((widget.data['profile'] as Map?)?['details'] as Map?, widget.fields);
-    final today = hoursToday(_appointment);
+    final details = detailLines((widget.data['profile'] as Map?)?['details'], widget.fields);
+    final today = _visit ? '' : hoursToday(_appointment);
+    final travel = _visit ? travelLine(_appointment['area_km']) : null;
     final menu = _menu;
     final accepting = _place['accepting_bookings'] != false;
     return Scaffold(
@@ -163,7 +205,11 @@ class _AppointmentViewState extends State<AppointmentView> {
                   ? Image.network(image, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink())
                   : DecoratedBox(
                       decoration: BoxDecoration(color: brand.primary.withValues(alpha: 0.12)),
-                      child: Icon(appointmentIcon('${_category['key']}'), size: 56, color: brand.primary.withValues(alpha: 0.5)),
+                      child: Icon(
+                        _visit ? visitIcon('${_category['key']}') : appointmentIcon('${_category['key']}'),
+                        size: 56,
+                        color: brand.primary.withValues(alpha: 0.5),
+                      ),
                     ),
             ),
           ),
@@ -186,12 +232,21 @@ class _AppointmentViewState extends State<AppointmentView> {
                       today,
                       style: TextStyle(fontWeight: FontWeight.w800, color: today.startsWith('Open now') ? AppColors.secondary : AppColors.textPrimary),
                     ),
-                  Text(hoursLine(_appointment), style: const TextStyle(color: AppColors.textSecondary)),
+                  if (_visit)
+                    Text(
+                      ['Comes to your address', ?travel].join(' · '),
+                      style: TextStyle(fontWeight: FontWeight.w800, color: brand.ink),
+                    ),
+                  Text(_visit ? 'Works ${hoursLine(_appointment)}' : hoursLine(_appointment), style: const TextStyle(color: AppColors.textSecondary)),
                   if (details.isNotEmpty) Text(details.join(' · '), style: const TextStyle(color: AppColors.textSecondary)),
                   const SizedBox(height: 4),
-                  const Text('Book a time, and pay at the shop.', style: TextStyle(color: AppColors.textSecondary)),
+                  Text(
+                    _visit ? 'Pick a day and when they should arrive. Pay after the work.' : 'Book a time, and pay at the shop.',
+                    style: const TextStyle(color: AppColors.textSecondary),
+                  ),
                   if ('${_place['description'] ?? ''}'.trim().isNotEmpty) ...[const SizedBox(height: 10), Text('${_place['description']}')],
-                  VenueContact(court: Map<String, dynamic>.from(_place)),
+                  // A home service comes to you: call or message, no directions to them.
+                  VenueContact(court: _visit ? {..._place, 'lat': null, 'lng': null, 'location': ''} : Map<String, dynamic>.from(_place)),
                   const SizedBox(height: 24),
                   if (!accepting || menu.isEmpty)
                     Container(
@@ -202,7 +257,7 @@ class _AppointmentViewState extends State<AppointmentView> {
                       ),
                     )
                   else ...[
-                    Text('Choose services', style: AppFonts.display(fontSize: 18, color: brand.ink)),
+                    Text(_visit ? 'Choose jobs' : 'Choose services', style: AppFonts.display(fontSize: 18, color: brand.ink)),
                     const SizedBox(height: 8),
                     for (final m in menu) _serviceRow(m),
                     const SizedBox(height: 20),
@@ -210,9 +265,9 @@ class _AppointmentViewState extends State<AppointmentView> {
                     const SizedBox(height: 8),
                     _dayStrip(),
                     const SizedBox(height: 20),
-                    Text('Choose a time', style: AppFonts.display(fontSize: 18, color: brand.ink)),
+                    Text(_visit ? 'When should they arrive?' : 'Choose a time', style: AppFonts.display(fontSize: 18, color: brand.ink)),
                     const SizedBox(height: 8),
-                    _times(),
+                    _visit ? _windows() : _times(),
                   ],
                   const SizedBox(height: 120),
                 ],
@@ -369,8 +424,35 @@ class _AppointmentViewState extends State<AppointmentView> {
     );
   }
 
+  Widget _windows() {
+    const note = TextStyle(color: AppColors.textSecondary);
+    if (_picked.isEmpty) return const Text('Choose a job first, to see when they can come.', style: note);
+    if (_loadingTimes && _slots == null) return const LinearProgressIndicator();
+    if (_timesError != null) return LoadError(message: _timesError!, onRetry: _loadTimes);
+    final reason = noWindowsReason(_slots);
+    if (reason != null) return Text(reason, style: note);
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final w in windowsOf(_slots))
+          ChoiceChip(
+            label: Text(w.free ? clockRange(w.from, w.to) : '${clockRange(w.from, w.to)} · full'),
+            selected: _time == w.from,
+            onSelected: w.free
+                ? (_) {
+                    HapticFeedback.selectionClick();
+                    setState(() => _time = w.from);
+                  }
+                : null,
+          ),
+      ],
+    );
+  }
+
   Widget _bar() {
     final choice = picked(_menu, _picked);
+    final window = _visit && _time != null ? windowsOf(_slots).where((w) => w.from == _time).firstOrNull : null;
     return SafeArea(
       child: Container(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
@@ -385,9 +467,11 @@ class _AppointmentViewState extends State<AppointmentView> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('${rupees(choice.total)} · ${durationWord(choice.minutes)}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text(_visit ? rupees(choice.total) : '${rupees(choice.total)} · ${durationWord(choice.minutes)}', style: const TextStyle(fontWeight: FontWeight.w800)),
                   Text(
-                    _time == null ? 'Now choose a time' : '${friendlyDay(_day)}, ${clock(_time)}',
+                    _time == null
+                        ? (_visit ? 'Now choose when they arrive' : 'Now choose a time')
+                        : (window != null ? '${friendlyDay(_day)}, ${clockRange(window.from, window.to)}' : '${friendlyDay(_day)}, ${clock(_time)}'),
                     style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                   ),
                 ],

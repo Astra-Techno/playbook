@@ -1,0 +1,149 @@
+// Visits (home services: AC service, plumbers, RO, tank and deep cleaning, batteries): what the
+// customer sees and sends. Plain logic, no widgets, so it is unit-tested. See docs/services/VISITS.md.
+
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart' show IconData, Icons;
+import 'package:kocourt_shared/kocourt_shared.dart' show rupees, clockRange, friendlyDay;
+
+/// Visit kinds customers can book now. Must match the visit kinds without a licence in
+/// backend/src/BusinessCategory.php; electricians and pest control wait for a licence check.
+const visitKinds = ['ac_service', 'plumber', 'ro_service', 'tank_cleaning', 'deep_cleaning', 'vehicle_battery'];
+
+bool isVisitBusiness(Object? category) => visitKinds.contains('$category');
+
+/// The bookable visit kinds in GET /places/categories.
+List<Map<String, dynamic>> visitKindsOf(Object? reply) {
+  final list = reply is Map ? reply['categories'] : null;
+  return [
+    for (final c in (list is List ? list : const []))
+      if (c is Map && c['model'] == 'visit' && c['bookable'] == true) Map<String, dynamic>.from(c),
+  ];
+}
+
+/// A plain icon for a kind with no photo yet.
+IconData visitIcon(String kind) => switch (kind) {
+  'ac_service' => Icons.ac_unit_rounded,
+  'plumber' => Icons.plumbing_rounded,
+  'ro_service' => Icons.water_drop_outlined,
+  'tank_cleaning' => Icons.propane_tank_outlined,
+  'deep_cleaning' => Icons.cleaning_services_outlined,
+  'vehicle_battery' => Icons.battery_charging_full_rounded,
+  _ => Icons.home_repair_service_outlined,
+};
+
+/// The arrival windows of GET /places/:id/windows: 'HH:MM' start and end, and whether free.
+List<({String from, String to, bool free})> windowsOf(Object? reply) {
+  final list = reply is Map ? reply['windows'] : null;
+  return [
+    for (final w in (list is List ? list : const []))
+      if (w is Map) (from: '${w['from']}', to: '${w['to']}', free: w['free'] == true),
+  ];
+}
+
+/// Why a day shows no windows to book, for the customer; null when one is free.
+String? noWindowsReason(Object? reply) {
+  if (reply is! Map) return null;
+  final why = switch ('${reply['closed']}') {
+    'closed' => 'They do not work on this day of the week. Pick another day.',
+    'not_taking' => 'Not taking bookings on this date. Pick another day.',
+    'too_late' => 'No window left today. Try tomorrow.',
+    _ => null,
+  };
+  if (why != null) return why;
+  return windowsOf(reply).any((w) => w.free) ? null : 'Fully booked on this day. Pick another day.';
+}
+
+/// Straight-line km between two spots, as the server measures the travel distance.
+double kmBetween(double lat1, double lng1, double lat2, double lng2) {
+  double rad(double d) => d * math.pi / 180;
+  final a = math.pow(math.sin(rad(lat2 - lat1) / 2), 2) + math.cos(rad(lat1)) * math.cos(rad(lat2)) * math.pow(math.sin(rad(lng2 - lng1) / 2), 2);
+  return 2 * 6371 * math.asin(math.min(1, math.sqrt(a)));
+}
+
+/// How far the spot is from the business, and whether they come that far; null distance
+/// when either has no spot.
+({double? km, bool inArea}) reach({Object? fromLat, Object? fromLng, double? lat, double? lng, Object? areaKm}) {
+  final bLat = num.tryParse('${fromLat ?? ''}')?.toDouble(), bLng = num.tryParse('${fromLng ?? ''}')?.toDouble();
+  if (bLat == null || bLng == null || lat == null || lng == null) return (km: null, inArea: true);
+  final km = (kmBetween(bLat, bLng, lat, lng) * 10).round() / 10;
+  final area = num.tryParse('${areaKm ?? ''}');
+  return (km: km, inArea: area == null || km <= area);
+}
+
+/// "0.7 km from them", or "15.6 km away. They travel up to 8 km."
+String reachLine(({double? km, bool inArea}) r, Object? areaKm) {
+  if (r.km == null) return '';
+  final km = r.km! % 1 == 0 ? r.km!.toInt() : r.km;
+  return r.inArea ? '$km km from them' : '$km km away. They travel up to $areaKm km.';
+}
+
+/// What is wrong with the address, or null when it will do.
+String? addressError(String address) {
+  final a = address.trim().replaceAll(RegExp(r'\s+'), ' ');
+  if (a.length < 8) return 'Enter the address: house, street and area';
+  if (a.length > 200) return 'Keep the address under 200 characters';
+  return null;
+}
+
+/// The body for POST /places/:id/visits.
+Map<String, dynamic> visitBookBody({
+  required DateTime day,
+  required String window,
+  required List<int> serviceIds,
+  required String address,
+  required double lat,
+  required double lng,
+  String note = '',
+}) => {
+  'date': '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}',
+  'window': window,
+  'service_ids': serviceIds,
+  'address': address.trim().replaceAll(RegExp(r'\s+'), ' '),
+  'lat': lat,
+  'lng': lng,
+  if (note.trim().isNotEmpty) 'note': note.trim(),
+};
+
+DateTime? _at(Object? v) => DateTime.tryParse('${v ?? ''}'.replaceFirst(' ', 'T'));
+
+/// Where a visit stands, in a word, for its card and page.
+String visitState(Map v, {DateTime? now}) {
+  final n = now ?? DateTime.now();
+  if (v['status'] == 'cancelled') return 'Cancelled';
+  return switch ('${v['attendance']}') {
+    'done' => 'Done',
+    'no_access' => 'Missed',
+    'on_the_way' => 'On the way',
+    _ => (_at(v['end'])?.isBefore(n) ?? false) ? 'Past' : 'Booked',
+  };
+}
+
+/// "Mon 28 Dec · 11 AM–1 PM".
+String visitWhen(Map v, {DateTime? now}) {
+  final start = _at(v['start']), end = _at(v['end']);
+  if (start == null) return '';
+  return '${friendlyDay(start, now: now)} · ${end == null ? '' : clockRange(start, end)}';
+}
+
+/// "AC service · ₹599 · pay after the work".
+String visitLine(Map v) => [
+  if ('${v['services'] ?? ''}'.isNotEmpty) '${v['services']}',
+  if (v['total'] != null) rupees(v['total']),
+  if (v['status'] == 'confirmed' && v['attendance'] != 'done') 'pay after the work',
+].join(' · ');
+
+/// A booking row of GET /bookings that is a visit, shaped like GET /visits/mine.
+Map<String, dynamic> visitFromBooking(Map b) => {
+  'id': b['id'],
+  'place': b['court_name'],
+  'category': b['court_category'] ?? b['category'],
+  'start': b['start_time'],
+  'end': b['end_time'],
+  'services': b['event_type'],
+  'total': num.tryParse('${b['total_price'] ?? ''}'),
+  'status': b['status'],
+  'attendance': b['attendance'],
+};
+
+bool isVisitRow(Map b) => b['type'] == 'visit';

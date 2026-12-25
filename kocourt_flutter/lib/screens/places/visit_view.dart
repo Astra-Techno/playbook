@@ -1,0 +1,424 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:go_router/go_router.dart';
+import 'package:kocourt_shared/kocourt_shared.dart';
+import 'package:provider/provider.dart';
+import '../court_details/venue_contact.dart';
+import 'appointment_logic.dart' show durationWord;
+import 'visit_logic.dart';
+
+/// The last look before booking a visit: the jobs, the day and window, the address and the
+/// spot (where the customer chose on Home, or their GPS now), and a note. The spot must be
+/// within the business's travel distance. Pops the new visit's id.
+class VisitConfirmSheet extends StatefulWidget {
+  const VisitConfirmSheet({
+    super.key,
+    required this.placeId,
+    required this.place,
+    required this.day,
+    required this.from,
+    required this.to,
+    required this.serviceIds,
+    required this.services,
+    required this.total,
+    this.placeLat,
+    this.placeLng,
+    this.areaKm,
+  });
+  final int placeId;
+  final Map place;
+  final DateTime day;
+  final String from;
+  final String to;
+  final List<int> serviceIds;
+  final String services;
+  final num total;
+  final Object? placeLat;
+  final Object? placeLng;
+  final Object? areaKm;
+
+  @override
+  State<VisitConfirmSheet> createState() => _VisitConfirmSheetState();
+}
+
+class _VisitConfirmSheetState extends State<VisitConfirmSheet> {
+  final _address = TextEditingController();
+  final _note = TextEditingController();
+  double? _lat;
+  double? _lng;
+  bool _gps = false;
+  bool _locating = false;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final venues = context.read<VenueProvider>();
+    _lat = venues.userLat;
+    _lng = venues.userLng;
+  }
+
+  @override
+  void dispose() {
+    _address.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _useGps() async {
+    setState(() => _locating = true);
+    try {
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+      if (!mounted) return;
+      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
+        context.toastError('Allow location for KoCourt in your phone settings, or book from Home with your area chosen.');
+        setState(() => _locating = false);
+        return;
+      }
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 10)),
+      );
+      if (!mounted) return;
+      setState(() {
+        _lat = pos.latitude;
+        _lng = pos.longitude;
+        _gps = true;
+        _locating = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      context.toastError('Could not find where you are. Try again outside, or near a window.');
+      setState(() => _locating = false);
+    }
+  }
+
+  Future<void> _send() async {
+    final error = addressError(_address.text);
+    if (error != null) {
+      context.toastError(error);
+      return;
+    }
+    if (_lat == null || _lng == null) {
+      context.toastError('Tap "Use my current location" so they can find you.');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final res = await Api().post(
+        '/places/${widget.placeId}/visits',
+        data: visitBookBody(
+          day: widget.day,
+          window: widget.from,
+          serviceIds: widget.serviceIds,
+          address: _address.text,
+          lat: _lat!,
+          lng: _lng!,
+          note: _note.text,
+        ),
+      );
+      if (!mounted) return;
+      HapticFeedback.mediumImpact();
+      context.toastSuccess('${res.data['message'] ?? 'Booked. Pay after the work.'}');
+      Navigator.pop(context, ((res.data['visit'] as Map?)?['id'] as num?)?.toInt());
+    } catch (e) {
+      if (!mounted) return;
+      context.toastError(Api.failureMessage(e, fallback: 'Could not book. Try another window.'));
+      setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = reach(fromLat: widget.placeLat, fromLng: widget.placeLng, lat: _lat, lng: _lng, areaKm: widget.areaKm);
+    final line = reachLine(r, widget.areaKm);
+    return FormSheet(
+      title: 'Book this visit?',
+      subtitle: '${widget.place['name']}\n${friendlyDay(widget.day)}, arriving ${clockRange(widget.from, widget.to)}',
+      submitLabel: _busy ? 'Booking…' : 'Book visit',
+      onSubmit: _busy || !r.inArea ? null : _send,
+      children: [
+        Text(widget.services, style: const TextStyle(fontWeight: FontWeight.w700)),
+        Text(
+          '${rupees(widget.total)} to pay after the work. Nothing to pay now. Extra parts or work are agreed with you first.',
+          style: const TextStyle(color: AppColors.textSecondary),
+        ),
+        AppTextField(controller: _address, label: 'Address', hint: 'House number, street, area, landmark', maxLength: 200, maxLines: 2),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: r.inArea ? AppColors.surface : AppColors.warningLight,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(_gps ? Icons.my_location : Icons.place_outlined, size: 18, color: AppColors.textSecondary),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      _lat == null ? 'Where are you? Use your current location.' : (_gps ? 'Your current location' : 'The area you chose on Home'),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+              if (line.isNotEmpty) Text(line, style: TextStyle(color: r.inArea ? AppColors.textSecondary : AppColors.error)),
+              if (!_gps)
+                TextButton.icon(
+                  onPressed: _locating ? null : _useGps,
+                  icon: const Icon(Icons.my_location, size: 18),
+                  label: Text(_locating ? 'Finding you…' : 'Use my current location'),
+                ),
+              if (!_gps) const Text('Best when you are at the address now.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+            ],
+          ),
+        ),
+        AppTextField(controller: _note, label: 'Note for them (optional)', hint: 'AC make, floor, what is wrong…', maxLength: 300, maxLines: 2),
+        const Text(
+          'Plans change? Cancel from Bookings before the window starts, so it goes to someone else.',
+          style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        ),
+      ],
+    );
+  }
+}
+
+/// One visit: when they come, who, what, the total to pay after the work, the address;
+/// call, cancel (free until the window starts), book again.
+class VisitScreen extends StatefulWidget {
+  const VisitScreen({super.key, required this.visitId});
+  final int visitId;
+
+  @override
+  State<VisitScreen> createState() => _VisitScreenState();
+}
+
+class _VisitScreenState extends State<VisitScreen> {
+  Map<String, dynamic>? _v;
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final res = await Api().get('/visits/${widget.visitId}');
+      if (!mounted) return;
+      setState(() {
+        _v = Map<String, dynamic>.from(res.data['visit'] as Map);
+        _error = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = Api.failureMessage(e, fallback: 'This visit could not be loaded.'));
+    }
+  }
+
+  Future<void> _cancel() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Cancel this visit?'),
+        content: const Text('They are told, and the window goes to someone else. Nothing was paid, so there is nothing to refund.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Keep it')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Cancel it')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final res = await Api().post('/visits/${widget.visitId}/cancel', data: const {});
+      if (!mounted) return;
+      context.toastSuccess('${res.data['message'] ?? 'Visit cancelled.'}');
+      setState(() {
+        _v = Map<String, dynamic>.from(res.data['visit'] as Map);
+        _busy = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      context.toastError(Api.failureMessage(e, fallback: 'Could not cancel it.'));
+      setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = _v;
+    final brand = context.brand;
+    return Scaffold(
+      backgroundColor: AppColors.surface,
+      appBar: AppBar(title: const Text('Visit'), backgroundColor: Colors.white, surfaceTintColor: Colors.transparent),
+      body: _error != null
+          ? LoadError(message: _error!, onRetry: _load)
+          : v == null
+          ? const AppLoader()
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        VisitStateBadge(state: visitState(v)),
+                        const SizedBox(height: 10),
+                        Text(visitWhen(v), style: AppFonts.display(fontSize: 22, color: brand.ink)),
+                        const Text('They arrive in this window.', style: TextStyle(color: AppColors.textSecondary)),
+                        const SizedBox(height: 6),
+                        InkWell(
+                          onTap: v['place_id'] == null ? null : () => context.push('/places/${v['place_id']}'),
+                          child: Text(
+                            '${v['place'] ?? ''}',
+                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: brand.primary),
+                          ),
+                        ),
+                        if ('${v['address'] ?? ''}'.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Icon(Icons.home_outlined, size: 18, color: AppColors.textSecondary),
+                                const SizedBox(width: 6),
+                                Expanded(child: Text('${v['address']}')),
+                              ],
+                            ),
+                          ),
+                        const Divider(height: 28),
+                        for (final i in (v['items'] as List? ?? const []))
+                          if (i is Map)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: Row(
+                                children: [
+                                  Expanded(child: Text('${i['name']} · ${durationWord(i['minutes'])}')),
+                                  Text(rupees(i['price'])),
+                                ],
+                              ),
+                            ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(v['status'] == 'cancelled' ? 'Total' : 'To pay after the work', style: const TextStyle(fontWeight: FontWeight.w800)),
+                            ),
+                            Text(rupees(v['total']), style: const TextStyle(fontWeight: FontWeight.w800)),
+                          ],
+                        ),
+                        if (v['status'] == 'confirmed')
+                          const Padding(
+                            padding: EdgeInsets.only(top: 6),
+                            child: Text(
+                              'Extra parts or work are agreed with you before they start.',
+                              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                            ),
+                          ),
+                        if ('${v['note'] ?? ''}'.trim().isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Text('Your note: ${v['note']}', style: const TextStyle(color: AppColors.textSecondary)),
+                        ],
+                      ],
+                    ),
+                  ),
+                  // Their phone, to call; no directions: they come to you.
+                  VenueContact(court: {'name': v['place'], 'contact_phone': v['contact_phone']}),
+                  const SizedBox(height: 20),
+                  if (v['can_cancel'] == true)
+                    OutlinedButton(
+                      onPressed: _busy ? null : _cancel,
+                      style: OutlinedButton.styleFrom(foregroundColor: AppColors.error),
+                      child: Text(_busy ? 'Cancelling…' : 'Cancel visit'),
+                    ),
+                  if (v['status'] != 'confirmed' && v['place_id'] != null)
+                    FilledButton(onPressed: () => context.push('/places/${v['place_id']}'), child: const Text('Book again')),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+class VisitStateBadge extends StatelessWidget {
+  const VisitStateBadge({super.key, required this.state});
+  final String state;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (state) {
+      'Cancelled' || 'Missed' => AppColors.error,
+      'Booked' || 'On the way' || 'Done' => AppColors.secondary,
+      _ => AppColors.textSecondary,
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
+      child: Text(
+        state,
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: color),
+      ),
+    );
+  }
+}
+
+/// A visit in Bookings: when, who, what; tapping opens it.
+class VisitCard extends StatelessWidget {
+  const VisitCard({super.key, required this.booking});
+  final Map<String, dynamic> booking;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = visitFromBooking(booking);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => context.push('/visits/${v['id']}'),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(color: context.brand.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
+                  child: Icon(visitIcon('${v['category'] ?? ''}'), color: context.brand.primary),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${v['place'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                      Text(visitWhen(v), style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                      Text(visitLine(v), style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                    ],
+                  ),
+                ),
+                VisitStateBadge(state: visitState(v)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

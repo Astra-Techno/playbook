@@ -34,6 +34,13 @@ String appointmentTab(String key) =>
       'vehicle_wash': 'Wash',
       'tyres': 'Tyres',
       'astrologer': 'Astrologers',
+      // Home services (visit_logic.dart) share the same tabs.
+      'ac_service': 'AC service',
+      'plumber': 'Plumbers',
+      'ro_service': 'RO service',
+      'tank_cleaning': 'Tank cleaning',
+      'deep_cleaning': 'Deep cleaning',
+      'vehicle_battery': 'Batteries',
     }[key] ??
     key;
 

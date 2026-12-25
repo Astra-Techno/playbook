@@ -219,8 +219,9 @@ List<String> enquiryLines(Map e, {DateTime? now}) {
 }
 
 /// A place's details as plain lines, using the category's field list for labels.
-List<String> detailLines(Map? details, List? fields) {
-  final d = details ?? const {};
+List<String> detailLines(Object? details, List? fields) {
+  // A business with no details used to come as an empty list; anything but a map is none.
+  final d = details is Map ? details : const {};
   final out = <String>[];
   for (final f in (fields ?? const [])) {
     if (f is! Map) continue;

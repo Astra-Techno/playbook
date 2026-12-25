@@ -177,7 +177,8 @@ class PlaceController
                 'model' => $category['model'], 'capacity_label' => $category['capacity_label']],
             'profile' => [
                 'capacity' => $c['capacity'] !== null ? (int)$c['capacity'] : null,
-                'details' => self::details($c['details']),
+                // An object even when empty: PHP's [] would reach the apps as a list.
+                'details' => (object)self::details($c['details']),
                 'advance_percent' => (float)$c['advance_percent'],
                 'balance_due_days' => (int)$c['balance_due_days'], 'balance_online' => (bool)$c['balance_online'],
                 'instant_booking' => (bool)$c['instant_booking'],

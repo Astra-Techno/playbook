@@ -86,8 +86,16 @@ Draft, 25 Dec 2026. The third booking method for local businesses, after quotes 
 - **Venue page:** quick actions Visits, Menu and Business setup.
 - Tamil for all of it.
 
-### Next
+### Customer app (PR V3, done)
 
-Until V3, the customer app doesn't know the visit kinds: a customer opening one sees the plain place page.
+- **Lists:** the Home services section lists the businesses that come to the customer, with how far each travels.
+- **Business page:** the salon page in a home service's words. "Comes to your address", the working hours, the jobs, a day strip, and the arrival windows (full ones greyed out). There is no Directions button, because they come to you.
+- **Confirm:** the jobs, the window, the total to pay after the work, and the address. The spot is the area chosen on Home, or "Use my current location" (GPS). The sheet shows how far the spot is and won't book past their travel distance. The server checks the distance too.
+- **Visit page** (`/visits/:id`): the state (Booked, On the way, Done, Missed, Cancelled), the window, the address, the jobs, Call, Cancel (until the window starts), and Book again.
+- **Bookings and Upcoming:** a visit card with the business's icon. In Upcoming, "On the way now" leads once the business marks it.
+- **Fix found on the walk:** a business with no details sent `details` as `[]`, which broke its page in the app. It is now always an object, and the apps read anything else as no details.
 
-- **V3, customer app:** the menu, the windows, the address and map spot, booking and cancelling, Upcoming and Bookings.
+### Later
+
+- A map pin to move the spot, for a customer booking for an address they aren't at.
+- Tamil in the customer app, for appointments and visits with the rest.
