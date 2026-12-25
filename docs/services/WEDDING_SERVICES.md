@@ -66,6 +66,16 @@ The business adds a job it took outside the app from a date in its month: **Add 
 - The job takes room the same way an app booking does, so families see that date as fuller. The balance joins the business's balance list. **Remove** frees every date of the job (the business returns any advance itself).
 - Migration 058 (schema v51) adds `bookings.venue_text`, used only by these jobs.
 
-## 8. Next
+## 8. One enquiry to several businesses
 
-- Quotes from several businesses for one enquiry ("send to 3 caterers").
+A family asks up to three businesses of one kind at once, to compare prices.
+- **In the enquiry sheet:** "Also ask caterers near you" offers others of the same kind that have room on the first date, nearest first. The family picks up to two more.
+- **Sending:** `POST /enquiries/several` with `place_ids` (2 to 3, one kind) and the usual enquiry fields. Each business gets its own enquiry. They share a `request_key`, which only the family sees (no business knows who else was asked).
+- **When some can't take it:** a business that is full, closed that day or already has an open enquiry from the family is left out and named with the reason. At least one must go through.
+- **My enquiries:** the group shows as "Compare 3 prices", priced quotes first, cheapest first, with the lowest marked.
+- **Paying one:** the family's other open enquiries in the request are withdrawn, their held dates freed, and each business told "The customer chose another business". Those then read "You chose another". A payment that arrives for a withdrawn one is refunded, as before.
+- **Database:** migration 059 (schema v52) adds `hall_enquiries.request_key`.
+
+## 9. Next
+
+- The appointment engine (vehicles, beauty, health) and the visit engine (home services).

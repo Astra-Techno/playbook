@@ -14,6 +14,8 @@ require_once __DIR__ . '/Notify.php';
  *   venue:  quote (price for everything, note, valid 24/48/72 h) → 'quoted', dates held
  *           for that player until the quote expires; a new quote replaces the old one
  *   player: pays the advance at the quoted price → 'booked'
+ *   player: one service enquiry sent to up to MAX_SEVERAL businesses of one kind; they share
+ *           a request key, and paying one withdraws the family's others
  *   either: decline (venue) or withdraw (player) → the hold is released
  *   cron:   quotes past their time and enquiries unanswered for 14 days → 'expired'
  *
@@ -32,6 +34,7 @@ final class Enquiry
     public const UNANSWERED_DAYS = 14;
     public const EXPIRING_HOURS = 6;
     public const MAX_OPEN_PER_PLACE = 1;
+    public const MAX_SEVERAL = 3;
 
     private const ALLOWED = [
         'quote' => [self::NEW, self::QUOTED],
@@ -178,6 +181,49 @@ final class Enquiry
         return self::find($db, $id);
     }
 
+    /**
+     * POST /enquiries/several: the same enquiry to 2 to MAX_SEVERAL service businesses of one
+     * kind. Each business that can take it gets its own enquiry; those that cannot (full, not
+     * working that day, an enquiry already open there) are listed with the reason. At least one
+     * must go through.
+     */
+    public static function createSeveral(PDO $db, array $user, array $body): array
+    {
+        $ids = array_values(array_unique(array_map('intval', is_array($body['place_ids'] ?? null) ? $body['place_ids'] : [])));
+        if (count($ids) < 2 || count($ids) > self::MAX_SEVERAL) throw new InvalidArgumentException('Choose 2 to ' . self::MAX_SEVERAL . ' businesses');
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $db->prepare("SELECT id, name, category FROM courts WHERE id IN ($in)");
+        $stmt->execute($ids);
+        $places = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $c) $places[(int)$c['id']] = $c;
+        if (count($places) !== count($ids)) throw new DomainException('Place not found', 404);
+        $kinds = array_unique(array_column($places, 'category'));
+        if (count($kinds) !== 1 || !ServiceBooking::isService($kinds[0] ?? null)) throw new InvalidArgumentException('Send one enquiry to businesses of the same kind, such as caterers');
+        $key = bin2hex(random_bytes(12));
+        $sent = [];
+        $refused = [];
+        foreach ($ids as $id) {
+            try {
+                $e = self::create($db, $id, $user, $body);
+                $db->prepare('UPDATE hall_enquiries SET request_key = ? WHERE id = ?')->execute([$key, (int)$e['id']]);
+                $sent[] = self::find($db, (int)$e['id']);
+            } catch (InvalidArgumentException | DomainException $ex) {
+                $refused[] = ['place_id' => $id, 'place' => $places[$id]['name'], 'message' => $ex->getMessage(), 'form' => $ex instanceof InvalidArgumentException];
+            }
+        }
+        if (!$sent) {
+            // The same reason everywhere is the form's (no event, no venue…): say it once.
+            $reasons = array_unique(array_column($refused, 'message'));
+            if (count($reasons) === 1) {
+                if ($refused[0]['form']) throw new InvalidArgumentException($reasons[0]);
+                throw new DomainException($reasons[0], 409);
+            }
+            throw new DomainException('None of them can take it. ' . implode(' ', array_map(fn($r) => $r['place'] . ': ' . rtrim($r['message'], '.') . '.', $refused)), 409);
+        }
+        $refused = array_map(fn($r) => array_diff_key($r, ['form' => 1]), $refused);
+        return ['request_key' => $key, 'sent' => $sent, 'refused' => $refused];
+    }
+
     /** The venue's price for everything asked, held for the player until it runs out. */
     public static function quote(PDO $db, int $id, array $user, array $body): array
     {
@@ -270,6 +316,32 @@ final class Enquiry
             $in = implode(',', array_fill(0, count($bookingIds), '?'));
             $db->prepare("UPDATE bookings SET enquiry_id = ? WHERE id IN ($in)")->execute(array_merge([$id], $bookingIds));
         }
+        self::closeOthers($db, $id);
+    }
+
+    /**
+     * One of several enquiries was booked: the family's others in the same request are withdrawn,
+     * their held dates freed, and each business told. Returns how many were closed.
+     */
+    public static function closeOthers(PDO $db, int $bookedId): int
+    {
+        $stmt = $db->prepare("SELECT o.id, o.hold_key, o.court_id, o.event_type, c.owner_id FROM hall_enquiries e
+            JOIN hall_enquiries o ON o.request_key = e.request_key AND o.id <> e.id AND o.user_id = e.user_id AND o.status IN ('new', 'quoted')
+            JOIN courts c ON c.id = o.court_id
+            WHERE e.id = ? AND e.request_key IS NOT NULL");
+        $stmt->execute([$bookedId]);
+        $now = DayBooking::now();
+        $n = 0;
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $o) {
+            $upd = $db->prepare("UPDATE hall_enquiries SET status = ? WHERE id = ? AND status IN ('new', 'quoted')");
+            $upd->execute([self::WITHDRAWN, (int)$o['id']]);
+            if ($upd->rowCount() !== 1) continue;
+            self::release($db, $o['hold_key'], $now);
+            self::tell($db, (int)$o['owner_id'], 'enquiry', 'The customer chose another business',
+                'They booked someone else for their ' . $o['event_type'] . '. The dates are free again.', (int)$o['court_id'], ['enquiry_id' => (int)$o['id']]);
+            $n++;
+        }
+        return $n;
     }
 
     public static function release(PDO $db, ?string $holdKey, string $now): void
@@ -306,8 +378,11 @@ final class Enquiry
             'model' => BusinessCategory::model($e['category'] ?? null),
             'venue' => ServiceBooking::venueLine($db, $e),
             'venue_court_id' => isset($e['venue_court_id']) && $e['venue_court_id'] !== null ? (int)$e['venue_court_id'] : null,
+            'category' => $e['category'] ?? null,
             'created_at' => $e['created_at'], 'updated_at' => $e['updated_at'],
         ];
+        // Only the family sees which other businesses got the same enquiry.
+        if ($role === 'player') $out['request_key'] = $e['request_key'] ?? null;
         if ($role === 'venue') {
             $stmt = $db->prepare('SELECT name, phone FROM users WHERE id = ?');
             $stmt->execute([(int)$e['user_id']]);

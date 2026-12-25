@@ -388,7 +388,14 @@ class _ServiceViewState extends State<ServiceView> {
     final dates = _picked.values.toList()..sort((a, b) => a.date.compareTo(b.date));
     final sent = await showAppSheet<bool>(
       context: context,
-      builder: (_) => _ServiceEnquirySheet(placeId: widget.placeId, dates: dates),
+      builder: (_) => _ServiceEnquirySheet(
+        placeId: widget.placeId,
+        dates: dates,
+        kind: '${_category['key'] ?? ''}',
+        kindLabel: '${_category['label'] ?? ''}',
+        lat: double.tryParse('${_place['lat'] ?? ''}'),
+        lng: double.tryParse('${_place['lng'] ?? ''}'),
+      ),
     );
     if (!mounted || sent != true) return;
     setState(_picked.clear);
@@ -410,11 +417,16 @@ IconData serviceIcon(String kind) => switch (kind) {
 };
 
 /// The event: what it is, guests, where it is (a hall they booked here, or an address), a
-/// message; then the enquiry. Pops true once sent.
+/// message; then the enquiry, to this business and, if the family picks them, up to two more
+/// of the same kind to compare prices. Pops true once sent.
 class _ServiceEnquirySheet extends StatefulWidget {
-  const _ServiceEnquirySheet({required this.placeId, required this.dates});
+  const _ServiceEnquirySheet({required this.placeId, required this.dates, this.kind = '', this.kindLabel = '', this.lat, this.lng});
   final int placeId;
   final List<ServiceDate> dates;
+  final String kind;
+  final String kindLabel;
+  final double? lat;
+  final double? lng;
 
   @override
   State<_ServiceEnquirySheet> createState() => _ServiceEnquirySheetState();
@@ -428,11 +440,34 @@ class _ServiceEnquirySheetState extends State<_ServiceEnquirySheet> {
   List<({int placeId, String name, List<String> dates})> _halls = const [];
   int? _hall;
   bool _busy = false;
+  List<Map<String, dynamic>> _others = const [];
+  final Set<int> _also = {};
 
   @override
   void initState() {
     super.initState();
     _loadHalls();
+    _loadOthers();
+  }
+
+  /// Others of the same kind with room on the first date, near the family (or near this business).
+  Future<void> _loadOthers() async {
+    if (widget.kind.isEmpty) return;
+    final venues = context.read<VenueProvider>();
+    try {
+      final res = await Api().get(
+        '/places',
+        params: placesQuery(
+          category: widget.kind,
+          date: DateTime.parse(widget.dates.first.date),
+          lat: venues.userLat ?? widget.lat,
+          lng: venues.userLng ?? widget.lng,
+        ),
+      );
+      if (mounted) setState(() => _others = otherChoices(res.data, widget.placeId));
+    } catch (_) {
+      // Then it goes to this business alone.
+    }
   }
 
   /// The family's booked halls, those on the chosen dates first, and picked when one matches.
@@ -475,7 +510,20 @@ class _ServiceEnquirySheetState extends State<_ServiceEnquirySheet> {
     }
     setState(() => _busy = true);
     try {
-      await Api().post('/places/${widget.placeId}/enquiries', data: r.body);
+      if (_also.isEmpty) {
+        await Api().post('/places/${widget.placeId}/enquiries', data: r.body);
+      } else {
+        final res = await Api().post('/enquiries/several', data: {...?r.body, 'place_ids': [widget.placeId, ..._also]});
+        if (!mounted) return;
+        final refused = res.data is Map ? res.data['refused'] : null;
+        HapticFeedback.mediumImpact();
+        context.toastSuccess('${res.data is Map ? res.data['message'] : 'Enquiries sent.'}');
+        if (refused is List && refused.isNotEmpty) {
+          context.toastError([for (final x in refused) if (x is Map) '${x['place']}: ${x['message']}'].join('\n'));
+        }
+        Navigator.pop(context, true);
+        return;
+      }
       if (!mounted) return;
       HapticFeedback.mediumImpact();
       context.toastSuccess('Enquiry sent. They will reply with a price.');
@@ -493,7 +541,7 @@ class _ServiceEnquirySheetState extends State<_ServiceEnquirySheet> {
     return FormSheet(
       title: 'Your event',
       subtitle: [for (final d in widget.dates) '${friendlyDay(DateTime.parse(d.date))} · ${hoursLine(d.from, d.to)}'].join('\n'),
-      submitLabel: _busy ? 'Please wait…' : 'Send enquiry',
+      submitLabel: _busy ? 'Please wait…' : (_also.isEmpty ? 'Send enquiry' : 'Send to ${_also.length + 1}'),
       onSubmit: _busy ? null : _send,
       children: [
         Wrap(
@@ -519,6 +567,30 @@ class _ServiceEnquirySheetState extends State<_ServiceEnquirySheet> {
         ),
         if (_hall == null) AppTextField(controller: _where, label: 'Address of the event', hint: 'Hall name or house address, town', maxLength: 200),
         AppTextField(controller: _message, label: 'Message (optional)', hint: 'Menu, style, anything they should know…', maxLines: 3, maxLength: 500),
+        if (_others.isNotEmpty) ...[
+          Text(
+            'Also ask ${widget.kindLabel.isEmpty ? 'others' : widget.kindLabel.toLowerCase()} near you (optional)',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          Text(
+            'Compare prices: up to ${maxSeveral - 1} more get the same enquiry. When you pay one, the others are told and your dates there are freed.',
+            style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final p in _others)
+                ChoiceChip(
+                  label: Text([p['name'], if (p['distance_km'] != null) '${p['distance_km']} km'].join(' · ')),
+                  selected: _also.contains(p['id']),
+                  onSelected: !_also.contains(p['id']) && _also.length >= maxSeveral - 1
+                      ? null
+                      : (on) => setState(() => on ? _also.add(p['id'] as int) : _also.remove(p['id'])),
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }

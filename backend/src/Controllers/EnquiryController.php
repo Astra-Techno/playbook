@@ -44,6 +44,13 @@ class EnquiryController
                 $stmt->execute([(int)$user['id']]);
                 return ['enquiries' => array_map(fn($e) => Enquiry::view($db, $e, 'player'), $stmt->fetchAll(PDO::FETCH_ASSOC))];
             }
+            if (($seg[1] ?? '') === 'several' && !isset($seg[2]) && $method === 'POST') {
+                $r = Enquiry::createSeveral($db, $user, $this->body());
+                http_response_code(201);
+                $n = count($r['sent']);
+                return ['message' => $r['refused'] ? "Sent to $n of " . ($n + count($r['refused'])) . '. They will reply with a price.' : "Sent to all $n. They will reply with a price.",
+                    'request_key' => $r['request_key'], 'enquiries' => array_map(fn($e) => Enquiry::view($db, $e, 'player'), $r['sent']), 'refused' => $r['refused']];
+            }
             $id = isset($seg[1]) && ctype_digit((string)$seg[1]) ? (int)$seg[1] : 0;
             $action = $seg[2] ?? null;
             if ($action === null && $method === 'GET') {
