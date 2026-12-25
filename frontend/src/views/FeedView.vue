@@ -1,6 +1,8 @@
 <script setup>
 import { ref, onMounted, watch } from 'vue'
 import axios from 'axios'
+import { loginRoute } from '../utils/returnPath'
+import VenuePhoto from '../components/VenuePhoto.vue'
 import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
 import { useRoute, useRouter } from 'vue-router'
@@ -105,7 +107,7 @@ const fetchPosts = async () => {
 }
 
 const toggleLike = async (post) => {
-    if (!auth.isLoggedIn) { router.push('/login'); return }
+    if (!auth.isLoggedIn) { router.push(loginRoute(router.currentRoute.value.fullPath)); return }
     if (likeLoading.value.has(post.id)) return
     
     // Optimistic UI update
@@ -215,9 +217,7 @@ watch(() => route.fullPath, () => {
                     class="flex flex-col items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 transition-transform">
                     <div class="w-16 h-16 rounded-full p-[3px] ring-2 border border-black shadow-sm">
                         <div class="w-full h-full rounded-full overflow-hidden bg-slate-200">
-                            <img :src="item.image_url || 'https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=120&q=80'"
-                                class="w-full h-full object-cover"
-                                onerror="this.src='https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=120&q=80'" />
+                            <VenuePhoto :src="item.image_url" :type="item.type" :alt="item.name" :label="false" :icon-size="28" />
                         </div>
                     </div>
                     <span class="text-[10px] font-bold text-on-surface truncate max-w-[64px]">{{ item.name }}</span>

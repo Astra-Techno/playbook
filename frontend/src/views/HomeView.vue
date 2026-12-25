@@ -1,10 +1,13 @@
 <script setup>
-import { rupees } from '../utils/format'
+import { rupees, clock } from '../utils/format'
+import { t } from '../utils/i18n'
+import VenuePhoto from '../components/VenuePhoto.vue'
 import KoSportIcon from '../components/KoSportIcon.vue'
 import { sportKey, sportTint } from '../utils/sport'
 import { ref, onMounted, watch, computed } from 'vue'
 import axios from 'axios'
 import { useRouter } from 'vue-router'
+import { loginRoute } from '../utils/returnPath'
 import { useAuthStore } from '../stores/auth'
 import {
     Search, MapPin, SlidersHorizontal, Heart, ChevronRight,
@@ -67,7 +70,7 @@ const resetFilters = () => {
 // Claim sheet
 const claimSheet = ref({ show: false, place: null })
 const openClaim  = (place) => {
-    if (!auth.isLoggedIn) { router.push('/login'); return }
+    if (!auth.isLoggedIn) { router.push(loginRoute(router.currentRoute.value.fullPath)); return }
     claimSheet.value = { show: true, place }
 }
 
@@ -204,7 +207,7 @@ const fetchGhostPlaces = async (lat, lng) => {
 }
 
 const requestService = async (place) => {
-    if (!auth.isLoggedIn) { router.push('/login'); return }
+    if (!auth.isLoggedIn) { router.push(loginRoute(router.currentRoute.value.fullPath)); return }
     if (requestingId.value === place.id) return
     requestingId.value = place.id
     try {
@@ -233,37 +236,37 @@ const categories = [
     { id: 'basket',   label: 'Basketball', icon: CircleDot, emoji: '🏀' },
 ]
 
-// ── Venue images ──────────────────────────────────────────────
-const venueImages = {
-    shuttle:  'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=600&q=80',
-    turf:     'https://images.unsplash.com/photo-1579952363873-27f3bade9f55?w=600&q=80',
-    gym:      'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&q=80',
-    cricket:  'https://images.unsplash.com/photo-1540747913346-19212a4b8277?w=600&q=80',
-    tennis:   'https://images.unsplash.com/photo-1554068865-24cecd4e34b8?w=600&q=80',
-    basket:   'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=600&q=80',
-    swimming: 'https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?w=600&q=80',
-    boxing:   'https://images.unsplash.com/photo-1549719386-74dfcbf7dbed?w=600&q=80',
-    other:    'https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=600&q=80',
+// ── Venue cards ───────────────────────────────────────────────
+/** The cheapest court's rate, as the app shows it. */
+const rateOf = (venue) => venue.from_rate ?? venue.hourly_rate
+/** Opens the venue on the hour its card says is free, if it says one. */
+const openVenue = (venue) => {
+    const hour = freeHourOf(venue)
+    router.push({ path: `/courts/${venue.id}`, query: hour == null ? {} : { date: target.value.date, hour } })
 }
-const getImage = (v) => v.image_url || venueImages[v.type] || venueImages.other
+/** "Open now · till 10 PM" or "Closed · opens 6 AM", from the venue's own hours. */
+const openLine = (venue) => {
+    const mins = (v) => { const [h, m] = String(v).split(':'); return Number(h) * 60 + Number(m || 0) }
+    const opens = venue.open_time || '06:00:00'
+    const closes = venue.close_time || '22:00:00'
+    const now = new Date().getHours() * 60 + new Date().getMinutes()
+    const [a, b] = [mins(opens), mins(closes)]
+    const open = b > a ? now >= a && now < b : now >= a || now < b
+    return { open, text: open ? t('Open now · till {0}', clock(closes)) : t('Closed · opens {0}', clock(opens)) }
+}
 
 // ── Computed ──────────────────────────────────────────────────
 const hasLocation = computed(() => !!searchText.value.trim() || (!!userLat.value && !!userLng.value))
 
 const locationLabel = computed(() => {
-    if (locating.value) return 'Detecting...'
-    if (searchText.value) return (userLat.value ? 'Near ' : '') + searchText.value
-    if (userLat.value && userLng.value) return 'Near You'
-    return 'All Venues'
+    if (locating.value) return t('Finding you…')
+    if (searchText.value) return userLat.value ? t('Near {0}', searchText.value) : searchText.value
+    if (userLat.value && userLng.value) return t('Near you')
+    return t('All venues')
 })
-const sectionTitle = computed(() => {
-    if (selectedSport.value === 'All') return 'Top Venues Near You'
-    return (categories.find(c => c.id === selectedSport.value)?.label || '') + ' Venues'
-})
-
 const toggleFavorite = async (e, id) => {
     e.stopPropagation()
-    if (!auth.isLoggedIn) { router.push('/login'); return }
+    if (!auth.isLoggedIn) { router.push(loginRoute(router.currentRoute.value.fullPath)); return }
     if (favLoading.value.has(id)) return
     const fl = new Set(favLoading.value); fl.add(id); favLoading.value = fl
     try {
@@ -350,7 +353,7 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                     </div>
                     <input v-model="searchText" @input="onSearchInput"
                         type="search"
-                        placeholder="Search for Badminton, Gyms..."
+                        :placeholder="t('Search a place')"
                         class="w-full h-12 pl-10 pr-10 bg-surface-container-lowest border border-surface-variant/50
                                rounded-xl text-sm focus:ring-4 focus:ring-primary/5 focus:border-primary
                                transition-all shadow-soft placeholder:text-on-surface-variant/40 font-medium outline-none" />
@@ -398,7 +401,7 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                     </div>
                     <span class="text-[12px] font-bold tracking-tight"
                         :class="selectedSport === c.id ? 'text-primary' : 'text-on-surface-variant'">
-                        {{ c.label }}
+                        {{ t(c.label) }}
                     </span>
                 </button>
             </div>
@@ -412,14 +415,14 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                 <div class="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-5">
                     <MapPin :size="36" class="text-outline" :stroke-width="1.5" />
                 </div>
-                <p class="font-extrabold text-on-surface text-[20px] mb-2">Where are you playing?</p>
+                <p class="font-extrabold text-on-surface text-[20px] mb-2">{{ t('Where are you playing?') }}</p>
                 <p class="text-[14px] text-outline max-w-[240px] leading-relaxed">
-                    Search for a city or allow location access to discover venues near you.
+                    {{ t('Search for a city, or let KoCourt use your location.') }}
                 </p>
                 <button @click="detectLocation"
                     class="mt-6 flex items-center gap-2 bg-primary text-white text-[14px] font-bold px-7 py-3.5 rounded-full active:scale-95 transition-transform">
                     <MapPin :size="16" />
-                    Use My Location
+                    {{ t('Use my location') }}
                 </button>
             </div>
 
@@ -449,9 +452,9 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                 <div class="w-16 h-16 bg-gray-100 text-on-surface rounded-full flex items-center justify-center mb-4">
                     <Map :size="32" :stroke-width="2.5" />
                 </div>
-                <p class="font-extrabold text-on-surface-variant text-base">No venues found</p>
+                <p class="font-extrabold text-on-surface-variant text-base">{{ t('No venues found') }}</p>
                 <p class="text-sm text-outline mt-1.5 max-w-[220px]">
-                    Try searching a different city or selecting another category
+                    {{ t('Try another city or another sport.') }}
                 </p>
             </div>
 
@@ -461,49 +464,38 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
             <!-- Section header -->
             <div v-if="courts.length > 0" class="flex justify-between items-end mb-3">
                 <div>
-                    <h2 class="font-black tracking-tight text-[22px] text-on-surface">Venues near you</h2>
-                    <p class="text-on-surface-variant text-[13px] font-medium mt-0.5">Handpicked for your game today</p>
+                    <h2 class="font-black tracking-tight text-[22px] text-on-surface">{{ hasLocation ? t('Venues near you') : t('All venues') }}</h2>
                 </div>
                 <button @click="router.push('/find-courts')"
                     class="text-primary font-bold text-[13px] flex items-center gap-0.5 bg-primary/5 px-3 py-1.5 rounded-full border border-primary/10 active:bg-primary/10 transition-colors">
-                    See all <ChevronRight :size="14" />
+                    {{ t('Search by time') }} <ChevronRight :size="14" />
                 </button>
             </div>
             <PlayTimeChips v-if="courts.length > 0" class="mb-4" />
 
             <!-- Venue cards — Kinetic Stadium design -->
             <div class="space-y-4">
-                <div v-for="(venue, idx) in courts" :key="venue.id"
-                    @click="router.push('/courts/' + venue.id)"
+                <div v-for="venue in courts" :key="venue.id"
+                    @click="openVenue(venue)"
                     class="rounded-2xl overflow-hidden bg-surface-container-lowest cursor-pointer
                            shadow-md shadow-black/5 border border-surface-variant/30
                            transition-all active:scale-[0.98]">
 
                     <!-- Image h-52 with gradient overlay -->
                     <div class="relative h-52 w-full overflow-hidden">
-                        <img :src="getImage(venue)" :alt="venue.name"
-                            class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                            loading="lazy"
-                            onerror="this.src='https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=600&q=80'" />
-                        <!-- Bottom gradient -->
-                        <div class="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent"></div>
-
-                        <!-- Top-left: Bestseller badge (first card) or Trending (rest) -->
+                        <VenuePhoto :src="venue.image_url" :type="venue.type" :alt="venue.name" :icon-size="64" />
+                        <!-- Top-left: only what KoCourt has marked -->
                         <div class="absolute top-3 left-3 z-10">
-                            <span v-if="idx === 0"
-                                class="bg-primary text-white px-2.5 py-1 rounded-lg text-[10px] font-black tracking-widest uppercase shadow-lg border border-white/20">
-                                Bestseller
-                            </span>
-                            <span v-else-if="venue.is_featured"
+                            <span v-if="venue.is_featured"
                                 class="bg-secondary text-on-secondary px-2.5 py-1 rounded-lg text-[10px] font-black tracking-widest uppercase shadow-lg border border-white/10">
-                                Featured
+                                {{ t('Featured') }}
                             </span>
                         </div>
 
                         <!-- Bottom-right: price badge on image -->
                         <div class="absolute bottom-3 right-3 z-10">
-                            <div v-if="venue.hourly_rate" class="bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-xl text-on-surface font-black text-sm shadow-sm">
-                                {{ rupees(venue.hourly_rate) }}<span class="text-[10px] text-on-surface-variant font-medium ml-0.5">/slot</span>
+                            <div v-if="rateOf(venue)" class="bg-white px-3 py-1.5 rounded-xl text-on-surface font-black text-sm shadow-sm">
+                                {{ venue.rate_varies ? t('from {0}', rupees(rateOf(venue))) : rupees(rateOf(venue)) }}<span class="text-[12px] text-on-surface-variant font-medium ml-0.5">{{ t('/ hour') }}</span>
                             </div>
                         </div>
                     </div>
@@ -516,11 +508,11 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                                 <div class="flex items-center gap-3 mt-1.5 text-on-surface-variant text-[12px] font-medium">
                                     <div class="flex items-center gap-1">
                                         <MapPin :size="13" class="text-primary shrink-0" style="fill:currentColor" />
-                                        {{ venue.distance_km != null ? venue.distance_km + ' km' : (venue.location || 'Nearby') }}
+                                        {{ venue.distance_km != null ? t('{0} km away', venue.distance_km) : (venue.location || '') }}
                                     </div>
                                     <div v-if="venue.court_count || venue.space_count" class="flex items-center gap-1">
                                         <Clock :size="13" class="text-primary shrink-0" />
-                                        {{ venue.court_count || venue.space_count }} court{{ (venue.court_count || venue.space_count) > 1 ? 's' : '' }}
+                                        {{ (venue.court_count || venue.space_count) > 1 ? t('{0} courts', venue.court_count || venue.space_count) : t('1 court') }}
                                     </div>
                                 </div>
                             </div>
@@ -536,25 +528,16 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                         <div v-if="stripOf(venue)" class="mt-3">
                             <p class="font-score text-[15px] font-bold mb-1.5"
                                 :style="{ color: freeHourOf(venue) == null ? '#9CA3AF' : sportTint(venue.type).fg }">
-                                {{ freeHourOf(venue) == null ? 'No free hour left' : `Free ${hourLabel(freeHourOf(venue))}` }}
+                                {{ freeHourOf(venue) == null ? t('No free hour left') : t('Free {0}', hourLabel(freeHourOf(venue))) }}
                             </p>
                             <DayStrip :strip="stripOf(venue)" :tone="sportTint(venue.type).fg" :highlight="freeHourOf(venue)" :date="target.date" />
                         </div>
 
-                        <!-- Footer: social proof + reviews -->
-                        <div class="mt-3.5 pt-3 border-t border-surface-variant/30 flex justify-between items-center">
-                            <div class="flex items-center gap-2">
-                                <!-- Animated ping dot -->
-                                <div class="flex h-2 w-2 relative shrink-0">
-                                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-                                    <span class="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
-                                </div>
-                                <span class="text-[11px] font-bold text-primary tracking-tight">
-                                    {{ venue.booking_count ? venue.booking_count + ' booked today' : 'Available now' }}
-                                </span>
-                            </div>
-                            <span v-if="venue.review_count" class="text-[11px] font-semibold text-on-surface-variant/70">
-                                {{ venue.review_count }}+ reviews
+                        <!-- Footer: the venue's own opening hours and its real review count -->
+                        <div class="mt-3.5 pt-3 border-t border-surface-variant/30 flex justify-between items-center gap-3">
+                            <span class="text-[13px] font-semibold" :class="openLine(venue).open ? 'text-free' : 'text-on-surface-variant'">{{ openLine(venue).text }}</span>
+                            <span v-if="venue.review_count" class="shrink-0 text-[13px] font-semibold text-on-surface-variant">
+                                {{ venue.review_count === 1 ? t('1 review') : t('{0} reviews', venue.review_count) }}
                             </span>
                         </div>
                     </div>
@@ -566,8 +549,8 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                 <!-- Section header -->
                 <div class="flex items-center justify-between mb-3">
                     <div>
-                        <h2 class="text-[17px] font-extrabold text-on-surface">Also Nearby</h2>
-                        <p class="text-[11px] text-outline font-medium mt-0.5">Not on KoCourt yet — show your interest</p>
+                        <h2 class="text-[17px] font-extrabold text-on-surface">{{ t('Also nearby') }}</h2>
+                        <p class="text-[11px] text-outline font-medium mt-0.5">{{ t('Not on KoCourt yet. Ask them to join.') }}</p>
                     </div>
                     <span class="text-[10px] font-black bg-amber-100 text-ending px-2.5 py-1 rounded-full uppercase tracking-wide">
                         Coming Soon
@@ -594,16 +577,13 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
 
                         <!-- Image with desaturated overlay -->
                         <div class="relative w-full aspect-[4/3] rounded-3xl overflow-hidden mb-4 bg-gray-100">
-                            <img :src="place.image_url" :alt="place.name"
-                                class="w-full h-full object-cover grayscale-[40%] brightness-90 group-hover:scale-[1.03] transition-transform duration-500"
-                                loading="lazy"
-                                onerror="this.src='https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=600&q=80'" />
+                            <VenuePhoto :src="place.image_url" :type="place.type" :alt="place.name" :icon-size="64" class="grayscale-[40%]" />
 
                             <!-- NOT ON KOCOURT badge -->
                             <div class="absolute top-4 left-4 z-10">
                                 <span class="bg-black/70 backdrop-blur text-white text-[9px] font-extrabold px-3.5 py-1.5 rounded-full tracking-widest uppercase flex items-center gap-1.5">
                                     <Lock :size="9" :stroke-width="3" />
-                                    Not on KoCourt yet
+                                    {{ t('Not on KoCourt yet') }}
                                 </span>
                             </div>
 

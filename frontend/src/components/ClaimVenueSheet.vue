@@ -1,4 +1,5 @@
 <script setup>
+import VenuePhoto from './VenuePhoto.vue'
 import { ref, watch } from 'vue'
 import axios from 'axios'
 import { useAuthStore } from '../stores/auth'
@@ -154,9 +155,7 @@ const submit = async () => {
                             <!-- Venue preview card -->
                             <div class="rounded-2xl overflow-hidden ring-1 ring-slate-100 shadow-sm">
                                 <div class="relative h-32">
-                                    <img :src="place.image_url" :alt="place.name"
-                                        class="w-full h-full object-cover"
-                                        onerror="this.src='https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=600&q=80'" />
+                                    <VenuePhoto :src="place.image_url" :type="place.type" :alt="place.name" :icon-size="40" />
                                     <div class="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
                                     <div class="absolute bottom-3 left-3">
                                         <span class="bg-white/90 text-on-surface-variant text-[10px] font-extrabold px-3 py-1 rounded-full uppercase">{{ place.type }}</span>

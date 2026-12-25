@@ -2,8 +2,10 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
+import { loginRoute } from '../utils/returnPath'
 import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
+import { lang, chooseLanguage } from '../utils/i18n'
 import {
     User, Phone, LogOut, ChevronRight, Bell,
     Shield, HelpCircle, FileText, Camera,
@@ -266,6 +268,17 @@ const menuGroups = computed(() => [
 
 <template>
     <div class="min-h-full bg-white">
+        <!-- Language: here for guests too -->
+        <div class="mx-6 pt-[max(1rem,env(safe-area-inset-top,0px))] flex items-center justify-between gap-3" role="group" aria-label="Language / மொழி">
+            <span class="text-sm font-bold text-on-surface">Language · <span lang="ta">மொழி</span></span>
+            <span class="flex rounded-full bg-gray-100 p-1">
+                <button v-for="l in [{ code: 'en', name: 'English' }, { code: 'ta', name: 'தமிழ்' }]" :key="l.code" type="button" :lang="l.code"
+                    :aria-pressed="lang === l.code" @click="chooseLanguage(l.code)"
+                    class="rounded-full px-4 py-2 text-sm font-bold transition-colors"
+                    :class="lang === l.code ? 'bg-white text-on-surface shadow-sm' : 'text-on-surface-variant'">{{ l.name }}</button>
+            </span>
+        </div>
+
         <!-- Guest -->
         <div v-if="!auth.isLoggedIn" class="flex flex-col items-center text-center px-6 pt-16 pb-8">
             <div class="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-4">
@@ -273,7 +286,7 @@ const menuGroups = computed(() => [
             </div>
             <p class="font-bold text-on-surface mb-1">Not signed in</p>
             <p class="text-sm text-on-surface-variant mb-5">Sign in to manage your bookings and profile</p>
-            <button @click="router.push('/login')" class="btn-primary">
+            <button @click="router.push(loginRoute(router.currentRoute.value.fullPath))" class="btn-primary">
                 Sign In
             </button>
         </div>

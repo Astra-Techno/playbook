@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
+import { loginRoute } from '../utils/returnPath'
 import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
 import { ChevronLeft, Heart, Trash2, X, ChevronRight, MessageCircle, Share2, MoreHorizontal, Send, Loader2 } from 'lucide-vue-next'
@@ -54,7 +55,7 @@ const fetchPost = async () => {
 }
 
 const toggleLike = async () => {
-    if (!auth.isLoggedIn) { router.push('/login'); return }
+    if (!auth.isLoggedIn) { router.push(loginRoute(router.currentRoute.value.fullPath)); return }
     const wasLiked = post.value.is_liked
     post.value.is_liked = !post.value.is_liked
     post.value.likes_count += wasLiked ? -1 : 1
@@ -82,7 +83,7 @@ const handleImageTap = () => {
 }
 
 const submitComment = async () => {
-    if (!auth.isLoggedIn) { router.push('/login'); return }
+    if (!auth.isLoggedIn) { router.push(loginRoute(router.currentRoute.value.fullPath)); return }
     if (!newComment.value.trim() || submittingComment.value) return
     
     submittingComment.value = true

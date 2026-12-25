@@ -5,6 +5,7 @@ import axios from 'axios'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { ChevronLeft, X, MapPin, Star, IndianRupee, Navigation, Lock, Bell, Clock, Loader2 } from 'lucide-vue-next'
+import { loginRoute } from '../utils/returnPath'
 import { useAuthStore } from '../stores/auth'
 import PlayTimeChips from '../components/PlayTimeChips.vue'
 import { sportSvg, sportTint } from '../utils/sport'
@@ -246,7 +247,7 @@ const locateUser = (panTo = true, onLocated = null) => {
 }
 
 const requestService = async (place) => {
-    if (!auth.isLoggedIn) { router.push('/login'); return }
+    if (!auth.isLoggedIn) { router.push(loginRoute(router.currentRoute.value.fullPath)); return }
     requesting.value = true
     try {
         await axios.post('/service-requests', { place_id: place.id, user_id: auth.user.id })

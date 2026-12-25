@@ -1,4 +1,6 @@
 <script setup>
+import LanguageSheet from './components/LanguageSheet.vue'
+import { t } from './utils/i18n'
 import { ref, watch, useTemplateRef, onMounted } from 'vue'
 import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import {
@@ -82,8 +84,11 @@ const lsDismissed = () => `dismissed_reviews_${auth.user?.id}`
 const getSet      = (key) => new Set(JSON.parse(localStorage.getItem(key) || '[]'))
 const addToSet    = (key, id) => { const s = getSet(key); s.add(String(id)); localStorage.setItem(key, JSON.stringify([...s])) }
 
+// Never over a booking being made: the question waits for a later page.
+const booking = () => /^\/(courts|login|booking-confirmation)(\/|$)/.test(route.path)
+
 const checkReviewPrompt = async () => {
-    if (sessionChecked || !auth.isLoggedIn || auth.isAdmin) return
+    if (sessionChecked || !auth.isLoggedIn || auth.isAdmin || booking()) return
     // /bookings page already handles it
     if (route.path === '/bookings') { sessionChecked = true; return }
     sessionChecked = true
@@ -103,6 +108,7 @@ const checkReviewPrompt = async () => {
         )
         if (!target) return
         setTimeout(() => {
+            if (booking()) { sessionChecked = false; return }
             reviewPrompt.value = { show: true, booking: target, rating: 0, comment: '', loading: false }
         }, 2000)
     } catch { /* silent */ }
@@ -203,11 +209,11 @@ const submitPromptRating = async () => {
             :style="{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }">
 
             <RouterLink v-for="item in [
-                { to: '/',         icon: Compass,     label: 'Home'     },
-                { to: '/feed',     icon: Rss,         label: 'Posts'    },
-                { to: '/matches',  icon: Users,       label: 'Matches'  },
-                { to: '/bookings', icon: CalendarDays,label: 'Bookings' },
-                { to: '/profile',  icon: User,        label: 'Profile'  },
+                { to: '/',         icon: Compass,     label: t('Home') },
+                { to: '/feed',     icon: Rss,         label: t('Posts') },
+                { to: '/matches',  icon: Users,       label: t('Matches') },
+                { to: '/bookings', icon: CalendarDays,label: t('Bookings') },
+                { to: '/profile',  icon: User,        label: t('Profile') },
             ]" :key="item.to" :to="item.to"
                 class="flex flex-col items-center justify-center gap-1 transition-all active:scale-90"
                 :class="isActive(item.to) ? 'text-primary' : 'text-on-surface-variant/60'">
@@ -217,6 +223,8 @@ const submitPromptRating = async () => {
             </RouterLink>
 
         </nav>
+
+        <LanguageSheet v-if="!route.meta.requiresAdmin" />
 
         <!-- Global Review Prompt -->
         <Transition

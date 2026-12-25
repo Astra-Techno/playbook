@@ -2,7 +2,9 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Bell, ChevronLeft } from 'lucide-vue-next'
+import { loginRoute } from '../utils/returnPath'
 import { useAuthStore } from '../stores/auth'
+import { t } from '../utils/i18n'
 import { useNotificationsStore } from '../stores/notifications'
 
 const route = useRoute()
@@ -51,7 +53,7 @@ const hasNotifications = computed(() => notifications.count > 0)
                     </p>
                     <h1 class="text-[16px] font-bold text-on-surface leading-tight truncate">
                         <span v-if="isDetail" id="header-subject"></span>
-                        <span v-else>{{ title || 'KoCourt' }}</span>
+                        <span v-else>{{ title ? t(title) : 'KoCourt' }}</span>
                     </h1>
                 </div>
             </div>
@@ -77,9 +79,9 @@ const hasNotifications = computed(() => notifications.count > 0)
                         </div>
                     </button>
                 </template>
-                <button v-else @click="router.push('/login')"
+                <button v-else @click="router.push(loginRoute(router.currentRoute.value.fullPath))"
                     class="text-[13px] font-bold text-on-primary bg-primary px-4 py-2 rounded-xl active:scale-95 transition-transform shadow-fab">
-                    Sign in
+                    {{ t('Sign in') }}
                 </button>
             </div>
         </div>

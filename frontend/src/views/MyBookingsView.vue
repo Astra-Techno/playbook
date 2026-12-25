@@ -4,6 +4,8 @@ import axios from 'axios'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
+import { rupees, clock, clockRange } from '../utils/format'
+import { t, dayText } from '../utils/i18n'
 import {
     CheckCircle2, XCircle, AlertCircle,
     Trophy, Star, X, Loader2, Share2, MessageCircle
@@ -75,24 +77,17 @@ const getStatus = (s) => statusConfig[s] || statusConfig.pending
 
 // Parse "YYYY-MM-DD HH:MM:SS" as local time — avoids browser UTC timezone shift
 const parseLocal = (dt) => { const [d, t] = String(dt).split(' '); return new Date(`${d}T${t || '00:00:00'}`) }
-const formatDate = (dt) => parseLocal(dt).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
-const formatTime = (dt) => parseLocal(dt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
-const formatHour = (dt) => parseLocal(dt).toLocaleTimeString('en-IN', { hour: 'numeric', hour12: true }).toUpperCase()
-
 // Matchday card parts
 const cardKicker = (b) => {
-    if (b.status === 'cancelled') return 'Cancelled'
-    if (activeFilter.value === 'past') return 'Played'
-    const day = parseLocal(b.start_time)
-    const today = new Date(); today.setHours(0, 0, 0, 0)
-    const diff = Math.round((new Date(day.getFullYear(), day.getMonth(), day.getDate()) - today) / 86400000)
-    return diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : day.toLocaleDateString('en-IN', { weekday: 'long' })
+    if (b.status === 'cancelled') return t('Cancelled')
+    if (activeFilter.value === 'past') return t('Played')
+    return dayText(b.start_time)
 }
 const cardStats = (b) => {
     const mins = Math.round((parseLocal(b.end_time) - parseLocal(b.start_time)) / 60000)
     const out = []
-    if (mins > 0) out.push({ value: String(mins), label: 'minutes' })
-    if (Number(b.total_price) > 0) out.push({ value: `₹${Math.round(Number(b.total_price))}`, label: b.status === 'cancelled' ? 'booked' : 'paid' })
+    if (mins > 0) out.push({ value: String(mins), label: t('minutes') })
+    if (Number(b.total_price) > 0) out.push({ value: rupees(Math.round(Number(b.total_price))), label: b.status === 'cancelled' ? t('booked') : b.collection_method === 'pay_at_venue' ? t('to pay at the venue') : t('paid') })
     return out
 }
 
@@ -134,11 +129,11 @@ const autoPromptReview = () => {
 
 const cancelBooking = async (booking) => {
     if (cancellingId.value === booking.id) return   // prevent double-tap
-    if (!confirm(`Cancel booking at ${booking.court_name}? This cannot be undone.`)) return
+    if (!confirm(t('Cancel your booking at {0}? This cannot be undone.', booking.court_name))) return
     cancellingId.value = booking.id
     try {
         const res = await axios.delete(`/bookings/${booking.id}`, { data: { user_id: auth.user?.id } })
-        toast.success(res.data.message || 'Booking cancelled')
+        toast.success(t(res.data.message || 'Booking cancelled'))
         booking.status = 'cancelled'
         if (res?.data?.refund) { booking.refund_status = res.data.refund.status; booking.refund_amount_paise = res.data.refund.amount * 100; booking.refund_reference = res.data.refund.reference }
     } catch (err) {
@@ -147,7 +142,7 @@ const cancelBooking = async (booking) => {
             // Already cancelled in DB — just reflect it in UI
             booking.status = 'cancelled'
         } else {
-            toast.error(msg || 'Could not cancel booking')
+            toast.error(msg || t('The booking could not be cancelled.'))
         }
     } finally {
         cancellingId.value = null
@@ -208,7 +203,7 @@ const openChat = (booking) => {
                 <button @click="activeFilter = 'upcoming'"
                     class="flex-1 py-3 text-xs font-bold border-b-2 transition-all"
                     :class="activeFilter === 'upcoming' ? 'border-black text-on-surface' : 'border-transparent text-outline'">
-                    UPCOMING
+                    {{ t('Upcoming') }}
                     <span v-if="upcoming.length" class="ml-1 bg-primary text-white text-[9px] px-1.5 py-0.5 rounded-full">
                         {{ upcoming.length }}
                     </span>
@@ -216,16 +211,16 @@ const openChat = (booking) => {
                 <button @click="activeFilter = 'past'"
                     class="flex-1 py-3 text-xs font-bold border-b-2 transition-all"
                     :class="activeFilter === 'past' ? 'border-black text-on-surface' : 'border-transparent text-outline'">
-                    PAST RECORDS
+                    {{ t('Past') }}
                 </button>
             </div>
         </Teleport>
 
         <section v-if="refunds.length || refundError" class="mx-5 mt-4 border rounded-xl p-4 text-sm space-y-2">
-            <h2 class="font-bold">Your refunds</h2>
-            <button class="underline" @click="refreshRefunds">Refresh status</button>
+            <h2 class="font-bold">{{ t('Your refunds') }}</h2>
+            <button class="underline" @click="refreshRefunds">{{ t('Refresh') }}</button>
             <p v-if="refundError" role="alert">{{ refundError }}</p>
-            <p v-for="refund in refunds" :key="refund.id" class="break-all">INR {{ Number(refund.amount).toFixed(2) }} · {{ refund.status.replaceAll('_',' ') }}<span class="block text-xs text-on-surface-variant">{{ refund.reference }}</span></p>
+            <p v-for="refund in refunds" :key="refund.id" class="break-all">{{ rupees(refund.amount) }} · {{ t(refund.status.replaceAll('_', ' ')) }}<span class="block text-xs text-on-surface-variant">{{ refund.reference }}</span></p>
         </section>
         <!-- Content -->
         <div class="px-5 py-5 pb-4">
@@ -248,13 +243,13 @@ const openChat = (booking) => {
                     <Trophy :size="32" :stroke-width="2" class="text-gray-300" />
                 </div>
                 <p class="font-semibold text-on-surface-variant">
-                    {{ activeFilter === 'upcoming' ? 'No upcoming bookings' : 'No past bookings' }}
+                    {{ activeFilter === 'upcoming' ? t('No upcoming bookings') : t('No past bookings') }}
                 </p>
                 <p class="text-sm text-outline mt-1 mb-5">
-                    {{ activeFilter === 'upcoming' ? 'Find a court and book your next game' : 'Your played sessions will appear here' }}
+                    {{ activeFilter === 'upcoming' ? t('Find a court and book your next game') : t('Games you have played show here') }}
                 </p>
                 <button v-if="activeFilter === 'upcoming'" @click="router.push('/')" class="btn-primary text-sm px-6 py-2.5">
-                    Explore Courts
+                    {{ t('Find a court') }}
                 </button>
             </div>
 
@@ -263,16 +258,16 @@ const openChat = (booking) => {
                 <KoCard v-for="booking in displayedBookings" :key="booking.id"
                     :sport="booking.status === 'cancelled' ? null : booking.court_type"
                     :kicker="cardKicker(booking)"
-                    :title="booking.court_name || 'Court booking'"
-                    :meta="`${formatDate(booking.start_time)} · ${formatTime(booking.start_time)} – ${formatTime(booking.end_time)}`"
-                    :badge="formatHour(booking.start_time)"
+                    :title="booking.court_name || t('Court booking')"
+                    :meta="`${dayText(booking.start_time)} · ${clockRange(booking.start_time, booking.end_time)}`"
+                    :badge="clock(booking.start_time)"
                     :stats="cardStats(booking)"
-                    :action="booking.status === 'cancelled' ? null : (activeFilter === 'upcoming' ? 'Show pass' : 'Book again')"
+                    :action="booking.status === 'cancelled' ? null : (activeFilter === 'upcoming' ? t('Show pass') : t('Book again'))"
                     @action="activeFilter === 'upcoming' ? router.push(`/booking-confirmation/${booking.id}`) : router.push(`/courts/${booking.court_id}`)">
                     <div class="flex flex-wrap items-center gap-2">
                         <span :class="[getStatus(booking.status).cls, 'tag shrink-0']">
                             <component :is="getStatus(booking.status).icon" :size="10" />
-                            {{ getStatus(booking.status).label }}
+                            {{ t(getStatus(booking.status).label) }}
                         </span>
                         <template v-if="booking.status !== 'cancelled'">
                             <button v-if="activeFilter === 'upcoming'"
@@ -281,31 +276,31 @@ const openChat = (booking) => {
                                 class="flex items-center gap-1 text-xs font-semibold px-3 py-2 rounded-xl bg-white text-due border border-outline-variant transition-colors disabled:opacity-50">
                                 <Loader2 v-if="cancellingId === booking.id" :size="11" class="animate-spin" />
                                 <XCircle v-else :size="11" />
-                                Cancel booking
+                                {{ t('Cancel booking') }}
                             </button>
                             <template v-else>
                                 <button v-if="!reviewedIds.has(String(booking.id))"
                                     @click="openRatingModal(booking)"
                                     class="flex items-center gap-1 text-xs font-semibold px-3 py-2 rounded-xl bg-white text-ending border border-outline-variant">
-                                    <Star :size="11" /> Rate court
+                                    <Star :size="11" /> {{ t('Rate court') }}
                                 </button>
                                 <span v-else class="text-[11px] font-semibold text-on-surface flex items-center gap-1 px-1">
-                                    <Star :size="11" class="fill-amber-400 text-ending" /> Reviewed
+                                    <Star :size="11" class="fill-amber-400 text-ending" /> {{ t('Reviewed') }}
                                 </span>
                                 <button
                                     @click="router.push(`/post/create?booking_id=${booking.id}&court_id=${booking.court_id}&court_name=${encodeURIComponent(booking.court_name)}`)"
                                     class="flex items-center gap-1 text-xs font-semibold px-3 py-2 rounded-xl bg-white text-on-surface border border-outline-variant">
-                                    <Share2 :size="11" /> Share a recap
+                                    <Share2 :size="11" /> {{ t('Share a recap') }}
                                 </button>
                             </template>
                             <button v-if="booking.owner_id"
                                 @click="openChat(booking)"
                                 class="flex items-center gap-1 text-xs font-semibold px-3 py-2 rounded-xl bg-white text-on-surface-variant border border-outline-variant">
-                                <MessageCircle :size="11" /> Message
+                                <MessageCircle :size="11" /> {{ t('Message') }}
                             </button>
                         </template>
                     </div>
-                    <p v-if="booking.refund_status" class="mt-2 text-xs text-on-surface-variant" role="status">Refund: {{ booking.refund_status.replaceAll('_', ' ') }}<template v-if="Number(booking.refund_amount_paise) > 0"> · INR {{ (booking.refund_amount_paise / 100).toFixed(2) }}</template><span v-if="booking.refund_reference" class="block break-all">{{ booking.refund_reference }}</span></p>
+                    <p v-if="booking.refund_status" class="mt-2 text-xs text-on-surface-variant" role="status">{{ t('Refund') }}: {{ t(booking.refund_status.replaceAll('_', ' ')) }}<template v-if="Number(booking.refund_amount_paise) > 0"> · {{ rupees(booking.refund_amount_paise / 100) }}</template><span v-if="booking.refund_reference" class="block break-all">{{ booking.refund_reference }}</span></p>
                 </KoCard>
             </div>
         </div>

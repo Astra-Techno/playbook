@@ -1,6 +1,7 @@
 <script setup>
 // Matchday availability strip, same look as the app's DayStrip: one bar per hour from 6 AM.
 import { computed } from 'vue'
+import { t } from '@/utils/i18n'
 import { hourLabel } from '@/utils/playTime'
 
 const props = defineProps({
@@ -23,7 +24,7 @@ const bars = computed(() => [...props.strip].map((s, i) => {
 }))
 const summary = computed(() => {
   const free = bars.value.filter((b) => (b.state === 'f' || b.state === 'p') && !b.gone).map((b) => hourLabel(b.hour))
-  return free.length ? `Free at ${free.slice(0, 4).join(', ')}${free.length > 4 ? ' and more' : ''}` : 'No free hours'
+  return free.length ? `${t('Free at {0}', free.slice(0, 4).join(', '))}${free.length > 4 ? '…' : ''}` : t('No free hour left')
 })
 const color = (s) => (s === 'f' ? props.tone : s === 'p' ? '#F59E0B' : '#D9D4E6')
 const axis = computed(() => [props.firstHour, 12, 18, props.firstHour + props.strip.length - 1].map((h) => hourLabel(h).replace(' ', '').replace('M', '')))

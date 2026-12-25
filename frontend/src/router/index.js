@@ -1,3 +1,4 @@
+import { loginRoute, safeNext } from '../utils/returnPath'
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 
@@ -267,7 +268,7 @@ const router = createRouter({
             path: '/find-courts',
             name: 'find-courts',
             component: () => import('../views/FindCourtsView.vue'),
-            meta: { title: 'Available now' },
+            meta: { title: 'Find a free court' },
         },
         {
             path: '/chats',
@@ -328,15 +329,15 @@ router.beforeEach((to, from, next) => {
     // Venue management routes require login (any user can manage venues)
     const isVenueRoute = to.path === '/ledger' || to.path.startsWith('/my-venues')
     if (isVenueRoute && !isLoggedIn) {
-        return next({ name: 'login' })
+        return next(loginRoute(to.fullPath)) // back here after signing in
     }
 
     if (to.meta.requiresAuth && !isLoggedIn) {
-        return next({ name: 'login' })
+        return next(loginRoute(to.fullPath)) // back here after signing in
     }
 
     if (to.meta.guestOnly && isLoggedIn) {
-        return next({ name: 'home' })
+        return next(safeNext(to.query.next) || { name: 'home' })
     }
 
     next()

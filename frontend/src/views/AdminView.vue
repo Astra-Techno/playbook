@@ -1,4 +1,5 @@
 <script setup>
+import VenuePhoto from '../components/VenuePhoto.vue'
 import { rupees } from '../utils/format'
 import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
@@ -447,8 +448,7 @@ onMounted(() => {
                     class="bg-white rounded-2xl ring-1 ring-slate-100 shadow-sm overflow-hidden">
                     <div class="flex gap-3 p-4 pb-3">
                         <div class="w-16 h-16 rounded-xl overflow-hidden shrink-0 bg-gray-100">
-                            <img :src="place.image_url" class="w-full h-full object-cover" loading="lazy"
-                                onerror="this.src='https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=200&q=60'" />
+                            <VenuePhoto :src="place.image_url" :type="place.type" :label="false" :icon-size="30" />
                         </div>
                         <div class="flex-1 min-w-0">
                             <div class="flex items-start justify-between gap-2">

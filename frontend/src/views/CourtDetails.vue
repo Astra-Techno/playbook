@@ -7,14 +7,22 @@ import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
 import {
     ChevronLeft, ChevronRight, MapPin, Star, Clock,
-    Calendar, CheckCircle2, XCircle, Info,
+    CheckCircle2, XCircle, Info,
     Wind, Flag, Target, Activity, CircleDot, Layers3, Dumbbell, Waves, Swords,
     Share2, Heart, Lock, Sun, Moon, Crown, Infinity, BadgeCheck,
-    UserPlus, X, Search, Loader2, Users, LayoutGrid, RefreshCw, Images
+    UserPlus, X, Search, Loader2, Users, RefreshCw, Images
 } from 'lucide-vue-next'
 import MatchSheet from '../components/MatchSheet.vue'
 import AddonsSheet from '../components/AddonsSheet.vue'
+import PayReviewSheet from '../components/PayReviewSheet.vue'
+import VenuePhoto from '../components/VenuePhoto.vue'
 import { weeklyDates } from '../utils/weekly'
+import { clock, clockRange } from '../utils/format'
+import { hourLabel } from '../utils/playTime'
+import { hourRows, courtsFor, courtToTick, nextFree, runs, runWindow, hourGone } from '../utils/dayBoard'
+import { loginRoute, pickQuery, pickFromQuery } from '../utils/returnPath'
+import { refundLines } from '../utils/refundTerms'
+import { t, dayText, momentText, weekdayText } from '../utils/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -40,12 +48,14 @@ const onAddonsDone = (counts) => {
 const subscribeLoading = ref(null)  // holds plan_id being subscribed
 
 const selectedDate  = ref('')
-// Rebook from the Home "Your crew" card: preselect day, space and hours once slots load.
-const pendingRebook = ref(null)
-const rebookSquad = String(route.query.squad || '').split(',').map(Number).filter((n) => n > 0)
-const selectedSlots = ref([]) // multi-select
-const bookedSlots   = ref([])
-const blockedSlots  = ref([])
+const selectedHours = ref([])      // time first: 0-23, kept sorted
+const board = ref(null)            // GET /courts/day-board: every court's hours and prices for the day
+const boardLoading = ref(false)
+const boardError = ref(false)
+const fullHour = ref(null)         // a full hour the player tapped or came for: offer what else is free
+// What the page was opened with: Home's "Free 6 PM", a rebook, or a choice made before signing in.
+const wanted = pickFromQuery(route.query)
+const rebookSquad = wanted?.squad || []
 const matchSheet    = ref(false)
 const activeSub = ref(null)     // user's active subscription for this court
 const lockedSlotPeak = ref(null) // 'morning' | 'evening' when user taps a locked slot
@@ -55,7 +65,6 @@ const reviewCount = ref(0)
 const isFavorited = ref(false)
 const favLoading = ref(false)
 const courtPhotos = ref([])
-const busyDays = ref([])   // day numbers (1-31) with bookings this month
 
 // Lightbox
 const lightbox = ref({ show: false, idx: 0 })
@@ -83,9 +92,9 @@ const userPastBooking = ref(null)   // past booking_id for this court
 const alreadyReviewed = ref(false)
 
 // Recurring booking
-const isRecurring      = ref(false)
-const recurringDays    = ref([])   // day-of-week numbers 0–6
-const recurringEndDate = ref('')
+const isRecurring      = ref(!!wanted?.repeat.length)
+const recurringDays    = ref(wanted?.repeat || [])   // day-of-week numbers 0–6
+const recurringEndDate = ref(wanted?.until || '')
 const recurringLoading = ref(false)
 
 // Slot taken — offer “find other venues free at this time”
@@ -215,42 +224,11 @@ const dateOptions = Array.from({ length: 14 }, (_, i) => {
     return {
         value,
         day: d.getDate(),
-        weekday: d.toLocaleDateString('en-IN', { weekday: 'short' }),
+        date: d,
         isToday: i === 0,
         isTomorrow: i === 1,
     }
 })
-
-// Build slot list based on court operating hours
-const TIME_SLOTS = computed(() => {
-    const openH  = court.value ? parseInt((court.value.open_time  || '06:00').split(':')[0]) : 6
-    const closeH = court.value ? parseInt((court.value.close_time || '22:00').split(':')[0]) : 22
-    return Array.from({ length: closeH - openH }, (_, i) => {
-        const hour = openH + i
-        const h12  = hour > 12 ? hour - 12 : (hour === 0 ? 12 : hour)
-        const ampm = hour >= 12 ? 'PM' : 'AM'
-        return {
-            hour,
-            label: `${h12}:00 ${ampm}`,
-            short: `${h12}${ampm}`,
-            pad:   String(hour).padStart(2, '0') + ':00',
-        }
-    })
-})
-
-// ── Peak hour helpers ─────────────────────────────────────────────────────────
-
-const slotPeakType = (slot) => {
-    if (!court.value) return null
-    const time = slot.pad + ':00'
-    const mps  = court.value.morning_peak_start || '05:00:00'
-    const mpe  = court.value.morning_peak_end   || '09:00:00'
-    const eps  = court.value.evening_peak_start || '17:00:00'
-    const epe  = court.value.evening_peak_end   || '21:00:00'
-    if (time >= mps && time < mpe) return 'morning'
-    if (time >= eps && time < epe) return 'evening'
-    return null
-}
 
 const subCoversSlot = (subSlotType, peakType) => {
     if (!subSlotType) return false
@@ -258,114 +236,112 @@ const subCoversSlot = (subSlotType, peakType) => {
     return subSlotType === peakType
 }
 
-/** Subscription required during peak for the selected space (venue default or per-space override). */
-const effectivePeakMembersOnly = computed(() => {
-    if (!court.value) return false
-    const sp = selectedSpace.value
-    if (!sp) {
-        if (spaces.value.length > 0) return false
-        return !!court.value.peak_members_only
-    }
-    const o = sp.peak_members_override
-    if (o === null || o === undefined || o === '') return !!court.value.peak_members_only
-    return Number(o) === 1
+// ── Time first, then the court ────────────────────────────────────────────────
+
+const covers = (peak) => subCoversSlot(activeSub.value?.slot_type, peak)
+const hours = computed(() => hourRows(board.value, { date: selectedDate.value, covers }))
+const courts = computed(() => courtsFor(board.value, selectedHours.value, covers))
+/** Several courts: the player picks one after the time. A single court needs no picking. */
+const manyCourts = computed(() => (board.value?.spaces.length || 0) > 1)
+const chosenCourt = computed(() => {
+    if (!manyCourts.value) return courts.value[0]?.free ? courts.value[0] : null
+    return courts.value.find((c) => c.free && String(c.id) === String(selectedSpace.value?.id)) || null
 })
+const freeCourts = computed(() => courts.value.filter((c) => c.free))
+const hasMemberHours = computed(() => (board.value?.spaces || []).some((sp) => sp.slots.some((s) => s.members)))
+const dayIsOver = computed(() => hours.value.length > 0 && hours.value.every((h) => h.state === 'past'))
 
-const spaceForcesPeakMembers = computed(() => {
-    const sp = selectedSpace.value
-    if (!sp) return false
-    const o = sp.peak_members_override
-    if (o === null || o === undefined || o === '') return false
-    return Number(o) === 1
-})
+const rangeText = (list) => runs(list).map((run) => {
+    const w = runWindow(selectedDate.value, run)
+    return clockRange(w.start_time, w.end_time)
+}).join(', ')
 
-/** Use grouped morning/evening grid when the venue uses peak rules or this space forces member-only peaks. */
-const usePeakSlotLayout = computed(() => {
-    if (!court.value) return false
-    return !!court.value.peak_members_only || spaceForcesPeakMembers.value
-})
-
-const isPeakLocked = (slot) => {
-    if (!effectivePeakMembersOnly.value) return false
-    const pt = slotPeakType(slot)
-    if (!pt) return false
-    return !subCoversSlot(activeSub.value?.slot_type, pt)
+// The court the player tapped (or came for) stays theirs while they change the time.
+const preferredCourt = ref(wanted?.space ?? null)
+const tickCourt = () => {
+    const court = courtToTick(courts.value, preferredCourt.value ?? undefined)
+    selectedSpace.value = court?.id != null ? spaces.value.find((sp) => String(sp.id) === String(court.id)) || null : null
 }
 
-// ── Slot state ────────────────────────────────────────────────────────────────
-
-const bookingCoversSpace = (booking) => {
-    if (!selectedSpace.value) return true
-    const spaceId = booking.sub_court_id
-    if (spaceId === null || spaceId === undefined || spaceId === '') return true
-    return String(spaceId) === String(selectedSpace.value.id)
+const pickCourt = (c) => {
+    if (!c.free) return
+    preferredCourt.value = c.id
+    tickCourt()
+}
+/** Why a court can't be picked for these hours. */
+const courtNote = (c) => {
+    if (c.taken.length) return selectedHours.value.length > 1 ? t('Not free at {0}', c.taken.map(hourLabel).join(', ')) : t('Not free')
+    if (c.locked.length) return t('For members')
+    return c.left != null ? t('{0} left', c.left) : t('Free')
 }
 
-const isBooked = (slot) => {
-    const s = `${selectedDate.value} ${slot.pad}:00`
-    const e = `${selectedDate.value} ${String(slot.hour + 1).padStart(2, '0')}:00:00`
-    const overlapping = bookedSlots.value.filter(b =>
-        bookingCoversSpace(b) && s < b.end_time && e > b.start_time
-    )
-    if (selectedSpace.value?.booking_mode === 'shared') {
-        return overlapping.length >= parseInt(selectedSpace.value.capacity || 1)
+/** The label under an hour: "2 free", "3 left", "Full". */
+const hourNote = (row) => {
+    if (row.state === 'past') return t('Past')
+    if (row.state === 'full') return t('Full')
+    if (row.state === 'members') return t('Members')
+    if (row.left != null) return t('{0} left', row.left)
+    return manyCourts.value ? t('{0} free', row.free) : ''
+}
+
+const tapHour = (row) => {
+    if (row.state === 'past') return
+    if (row.state === 'full') { fullHour.value = row.hour; return }
+    if (row.state === 'members') {
+        lockedSlotPeak.value = row.members
+        activeTab.value = 'membership'
+        toast.error(t('That time is for members. See the plans below.'))
+        return
     }
-    return overlapping.length > 0
+    lockedSlotPeak.value = null
+    fullHour.value = null
+    const at = selectedHours.value.indexOf(row.hour)
+    selectedHours.value = at >= 0
+        ? selectedHours.value.filter((h) => h !== row.hour)
+        : [...selectedHours.value, row.hour].sort((a, b) => a - b)
+    tickCourt()
 }
 
-const slotRemainingCapacity = (slot) => {
-    if (!selectedSpace.value || selectedSpace.value.booking_mode !== 'shared') return null
-    const s = `${selectedDate.value} ${slot.pad}:00`
-    const e = `${selectedDate.value} ${String(slot.hour + 1).padStart(2, '0')}:00:00`
-    const count = bookedSlots.value.filter(b =>
-        bookingCoversSpace(b) &&
-        s < b.end_time && e > b.start_time
-    ).length
-    return Math.max(0, parseInt(selectedSpace.value.capacity || 1) - count)
+const nextAfterFull = computed(() => (fullHour.value == null ? null : nextFree(hours.value, fullHour.value)))
+const takeNextFree = () => {
+    selectedHours.value = [nextAfterFull.value]
+    fullHour.value = null
+    tickCourt()
 }
 
-const isBlocked = (slot) => {
-    const s = `${selectedDate.value} ${slot.pad}:00`
-    const e = `${selectedDate.value} ${String(slot.hour + 1).padStart(2, '0')}:00:00`
-    return blockedSlots.value.some((b) => {
-        const rec = Number(b.repeat_annually) === 1
-        let overlaps = false
-        if (rec) {
-            if (selectedDate.value.slice(5, 10) !== b.start_time.slice(5, 10)) return false
-            const rs = `${selectedDate.value} ${b.start_time.slice(11, 19)}`
-            const re = `${selectedDate.value} ${b.end_time.slice(11, 19)}`
-            overlaps = s < re && e > rs
-        } else {
-            overlaps = s < b.end_time && e > b.start_time
-        }
-        if (!overlaps) return false
-        const bid = b.sub_court_id
-        if (selectedSpace.value) {
-            return !bid || String(bid) === String(selectedSpace.value.id)
-        }
-        if (!spaces.value.length) return true
-        return !bid
-    })
-}
-
-const isPastSlot = (slot) => {
-    if (!selectedDate.value || slot?.hour == null) return false
-    const [y, m, d] = selectedDate.value.split('-').map(Number)
-    if (!y || !m || !d) return false
-    return new Date(y, m - 1, d, slot.hour, 0, 0, 0).getTime() < Date.now()
-}
-
-const slotState = (slot) => {
-    if (!selectedDate.value) return 'idle'
-    if (isPastSlot(slot)) return 'past'
-    if (isBlocked(slot)) return 'blocked'
-    if (isBooked(slot)) return 'booked'
-    if (selectedSlots.value.some(s => s.hour === slot.hour)) return 'selected'
-    if (isPeakLocked(slot)) {
-        return slotPeakType(slot) === 'morning' ? 'peak_morning' : 'peak_evening'
+/** Loads one day and re-applies hours and court that are still free on it. */
+let boardAsk = 0
+const openDay = async (date, want = selectedHours.value) => {
+    const ask = ++boardAsk
+    selectedDate.value = date
+    fullHour.value = null
+    lockedSlotPeak.value = null
+    boardLoading.value = true
+    boardError.value = false
+    try {
+        const res = await axios.get('/courts/day-board', { params: { court_id: court.value.id, date } })
+        if (ask !== boardAsk) return
+        board.value = res.data
+    } catch {
+        if (ask !== boardAsk) return
+        board.value = null
+        boardError.value = true
+    } finally {
+        if (ask === boardAsk) boardLoading.value = false
     }
-    return 'free'
+    const open = want.filter((h) => hours.value.some((r) => r.hour === h && r.state === 'free'))
+    selectedHours.value = open
+    // Came for an hour that has just filled up: say so and offer the next one.
+    fullHour.value = open.length ? null : want.find((h) => hours.value.some((r) => r.hour === h && r.state === 'full')) ?? null
+    tickCourt()
 }
+
+// ── Peak hours note ───────────────────────────────────────────────────────────
+
+const peakText = computed(() => (court.value ? [
+    clockRange(court.value.morning_peak_start || '05:00:00', court.value.morning_peak_end || '09:00:00'),
+    clockRange(court.value.evening_peak_start || '17:00:00', court.value.evening_peak_end || '21:00:00'),
+] : ['', '']))
 
 // ── Sport metadata ────────────────────────────────────────────────────────────
 
@@ -382,49 +358,7 @@ const sportInfo = {
 }
 const getSport = (t) => sportInfo[t] || sportInfo.other
 
-const sportImages = {
-    shuttle:  'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=600&q=80',
-    turf:     'https://images.unsplash.com/photo-1579952363873-27f3bade9f55?w=600&q=80',
-    gym:      'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&q=80',
-    cricket:  'https://images.unsplash.com/photo-1540747913346-19212a4b8277?w=600&q=80',
-    tennis:   'https://images.unsplash.com/photo-1554068865-24cecd4e34b8?w=600&q=80',
-    basket:   'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=600&q=80',
-    swimming: 'https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?w=600&q=80',
-    boxing:   'https://images.unsplash.com/photo-1549719386-74dfcbf7dbed?w=600&q=80',
-}
-const heroImg = computed(() =>
-    court.value?.image_url || sportImages[court.value?.type] || sportImages.turf
-)
-
-const slotPrices  = ref({})   // hour (0-23) → effective_price for selected date
-const pricesLoading = ref(false)
-
-const fetchSlotPrices = async () => {
-    if (!selectedDate.value || !court.value) return
-    pricesLoading.value = true
-    try {
-        const params = new URLSearchParams({
-            court_id: court.value.id,
-            date: selectedDate.value,
-        })
-        if (selectedSpace.value?.id) params.set('sub_court_id', selectedSpace.value.id)
-        const res = await axios.get(`/pricing-rules/calculate-day?${params}`)
-        slotPrices.value = res.data.prices || {}
-    } catch {
-        slotPrices.value = {}
-    } finally {
-        pricesLoading.value = false
-    }
-}
-
-// price for a specific slot (1 hour) — looks up by hour
-const slotPrice = (slot) => {
-    const h = parseInt(slot.split(':')[0])
-    if (slotPrices.value[h] !== undefined) return slotPrices.value[h]
-    if (selectedSpace.value?.hourly_rate) return parseFloat(selectedSpace.value.hourly_rate)
-    return court.value ? parseFloat(court.value.hourly_rate) : 0
-}
-
+/** Shown until a time and court are chosen. */
 const price = computed(() => {
     if (selectedSpace.value?.hourly_rate) return parseFloat(selectedSpace.value.hourly_rate)
     return court.value ? parseFloat(court.value.hourly_rate) : 0
@@ -434,15 +368,7 @@ const price = computed(() => {
 const squad = ref(1)
 const perHead = computed(() => Math.ceil(totalPrice.value / Math.max(1, squad.value)))
 
-const totalPrice = computed(() => {
-    if (selectedSlots.value.length === 0) return 0
-    return selectedSlots.value.reduce((sum, slot) => sum + slotPrice(slot.pad), 0)
-})
-
-// Computed slot groups for clean template rendering
-const morningPeakSlots = computed(() => TIME_SLOTS.value.filter(s => slotPeakType(s) === 'morning'))
-const eveningPeakSlots = computed(() => TIME_SLOTS.value.filter(s => slotPeakType(s) === 'evening'))
-const offPeakSlots     = computed(() => TIME_SLOTS.value.filter(s => slotPeakType(s) === null))
+const totalPrice = computed(() => chosenCourt.value?.total || 0)
 
 // Plan slot display
 const slotMeta = {
@@ -453,15 +379,11 @@ const slotMeta = {
 }
 
 // Plans filtered by the currently selected space (sub-court)
-// If a space is selected → show only that space's plans
-// If no space selected → show court-level plans (sub_court_id null); fall back to all if none exist
-const filteredPlans = computed(() => {
-    if (selectedSpace.value) {
-        return plans.value.filter(p => String(p.sub_court_id) === String(selectedSpace.value.id))
-    }
-    const courtLevel = plans.value.filter(p => !p.sub_court_id)
-    return courtLevel.length ? courtLevel : plans.value
-})
+// A chosen court shows its own plans; before one is chosen, every plan shows with its court's name.
+const filteredPlans = computed(() => (selectedSpace.value
+    ? plans.value.filter(p => String(p.sub_court_id) === String(selectedSpace.value.id))
+    : plans.value))
+const planCourt = (plan) => spaces.value.find((sp) => String(sp.id) === String(plan.sub_court_id))?.name || ''
 
 // Which plans are relevant for the locked slot type (to highlight on membership tab)
 const recommendedPlanIds = computed(() => {
@@ -493,13 +415,6 @@ onMounted(async () => {
             avgRating.value = reviewsRes.data.avg_rating || null
             reviewCount.value = reviewsRes.data.count || 0
             courtPhotos.value = photosRes.data.photos || []
-            // Fetch busy days for current month
-            const now = new Date()
-            const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-            axios.get(`/bookings/busy-days?court_id=${court.value.id}&month=${month}`)
-                .then(r => { busyDays.value = r.data.busy_days || [] })
-                .catch(() => {})
-
             // Check user's active subscription + favorites + past bookings
             if (auth.isLoggedIn) {
                 try {
@@ -523,47 +438,43 @@ onMounted(async () => {
         }
     } catch { court.value = null }
     finally { loading.value = false }
-    const q = route.query
-    if (court.value && /^\d{4}-\d{2}-\d{2}$/.test(String(q.date || '')) && Number(q.start) >= 0 && Number(q.end) > Number(q.start)) {
-        pendingRebook.value = { start: Number(q.start), end: Number(q.end) }
-        if (q.space) selectedSpace.value = spaces.value.find((sp) => String(sp.id) === String(q.space)) || null
-        selectedDate.value = String(q.date)
-    }
-})
-
-watch(selectedSpace, () => {
-    selectedSlots.value = []
-    fetchSlotPrices()
-})
-
-watch(selectedDate, async (date) => {
-    selectedSlots.value = []
-    lockedSlotPeak.value = null
-    bookedSlots.value  = []
-    blockedSlots.value = []
-    fetchSlotPrices()
-    if (date && court.value) {
-        try {
-            const [bRes, blkRes] = await Promise.all([
-                axios.get(`/bookings?court_id=${court.value.id}&date=${date}`),
-                axios.get(`/blocked-slots?court_id=${court.value.id}&date=${date}`),
-            ])
-            bookedSlots.value  = bRes.data.records || []
-            blockedSlots.value = blkRes.data.blocks || []
-        } catch { bookedSlots.value = []; blockedSlots.value = [] }
-    }
-    if (pendingRebook.value) {
-        const { start, end } = pendingRebook.value
-        pendingRebook.value = null
-        const wanted = TIME_SLOTS.value.filter((sl) => sl.hour >= start && sl.hour < end)
-        if (wanted.length && wanted.every((sl) => slotState(sl) === 'free')) {
-            selectedSlots.value = wanted
-            toast.info('Same time as last game picked. Check and pay.')
-        } else {
-            toast.error('That time is taken this week. Pick another slot.')
+    if (!court.value) return
+    if (wanted) {
+        await openDay(wanted.date, wanted.hours)
+        if (wanted.book) return carryOn()
+        if (wanted.squad.length && wanted.hours.length) {
+            const same = selectedHours.value.length === wanted.hours.length
+            same ? toast.info(t('Same time as last game picked. Check and pay.')) : toast.error(t('That time is taken this week. Pick another time.'))
         }
+        return
     }
+    await openDay(dateOptions[0].value)
+    // Nothing left to play today: open on tomorrow.
+    if (dayIsOver.value) await openDay(dateOptions[1].value)
 })
+
+/** Back from signing in with ?book=1: go straight on to paying for what was chosen. */
+const carryOn = () => {
+    const { book: _book, ...rest } = route.query
+    router.replace({ query: rest }) // a refresh must not open payment again
+    if (!auth.isLoggedIn) return
+    if (selectedHours.value.length !== wanted.hours.length || !chosenCourt.value) {
+        toast.error(t('That time was just taken. Pick another time.'))
+        return
+    }
+    if (isRecurring.value) confirmRecurring()
+    else confirmBooking()
+}
+
+/** Signs in and comes back here with the same day, hours and court, then carries on. */
+const signInToBook = () => {
+    const query = pickQuery({
+        date: selectedDate.value, hours: selectedHours.value, space: selectedSpace.value?.id, squad: rebookSquad,
+        ...(isRecurring.value ? { repeat: recurringDays.value, until: recurringEndDate.value } : {}),
+    })
+    router.push(loginRoute(router.resolve({ path: route.path, query: { ...query, book: '1' } }).fullPath))
+}
+const signIn = () => router.push(loginRoute(route.fullPath))
 
 // ── Reviews ───────────────────────────────────────────────────────────────────
 
@@ -604,7 +515,7 @@ const submitReview = async () => {
 // ── Favorites ─────────────────────────────────────────────────────────────────
 
 const toggleFavorite = async () => {
-    if (!auth.isLoggedIn) { router.push('/login'); return }
+    if (!auth.isLoggedIn) { signIn(); return }
     favLoading.value = true
     try {
         const res = await axios.post('/favorites', { user_id: auth.user?.id, court_id: court.value.id })
@@ -626,41 +537,70 @@ const loadCashfreeScript = () =>
         document.head.appendChild(s)
     })
 
+// "Review and pay" sheet: resolves with 'online', 'venue' or null when closed.
+const paySheet = ref({ open: false, resolve: null })
+const reviewPayment = (content) => new Promise((resolve) => { paySheet.value = { ...content, open: true, resolve } })
+const onPayChoice = (choice) => {
+    const r = paySheet.value.resolve
+    paySheet.value = { ...paySheet.value, open: false, resolve: null }
+    r?.(choice)
+}
+
 /**
- * Create a Cashfree order, open the checkout modal, then call onSuccess.
- * @param {number}   amount    - amount in ₹
+ * Shows the price and refund terms, then takes the payment and calls onSuccess.
  * @param {string}   type      - 'booking' | 'subscription'
  * @param {object}   payload   - stored in DB for the verify step
+ * @param {object}   review    - { title, details, starts: Date[] } for the review sheet
  * @param {Function} onSuccess - called with { order_id } after payment succeeds
+ * @param {Function} [onVenue] - given when this booking may be paid at the venue instead
  */
-const openCashfree = async (amount, type, payload, onSuccess) => {
+const openCashfree = async (type, payload, review, onSuccess, onVenue = null) => {
     // The API recalculates prices and snapshots the accepted commercial policy.
     let orderData
+    let amount
     try {
-        const quote = (await axios.post('/payments/quote', { type, payload })).data
-        const price = quote.snapshot.price
-        const policy = quote.snapshot.policy
-        const money = paise => (paise / 100).toFixed(2)
-        const terms = type === 'subscription'
-            ? 'Subscription cancellations require support review.'
-            : policy['cancellation.enabled']
-                ? `Venue refund: 100% at least ${policy['cancellation.full_hours']} hours before play; ${policy['cancellation.partial_percent']}% at least ${policy['cancellation.partial_hours']} hours before; otherwise ${policy['cancellation.late_percent']}%. Platform fee refund: ${policy['cancellation.fee_refund'].replaceAll('_', ' ')}. Venue cancellations refund the full payment.`
-                : 'Customer cancellation is disabled. Venue cancellations refund the full payment.'
-        const kit = quote.snapshot.addons ? `  incl. kit rental: INR ${money(quote.snapshot.addons.paise)}\n` : ''
-        if (!window.confirm(`Review payment\nVenue: INR ${money(price.venue.base)}\n${kit}Venue GST: INR ${money(price.venue.tax)}\nKoCourt fee: INR ${money(price.fee.base)}\nFee GST: INR ${money(price.fee.tax)}\nTotal: INR ${money(price.total)}\n\n${terms}\nEligible refunds require support review; expected credit ${policy['refund.expected_days']} business days after initiation.\n\nContinue?`)) return
+        let quote = null
+        try {
+            quote = (await axios.post('/payments/quote', { type, payload })).data
+        } catch (e) {
+            // Online payment can be switched off while the venue still takes money at its desk.
+            if (!onVenue || e.response?.status !== 422) throw e
+        }
+        const price = quote?.snapshot.price
+        const row = (label, paise) => (paise ? [{ label: t(label), paise }] : [])
+        const choice = await reviewPayment({
+            title: review.title,
+            details: review.details,
+            rows: quote ? [
+                ...row(type === 'subscription' ? 'Membership' : 'Court booking', price.venue.base),
+                ...row('of this, kit rental', quote.snapshot.addons?.paise),
+                ...row('GST', price.venue.tax),
+                ...row('KoCourt fee', price.fee.base),
+                ...row('GST on the fee', price.fee.tax),
+            ] : [],
+            total: quote ? price.total : Math.round(payload.total_price * 100),
+            terms: quote ? refundLines(quote.snapshot.policy, {
+                starts: review.starts, when: momentText, membership: type === 'subscription', feePaise: price.fee.total,
+            }).map(({ key, values }) => t(key, ...values)) : [],
+            payOnline: !!quote,
+            payAtVenue: !!onVenue,
+        })
+        if (choice === 'venue') { await onVenue(); return }
+        if (choice !== 'online') return
         amount = quote.amount
         const res = await axios.post('/payments/create-order', {
             amount, type, payload, quote_hash: quote.quote_hash,
         })
         orderData = res.data
     } catch (e) {
-        toast.error(e.response?.data?.message || 'Could not initiate payment. Try again.')
+        if (type === 'booking' && e.response?.status === 409 && await offerOtherTimes()) return
+        toast.error(e.response?.data?.message || t('Could not start the payment. Try again.'))
         return
     }
 
     // 2a. Demo mode — Cashfree not configured, skip payment UI
     if (orderData.demo) {
-        toast.info(`Demo mode — ₹${amount} payment simulated`)
+        toast.info(`Demo mode: ${rupees(amount)} payment simulated`)
         await onSuccess({ order_id: orderData.order_id })
         return
     }
@@ -689,58 +629,37 @@ const openCashfree = async (amount, type, payload, onSuccess) => {
 
 // ── Actions ───────────────────────────────────────────────────────────────────
 
-const handleSlotClick = (slot) => {
-    const state = slotState(slot)
-    if (state === 'booked' || state === 'blocked' || state === 'past') return
-
-    if (state === 'peak_morning' || state === 'peak_evening') {
-        const pt = slotPeakType(slot)
-        lockedSlotPeak.value = pt
-        // Switch to membership tab to show subscribe options
-        activeTab.value = 'membership'
-        toast.error(`${pt === 'morning' ? 'Morning' : 'Evening'} peak is members only. Subscribe below!`)
-        return
-    }
-
-    lockedSlotPeak.value = null
-    const idx = selectedSlots.value.findIndex(s => s.hour === slot.hour)
-    if (idx >= 0) {
-        selectedSlots.value.splice(idx, 1)
-    } else {
-        selectedSlots.value.push(slot)
-        selectedSlots.value.sort((a, b) => a.hour - b.hour)
-    }
+/** The chosen court went while the player was deciding: reload the day and offer other times or venues. */
+const offerOtherTimes = async () => {
+    const hoursWanted = [...selectedHours.value]
+    if (selectedSpace.value) preferredCourt.value = selectedSpace.value.id
+    await openDay(selectedDate.value, hoursWanted)
+    if (selectedHours.value.length === hoursWanted.length && chosenCourt.value) return false
+    const window = runWindow(selectedDate.value, runs(hoursWanted)[0])
+    slotConflictPrompt.value = { show: true, slotStart: window.start_time, slotEnd: window.end_time }
+    return true
 }
 
 // dates: weekly booking passes every date in the series; one payment covers all of them.
 const confirmBooking = async (dates = null) => {
-    if (spaces.value.length && !selectedSpace.value) { toast.error('Choose a space first'); return }
-    if (!selectedDate.value || !selectedSlots.value.length) { toast.error('Choose a date and time slot'); return }
-    if (selectedSlots.value.some(isPastSlot)) {
-        selectedSlots.value = selectedSlots.value.filter(slot => !isPastSlot(slot))
-        toast.error('That time has already passed')
+    if (!selectedDate.value || !selectedHours.value.length) { toast.error(t('Pick a time first')); return }
+    if (selectedHours.value.some((h) => hourGone(selectedDate.value, h))) {
+        selectedHours.value = selectedHours.value.filter((h) => !hourGone(selectedDate.value, h))
+        toast.error(t('That time has already passed'))
         return
     }
-    if (!auth.isLoggedIn) { router.push('/login'); return }
+    if (!chosenCourt.value) { toast.error(t('Pick a court')); return }
+    if (!auth.isLoggedIn) { signInToBook(); return }
 
-    // Group consecutive selected hours into continuous time ranges.
-    // e.g. [8,9,10, 12] → [{8:00–11:00}, {12:00–13:00}]
-    const sorted = [...selectedSlots.value].sort((a, b) => a.hour - b.hour)
-    const groups = sorted.reduce((acc, slot) => {
-        const last = acc[acc.length - 1]
-        if (last && slot.hour === last[last.length - 1].hour + 1) {
-            last.push(slot)
-        } else {
-            acc.push([slot])
-        }
-        return acc
-    }, [])
-
+    // Back-to-back hours become one booking: [8,9,10,12] is 8 to 11 and 12 to 1.
     const days = Array.isArray(dates) && dates.length ? dates : [selectedDate.value]
-    const slots = days.flatMap(day => groups.map(group => ({
-        start_time:  `${day} ${group[0].pad}:00`,
-        end_time:    `${day} ${String(group[group.length - 1].hour + 1).padStart(2, '0')}:00:00`,
-        total_price: group.reduce((sum, s) => sum + slotPrice(s.pad), 0),
+    const priceAt = (hour) => {
+        const space = board.value.spaces.find((sp) => String(sp.id) === String(chosenCourt.value.id))
+        return Number(space.slots.find((s) => s.hour === hour)?.price || 0)
+    }
+    const slots = days.flatMap((day) => runs(selectedHours.value).map((run) => ({
+        ...runWindow(day, run),
+        total_price: run.reduce((sum, h) => sum + priceAt(h), 0),
     })))
     if (slots.length > 48) { toast.error('That is more than 48 slots. Choose fewer days or an earlier end date.'); return }
 
@@ -757,8 +676,17 @@ const confirmBooking = async (dates = null) => {
 
     bookingLoading.value = true
 
+    const review = {
+        title: [court.value.name, selectedSpace.value?.name].filter(Boolean).join(' · '),
+        details: days.length > 1
+            ? [t('{0} games, {1}', days.length, rangeText(selectedHours.value)), t('{0} to {1}', dayText(`${days[0]}T00:00:00`), dayText(`${days[days.length - 1]}T00:00:00`))]
+            : [`${dayText(`${selectedDate.value}T00:00:00`)} · ${rangeText(selectedHours.value)}`],
+        starts: slots.map((sl) => parseLocal(sl.start_time)),
+    }
+    // Only where the venue has switched it on, as in the app. Kit and weekly games are paid online.
+    const venueAllowed = Number(court.value.pay_at_venue) === 1 && !addons.length && days.length === 1
+
     await openCashfree(
-        totalPrice.value * days.length,
         'booking',
         {
             user_id: auth.user?.id, court_id: court.value.id,
@@ -766,6 +694,7 @@ const confirmBooking = async (dates = null) => {
             slots, type: 'hourly', total_price: totalPrice.value * days.length,
             ...(addons.length ? { addons } : {}),
         },
+        review,
         async ({ order_id }) => {
             try {
                 const vRes = await axios.post('/payments/verify', { order_id })
@@ -786,23 +715,48 @@ const confirmBooking = async (dates = null) => {
                 openAddPlayers(bookingIds, slots[0]?.start_time)
             } catch (err) {
                 if (err.response?.status === 409) {
-                    toast.error('One or more slots were just taken — please reselect')
-                    const r = await axios.get(`/bookings?court_id=${court.value.id}&date=${selectedDate.value}`)
-                    bookedSlots.value = r.data.records || []
-                    selectedSlots.value = []
+                    toast.error(err.response?.data?.message || t('That time was just taken. Pick another time.'))
+                    await offerOtherTimes()
                 } else {
                     toast.error(err.response?.data?.message || 'Booking failed after payment')
                 }
             } finally { bookingLoading.value = false }
-        }
+        },
+        venueAllowed ? () => bookPayAtVenue(slots) : null,
     )
 
     bookingLoading.value = false
 }
 
+/** Books each time range with nothing paid now; the venue collects at its desk. */
+const bookPayAtVenue = async (slots) => {
+    const ids = []
+    const failed = []
+    for (const { start_time, end_time } of slots) {
+        try {
+            const res = await axios.post('/bookings', {
+                court_id: court.value.id,
+                ...(selectedSpace.value ? { sub_court_id: selectedSpace.value.id } : {}),
+                start_time, end_time, type: 'hourly', pay_at_venue: true,
+            })
+            if (Number(res.data?.id) > 0) ids.push(Number(res.data.id))
+        } catch (err) {
+            failed.push({ start_time, end_time, taken: err.response?.status === 409, message: err.response?.data?.message || t('not booked') })
+        }
+    }
+    if (!ids.length && failed.some((f) => f.taken) && await offerOtherTimes()) return
+    if (failed.length) toast.error(failed.map((f) => `${clockRange(f.start_time, f.end_time)}: ${f.message}`).join('. '))
+    if (!ids.length) return
+    if (rebookSquad.length) {
+        await axios.post('/booking-players', { booking_id: ids[0], user_ids: rebookSquad })
+            .catch(() => toast.info('Booked. Add your squad from the pass.'))
+    }
+    if (ids.length === 1) router.replace(`/booking-confirmation/${ids[0]}`)
+    else openAddPlayers(ids, slots[0].start_time)
+}
+
 const confirmRecurring = async () => {
-    if (spaces.value.length && !selectedSpace.value) { toast.error('Choose a space first'); return }
-    if (!selectedDate.value || !selectedSlots.value.length) return
+    if (!selectedDate.value || !selectedHours.value.length) return
     if (!recurringDays.value.length || !recurringEndDate.value) {
         toast.error('Select days and end date'); return
     }
@@ -813,20 +767,17 @@ const confirmRecurring = async () => {
     try { await confirmBooking(dates) } finally { recurringLoading.value = false }
 }
 
-const goFindOtherVenues = () => {
+const goFindOtherVenues = (hour = null) => {
     const { slotStart, slotEnd } = slotConflictPrompt.value
     slotConflictPrompt.value.show = false
     const d = selectedDate.value
-    let startHM = ''
-    if (slotStart) {
-        if (slotStart.includes(' ')) startHM = slotStart.split(' ')[1].slice(0, 5)
-        else if (slotStart.includes('T')) startHM = slotStart.slice(11, 16)
-    }
-    if (!startHM) startHM = '18:00'
+    let startHM = slotStart ? slotStart.slice(11, 16) : '18:00'
     let duration = 60
-    if (slotStart && slotEnd) {
-        const ms = new Date(slotEnd.replace(' ', 'T')).getTime() - new Date(slotStart.replace(' ', 'T')).getTime()
-        if (ms > 0) duration = Math.min(240, Math.max(15, Math.round(ms / 60000)))
+    if (typeof hour === 'number') {
+        startHM = `${String(hour).padStart(2, '0')}:00`
+    } else if (slotStart && slotEnd) {
+        const mins = Math.round((parseLocal(slotEnd) - parseLocal(slotStart)) / 60000)
+        if (mins > 0) duration = Math.min(240, Math.max(15, mins))
     }
     const q = {
         date: d,
@@ -850,11 +801,10 @@ const goFindOtherVenues = () => {
 }
 
 const subscribePlan = async (plan) => {
-    if (!auth.isLoggedIn) { router.push('/login'); return }
+    if (!auth.isLoggedIn) { signIn(); return }
     subscribeLoading.value = plan.id
 
     await openCashfree(
-        parseFloat(plan.price),
         'subscription',
         {
             user_id:       auth.user?.id,
@@ -863,6 +813,7 @@ const subscribePlan = async (plan) => {
             slot_type:     plan.slot_type || 'unlimited',
             duration_days: plan.duration_days,
         },
+        { title: `${plan.name} · ${court.value.name}`, details: [t('{0} days from today', plan.duration_days)], starts: [] },
         async ({ order_id }) => {
             try {
                 await axios.post('/payments/verify', { order_id })
@@ -901,8 +852,7 @@ const subscribePlan = async (plan) => {
         <template v-else>
             <!-- Hero (square, prototype style) -->
             <div class="relative w-full aspect-square bg-gray-100" @click="openLightbox(0)">
-                <img :src="heroImg" :alt="court.name" class="w-full h-full object-cover cursor-pointer"
-                    onerror="this.src='https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=600&q=80'" />
+                <VenuePhoto :src="court.image_url" :type="court.type" :alt="court.name" :icon-size="96" class="cursor-pointer" />
                 <!-- Photo count badge -->
                 <div v-if="lightboxImages.length > 1"
                     class="absolute bottom-3 right-3 flex items-center gap-1 bg-black/50 text-white text-xs font-bold px-2.5 py-1 rounded-full pointer-events-none">
@@ -950,29 +900,29 @@ const subscribePlan = async (plan) => {
                 <div class="flex items-center gap-4 flex-wrap mb-4">
                     <div class="flex items-center gap-1.5">
                         <Star :size="16" class="text-on-surface fill-black" />
-                        <span class="text-[15px] font-bold text-on-surface">{{ avgRating || '—' }}</span>
+                        <span class="text-[15px] font-bold text-on-surface">{{ avgRating || t('No reviews yet') }}</span>
                         <button v-if="reviewCount" type="button" class="text-[15px] text-on-surface-variant underline decoration-gray-300 underline-offset-4">
-                            {{ reviewCount }} reviews
+                            {{ reviewCount === 1 ? t('1 review') : t('{0} reviews', reviewCount) }}
                         </button>
                     </div>
                     <span :class="[getSport(court.type).cls, 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold']">
                         <component :is="getSport(court.type).icon" :size="12" />
-                        {{ getSport(court.type).label }}
+                        {{ t(getSport(court.type).label) }}
                     </span>
                     <span v-if="court.is_verified" class="inline-flex items-center gap-1 text-[13px] font-semibold text-on-surface-variant">
-                        <BadgeCheck :size="14" /> Verified
+                        <BadgeCheck :size="14" /> {{ t('Verified') }}
                     </span>
                     <span v-if="activeSub" class="inline-flex items-center gap-1 text-[13px] font-bold text-on-surface">
-                        <Crown :size="14" /> Member
+                        <Crown :size="14" /> {{ t('Member') }}
                     </span>
                 </div>
                 <div class="flex items-center justify-between text-[15px]">
                     <span class="flex items-center gap-1.5 text-on-surface-variant font-medium">
                         <Clock :size="15" />
-                        {{ court.open_time?.slice(0,5) || '06:00' }} – {{ court.close_time?.slice(0,5) || '22:00' }}
+                        {{ clockRange(court.open_time || '06:00:00', court.close_time || '22:00:00') }}
                     </span>
                     <p class="text-on-surface font-bold text-[18px]">
-                        {{ rupees(court.hourly_rate) }}<span class="font-normal text-[15px] text-on-surface-variant"> / hour</span>
+                        {{ rupees(court.hourly_rate) }}<span class="font-normal text-[15px] text-on-surface-variant"> {{ t('/ hour') }}</span>
                     </p>
                 </div>
 
@@ -985,82 +935,30 @@ const subscribePlan = async (plan) => {
 
                 <hr class="border-gray-200 my-8" />
 
-                <!-- Peak hours info (venue or per-space) -->
-                <div v-if="usePeakSlotLayout" class="mt-3 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2.5 flex items-start gap-2.5 shadow-sm">
+                <!-- Hours kept for members -->
+                <div v-if="hasMemberHours" class="mt-3 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2.5 flex items-start gap-2.5">
                     <Lock :size="14" :stroke-width="2.5" class="text-ending shrink-0 mt-0.5" />
-                    <p class="text-xs text-amber-800 font-semibold leading-snug">
-                        <template v-if="effectivePeakMembersOnly">
-                            Peak times need an active membership: <span class="text-ending/80">{{ court.morning_peak_start?.slice(0,5) }}–{{ court.morning_peak_end?.slice(0,5) }}</span> &amp;
-                            <span class="text-ending/80">{{ court.evening_peak_start?.slice(0,5) }}–{{ court.evening_peak_end?.slice(0,5) }}</span>
-                        </template>
-                        <template v-else>
-                            Rush-hour bands below — <span class="text-ending/80">{{ court.morning_peak_start?.slice(0,5) }}–{{ court.morning_peak_end?.slice(0,5) }}</span> &amp;
-                            <span class="text-ending/80">{{ court.evening_peak_start?.slice(0,5) }}–{{ court.evening_peak_end?.slice(0,5) }}</span>.
-                            This space is <strong>open to everyone</strong> during those windows.
-                        </template>
-                    </p>
+                    <p class="text-[13px] text-amber-800 font-semibold leading-snug">{{ t('Peak times are for members: {0} and {1}', ...peakText) }}</p>
                 </div>
             </div>
 
-            <!-- Select space first (above tabs) — booking, memberships, and players all use this -->
-            <div v-if="spaces.length > 0" class="bg-white px-4 pt-4 pb-3 border-b border-gray-100">
-                <div class="flex items-center justify-between mb-2">
-                    <div class="flex items-center gap-2">
-                        <span class="text-[10px] font-black text-on-surface bg-gray-100 px-2 py-0.5 rounded-lg shrink-0">1</span>
-                        <h3 class="font-score text-[13px] font-bold text-on-surface-variant uppercase tracking-[0.08em]">Select Space</h3>
-                    </div>
-                    <button v-if="selectedSpace" type="button" @click="selectedSpace = null"
-                        class="text-[11px] font-bold text-outline flex items-center gap-1">
-                        <X :size="11" /> Clear
-                    </button>
-                </div>
-                <p class="text-[11px] text-on-surface-variant mb-2.5 leading-relaxed">
-                    Pick a court, lane, or room first — then use the tabs below for slots, memberships, or players for that space.
-                </p>
-                <div class="flex gap-2.5 overflow-x-auto scrollbar-hide pb-1">
-                    <button v-for="sp in spaces" :key="sp.id" type="button"
-                        @click="selectedSpace = (selectedSpace?.id === sp.id ? null : sp)"
-                        class="shrink-0 flex flex-col items-start rounded-2xl border-2 overflow-hidden w-36 transition-all active:scale-[0.97]"
-                        :class="selectedSpace?.id === sp.id ? 'border-black shadow-md shadow-sm' : 'border-gray-200 bg-white'">
-                        <div class="w-full h-20 bg-gray-100 flex items-center justify-center overflow-hidden">
-                            <img v-if="sp.image_url" :src="sp.image_url" class="w-full h-full object-cover" onerror="this.style.display='none'" />
-                            <LayoutGrid v-else :size="22" class="text-gray-300" />
-                        </div>
-                        <div class="p-2.5 w-full" :class="selectedSpace?.id === sp.id ? 'bg-primary text-white' : 'bg-white'">
-                            <p class="text-xs font-extrabold truncate">{{ sp.name }}</p>
-                            <p class="text-[11px] mt-0.5" :class="selectedSpace?.id === sp.id ? 'text-white/70' : 'text-outline'">
-                                {{ sp.hourly_rate ? `₹${sp.hourly_rate}/hr` : 'Venue rate' }}
-                            </p>
-                            <div class="flex items-center gap-1 mt-1 text-[10px] font-bold"
-                                :class="selectedSpace?.id === sp.id ? 'text-white/70' : (sp.booking_mode === 'shared' ? 'text-cyan-500' : 'text-outline')">
-                                <Users v-if="sp.booking_mode === 'shared'" :size="10" />
-                                <Lock v-else :size="10" />
-                                {{ sp.booking_mode === 'shared' ? `${sp.capacity} spots` : 'Exclusive' }}
-                            </div>
-                        </div>
-                    </button>
-                </div>
-            </div>
-
-            <!-- After a space is chosen (or venue has no sub-courts), show tabs + actions -->
-            <template v-if="!spaces.length || selectedSpace">
             <!-- Tabs -->
             <div class="bg-white border-b border-gray-100 flex px-5 sticky top-0 z-30">
                 <button @click="activeTab = 'booking'"
                     class="flex-1 py-3.5 text-sm font-bold border-b-2 transition-colors"
                     :class="activeTab === 'booking' ? 'border-black text-on-surface' : 'border-transparent text-outline'">
-                    Book a Slot
+                    {{ t('Book') }}
                 </button>
                 <button @click="activeTab = 'membership'"
                     class="flex-1 py-3.5 text-sm font-bold border-b-2 transition-colors relative"
                     :class="activeTab === 'membership' ? 'border-black text-on-surface' : 'border-transparent text-outline'">
-                    Memberships
+                    {{ t('Memberships') }}
                     <span v-if="activeSub" class="absolute top-2.5 right-3 w-2 h-2 bg-gray-100 rounded-full"></span>
                 </button>
                 <button @click="activeTab = 'players'"
                     class="flex-1 py-3.5 text-sm font-bold border-b-2 transition-colors"
                     :class="activeTab === 'players' ? 'border-black text-on-surface' : 'border-transparent text-outline'">
-                    Players
+                    {{ t('Players') }}
                 </button>
             </div>
 
@@ -1071,233 +969,126 @@ const subscribePlan = async (plan) => {
 
                 <!-- BOOKING TAB -->
                 <div v-if="activeTab === 'booking'">
-                    <!-- Step 2: Date (only after space is chosen when venue has multiple spaces) -->
-                    <template v-if="!spaces.length || selectedSpace">
-                        <h3 class="font-score text-[13px] font-bold text-on-surface-variant uppercase tracking-[0.08em] mb-3 flex items-center gap-2">
-                            <span v-if="spaces.length" class="text-[10px] font-black text-on-surface bg-gray-100 px-2 py-0.5 rounded-lg shrink-0">2</span>
-                            Select Date
-                        </h3>
-                        <div class="flex gap-2 overflow-x-auto scrollbar-hide pb-1 mb-6">
-                            <button
-                                v-for="d in dateOptions" :key="d.value"
-                                type="button"
-                                @click="selectedDate = d.value"
-                                class="flex flex-col items-center px-3.5 py-3 rounded-2xl border-2 min-w-[58px] transition-all shrink-0 relative"
-                                :class="selectedDate === d.value
-                                    ? 'bg-primary border-black text-white'
-                                    : 'bg-white border-gray-200 text-on-surface-variant'">
-                                <span class="font-score text-[10px] font-bold uppercase tracking-[0.08em] leading-none mb-1"
-                                    :class="selectedDate === d.value ? 'text-white/70' : 'text-outline'">
-                                    {{ d.weekday }}
-                                </span>
-                                <span class="text-xl font-extrabold leading-none">{{ d.day }}</span>
-                                <span v-if="d.isToday || d.isTomorrow"
-                                    class="text-[9px] font-bold mt-1 leading-none"
-                                    :class="selectedDate === d.value ? 'text-white/70' : 'text-on-surface'">
-                                    {{ d.isToday ? 'TODAY' : 'TMR' }}
-                                </span>
-                                <span v-else-if="busyDays.includes(d.day)"
-                                    class="absolute bottom-1.5 w-1 h-1 rounded-full"
-                                    :class="selectedDate === d.value ? 'bg-white/60' : 'bg-amber-400'">
+                    <!-- 1. Day -->
+                    <h3 class="mb-3 text-base font-extrabold text-on-surface">{{ t('Pick a day') }}</h3>
+                    <div class="flex gap-2 overflow-x-auto scrollbar-hide pb-1 mb-6">
+                        <button
+                            v-for="d in dateOptions" :key="d.value"
+                            type="button"
+                            :aria-pressed="selectedDate === d.value"
+                            :aria-label="dayText(d.date)"
+                            @click="openDay(d.value)"
+                            class="flex flex-col items-center px-3 py-2.5 rounded-2xl border-2 min-w-[62px] transition-all shrink-0"
+                            :class="selectedDate === d.value
+                                ? 'bg-primary border-primary text-white'
+                                : 'bg-white border-gray-200 text-on-surface-variant'">
+                            <span class="text-[12px] font-bold leading-none mb-1.5">
+                                {{ d.isToday ? t('Today') : d.isTomorrow ? t('Tomorrow') : weekdayText(d.date) }}
+                            </span>
+                            <span class="text-xl font-extrabold leading-none">{{ d.day }}</span>
+                        </button>
+                    </div>
+
+                    <!-- 2. Time -->
+                    <h3 class="text-base font-extrabold text-on-surface">{{ t('Pick a time') }}</h3>
+                    <p class="mb-3 mt-0.5 text-[13px] text-on-surface-variant">{{ t('Tap more than one hour to play longer.') }}</p>
+                    <div v-if="boardLoading && !board" class="mb-6 grid grid-cols-4 gap-2">
+                        <div v-for="i in 12" :key="i" class="h-[68px] animate-pulse rounded-xl bg-gray-100"></div>
+                    </div>
+                    <div v-else-if="boardError" class="mb-6 rounded-2xl bg-gray-100 px-4 py-8 text-center">
+                        <p class="text-sm font-semibold text-on-surface">{{ t('The times could not be loaded.') }}</p>
+                        <button type="button" class="mt-2 text-sm font-bold text-primary" @click="openDay(selectedDate)">{{ t('Try again') }}</button>
+                    </div>
+                    <p v-else-if="!hours.length" class="mb-6 rounded-2xl bg-gray-100 px-4 py-8 text-center text-sm font-semibold text-on-surface">{{ t('This venue is closed on this day.') }}</p>
+                    <div v-else class="mb-6" :class="boardLoading ? 'opacity-60' : ''">
+                        <div class="grid grid-cols-4 gap-2">
+                            <button v-for="row in hours" :key="row.hour" type="button"
+                                :disabled="row.state === 'past'"
+                                :aria-pressed="selectedHours.includes(row.hour)"
+                                @click="tapHour(row)"
+                                class="flex min-h-[68px] flex-col items-center justify-center gap-0.5 rounded-xl border-2 px-0.5 py-2 text-center transition-all active:scale-95"
+                                :class="selectedHours.includes(row.hour) ? 'border-primary bg-primary text-white'
+                                    : row.state === 'free' ? 'border-gray-200 bg-white text-on-surface'
+                                    : row.state === 'members' ? 'border-amber-200 bg-amber-50 text-ending'
+                                    : fullHour === row.hour ? 'border-on-surface bg-gray-100 text-on-surface-variant'
+                                    : 'border-gray-100 bg-gray-100 text-outline'">
+                                <span class="text-[15px] font-bold leading-tight" :class="row.state === 'past' ? 'line-through' : ''">{{ hourLabel(row.hour) }}</span>
+                                <span v-if="row.from != null" class="text-[12px] font-semibold leading-tight">{{ row.varies ? t('from {0}', rupees(row.from)) : rupees(row.from) }}</span>
+                                <span v-if="hourNote(row)" class="flex items-center gap-0.5 text-[12px] leading-tight"
+                                    :class="selectedHours.includes(row.hour) ? 'text-white' : row.state === 'free' ? 'font-semibold text-free' : ''">
+                                    <Lock v-if="row.state === 'members'" :size="10" />{{ hourNote(row) }}
                                 </span>
                             </button>
                         </div>
-                    </template>
 
-                    <!-- Step 3: Time slots -->
-                    <div v-if="!spaces.length || selectedSpace">
-                        <div class="flex items-center justify-between mb-3 flex-wrap gap-1">
-                            <h3 class="font-score text-[13px] font-bold text-on-surface-variant uppercase tracking-[0.08em] flex items-center gap-2">
-                                <span v-if="spaces.length" class="text-[10px] font-black text-on-surface bg-gray-100 px-2 py-0.5 rounded-lg shrink-0">3</span>
-                                Select Time
-                            </h3>
-                            <div v-if="selectedDate" class="flex items-center gap-2 text-[10px] font-semibold flex-wrap">
-                                <span class="flex items-center gap-1 text-on-surface">
-                                    <span class="w-3 h-3 rounded-sm bg-primary inline-block"></span> Chosen
-                                </span>
-                                <span class="flex items-center gap-1 text-outline">
-                                    <span class="w-3 h-3 rounded-sm bg-slate-200 inline-block"></span> Booked
-                                </span>
-                                <span v-if="usePeakSlotLayout" class="flex items-center gap-1 text-ending">
-                                    <span class="w-3 h-3 rounded-sm bg-amber-200 inline-block border border-amber-300"></span>
-                                    <Lock :size="10" /> Peak
-                                </span>
-                            </div>
-                        </div>
-
-                        <div v-if="!selectedDate"
-                            class="bg-gray-100 rounded-2xl flex flex-col items-center py-10 mb-6">
-                            <Calendar :size="30" class="text-gray-300 mb-2" />
-                            <p class="text-sm text-outline font-medium">Select a date first</p>
-                        </div>
-
-                        <div v-else class="mb-6 space-y-4">
-
-                        <!-- Flat grid when peak grouping not used -->
-                        <template v-if="!usePeakSlotLayout">
-                            <div class="grid grid-cols-4 gap-2">
-                                <button
-                                    v-for="slot in TIME_SLOTS" :key="slot.hour"
-                                    @click="handleSlotClick(slot)"
-                                    class="py-2.5 rounded-xl text-xs font-bold border-2 transition-all text-center flex flex-col items-center justify-center gap-0.5"
-                                    :class="{
-                                        'bg-primary border-black text-white shadow-sm': slotState(slot) === 'selected',
-                                        'bg-gray-100 border-gray-100 text-gray-300 cursor-not-allowed': slotState(slot) === 'booked' || slotState(slot) === 'past',
-                                        'bg-red-50 border-red-200 text-due cursor-not-allowed': slotState(slot) === 'blocked',
-                                        'bg-white border-gray-200 text-on-surface-variant hover:border-black/40 hover:bg-gray-100 active:scale-95 cursor-pointer': slotState(slot) === 'free',
-                                    }">
-                                    {{ slot.short }}
-                                    <span v-if="slotPrices[slot.hour] !== undefined && slotState(slot) !== 'booked' && slotState(slot) !== 'blocked' && slotState(slot) !== 'past'"
-                                        class="text-[9px] font-normal leading-none"
-                                        :class="slotState(slot) === 'selected' ? 'text-white/70' : 'text-outline'">
-                                        {{ rupees(slotPrices[slot.hour]) }}
-                                    </span>
-                                    <span v-else-if="slotRemainingCapacity(slot) !== null && slotState(slot) !== 'booked' && slotState(slot) !== 'past'"
-                                        class="text-[9px] font-normal leading-none"
-                                        :class="slotState(slot) === 'selected' ? 'text-white/70' : 'text-cyan-500'">
-                                        {{ slotRemainingCapacity(slot) }} left
-                                    </span>
+                        <!-- A full hour: the next free one here, or venues nearby at the same hour -->
+                        <div v-if="fullHour != null" class="mt-3 rounded-2xl border border-outline-variant bg-white p-4" role="status">
+                            <p class="text-sm font-bold text-on-surface">{{ t('{0} is full here.', hourLabel(fullHour)) }}</p>
+                            <div class="mt-3 flex flex-wrap gap-2">
+                                <button v-if="nextAfterFull != null" type="button" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary" @click="takeNextFree">
+                                    {{ t('Take {0} instead', hourLabel(nextAfterFull)) }}
+                                </button>
+                                <button type="button" class="rounded-xl border border-outline-variant bg-white px-4 py-2.5 text-sm font-bold text-on-surface" @click="goFindOtherVenues(fullHour)">
+                                    {{ t('See venues free at {0}', hourLabel(fullHour)) }}
                                 </button>
                             </div>
-                        </template>
-
-                        <!-- Peak court: grouped sections -->
-                        <template v-else>
-                            <!-- Morning peak -->
-                            <div v-if="morningPeakSlots.length">
-                                <div class="flex items-center gap-1.5 mb-2 text-[11px] font-semibold text-ending">
-                                    <Sun :size="12" />
-                                    Morning peak · {{ court.morning_peak_start?.slice(0,5) }} – {{ court.morning_peak_end?.slice(0,5) }}
-                                    <span v-if="activeSub && subCoversSlot(activeSub.slot_type, 'morning')" class="text-on-surface font-bold ml-1">✓ Access granted</span>
-                                    <Lock v-else :size="11" class="ml-0.5" />
-                                </div>
-                                <div class="grid grid-cols-4 gap-2">
-                                    <button v-for="slot in morningPeakSlots" :key="slot.hour"
-                                        @click="handleSlotClick(slot)"
-                                        class="py-3 rounded-xl text-xs font-bold border-2 transition-all text-center relative flex flex-col items-center justify-center gap-0.5"
-                                        :class="{
-                                            'bg-primary border-black text-white shadow-sm': slotState(slot) === 'selected',
-                                            'bg-gray-100 border-gray-100 text-gray-300 cursor-not-allowed': slotState(slot) === 'booked' || slotState(slot) === 'past',
-                                            'bg-red-50 border-red-200 text-due cursor-not-allowed': slotState(slot) === 'blocked',
-                                            'bg-amber-100 border-amber-200 text-ending cursor-pointer': slotState(slot) === 'peak_morning',
-                                            'bg-white border-gray-200 text-on-surface-variant hover:border-black/40 hover:bg-gray-100 active:scale-95 cursor-pointer': slotState(slot) === 'free',
-                                        }">
-                                        {{ slot.short }}
-                                        <span v-if="slotPrices[slot.hour] !== undefined && slotState(slot) !== 'booked' && slotState(slot) !== 'blocked' && slotState(slot) !== 'past'"
-                                            class="text-[9px] font-normal leading-none"
-                                            :class="slotState(slot) === 'selected' ? 'text-white/70' : 'text-outline'">
-                                            {{ rupees(slotPrices[slot.hour]) }}
-                                        </span>
-                                        <Lock v-if="slotState(slot) === 'peak_morning'" :size="8" class="absolute top-1 right-1 opacity-60" />
-                                    </button>
-                                </div>
-                            </div>
-
-                            <!-- Evening peak -->
-                            <div v-if="eveningPeakSlots.length">
-                                <div class="flex items-center gap-1.5 mb-2 text-[11px] font-semibold text-indigo-600">
-                                    <Moon :size="12" />
-                                    Evening peak · {{ court.evening_peak_start?.slice(0,5) }} – {{ court.evening_peak_end?.slice(0,5) }}
-                                    <span v-if="activeSub && subCoversSlot(activeSub.slot_type, 'evening')" class="text-on-surface font-bold ml-1">✓ Access granted</span>
-                                    <Lock v-else :size="11" class="ml-0.5" />
-                                </div>
-                                <div class="grid grid-cols-4 gap-2">
-                                    <button v-for="slot in eveningPeakSlots" :key="slot.hour"
-                                        @click="handleSlotClick(slot)"
-                                        class="py-3 rounded-xl text-xs font-bold border-2 transition-all text-center relative flex flex-col items-center justify-center gap-0.5"
-                                        :class="{
-                                            'bg-primary border-black text-white shadow-sm': slotState(slot) === 'selected',
-                                            'bg-gray-100 border-gray-100 text-gray-300 cursor-not-allowed': slotState(slot) === 'booked' || slotState(slot) === 'past',
-                                            'bg-red-50 border-red-200 text-due cursor-not-allowed': slotState(slot) === 'blocked',
-                                            'bg-indigo-100 border-indigo-200 text-indigo-700 cursor-pointer': slotState(slot) === 'peak_evening',
-                                            'bg-white border-gray-200 text-on-surface-variant hover:border-black/40 hover:bg-gray-100 active:scale-95 cursor-pointer': slotState(slot) === 'free',
-                                        }">
-                                        {{ slot.short }}
-                                        <span v-if="slotPrices[slot.hour] !== undefined && slotState(slot) !== 'booked' && slotState(slot) !== 'blocked' && slotState(slot) !== 'past'"
-                                            class="text-[9px] font-normal leading-none"
-                                            :class="slotState(slot) === 'selected' ? 'text-white/70' : 'text-outline'">
-                                            {{ rupees(slotPrices[slot.hour]) }}
-                                        </span>
-                                        <Lock v-if="slotState(slot) === 'peak_evening'" :size="8" class="absolute top-1 right-1 opacity-60" />
-                                    </button>
-                                </div>
-                            </div>
-
-                            <!-- Off-peak (open to all) -->
-                            <div v-if="offPeakSlots.length">
-                                <p class="text-[11px] font-semibold text-outline mb-2">Off-peak · open to all</p>
-                                <div class="grid grid-cols-4 gap-2">
-                                    <button v-for="slot in offPeakSlots" :key="slot.hour"
-                                        @click="handleSlotClick(slot)"
-                                        class="py-3 rounded-xl text-xs font-bold border-2 transition-all text-center flex flex-col items-center justify-center gap-0.5"
-                                        :class="{
-                                            'bg-primary border-black text-white shadow-sm': slotState(slot) === 'selected',
-                                            'bg-gray-100 border-gray-100 text-gray-300 cursor-not-allowed': slotState(slot) === 'booked' || slotState(slot) === 'past',
-                                            'bg-white border-gray-200 text-on-surface-variant hover:border-black/40 hover:bg-gray-100 active:scale-95 cursor-pointer': slotState(slot) === 'free',
-                                        }">
-                                        {{ slot.short }}
-                                        <span v-if="slotPrices[slot.hour] !== undefined && slotState(slot) !== 'booked' && slotState(slot) !== 'past'"
-                                            class="text-[9px] font-normal leading-none"
-                                            :class="slotState(slot) === 'selected' ? 'text-white/70' : 'text-outline'">
-                                            {{ rupees(slotPrices[slot.hour]) }}
-                                        </span>
-                                    </button>
-                                </div>
-                            </div>
-                        </template>
                         </div>
                     </div>
 
-                    <!-- Booking Summary -->
-                    <div v-if="selectedSlots.length && selectedDate"
-                        class="bg-gray-100 border border-black/20 rounded-2xl p-4">
-                        <div class="flex items-center gap-2 mb-3">
-                            <CheckCircle2 :size="16" class="text-on-surface" />
-                            <span class="text-sm font-bold text-on-surface">Booking Summary</span>
-                        </div>
+                    <!-- 3. Court -->
+                    <div v-if="manyCourts" class="mb-6">
+                        <h3 class="mb-3 text-base font-extrabold text-on-surface">{{ t('Pick a court') }}</h3>
+                        <p v-if="!selectedHours.length" class="rounded-2xl bg-gray-100 px-4 py-4 text-sm text-on-surface-variant">{{ t('Pick a time to see which courts are free.') }}</p>
+                        <template v-else>
+                            <p v-if="!freeCourts.length" class="mb-2 text-sm font-semibold text-on-surface" role="status">{{ t('No single court is free for all of these hours. Try fewer hours.') }}</p>
+                            <div class="space-y-2" role="radiogroup" :aria-label="t('Pick a court')">
+                                <button v-for="c in courts" :key="c.id" type="button" role="radio"
+                                    :aria-checked="chosenCourt?.id === c.id" :disabled="!c.free" @click="pickCourt(c)"
+                                    class="flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition-all"
+                                    :class="chosenCourt?.id === c.id ? 'border-primary bg-primary/5' : c.free ? 'border-gray-200 bg-white' : 'border-gray-100 bg-gray-100'">
+                                    <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2" :class="chosenCourt?.id === c.id ? 'border-primary' : 'border-gray-300'">
+                                        <span v-if="chosenCourt?.id === c.id" class="h-2.5 w-2.5 rounded-full bg-primary"></span>
+                                    </span>
+                                    <span class="min-w-0 flex-1">
+                                        <span class="block truncate text-[15px] font-bold" :class="c.free ? 'text-on-surface' : 'text-outline'">{{ c.name }}</span>
+                                        <span class="block text-[13px]" :class="c.free ? 'font-semibold text-free' : 'text-outline'">{{ courtNote(c) }}</span>
+                                    </span>
+                                    <span v-if="c.free" class="text-base font-extrabold tabular-nums text-on-surface">{{ rupees(c.total) }}</span>
+                                </button>
+                            </div>
+                        </template>
+                    </div>
+
+                    <!-- Booking summary -->
+                    <div v-if="chosenCourt" class="rounded-2xl border border-outline-variant bg-gray-50 p-4">
                         <div class="space-y-1.5 text-sm">
-                            <div v-if="selectedSpace" class="flex justify-between">
-                                <span class="text-on-surface-variant">Space</span>
+                            <div v-if="selectedSpace" class="flex justify-between gap-3">
+                                <span class="text-on-surface-variant">{{ t('Court') }}</span>
                                 <span class="font-semibold text-on-surface">{{ selectedSpace.name }}</span>
                             </div>
-                            <div class="flex justify-between">
-                                <span class="text-on-surface-variant">Date</span>
-                                <span class="font-semibold text-on-surface">
-                                    {{ new Date(selectedDate + 'T00:00:00').toLocaleDateString('en-IN', { dateStyle: 'medium' }) }}
-                                </span>
+                            <div class="flex justify-between gap-3">
+                                <span class="text-on-surface-variant">{{ t('Day') }}</span>
+                                <span class="font-semibold text-on-surface">{{ dayText(`${selectedDate}T00:00:00`) }}</span>
                             </div>
-                            <div class="flex justify-between items-start">
-                                <span class="text-on-surface-variant">Slots</span>
-                                <div class="flex flex-wrap gap-1 justify-end max-w-[60%]">
-                                    <span v-for="s in selectedSlots" :key="s.hour"
-                                        class="bg-gray-100 text-on-surface text-xs font-semibold px-2 py-0.5 rounded-full">
-                                        {{ s.short }}
-                                    </span>
-                                </div>
-                            </div>
-                            <div class="flex justify-between">
-                                <span class="text-on-surface-variant">Duration</span>
-                                <span class="font-semibold text-on-surface">{{ selectedSlots.length }} hour{{ selectedSlots.length > 1 ? 's' : '' }}</span>
-                            </div>
-                            <div v-if="selectedSlots.length > 1" class="flex justify-between text-xs text-outline">
-                                <span>{{ rupees(price) }} × {{ selectedSlots.length }} slots</span>
-                                <span>{{ rupees(totalPrice) }}</span>
+                            <div class="flex justify-between gap-3">
+                                <span class="text-on-surface-variant">{{ t('Time') }}</span>
+                                <span class="text-right font-semibold text-on-surface">{{ rangeText(selectedHours) }}</span>
                             </div>
                         </div>
-                        <div class="flex justify-between items-center pt-3 mt-3 border-t border-black/20">
-                            <span class="font-bold text-on-surface-variant">Total payable</span>
+                        <div class="flex justify-between items-center pt-3 mt-3 border-t border-outline-variant">
+                            <span class="font-bold text-on-surface-variant">{{ t('Court price') }}</span>
                             <span class="font-score text-2xl font-bold tabular-nums text-on-surface">{{ rupees(totalPrice) }}</span>
                         </div>
                         <!-- Squad split (same as the app): an estimate per player; one person still pays. -->
-                        <div class="flex items-center justify-between pt-3 mt-3 border-t border-black/10">
-                            <span class="text-on-surface-variant">Players</span>
+                        <div class="flex items-center justify-between pt-3 mt-3 border-t border-outline-variant">
+                            <span class="text-on-surface-variant">{{ t('Players') }}</span>
                             <div class="flex items-center gap-2">
                                 <button type="button" class="h-8 w-8 rounded-full border border-outline-variant font-bold disabled:opacity-30"
                                     :disabled="squad <= 1" aria-label="One player fewer" @click="squad--">−</button>
                                 <span class="w-5 text-center font-score text-lg font-bold">{{ squad }}</span>
                                 <button type="button" class="h-8 w-8 rounded-full border border-primary font-bold text-primary disabled:opacity-30"
                                     :disabled="squad >= 30" aria-label="One player more" @click="squad++">+</button>
-                                <span class="ml-1 font-score text-lg font-bold text-primary tabular-nums">{{ rupees(perHead) }} each</span>
+                                <span class="ml-1 font-score text-lg font-bold text-primary tabular-nums">{{ t('{0} each', rupees(perHead)) }}</span>
                             </div>
                         </div>
                     </div>
@@ -1305,7 +1096,7 @@ const subscribePlan = async (plan) => {
                     <!-- REVIEWS SECTION -->
                     <div class="mt-6">
                         <div class="flex items-center justify-between mb-3">
-                            <h3 class="section-title">Reviews</h3>
+                            <h3 class="section-title">{{ t('Reviews') }}</h3>
                             <div v-if="reviewCount > 0" class="flex items-center gap-1.5">
                                 <Star :size="14" class="fill-amber-400 text-ending" />
                                 <span class="font-bold text-on-surface text-sm">{{ avgRating }}</span>
@@ -1319,7 +1110,7 @@ const subscribePlan = async (plan) => {
                             <button @click="showReviewForm = true"
                                 class="w-full flex items-center justify-center gap-2 py-3 rounded-2xl border-2 border-dashed border-black/30 text-on-surface text-sm font-bold active:scale-[0.98] transition-transform hover:bg-gray-50">
                                 <Star :size="15" class="fill-amber-400 text-ending" />
-                                Write a Review
+                                {{ t('Write a review') }}
                             </button>
                         </div>
 
@@ -1369,7 +1160,7 @@ const subscribePlan = async (plan) => {
 
                         <div v-if="reviews.length === 0" class="text-center py-8">
                             <Star :size="32" class="text-slate-200 mx-auto mb-2" />
-                            <p class="text-sm text-outline">No reviews yet. Be the first!</p>
+                            <p class="text-sm text-outline">{{ t('No reviews yet') }}</p>
                         </div>
 
                         <div v-else class="space-y-3">
@@ -1444,17 +1235,14 @@ const subscribePlan = async (plan) => {
                     </div>
 
                     <div v-else class="space-y-4">
-                        <div v-for="(plan, i) in filteredPlans" :key="plan.id"
+                        <div v-for="plan in filteredPlans" :key="plan.id"
                             class="bg-white rounded-2xl p-5 border-2 relative overflow-hidden transition-all"
                             :class="[
                                 recommendedPlanIds.includes(plan.id) && !activeSub ? 'border-amber-400 ring-2 ring-amber-200' :
-                                (i === 0 ? 'border-black' : 'border-gray-200')
+                                'border-gray-200'
                             ]">
                             <!-- Tags -->
                             <div class="absolute top-0 right-0 flex gap-1 flex-col items-end">
-                                <div v-if="i === 0" class="bg-primary text-white text-[10px] font-extrabold px-3 py-1 rounded-bl-xl tracking-wider">
-                                    POPULAR
-                                </div>
                                 <div v-if="recommendedPlanIds.includes(plan.id) && !activeSub"
                                     class="bg-amber-500 text-white text-[10px] font-extrabold px-3 py-1 rounded-bl-xl tracking-wider mr-0 mt-0">
                                     RECOMMENDED
@@ -1464,6 +1252,7 @@ const subscribePlan = async (plan) => {
                             <div class="flex items-start justify-between mb-3 pr-2">
                                 <div>
                                     <h3 class="font-extrabold text-on-surface">{{ plan.name }}</h3>
+                                    <p v-if="!selectedSpace && planCourt(plan)" class="text-sm font-semibold text-on-surface-variant">{{ planCourt(plan) }}</p>
                                     <p v-if="plan.description" class="text-sm text-on-surface-variant mt-0.5">{{ plan.description }}</p>
                                     <!-- Slot type badge -->
                                     <span v-if="plan.slot_type"
@@ -1480,7 +1269,7 @@ const subscribePlan = async (plan) => {
                             </div>
 
                             <button
-                                @click="!auth.isLoggedIn ? router.push('/login') : subscribePlan(plan)"
+                                @click="subscribePlan(plan)"
                                 :disabled="subscribeLoading === plan.id || (activeSub && subCoversSlot(activeSub.slot_type, plan.slot_type || 'unlimited'))"
                                 class="w-full font-bold py-3 rounded-xl text-sm active:scale-95 transition-all flex items-center justify-center gap-2"
                                 :class="activeSub && subCoversSlot(activeSub.slot_type, plan.slot_type || 'unlimited')
@@ -1499,16 +1288,13 @@ const subscribePlan = async (plan) => {
 
                 <!-- PLAYERS TAB -->
                 <div v-else-if="activeTab === 'players'" class="py-4">
-                    <p v-if="spaces.length && selectedSpace" class="text-[11px] text-on-surface-variant text-center mb-4 px-2">
-                        Match board for <strong>{{ selectedSpace.name }}</strong> — change space above anytime.
-                    </p>
                     <div class="text-center py-6 px-4">
                         <div class="w-16 h-16 bg-gray-100 rounded-2xl flex items-center justify-center mx-auto mb-3">
                             <Users :size="28" class="text-on-surface" />
                         </div>
                         <p class="font-extrabold text-on-surface text-base">Find Players</p>
                         <p class="text-sm text-outline mt-1 mb-5">See who's looking for game partners at this venue</p>
-                        <button @click="auth.isLoggedIn ? matchSheet = true : router.push('/login')"
+                        <button @click="auth.isLoggedIn ? matchSheet = true : signIn()"
                             class="bg-primary text-white font-bold px-8 py-3 rounded-2xl text-sm flex items-center gap-2 mx-auto">
                             <Users :size="14" />
                             Open Match Board
@@ -1523,16 +1309,16 @@ const subscribePlan = async (plan) => {
                 <!-- Booking tab button -->
                 <template v-if="activeTab === 'booking'">
                     <!-- Recurring toggle (shown when slots selected) -->
-                    <div v-if="selectedSlots.length && selectedDate" class="mb-3">
+                    <div v-if="chosenCourt" class="mb-3">
                         <button @click="isRecurring = !isRecurring"
                             class="flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-xl transition-colors"
                             :class="isRecurring ? 'bg-primary text-white' : 'bg-gray-100 text-on-surface-variant'">
                             <RefreshCw :size="12" />
-                            Make it Recurring
+                            {{ t('Play every week') }}
                         </button>
                         <!-- Recurring config -->
                         <div v-if="isRecurring" class="mt-2 bg-white rounded-xl p-3 space-y-2">
-                            <p class="text-[11px] font-bold text-on-surface-variant">Repeat on</p>
+                            <p class="text-[11px] font-bold text-on-surface-variant">{{ t('Repeat on') }}</p>
                             <div class="flex gap-1.5 flex-wrap">
                                 <button v-for="(day, i) in ['Su','Mo','Tu','We','Th','Fr','Sa']" :key="i"
                                     @click="recurringDays.includes(i) ? recurringDays.splice(recurringDays.indexOf(i),1) : recurringDays.push(i)"
@@ -1542,7 +1328,7 @@ const subscribePlan = async (plan) => {
                                 </button>
                             </div>
                             <div>
-                                <p class="text-[11px] font-bold text-on-surface-variant mb-1">Repeat until</p>
+                                <p class="text-[11px] font-bold text-on-surface-variant mb-1">{{ t('Repeat until') }}</p>
                                 <input type="date" v-model="recurringEndDate"
                                     :min="selectedDate"
                                     class="w-full text-xs border border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:border border-gray-200 bg-white" />
@@ -1552,32 +1338,32 @@ const subscribePlan = async (plan) => {
 
                     <template v-if="!isRecurring">
                         <div class="flex items-center justify-between gap-4">
-                            <div v-if="selectedSlots.length && selectedDate" class="min-w-0">
-                                <p class="text-on-surface font-bold text-[18px]">{{ rupees(totalPrice) }}</p>
-                                <p class="text-on-surface-variant text-[13px]">{{ selectedSlots.length }} slot{{ selectedSlots.length > 1 ? 's' : '' }} selected<template v-if="squad > 1"> · {{ rupees(perHead) }} each</template></p>
-                            </div>
-                            <div v-else class="min-w-0">
-                                <p class="text-on-surface font-bold text-[18px]">{{ rupees(price) }}</p>
-                                <p class="text-on-surface-variant text-[13px] underline decoration-gray-300 underline-offset-2">per hour</p>
+                            <div class="min-w-0">
+                                <template v-if="chosenCourt">
+                                    <p class="text-on-surface font-bold text-[18px]">{{ rupees(totalPrice) }}</p>
+                                    <p class="truncate text-on-surface-variant text-[13px]">{{ [selectedSpace?.name, rangeText(selectedHours)].filter(Boolean).join(' · ') }}</p>
+                                </template>
+                                <template v-else>
+                                    <p class="text-on-surface font-bold text-[18px]">{{ rupees(price) }}</p>
+                                    <p class="text-on-surface-variant text-[13px]">{{ t('per hour') }}</p>
+                                </template>
                             </div>
                             <button
-                                @click="confirmBooking"
-                                :disabled="!selectedSlots.length || !selectedDate || bookingLoading"
-                                class="shrink-0 bg-primary text-white font-bold text-[16px] px-8 py-4 rounded-xl flex items-center justify-center gap-2 shadow-float active:scale-95 disabled:opacity-50 disabled:scale-100 min-w-[140px]">
+                                @click="confirmBooking()"
+                                :disabled="!chosenCourt || bookingLoading"
+                                class="shrink-0 bg-primary text-white font-bold text-[16px] px-7 py-4 rounded-xl flex items-center justify-center gap-2 shadow-float active:scale-95 disabled:opacity-50 disabled:scale-100 min-w-[140px]">
                                 <span v-if="bookingLoading" class="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
-                                <span v-else-if="selectedSlots.length && selectedDate">Reserve</span>
-                                <span v-else-if="!selectedDate">Pick date</span>
-                                <span v-else>Pick time</span>
+                                <template v-else>{{ chosenCourt ? t('Continue to pay') : selectedHours.length ? t('Pick a court') : t('Pick a time') }}</template>
                             </button>
                         </div>
                     </template>
                     <button v-else
                         @click="confirmRecurring"
-                        :disabled="!recurringDays.length || !recurringEndDate || recurringLoading"
+                        :disabled="!chosenCourt || !recurringDays.length || !recurringEndDate || recurringLoading"
                         class="w-full bg-primary text-white font-bold py-4 rounded-xl flex items-center justify-center gap-2 shadow-float active:scale-95 disabled:opacity-50 disabled:scale-100">
                         <span v-if="recurringLoading" class="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
                         <RefreshCw v-else :size="16" />
-                        <span>Review and pay for weekly slots</span>
+                        <span>{{ t('Review and pay for weekly games') }}</span>
                     </button>
                 </template>
 
@@ -1586,17 +1372,8 @@ const subscribePlan = async (plan) => {
                     @click="activeTab = 'booking'"
                     class="w-full bg-primary text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2">
                     <Crown :size="17" />
-                    Book a Slot (Member Access)
+                    {{ t('Book a time') }}
                 </button>
-            </div>
-            </template>
-
-            <div v-else class="px-4 py-10 pb-8 text-center bg-white border-b border-gray-100">
-                <LayoutGrid :size="34" class="text-gray-300 mx-auto mb-3" />
-                <p class="text-sm font-semibold text-on-surface">Choose a space to continue</p>
-                <p class="text-xs text-on-surface-variant mt-2 max-w-[280px] mx-auto leading-relaxed">
-                    Book a Slot, Memberships, and Players unlock after you pick a court in <strong>Select Space</strong> above.
-                </p>
             </div>
         </template>
     </div>
@@ -1809,21 +1586,23 @@ const subscribePlan = async (plan) => {
                         <X :size="16" class="text-on-surface-variant" />
                     </button>
                 </div>
-                <h3 class="font-black text-on-surface text-lg mb-1">Slot just taken</h3>
-                <p class="text-sm text-on-surface-variant mb-5">See other venues near this one that still have space for the same time.</p>
+                <h3 class="font-black text-on-surface text-lg mb-1">{{ t('That time was just taken') }}</h3>
+                <p class="text-sm text-on-surface-variant mb-5">{{ t('Pick another time here, or see venues nearby that are free then.') }}</p>
                 <div class="flex gap-3">
                     <button @click="slotConflictPrompt.show = false" class="flex-1 py-3.5 rounded-2xl bg-gray-100 text-on-surface-variant font-bold text-sm active:scale-95 transition-transform">
-                        Dismiss
+                        {{ t('Another time') }}
                     </button>
-                    <button @click="goFindOtherVenues"
+                    <button @click="goFindOtherVenues()"
                         class="flex-1 py-3.5 rounded-2xl bg-primary text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-95 transition-transform">
                         <MapPin :size="16" />
-                        Find available
+                        {{ t('Venues nearby') }}
                     </button>
                 </div>
             </div>
         </div>
     </Transition>
 
+    <PayReviewSheet :open="paySheet.open" :title="paySheet.title" :details="paySheet.details" :rows="paySheet.rows" :total="paySheet.total"
+        :terms="paySheet.terms" :pay-online="paySheet.payOnline" :pay-at-venue="paySheet.payAtVenue" @choose="onPayChoice" />
     <AddonsSheet :open="addonsSheet.open" :addons="addonsSheet.list" @done="onAddonsDone" />
 </template>

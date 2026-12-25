@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
+import { loginRoute } from '../utils/returnPath'
 import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
 import { Users, MapPin, Clock, UserPlus, UserMinus, Loader2, Plus, Wind, Flag, Dumbbell, Target, Activity, CircleDot, Waves, Swords, Layers3 } from 'lucide-vue-next'
@@ -55,7 +56,7 @@ const spotsLeft = (req) => {
 }
 
 const joinRequest = async (req) => {
-    if (!auth.isLoggedIn) { router.push('/login'); return }
+    if (!auth.isLoggedIn) { router.push(loginRoute(router.currentRoute.value.fullPath)); return }
     joiningId.value = req.id
     try {
         await axios.post(`/match-requests/${req.id}/join`, { user_id: auth.user?.id })
@@ -116,7 +117,7 @@ const sportLabel = (id) => SPORTS.find(s => s.id === id)?.label || id
             </button>
         </div>
         <div v-else class="px-4 pt-4">
-            <button @click="router.push('/login')"
+            <button @click="router.push(loginRoute(router.currentRoute.value.fullPath))"
                 class="w-full bg-primary text-white font-bold py-3.5 rounded-2xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all">
                 Sign in to post &amp; join matches
             </button>
