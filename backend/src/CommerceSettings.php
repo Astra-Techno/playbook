@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/BusinessCategory.php';
+
 /** Versioned, typed commercial policy. Credentials remain in server configuration. */
 class CommerceSettings {
     public const KEY = 'commerce_policy';
@@ -44,14 +46,15 @@ class CommerceSettings {
     }
 
     /**
-     * Starting values for a kind of venue, between the platform policy and the venue's own.
-     * Halls are booked months ahead and pay an advance: cancellation is counted in days
-     * (full refund 60+ days before, half from 60 to 30, nothing after), and the platform fee
-     * is a fixed amount per booking, charged once with the advance (₹0 until it is set).
-     * An admin can change these for every hall (commerce_policy.category.hall).
+     * Starting values by booking model, between the platform policy and the venue's own.
+     * Places booked by the session (halls, farm houses) are booked months ahead and pay an
+     * advance: cancellation is counted in days (full refund 60+ days before, half from 60 to
+     * 30, nothing after), and the platform fee is a fixed amount per booking, charged once
+     * with the advance (₹0 until it is set). An admin can change these for one kind of
+     * business (commerce_policy.category.<category>).
      */
-    public const CATEGORY_DEFAULTS = [
-        'hall' => [
+    public const MODEL_DEFAULTS = [
+        BusinessCategory::SESSION => [
             'cancellation.enabled' => true,
             'cancellation.full_hours' => 1440,
             'cancellation.partial_hours' => 720,
@@ -124,7 +127,8 @@ class CommerceSettings {
         $base = self::defaults();
         if (isset($rows['platform_commission_pct']) && is_numeric($rows['platform_commission_pct'])) $base['settlement.commission_percent'] = (float)$rows['platform_commission_pct'];
         if (isset($rows[self::KEY])) $base = self::normalize(array_replace($base, json_decode($rows[self::KEY], true, 512, JSON_THROW_ON_ERROR)));
-        if ($category !== null && isset(self::CATEGORY_DEFAULTS[$category])) $base = self::normalize(array_replace($base, self::CATEGORY_DEFAULTS[$category]));
+        $model = BusinessCategory::model($category);
+        if (isset(self::MODEL_DEFAULTS[$model])) $base = self::normalize(array_replace($base, self::MODEL_DEFAULTS[$model]));
         if (isset($rows[$categoryKey])) $base = self::normalize(array_replace($base, json_decode($rows[$categoryKey], true, 512, JSON_THROW_ON_ERROR)));
         $override = json_decode($rows[self::KEY . '.venue.' . (int)$courtId] ?? '{}', true, 512, JSON_THROW_ON_ERROR);
         return self::normalize(array_replace($base, $override));

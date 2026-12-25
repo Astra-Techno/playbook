@@ -125,10 +125,10 @@ if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'refund-requests') {
     require_once __DIR__ . '/src/Controllers/RefundController.php';
     (new RefundController())->admin($seg); exit();
 }
-// Halls booked by the session: public list, profile, calendar (day booking PR 2)
-if (($seg[0] ?? '') === 'halls') {
-    require_once __DIR__ . '/src/Controllers/HallController.php';
-    (new HallController())->handle($seg); exit();
+// Places booked by the session (halls, farm houses, studios): one API for every kind of business
+if (($seg[0] ?? '') === 'places') {
+    require_once __DIR__ . '/src/Controllers/PlaceController.php';
+    (new PlaceController())->handle($seg); exit();
 }
 
 // Venue onboarding: cases, setup, member import (plan PRs 2-4)

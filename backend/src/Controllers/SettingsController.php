@@ -13,11 +13,11 @@ class SettingsController {
         return $courtId;
     }
 
-    /** ?category=hall: the settings every venue of that kind starts from. */
+    /** ?category=hall: the settings every place of that kind of business starts from. */
     private function category(?int $courtId): ?string {
         if (!isset($_GET['category'])) return null;
         $category = (string)$_GET['category'];
-        if ($courtId || !isset(CommerceSettings::CATEGORY_DEFAULTS[$category])) throw new InvalidArgumentException('Invalid venue category');
+        if ($courtId || !BusinessCategory::exists($category)) throw new InvalidArgumentException('Invalid venue category');
         return $category;
     }
 

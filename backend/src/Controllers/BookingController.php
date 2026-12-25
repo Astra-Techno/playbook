@@ -213,7 +213,7 @@ class BookingController {
         if (!$booking) { http_response_code(404); echo json_encode(['message' => 'Booking not found']); return; }
         if (($booking['type'] ?? '') === 'day') {
             http_response_code(422);
-            echo json_encode(['message' => 'A hall booking cannot be moved. Talk to the venue, or cancel it.']);
+            echo json_encode(['message' => 'A booking by the session cannot be moved. Talk to the venue, or cancel it.']);
             return;
         }
 

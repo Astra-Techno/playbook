@@ -166,8 +166,8 @@ final class DayBooking
         $stmt = $db->prepare('SELECT id FROM sub_courts WHERE court_id = ? ORDER BY sort_order, id');
         $stmt->execute([$courtId]);
         $ids = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
-        if ($requested !== null) return in_array($requested, $ids, true) ? [$requested, null] : [null, 'That hall is not part of this venue'];
-        if (count($ids) > 1) return [null, 'Choose a hall'];
+        if ($requested !== null) return in_array($requested, $ids, true) ? [$requested, null] : [null, 'That space is not part of this place'];
+        if (count($ids) > 1) return [null, 'Choose which space to book'];
         return [$ids[0] ?? null, null];
     }
 

@@ -3,6 +3,23 @@
 Status: proposal, phase 1 of "every local business, bookable".
 Pilot: Sivakasi. Scope: kalyana mandapams, marriage halls, party halls, small convention centres.
 
+## 0. Kinds of business and booking models
+
+The code follows **how a business is booked**, not what kind of business it is. A new kind of business is one entry in `BusinessCategory` (backend/src/BusinessCategory.php): its labels in English and Tamil, its booking model, and the details it asks for. It needs no new endpoint, table or screen.
+
+| Booking model | Kinds of business | State |
+|---|---|---|
+| `slot`, by the hour | Courts, turfs, pools | Live (`courts`, `bookings`) |
+| `session`, by the session or day | Marriage halls (`hall`), farm houses (`farmhouse`), photo studios (`studio`) | This design |
+| `appointment` | Salons, beauty parlours, clinics | Planned |
+| `visit`, at the customer's home | Electrician, plumber, cleaning | Planned |
+| `quote`, priced per job | Caterers, decorators, photographers | Planned |
+
+- **`courts.category`** names the kind of business. Its booking model decides which engine books it.
+- **Each kind's details** (a hall's AC and dining seats, a farm house's pool) are a JSON `details` field in `booking_profiles`, checked against the category. Fields marked `filter` become list filters.
+- **Terms are set per booking model** (`CommerceSettings::MODEL_DEFAULTS`), and an admin can override them per kind of business (`/admin/settings?category=farmhouse`).
+- **Tables named `hall_*`** (`hall_sessions`, `hall_date_rates`, `hall_enquiries`) serve every session category. `hall_profiles` from migration 054 is unused: `booking_profiles` (055, schema v48) replaced it before anything was stored.
+
 ## 1. What is different from courts
 
 | | Courts today | Mahals |
@@ -234,22 +251,26 @@ All new owner strings get Tamil, as the rest of the Owner app has.
 
 ## 10. API
 
+One API for every kind of business that is booked by the session (§0). The category of a place changes its labels, details and filters, not the endpoints.
+
 | Method | Path | Who | Purpose |
 |---|---|---|---|
-| GET | `/halls?lat&lng&date&guests&ac` | public | Hall list for the Halls tab |
-| GET | `/halls/:id` | public | Profile, sessions, policy in words |
-| GET | `/halls/:id/calendar?month=YYYY-MM&sub_court_id=` | public | Session status and price per date |
-| POST | `/halls/:id/enquiries` | player | Send enquiry |
-| GET | `/enquiries/mine` | player | Player's enquiries and quotes |
-| POST | `/enquiries/:id/withdraw` | player | Withdraw |
-| GET | `/owner/halls/:id/enquiries` | owner/staff | Inbox |
-| POST | `/owner/enquiries/:id/quote` | owner/staff | Send quote (holds dates) |
-| POST | `/owner/enquiries/:id/decline` | owner/staff | Decline (releases hold) |
-| PUT | `/owner/halls/:id/profile`, `/sessions`, `/date-rates` | owner | Setup |
-| POST | `/owner/halls/:id/offline-booking` | owner/staff | Diary entry with advance collected |
-| POST | `/owner/installments/:id/record` | owner/staff | Balance collected at venue |
-| POST | `/payments/quote` (`type: day`) | player | Advance quote (from enquiry or instant) |
+| GET | `/places/categories` | public | Every kind of business: labels (English, Tamil), booking model, details and filters |
+| GET | `/places?category&lat&lng&date&guests&<detail filters>` | public | Places to book (for example `category=hall&ac=full`, `category=farmhouse&pool=1`) |
+| GET | `/places/:id` | public | Category, profile (capacity, details, advance), spaces, sessions |
+| GET | `/places/:id/calendar?month=YYYY-MM&sub_court_id=` | public | Session status and price per date |
+| GET | `/places/orders/:paymentId` | booker, owner/staff | Sessions, advance and balance of one booking |
+| POST | `/places/installments/:id/collect` | owner/staff | Balance collected at the venue (`cash`, `external_upi`) |
+| POST | `/payments/quote` (`type: day`) | player | Advance quote |
 | POST | `/payments/quote` (`type: balance`) | player | Balance quote |
+| POST | `/places/:id/enquiries` | player | Send enquiry (PR 4) |
+| GET | `/enquiries/mine` | player | Player's enquiries and quotes (PR 4) |
+| POST | `/enquiries/:id/withdraw` | player | Withdraw (PR 4) |
+| GET | `/owner/places/:id/enquiries` | owner/staff | Inbox (PR 4) |
+| POST | `/owner/enquiries/:id/quote` | owner/staff | Send quote, which holds the dates (PR 4) |
+| POST | `/owner/enquiries/:id/decline` | owner/staff | Decline, which releases the hold (PR 4) |
+| PUT | `/owner/places/:id/profile`, `/sessions`, `/date-rates` | owner | Setup (PR 5) |
+| POST | `/owner/places/:id/offline-booking` | owner/staff | Diary entry with the advance collected (PR 5) |
 
 Auth: owner endpoints use `StaffAccess`, the same rule as courts. The user is always taken from the token, never from the request body.
 
@@ -258,7 +279,7 @@ Auth: owner endpoints use `StaffAccess`, the same rule as courts. The user is al
 | PR | Scope | Tests |
 |---|---|---|
 | 1 | Migration 054, `category`, hall tables, `inferType` → `hall`, schema v47 | Migration idempotency; `inferType` cases |
-| 2 | `DayBooking` calendar and price; `GET /halls`, `/halls/:id`, `/calendar` | Overlapping sessions, past-midnight sessions, date rates, holds and blocks |
+| 2 | `DayBooking` calendar and price; `GET /places`, `/places/:id`, `/calendar` (first named `/halls`) | Overlapping sessions, past-midnight sessions, date rates, holds and blocks |
 | 3 | Advance/balance checkout, category policy layer, refunds on paid parts, longer cancellation windows | Quote maths in paise, refund at 61/45/10 days, fee once, balance payment |
 | 4 | Enquiries, quotes, holds until expiry, expiry job, notifications, chat connection | Two players on one date, quote expiry releases hold, decline, withdraw |
 | 5 | Owner app: hall setup case, diary import, month calendar, enquiries inbox, balance list (+ Tamil) | Logic tests like `walk_in_fields_test` |
@@ -269,7 +290,7 @@ PRs 1–4 are server-side and can ship before any app change, because nothing is
 
 ## 12. Decisions (agreed 25 Dec 2026)
 
-1. **Advance and balance.** The default advance is 25%, with the balance due 7 days before the first session. Both are per-hall settings (`hall_profiles.advance_percent`, `balance_due_days`).
+1. **Advance and balance.** The default advance is 25%, with the balance due 7 days before the first session. Both are per-place settings (`booking_profiles.advance_percent`, `balance_due_days`).
    - If the booking is made inside those 7 days, everything is paid at once.
 2. **Hall cancellation defaults:**
    - Full refund 60 or more days before (`full_hours` 1440).

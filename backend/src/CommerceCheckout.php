@@ -155,19 +155,20 @@ class CommerceCheckout {
     }
 
     /**
-     * A hall booked by the session (day booking PR 3). Payload: court_id, sub_court_id (when the
-     * venue has several halls), sessions [{date, session_id}], event_type, guests.
+     * A place booked by the session: a hall, farm house or studio (BusinessCategory::SESSION).
+     * Payload: court_id, sub_court_id (when the place has several spaces), sessions
+     * [{date, session_id}], event_type, guests.
      * The order charges the advance and the platform fee; each session becomes one booking.
      */
     private static function quoteDay(PDO $db, array $court, array $policy, array $payload): array {
         require_once __DIR__ . '/DayBooking.php';
         require_once __DIR__ . '/DayBookingMoney.php';
         $courtId = (int)$court['id'];
-        if (($court['category'] ?? '') !== 'hall') throw new InvalidArgumentException('This venue is not booked by the session');
-        $stmt = $db->prepare('SELECT * FROM hall_profiles WHERE court_id = ?');
+        if (BusinessCategory::model($court['category'] ?? null) !== BusinessCategory::SESSION) throw new InvalidArgumentException('This venue is not booked by the session');
+        $stmt = $db->prepare('SELECT * FROM booking_profiles WHERE court_id = ?');
         $stmt->execute([$courtId]);
         $profile = $stmt->fetch(PDO::FETCH_ASSOC);
-        if (!$profile) throw new InvalidArgumentException('This hall is not ready for booking yet');
+        if (!$profile) throw new InvalidArgumentException('This place is not ready for booking yet');
         $requested = isset($payload['sub_court_id']) && $payload['sub_court_id'] !== null && $payload['sub_court_id'] !== '' ? (int)$payload['sub_court_id'] : null;
         [$space, $error] = DayBooking::space($db, $courtId, $requested);
         if ($error !== null) throw new InvalidArgumentException($error);
@@ -194,7 +195,7 @@ class CommerceCheckout {
         foreach ($picks as $i => $pick) {
             $session = $sessions[(int)($pick['session_id'] ?? 0)] ?? null;
             if (!$session) throw new InvalidArgumentException('That session is not offered here');
-            if ($session['sub_court_id'] !== null && (int)$session['sub_court_id'] !== (int)$space) throw new InvalidArgumentException('That session is for another hall');
+            if ($session['sub_court_id'] !== null && (int)$session['sub_court_id'] !== (int)$space) throw new InvalidArgumentException('That session is for another space');
             [$start, $end] = DayBooking::window($session, $dates[$i]);
             if ($start <= $now) throw new InvalidArgumentException('This date has already passed');
             $notice = (strtotime($start) - strtotime($now)) / 60;
@@ -258,7 +259,7 @@ class CommerceCheckout {
         return ['payload' => $payload, 'snapshot' => $snapshot, 'quote_hash' => $hash, 'amount' => $charged['total'] / 100];
     }
 
-    /** The balance of a hall booking, paid online when the venue allows it. Payload: installment_id. */
+    /** The balance of a session booking, paid online when the place allows it. Payload: installment_id. */
     private static function quoteBalance(PDO $db, array $payload, ?int $userId): array {
         require_once __DIR__ . '/DayBookingMoney.php';
         $stmt = $db->prepare("SELECT * FROM booking_installments WHERE id = ? AND kind = 'balance'");
@@ -278,7 +279,7 @@ class CommerceCheckout {
         $booked = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$booked || $booked['first_start'] <= (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:i:s')) throw new InvalidArgumentException('This booking can no longer be paid online');
         $courtId = (int)$booked['court_id'];
-        $stmt = $db->prepare('SELECT balance_online FROM hall_profiles WHERE court_id = ?');
+        $stmt = $db->prepare('SELECT balance_online FROM booking_profiles WHERE court_id = ?');
         $stmt->execute([$courtId]);
         if ((int)$stmt->fetchColumn() !== 1) throw new InvalidArgumentException('Pay the balance at the venue');
         $policy = CommerceSettings::load($db, $courtId);

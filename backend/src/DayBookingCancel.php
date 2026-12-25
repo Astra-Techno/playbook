@@ -84,7 +84,7 @@ final class DayBookingCancel
         $status['percent'] = $refund['percent'] ?? null;
         $status['expected_business_days'] = $policy['refund.expected_days'];
         $count = count($rows);
-        $message = $count > 1 ? "Hall booking cancelled ($count sessions)." : 'Hall booking cancelled.';
+        $message = $count > 1 ? "Booking cancelled ($count sessions)." : 'Booking cancelled.';
         if ($refundId) $message .= ' Refund status: ' . str_replace('_', ' ', $status['status']) . '.';
         if ($paidAtVenue > 0) $message .= ' A balance paid at the venue is returned by the venue.';
         return ['http' => 200, 'json' => ['message' => $message, 'refund' => $status, 'cancelled' => $count], 'cancelled' => $count];

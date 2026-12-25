@@ -113,9 +113,9 @@ check($day($mini, '2027-02-14', 3)['status'] === 'blocked' && $day($mini, '2027-
 [$jf, $jt] = DayBooking::monthRange('2028-01');
 check($day(DayBooking::days($jf, $jt, DayBooking::load($db, 1, 10, $jf, $jt, $now), $now), '2028-01-26', 1)['status'] === 'blocked', 'the yearly venue block repeats');
 
-check(DayBooking::space($db, 1, null) === [null, 'Choose a hall'], 'a venue with two halls asks which');
+check(DayBooking::space($db, 1, null) === [null, 'Choose which space to book'], 'a venue with two halls asks which');
 check(DayBooking::space($db, 1, 11) === [11, null], 'a chosen hall of the venue is used');
-check(DayBooking::space($db, 1, 99) === [null, 'That hall is not part of this venue'], "another venue's hall is refused");
+check(DayBooking::space($db, 1, 99) === [null, 'That space is not part of this place'], "another venue's hall is refused");
 check(DayBooking::space($db, 2, null) === [null, null], 'a venue without halls is booked as a whole');
 $whole = DayBooking::days($from, $to, DayBooking::load($db, 2, null, $from, $to, $now), $now);
 check($day($whole, '2027-02-14', 5)['status'] === 'free', "another venue's bookings never show");

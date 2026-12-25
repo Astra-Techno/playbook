@@ -44,7 +44,7 @@ $parts = DayBookingMoney::shares(2500001, [4000000, 4500000, 1500000]);
 check(array_sum($parts) === 2500001 && $parts[0] === 1000000, 'shares split by session price and add up exactly');
 
 // ── Refunds (hall defaults: full 60+ days, half 60–30, nothing after) ─────
-$hall = array_replace(CommerceSettings::defaults(), CommerceSettings::CATEGORY_DEFAULTS['hall']);
+$hall = array_replace(CommerceSettings::defaults(), CommerceSettings::MODEL_DEFAULTS['session']);
 $terms = ['policy' => $hall, 'price' => ['venue' => ['base' => 2500000, 'tax' => 0, 'total' => 2500000], 'fee' => ['base' => 49900, 'tax' => 0, 'total' => 49900], 'total' => 2549900]];
 $r61 = DayBookingMoney::refund($terms, 7500000, 61 * 24, false);
 check($r61['advance'] === ['venue' => 2500000, 'fee' => 49900] && $r61['balance'] === 7500000 && $r61['percent'] == 100, '61 days before: everything paid online comes back, fee too');
