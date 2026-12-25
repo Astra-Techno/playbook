@@ -62,6 +62,8 @@ String? notificationRoute(Map<String, dynamic> n) {
       return '/bookings';
     case 'match_join':
       return '/games';
+    case 'enquiry':
+      return '/enquiries';
     case 'chat':
     case 'chat_group':
     case 'chat_message':

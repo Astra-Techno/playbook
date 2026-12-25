@@ -85,7 +85,17 @@
       "succeeded": "முடிந்தது",
       "success": "முடிந்தது",
       "failed": "தோல்வி",
-      "manual review": "பரிசீலனையில்"
+      "manual review": "பரிசீலனையில்",
+      "Booking price": "முன்பதிவு விலை",
+      "Advance now ({0}%)": "இப்போது முன்பணம் ({0}%)",
+      "Balance": "மீதித் தொகை",
+      "Balance, due by {0}": "மீதித் தொகை, {0}-க்குள்",
+      "Pay the balance in the app or at the place": "மீதியை ஆப்பில் அல்லது இடத்தில் செலுத்தலாம்",
+      "Pay the balance at the place": "மீதியை இடத்தில் செலுத்தவும்",
+      "This place does not take cancellations in the app": "இந்த இடத்தின் முன்பதிவை ஆப்பில் ரத்து செய்ய முடியாது",
+      "If the place cancels, you get the full amount back": "இடத்தின் தரப்பில் ரத்து செய்தால் முழுத் தொகையும் திரும்பக் கிடைக்கும்",
+      "Cancel by {0}: full refund": "{0}-க்குள் ரத்து செய்தால் முழுப் பணமும் திரும்பக் கிடைக்கும்",
+      "Cancel by {0}: {1}% refund": "{0}-க்குள் ரத்து செய்தால் {1}% பணம் திரும்பக் கிடைக்கும்"
     },
     "venue_page": {
       "Book": "முன்பதிவு",
@@ -328,7 +338,10 @@
       "Your squad": "உங்கள் குழு",
       "Skip": "தவிர்",
       "Next": "அடுத்து",
-      "Get started": "தொடங்கு"
+      "Get started": "தொடங்கு",
+      "Halls & more": "ஹால்கள்",
+      "Halls, farm houses and studios": "ஹால்கள், பண்ணை வீடுகள், ஸ்டுடியோக்கள்",
+      "Play sports": "விளையாட்டு அரங்கங்கள்"
     },
     "bookings": {
       "Booking confirmed": "முன்பதிவு உறுதியானது",

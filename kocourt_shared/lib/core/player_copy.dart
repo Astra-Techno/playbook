@@ -64,8 +64,10 @@ String tr(String text, [List<Object?> values = const []]) {
 }
 
 /// "Today", "Tomorrow" or "Wed 26 Nov", in the chosen language.
-String trDay(DateTime day, {DateTime? now}) {
-  final text = friendlyDay(day, now: now);
+String trDay(DateTime day, {DateTime? now}) => trDayText(friendlyDay(day, now: now));
+
+/// A day already written out, like "Mon 18 Jan 2027", in the chosen language.
+String trDayText(String text) {
   if (!_tamil) return text;
   if (_lines.containsKey(text)) return _lines[text]!;
   final parts = text.split(' ');

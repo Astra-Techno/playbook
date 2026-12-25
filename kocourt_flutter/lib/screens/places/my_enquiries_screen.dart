@@ -1,0 +1,222 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:kocourt_shared/kocourt_shared.dart';
+import 'places_logic.dart';
+
+/// The player's enquiries to halls, farm houses and studios: waiting, priced (pay the
+/// advance to book), booked, or closed. A priced quote holds the dates until it runs out.
+class MyEnquiriesScreen extends StatefulWidget {
+  const MyEnquiriesScreen({super.key});
+
+  @override
+  State<MyEnquiriesScreen> createState() => _MyEnquiriesScreenState();
+}
+
+class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
+  List<Map<String, dynamic>> _rows = const [];
+  bool _loading = true;
+  String? _error;
+  int? _busy;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final res = await Api().get('/enquiries/mine');
+      if (!mounted) return;
+      setState(() {
+        _rows = myEnquiries(res.data);
+        _error = null;
+        _loading = false;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = Api.failureMessage(e, fallback: 'Your enquiries could not be loaded.');
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final open = _rows.where(enquiryOpen).toList();
+    final closed = _rows.where((e) => !enquiryOpen(e)).toList();
+    return Scaffold(
+      backgroundColor: AppColors.surface,
+      appBar: AppBar(title: const Text('My enquiries')),
+      body: _error != null
+          ? LoadError(message: _error!, onRetry: _load)
+          : _loading
+          ? const AppLoader()
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+                children: [
+                  if (_rows.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Text(
+                        'No enquiries yet. Find a hall, farm house or studio on Home, pick dates and send an enquiry.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
+                    ),
+                  for (final e in open) _card(e),
+                  if (closed.isNotEmpty) ...[
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(4, 16, 4, 8),
+                      child: Text(
+                        'Earlier',
+                        style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.textSecondary),
+                      ),
+                    ),
+                    for (final e in closed) _card(e),
+                  ],
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _card(Map<String, dynamic> e) {
+    final brand = context.brand;
+    final status = '${e['status']}';
+    final quote = e['quote'] is Map ? e['quote'] as Map : null;
+    final now = DateTime.now();
+    final payable = canPayQuote(e, now);
+    final expires = DateTime.tryParse('${quote?['expires_at'] ?? ''}'.replaceFirst(' ', 'T'));
+    final color = switch (status) {
+      'quoted' => brand.primary,
+      'booked' => AppColors.secondary,
+      'new' => AppColors.accentDark,
+      _ => AppColors.textMuted,
+    };
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: payable ? brand.primary.withValues(alpha: 0.5) : AppColors.border, width: payable ? 1.5 : 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: () => context.push('/places/${e['place_id']}'),
+                  child: Text('${e['place']}', style: AppFonts.display(fontSize: 17, color: brand.ink)),
+                ),
+              ),
+              Text(
+                enquiryWord(status),
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: color),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text([e['event_type'], if (e['guests'] != null) '${e['guests']} guests'].join(' · '), style: const TextStyle(color: AppColors.textSecondary)),
+          const SizedBox(height: 6),
+          for (final line in enquiryLines(e)) Text(line, style: const TextStyle(fontWeight: FontWeight.w600)),
+          if (quote != null && status != 'withdrawn' && status != 'declined') ...[
+            const SizedBox(height: 10),
+            Text('Price for everything: ${rupees(quote['price'])}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            if ('${quote['note'] ?? ''}'.trim().isNotEmpty)
+              Text(
+                '“${quote['note']}”',
+                style: const TextStyle(fontStyle: FontStyle.italic, color: AppColors.textSecondary),
+              ),
+            if (payable && expires != null)
+              Text(
+                'Your dates are held until ${friendlyDay(expires)}, ${clock(expires)}',
+                style: TextStyle(fontSize: 13, color: brand.primary, fontWeight: FontWeight.w600),
+              ),
+          ],
+          if (status == 'new')
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'The place will reply with a price. Your dates are not held until then.',
+                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              ),
+            ),
+          if (enquiryOpen(e)) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                if (payable)
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _busy == null ? () => _pay(e) : null,
+                      child: Text(_busy == e['id'] ? 'Please wait…' : 'Pay advance to book'),
+                    ),
+                  ),
+                if (payable) const SizedBox(width: 8),
+                TextButton(onPressed: _busy == null ? () => _withdraw(e) : null, child: const Text('Withdraw')),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pay(Map<String, dynamic> e) async {
+    setState(() => _busy = e['id'] as int?);
+    final result = await PaymentService.processPayment(
+      context: context,
+      amount: 0,
+      type: 'day',
+      payload: {'court_id': e['place_id'], 'enquiry_id': e['id']},
+      summary: ['${e['place']}', ...enquiryLines(e)],
+      eventStart: firstStart(e),
+    );
+    if (!mounted) return;
+    setState(() => _busy = null);
+    if (result.success) {
+      HapticFeedback.heavyImpact();
+      context.toastSuccess('Booked. Your advance is paid.');
+      _load();
+    } else if (result.error != 'Payment cancelled') {
+      context.toastError(result.error ?? 'Payment did not go through. Nothing was booked.');
+    }
+  }
+
+  Future<void> _withdraw(Map<String, dynamic> e) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Withdraw this enquiry?'),
+        content: Text(
+          e['status'] == 'quoted' ? 'The place’s price is dropped and your dates are freed for others.' : 'The place is told you no longer need it.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Keep')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Withdraw')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = e['id'] as int?);
+    try {
+      await Api().post('/enquiries/${e['id']}/withdraw');
+      if (!mounted) return;
+      context.toastSuccess('Enquiry withdrawn.');
+      _load();
+    } catch (err) {
+      if (mounted) context.toastError(Api.failureMessage(err, fallback: 'The enquiry could not be withdrawn.'));
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+}

@@ -361,6 +361,30 @@ PRs 1–4 are server-side and can ship before any app change, because nothing is
   - What is still to collect, soonest first, from app bookings and from the diary, with the total and how many are late.
   - "Mark as paid" records cash or UPI at the venue. Collected balances are on their own tab.
 
+
+### Player app, first part (PR 6a)
+- **Home:**
+  - A "Play | Halls & more" switch at the top, remembered on the device.
+  - Halls & more lists halls, farm houses and studios near the player, with:
+    - a date they must be free on
+    - guests
+    - the category's quick filters (full AC, 5+ rooms, veg only, pool)
+  - Each card shows "Seats 600 · AC · 8 rooms", "From ₹40,000 / session", and how many sessions are free on the date chosen.
+- **Public court searches (`GET /courts`) now leave out places booked by the session,** so a hall never shows as a "₹0/hr" court on Play. Owner and admin lists are unchanged. A hall opened at `/courts/:id` moves to `/places/:id`.
+- **Hall page:**
+  - What the place has, and its advance and balance terms, with directions, call and WhatsApp.
+  - A month calendar: green for all free, amber for some free, grey for booked, a star for special days.
+  - Tap a date to pick free sessions; picks are kept across months.
+  - "Your event" (event, guests, message) sends an enquiry. When the place takes instant bookings, the same sheet has "Book and pay advance".
+- **My enquiries** (from Home, and from enquiry notifications):
+  - Waiting enquiries, then priced ones, with how long the dates are held.
+  - "Pay advance to book" runs the usual checkout for the quote. Withdraw is there too.
+  - Closed enquiries are under Earlier.
+- **Checkout review for halls:**
+  - The booking price, the advance now, and the balance with its due date and where it is paid.
+  - Cancellation terms as dates counted back from the first session ("Cancel by Tue 19 Jan 2027: full refund").
+- **Still to come (PR 6b):** the ticket for a hall booking (sessions, advance paid, "₹X due by [date]"), paying the balance in the app, and reminders.
+
 ### Changes from the plan made in PR 3
 - **`booking_group` is `p<payment id>`** of the advance order, not its hold key. Every booking the order made already carries `payment_id`, so no new column is needed.
 - **Cancelling one session of a hall booking cancels the whole order.** The notice is counted from the first session.

@@ -53,6 +53,32 @@ class PaymentService {
         tr('Refunds reach your payment method in about {0} working days', [policy['refund.expected_days']]),
       ];
 
+  /// A hall's cancellation terms as dates before the event: "Cancel by Mon 18 Jan 2027: full refund".
+  /// Hours in the policy count back from the start of the first session.
+  static List<String> dayTermLines(Map policy, DateTime eventStart) {
+    if (policy['cancellation.enabled'] != true) {
+      return [tr('This place does not take cancellations in the app'), tr('If the place cancels, you get the full amount back')];
+    }
+    String day(num hours) {
+      final d = eventStart.subtract(Duration(hours: hours.round()));
+      const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return trDayText('${days[d.weekday - 1]} ${d.day} ${months[d.month - 1]} ${d.year}');
+    }
+
+    final full = num.tryParse('${policy['cancellation.full_hours']}') ?? 0;
+    final partial = num.tryParse('${policy['cancellation.partial_hours']}') ?? 0;
+    final partialPct = num.tryParse('${policy['cancellation.partial_percent']}') ?? 0;
+    final late = num.tryParse('${policy['cancellation.late_percent']}') ?? 0;
+    return [
+      tr('Cancel by {0}: full refund', [day(full)]),
+      if (partial > 0 && partial < full && partialPct > 0) tr('Cancel by {0}: {1}% refund', [day(partial), partialPct]),
+      late == 0 ? tr('After that: no refund') : tr('After that: {0}% refund', [late]),
+      tr('If the place cancels, you get the full amount back'),
+      tr('Refunds reach your payment method in about {0} working days', [policy['refund.expected_days']]),
+    ];
+  }
+
   /// Create order and process payment.
   static Future<PaymentResult> processPayment({
     required BuildContext context,
@@ -61,6 +87,8 @@ class PaymentService {
     required Map<String, dynamic> payload,
     /// What is being paid for, e.g. ['Smash Arena · Court A', 'Fri 18 Dec · 5:00 PM – 6:00 PM'].
     List<String> summary = const [],
+    /// For a hall booking: the start of the first session, so the terms can name dates.
+    DateTime? eventStart,
   }) async {
     try {
       final quote = (await Api().post('/payments/quote', data: {
@@ -72,8 +100,15 @@ class PaymentService {
       int paise(dynamic v) => (v is num ? v : num.tryParse('$v') ?? 0).round();
       String money(dynamic v) => rupees(paise(v) / 100);
       final total = paise(price['total']);
-      final policyLines = refundLines(policy,
-          membership: type == 'subscription', starts: gameStarts(payload), feePaise: paise(price['fee']['total']));
+      final day = quote['snapshot']['day'] is Map ? quote['snapshot']['day'] as Map : null;
+      final policyLines = day != null && eventStart != null
+          ? dayTermLines(policy, eventStart)
+          : refundLines(policy,
+              membership: type == 'subscription', starts: gameStarts(payload), feePaise: paise(price['fee']['total']));
+      String balanceLabel(Object? at) {
+        final d = DateTime.tryParse('${at ?? ''}'.replaceFirst(' ', 'T'));
+        return d == null ? tr('Balance') : tr('Balance, due by {0}', [trDay(d)]);
+      }
       final accepted = await showModalBottomSheet<bool>(
         context: context,
         isScrollControlled: true,
@@ -117,7 +152,24 @@ class PaymentService {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          row(tr(type == 'subscription' ? 'Membership' : 'Court booking'), price['venue']['base']),
+                          if (day != null) ...[
+                            row(tr('Booking price'), day['full']['total']),
+                            row(tr('Advance now ({0}%)', [day['advance_percent']]), day['advance']),
+                            row(balanceLabel(day['balance_due_at']), day['balance']),
+                            if (paise(day['balance']) > 0)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Text(
+                                  day['balance_online'] == true
+                                      ? tr('Pay the balance in the app or at the place')
+                                      : tr('Pay the balance at the place'),
+                                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                ),
+                              ),
+                            const Divider(height: 20),
+                          ],
+                          // A hall's advance is already listed above; only its tax and fee follow.
+                          if (day == null) row(tr(type == 'subscription' ? 'Membership' : 'Court booking'), price['venue']['base']),
                           if (quote['snapshot']['addons'] is Map) row('   ${tr('of this, kit rental')}', quote['snapshot']['addons']['paise']),
                           row(tr('GST'), price['venue']['tax']),
                           row(tr('KoCourt fee'), price['fee']['base']),
@@ -126,7 +178,7 @@ class PaymentService {
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              Expanded(child: Text(tr('Total'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: brand.ink))),
+                              Expanded(child: Text(tr(day != null ? 'Pay now' : 'Total'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: brand.ink))),
                               Text(money(total), style: AppFonts.score(fontSize: 30, color: brand.ink)),
                             ],
                           ),
