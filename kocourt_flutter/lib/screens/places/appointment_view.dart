@@ -5,6 +5,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
 import '../court_details/venue_contact.dart';
 import 'appointment_logic.dart';
+import 'licence_badge.dart';
 import 'places_logic.dart' show detailLines, travelLine;
 import 'visit_logic.dart';
 import 'visit_view.dart';
@@ -247,6 +248,8 @@ class _AppointmentViewState extends State<AppointmentView> {
                   if ('${_place['description'] ?? ''}'.trim().isNotEmpty) ...[const SizedBox(height: 10), Text('${_place['description']}')],
                   // A home service comes to you: call or message, no directions to them.
                   VenueContact(court: _visit ? {..._place, 'lat': null, 'lng': null, 'location': ''} : Map<String, dynamic>.from(_place)),
+                  // Electricians and health care are listed only once KoCourt has checked their licence.
+                  LicenceBadge(licence: _place['licence']),
                   const SizedBox(height: 24),
                   if (!accepting || menu.isEmpty)
                     Container(

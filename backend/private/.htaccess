@@ -1,0 +1,4 @@
+# Licence certificates and other private files: never served directly.
+# The API streams them to the business owner and KoCourt admins only.
+Require all denied
+Deny from all

@@ -75,7 +75,11 @@ $court = fn() => Appointment::place($db, $id) ?? (function () use ($db, $id) { $
 $setup = PlaceSetup::save($db, $court(), $owner, ['category' => 'salon', 'at_once' => 2, 'open_time' => '09:00', 'close_time' => '20:00', 'closed_days' => [$closedDay]]);
 check($setup['appointment']['at_once'] === 2 && $setup['appointment']['open_time'] === '09:00' && $setup['appointment']['closed_days'] === [$closedDay], 'setup: chairs, hours, closed day');
 check($setup['ready'] === ['menu'], 'not ready without a menu');
-check(str_contains((string)refusal(fn() => PlaceSetup::save($db, $court(), $owner, ['category' => 'dentist', 'at_once' => 1])), 'registration check'), 'a dentist cannot open for bookings yet');
+// A dentist sets up like any appointment business, but stays hidden until its registration is checked.
+$dentist = PlaceSetup::save($db, $court(), $owner, ['category' => 'dentist', 'at_once' => 1]);
+check(in_array('licence', $dentist['ready'], true) && $dentist['licence']['state'] === 'none' && !$dentist['licence']['cleared'], 'a dentist waits for the registration check');
+check(!VenuePublicationPolicy::visible($court()), 'and customers cannot find it meanwhile');
+PlaceSetup::save($db, $court(), $owner, ['category' => 'salon', 'at_once' => 2]);
 Appointment::saveMenuItem($db, $court(), ['name' => 'Haircut', 'minutes' => 30, 'price' => 150], null);
 Appointment::saveMenuItem($db, $court(), ['name' => 'Shave', 'minutes' => 15, 'price' => 60], null);
 $menu = Appointment::saveMenuItem($db, $court(), ['name' => 'Old style', 'minutes' => 20, 'price' => 90], null);

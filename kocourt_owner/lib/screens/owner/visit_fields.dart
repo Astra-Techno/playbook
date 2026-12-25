@@ -1,9 +1,9 @@
 // Visits (home services: AC service, plumbers, cleaning…): the owner's setup, menu and day.
 // Plain logic, no widgets, so it is unit-tested. See docs/services/VISITS.md.
 
-/// Visit kinds customers can book now. Must match the visit kinds without a licence in
-/// backend/src/BusinessCategory.php; electricians and pest control wait for a licence check.
-const visitKinds = {'vehicle_battery', 'ac_service', 'plumber', 'ro_service', 'tank_cleaning', 'deep_cleaning'};
+/// Visit kinds. Must match the visit kinds in backend/src/BusinessCategory.php. Electricians
+/// and pest control are found by customers only once their licence is checked (licence_fields.dart).
+const visitKinds = {'vehicle_battery', 'ac_service', 'plumber', 'ro_service', 'tank_cleaning', 'deep_cleaning', 'electrician', 'pest_control'};
 
 bool isVisitBusiness(Object? category) => visitKinds.contains('$category');
 
@@ -47,6 +47,19 @@ List<(String, int, int)> visitMenuSuggestions(String? kind) => switch (kind) {
     ('Sofa cleaning (5 seats)', 90, 999),
   ],
   'vehicle_battery' => const [('Battery check', 15, 0), ('Battery fitting', 30, 150), ('Jump start', 20, 299)],
+  'electrician' => const [
+    ('Fan fitting', 30, 199),
+    ('Switch or socket repair', 30, 149),
+    ('Light fitting', 30, 149),
+    ('Wiring check', 60, 399),
+    ('Inverter fitting', 90, 599),
+  ],
+  'pest_control' => const [
+    ('Cockroach treatment (2 BHK)', 60, 1199),
+    ('Termite treatment', 180, 3999),
+    ('Mosquito treatment', 60, 899),
+    ('Bed bug treatment', 90, 1499),
+  ],
   _ => const [],
 };
 

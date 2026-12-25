@@ -4,9 +4,12 @@
 import 'package:flutter/material.dart' show IconData, Icons;
 import 'package:kocourt_shared/kocourt_shared.dart' show rupees, clock, clockRange, friendlyDay;
 
-/// Appointment kinds customers can book now. Must match the appointment kinds without a
-/// licence in backend/src/BusinessCategory.php; health care waits for a registration check.
-const appointmentKinds = ['salon', 'barber', 'beauty_parlour', 'car_service', 'bike_service', 'vehicle_wash', 'tyres', 'astrologer'];
+/// Appointment kinds. Must match the appointment kinds in backend/src/BusinessCategory.php.
+/// The server lists a clinic or dentist only once its registration is checked.
+const appointmentKinds = [
+  'salon', 'barber', 'beauty_parlour', 'car_service', 'bike_service', 'vehicle_wash', 'tyres', 'astrologer',
+  'clinic', 'dentist', 'lab_test', 'siddha', 'physiotherapy',
+];
 
 bool isAppointmentBusiness(Object? category) => appointmentKinds.contains('$category');
 

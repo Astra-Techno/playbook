@@ -9,7 +9,7 @@ Draft, 25 Dec 2026. The third booking method for local businesses, after quotes 
 | Home services | AC service and repair, plumber, water purifier (RO) service, water tank and sump cleaning, home deep cleaning | AC service (split) 1 h ₹599 · Gas refill 1 h 30 min ₹2,500 · Tap or leak repair 30 min ₹199 · RO service 45 min ₹399 · Tank cleaning up to 1000 L 1 h 30 min ₹800 |
 | Vehicles | Vehicle battery (comes to you) | Battery check 15 min ₹0 · Battery fitting 30 min ₹150 |
 
-**Electrician** and **pest control** use the same engine but stay closed to bookings. They need a licence check first (`licence` in `BusinessCategory`), as health care does, and that check isn't built yet.
+**Electrician** and **pest control** use the same engine. Customers can find one only once a KoCourt admin has checked its licence (`LICENCES.md`), as for health care.
 
 ## 2. How it works for a customer
 

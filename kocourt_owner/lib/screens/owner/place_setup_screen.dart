@@ -6,6 +6,8 @@ import 'appointment_screens.dart';
 import 'visit_fields.dart';
 import 'class_fields.dart';
 import 'class_screens.dart';
+import 'licence_fields.dart';
+import 'licence_screen.dart';
 import 'owner_copy.dart';
 import 'place_fields.dart';
 
@@ -76,7 +78,9 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
     _category = categoryOf(data, category) != null ? category : null;
     final p = data['profile'] is Map ? Map<String, dynamic>.from(data['profile']) : <String, dynamic>{};
     _capacity.text = p['capacity'] == null ? '' : '${p['capacity']}';
-    _advance.text = '${(p['advance_percent'] ?? 25) is num ? (p['advance_percent'] as num).round() : 25}';
+    // A venue with no saved details yet has no advance: start from 25%.
+    final advance = p['advance_percent'];
+    _advance.text = '${advance is num ? advance.round() : 25}';
     _dueDays.text = '${p['balance_due_days'] ?? 7}';
     _balanceOnline = p['balance_online'] == true;
     _instant = p['instant_booking'] == true;
@@ -247,6 +251,8 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
                       _menuCard(),
                     ],
                     if (_classes && _setup!['classes'] != null) ...[_section(ot('Batches')), _batchesCard()],
+                    // Electricians, pest control and health care: hidden until KoCourt checks the licence.
+                    if (_setup!['licence'] is Map) ...[_section(ot('Licence')), _licenceCard()],
                     if (_setup!['profile'] != null && !_service && !_byTime && !_classes) ...[
                       _section(ot('Sessions and prices')),
                       _sessions(),
@@ -340,6 +346,8 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
             onSelected: (_) => setState(() {
               if (_category != c['key']) _details.clear();
               _category = '${c['key']}';
+              // A new home service starts at the usual travel distance, as the server does.
+              if (c['model'] == 'visit' && _areaKm.text.trim().isEmpty) _areaKm.text = '10';
             }),
           ),
       ],
@@ -380,6 +388,24 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
           chips(classes),
         ],
       ],
+    );
+  }
+
+  Widget _licenceCard() {
+    final licence = _setup!['licence'] as Map;
+    final state = '${licence['state']}';
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: Icon(licenceCleared(licence) ? Icons.verified_outlined : Icons.badge_outlined, color: licenceCleared(licence) ? AppColors.secondary : null),
+        title: Text(ot(licenceTitle(state))),
+        subtitle: Text(otf(licenceLine(licence), [licenceUntil(licence)])),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () async {
+          await Navigator.push(context, MaterialPageRoute(builder: (_) => LicenceScreen(courtId: widget.courtId)));
+          if (mounted) _load();
+        },
+      ),
     );
   }
 

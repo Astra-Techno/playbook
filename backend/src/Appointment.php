@@ -40,10 +40,10 @@ final class Appointment
         return BusinessCategory::model($category) === BusinessCategory::APPOINTMENT;
     }
 
-    /** Appointment kinds customers can book now: not those that must show a registration first. */
+    /** Appointment kinds customers can book. A clinic or dentist is also hidden until its registration is checked (LicenceCheck). */
     public static function bookable(?string $category): bool
     {
-        return self::isAppointment($category) && empty(BusinessCategory::ALL[(string)$category]['licence']);
+        return self::isAppointment($category) && BusinessCategory::bookable((string)$category);
     }
 
     /** @return list<string> */

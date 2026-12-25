@@ -4,6 +4,7 @@
 // distance check and the address (docs/services/VISITS.md).
 
 require_once __DIR__ . '/../src/Visit.php';
+require_once __DIR__ . '/../src/LicenceCheck.php';
 require_once __DIR__ . '/../src/DayBookingSchema.php';
 
 $failed = 0;
@@ -21,10 +22,10 @@ function refused(callable $fn): ?string
 
 // ── Which kinds ────────────────────────────────────────────────────────────
 check(Visit::bookable('ac_service') && Visit::bookable('plumber') && Visit::bookable('deep_cleaning') && Visit::bookable('vehicle_battery'), 'AC service, plumbers, cleaning and batteries book visits');
-check(Visit::isVisit('electrician') && !Visit::bookable('electrician') && !Visit::bookable('pest_control'), 'electricians and pest control wait for the licence check');
+check(Visit::bookable('electrician') && Visit::bookable('pest_control') && LicenceCheck::needed('electrician') && LicenceCheck::needed('pest_control') && !LicenceCheck::needed('plumber'), 'electricians and pest control book visits once their licence is checked');
 check(!Visit::isVisit('salon') && !Visit::isVisit('caterer') && !Visit::isVisit(null), 'salons and caterers are not visits');
-check(!in_array('electrician', Visit::kinds(), true) && in_array('ro_service', Visit::kinds(), true) && count(Visit::kinds()) === 6, 'the six bookable kinds are served');
-check(BusinessCategory::bookable('plumber') && !BusinessCategory::bookable('electrician'), 'the catalogue says the same');
+check(in_array('electrician', Visit::kinds(), true) && in_array('ro_service', Visit::kinds(), true) && count(Visit::kinds()) === 8, 'all eight visit kinds are served');
+check(BusinessCategory::bookable('plumber') && BusinessCategory::bookable('electrician'), 'the catalogue says the same');
 check(in_array('061_visits.sql', DayBookingSchema::FILES, true), 'migration 061 is applied with the others');
 // The type column is changed by files that run again on each upgrade: each must list every type.
 foreach (['054_day_booking.sql', '060_appointments.sql', '061_visits.sql'] as $f) {

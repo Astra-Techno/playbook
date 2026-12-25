@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/LicenceCheck.php';
+
 /**
  * Who may see and book a venue. One place for the rule, used by every public path:
  * search, maps, direct links, free-soon and day-strip results, plans, add-ons, coaching,
@@ -13,6 +15,8 @@
  * A venue is visible when it is live (NULL means a venue from before publication states,
  * which counts as live), any claim on it is approved, and it is not suspended.
  * It is bookable when it is visible and the owner has not paused it.
+ * A kind that needs a licence (electricians, health care) is visible only while its approved
+ * licence is in date (LicenceCheck).
  * The pause switch can never publish a draft: it only matters once the venue is live.
  */
 final class VenuePublicationPolicy
@@ -60,7 +64,7 @@ final class VenuePublicationPolicy
         $claim = $court['claim_status'] ?? null;
         if ($claim !== null && $claim !== '' && $claim !== 'approved') return false;
         if (!empty($court['suspended_at'])) return false;
-        return true;
+        return LicenceCheck::cleared($court);
     }
 
     /** Players can quote, pay for or book a new slot or plan. */
@@ -76,7 +80,7 @@ final class VenuePublicationPolicy
         $a = preg_replace('/[^A-Za-z0-9_]/', '', $alias) ?: 'c';
         return "(($a.publication_state IS NULL OR $a.publication_state = 'live')"
             . " AND ($a.claim_status IS NULL OR $a.claim_status = 'approved')"
-            . " AND $a.suspended_at IS NULL)";
+            . " AND $a.suspended_at IS NULL AND " . LicenceCheck::clearedSql($a) . ')';
     }
 
     /** SQL condition for bookable venues (what public listings show). */

@@ -52,7 +52,7 @@ if (!in_array('sqlite', PDO::getAvailableDrivers(), true)) {
 
 // ── Migration keeps today's listing exactly as it was ────────────────────────
 $db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
-$db->exec("CREATE TABLE courts (id INTEGER PRIMARY KEY, owner_id INT, name TEXT, open_time TEXT, close_time TEXT, claim_status TEXT NULL, accepting_bookings INT NOT NULL DEFAULT 1)");
+$db->exec("CREATE TABLE courts (id INTEGER PRIMARY KEY, owner_id INT, name TEXT, category TEXT NULL, licence_until TEXT NULL, open_time TEXT, close_time TEXT, claim_status TEXT NULL, accepting_bookings INT NOT NULL DEFAULT 1)");
 $db->exec('CREATE TABLE court_staff (court_id INT, user_id INT, role TEXT)');
 $legacy = [
     // id, owner, claim, accepting

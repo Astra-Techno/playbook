@@ -121,6 +121,20 @@ if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'settings') {
     (new SettingsController())->handle(); exit();
 }
 
+// Licence checks: electricians and health care send a licence; admins approve it
+if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'licences') {
+    require_once __DIR__ . '/src/Controllers/LicenceController.php';
+    (new LicenceController())->admin($seg); exit();
+}
+if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && $seg[2] === 'licence' && !isset($seg[3])) {
+    require_once __DIR__ . '/src/Controllers/LicenceController.php';
+    (new LicenceController())->forPlace((int)$seg[1]); exit();
+}
+if (($seg[0] ?? '') === 'licences' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && $seg[2] === 'file' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    require_once __DIR__ . '/src/Controllers/LicenceController.php';
+    (new LicenceController())->file((int)$seg[1]); exit();
+}
+
 if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'refund-requests') {
     require_once __DIR__ . '/src/Controllers/RefundController.php';
     (new RefundController())->admin($seg); exit();

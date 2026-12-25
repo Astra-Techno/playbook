@@ -31,8 +31,8 @@ final class BusinessCategory
     public const MODELS = [
         self::SLOT => true,
         self::SESSION => true,
-        self::APPOINTMENT => true, // those needing a licence wait for the registration check: see bookable()
-        self::VISIT => true, // those needing a licence (electrician, pest control) wait: see bookable()
+        self::APPOINTMENT => true, // a place of a kind needing a licence is hidden until it is checked (LicenceCheck)
+        self::VISIT => true, // the same for electricians and pest control
         self::QUOTE => true,
         self::RENTAL => false,
         self::CLASSES => true, // batches with seats and a monthly fee (ClassBatch)
@@ -299,12 +299,14 @@ final class BusinessCategory
         ],
     ];
 
-    /** Whether customers can book a kind now. Appointment kinds that must show a licence wait for the registration check. */
+    /**
+     * Whether customers can book a kind now. Kinds marked 'licence' are bookable too, but each
+     * place of such a kind stays hidden until its licence is approved (LicenceCheck::cleared).
+     */
     public static function bookable(string $key): bool
     {
         $c = self::ALL[$key] ?? null;
-        if (!$c || !self::MODELS[$c['model']]) return false;
-        return !(in_array($c['model'], [self::APPOINTMENT, self::VISIT], true) && !empty($c['licence']));
+        return $c && self::MODELS[$c['model']];
     }
 
     public static function exists(?string $category): bool

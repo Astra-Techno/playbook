@@ -9,10 +9,10 @@ void main() {
     'closed_days': [2],
   };
 
-  test('appointment kinds: salons and garages, not clinics yet', () {
+  test('appointment kinds: salons, garages and health care', () {
     expect(isAppointmentBusiness('salon'), isTrue);
     expect(isAppointmentBusiness('tyres'), isTrue);
-    expect(isAppointmentBusiness('dentist'), isFalse);
+    expect(isAppointmentBusiness('dentist'), isTrue);
     final reply = {
       'categories': [
         {'key': 'salon', 'model': 'appointment', 'bookable': true},

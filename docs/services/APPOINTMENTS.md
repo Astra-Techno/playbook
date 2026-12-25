@@ -11,7 +11,7 @@ Draft, 25 Dec 2026. The second booking method for local businesses, after the qu
 
 Astrology and horoscope matching is an appointment kind too (in Weddings and events), so it opens with them.
 
-The **health** kinds (clinic, dentist, lab tests, Siddha and Ayurveda, physiotherapy) use the same engine but stay closed to bookings. They need a registration check first (`licence` in `BusinessCategory`), and that check isn't built yet.
+The **health** kinds (clinic, dentist, lab tests, Siddha and Ayurveda, physiotherapy) use the same engine. Customers can find one only once a KoCourt admin has checked its registration (`LICENCES.md`).
 
 ## 2. How it works for a customer
 
@@ -88,4 +88,4 @@ The **health** kinds (clinic, dentist, lab tests, Siddha and Ayurveda, physiothe
 
 - **A2, business app (done):** Business setup has a third group of kinds, "A salon, garage or similar, booked by time", with customers at once, opening hours and closed weekdays; no advance, balance or GST, since customers pay at the shop. The Menu screen lists each service with its time and price, can hide one, and offers common services for the kind. Appointments shows a day at a time: Call, Arrived, Done, No-show and Cancel (with a reason the customer is told), Add a booking for phone and walk-in customers (free times by morning, afternoon and evening), and Stop taking bookings on a date. The venue page opens with Appointments, Menu and Business setup. All in Tamil. Logic in `kocourt_owner/lib/screens/owner/appointment_fields.dart`, screens in `appointment_screens.dart`.
 - **A3, customer app (done):** the Beauty and Vehicles landings list businesses on KoCourt under "Book a time", each with "From ₹…" and today's hours ("Open now · till 9 PM", "Closed today · shut on Tuesdays"). The business page shows the hours, the menu to tick (up to 5), a two-week day strip with closed weekdays greyed out (and a calendar for later, up to 30 days), and the free times by morning, afternoon and evening. A last look shows what, when and the total to pay at the shop, with an optional note. The appointment page has directions, call, cancel, and Book again. Appointments show in Bookings and in Home's Upcoming, and the sports venue page sends these kinds to their own page. Logic in `kocourt_flutter/lib/screens/places/appointment_logic.dart`, screens in `appointment_view.dart`. The customer app's Tamil comes with the rest of that app's Tamil.
-- **Later:** paying online, picking a person, the registration check for health, pickup and drop for vehicles.
+- **Later:** paying online, picking a person, pickup and drop for vehicles. (The registration check for health is built: `LICENCES.md`.)

@@ -73,10 +73,14 @@ List<String> missingSteps(Object? setup) {
     'per_window': 'Say how many visits you can make in each window',
     'location': 'Set your location on the map in Edit Venue, so customers know how far you travel',
     'batches': 'Add at least one batch, with its days, time, seats and fee',
+    'licence': 'Send your licence for KoCourt to check',
   };
+  // A licence already sent is waiting on KoCourt, not on the business.
+  final licence = setup is Map ? setup['licence'] : null;
+  final waiting = licence is Map && licence['state'] == 'pending';
   return [
     for (final k in ready)
-      if (words.containsKey(k)) words[k]!,
+      if (k == 'licence' && waiting) 'KoCourt is checking your licence (up to two working days)' else if (words.containsKey(k)) words[k]!,
   ];
 }
 
