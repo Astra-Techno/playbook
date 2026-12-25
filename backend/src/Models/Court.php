@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../VenuePublicationPolicy.php';
+require_once __DIR__ . '/../BusinessCategory.php';
 
 class Court {
     private $conn;
@@ -47,6 +48,16 @@ class Court {
      * - Otherwise: text LIKE search on location, optional type/owner filters.
      * - If $for_admin: include courts with pending/rejected claims (public API hides pending).
      */
+    /**
+     * Public court searches list places booked by the hour. Halls, farm houses and studios are
+     * booked by the session and are found through /places instead.
+     */
+    public static function hourlyOnlySql(string $alias): string
+    {
+        $kinds = implode(', ', array_map(fn($k) => "'" . preg_replace('/[^a-z_]/', '', $k) . "'", BusinessCategory::withModel(BusinessCategory::SESSION)));
+        return $kinds === '' ? '1 = 1' : "COALESCE($alias.category, 'sports') NOT IN ($kinds)";
+    }
+
     public function read($location = null, $type = null, $owner_id = null,
                          $lat = null, $lng = null, $radius = 25, $for_admin = false,
                          $featured = false) {
@@ -56,6 +67,7 @@ class Court {
             $conditions = ['c.lat IS NOT NULL', 'c.lng IS NOT NULL'];
             if (!$for_admin) {
                 $conditions[] = VenuePublicationPolicy::bookableSql('c');
+                $conditions[] = self::hourlyOnlySql('c');
             }
             if ($type && $type !== 'All') $conditions[] = "(c.type = ? OR EXISTS (SELECT 1 FROM sub_courts sc WHERE sc.court_id = c.id AND sc.sport = ?))";
             if ($featured)                $conditions[] = "c.is_featured = 1";
@@ -93,6 +105,7 @@ class Court {
         // the owner's own dashboard and the admin list show everything
         if (!$owner_id && !$for_admin) {
             $conditions[] = VenuePublicationPolicy::bookableSql('c');
+            $conditions[] = self::hourlyOnlySql('c');
         }
         if ($location && $location !== 'All') $conditions[] = "c.location LIKE ?";
         if ($type     && $type     !== 'All') $conditions[] = "(c.type = ? OR EXISTS (SELECT 1 FROM sub_courts sc WHERE sc.court_id = c.id AND sc.sport = ?))";
