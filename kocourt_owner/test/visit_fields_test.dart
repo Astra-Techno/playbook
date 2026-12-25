@@ -6,7 +6,7 @@ void main() {
   test('the bookable home services match the server; electricians wait', () {
     expect(isVisitBusiness('ac_service'), isTrue);
     expect(isVisitBusiness('vehicle_battery'), isTrue);
-    expect(isVisitBusiness('electrician'), isFalse);
+    expect(isVisitBusiness('electrician'), isTrue);
     expect(isVisitBusiness('salon'), isFalse);
     final setup = {
       'categories': [

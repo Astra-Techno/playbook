@@ -6,9 +6,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' show IconData, Icons;
 import 'package:kocourt_shared/kocourt_shared.dart' show rupees, clockRange, friendlyDay;
 
-/// Visit kinds customers can book now. Must match the visit kinds without a licence in
-/// backend/src/BusinessCategory.php; electricians and pest control wait for a licence check.
-const visitKinds = ['ac_service', 'plumber', 'ro_service', 'tank_cleaning', 'deep_cleaning', 'vehicle_battery'];
+/// Visit kinds. Must match the visit kinds in backend/src/BusinessCategory.php. The server lists
+/// an electrician or pest control only once its licence is checked.
+const visitKinds = ['ac_service', 'plumber', 'ro_service', 'tank_cleaning', 'deep_cleaning', 'vehicle_battery', 'electrician', 'pest_control'];
 
 bool isVisitBusiness(Object? category) => visitKinds.contains('$category');
 

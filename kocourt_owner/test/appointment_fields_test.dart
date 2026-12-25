@@ -3,10 +3,10 @@ import 'package:kocourt_owner/screens/owner/appointment_fields.dart';
 import 'package:kocourt_owner/screens/owner/place_fields.dart';
 
 void main() {
-  test('appointment kinds: salons and garages, not clinics yet', () {
+  test('appointment kinds: salons, garages and health care', () {
     expect(isAppointmentBusiness('salon'), isTrue);
     expect(isAppointmentBusiness('car_service'), isTrue);
-    expect(isAppointmentBusiness('dentist'), isFalse);
+    expect(isAppointmentBusiness('dentist'), isTrue);
     expect(isAppointmentBusiness('caterer'), isFalse);
     final setup = {
       'categories': [
@@ -66,7 +66,8 @@ void main() {
   test('suggestions for a kind start a menu', () {
     expect(menuSuggestions('salon').first, ('Haircut', 30, 150));
     expect(menuSuggestions('car_service').map((s) => s.$1), contains('General service'));
-    expect(menuSuggestions('dentist'), isEmpty);
+    expect(menuSuggestions('dentist').map((s) => s.$1), contains('Check-up'));
+    expect(menuSuggestions('caterer'), isEmpty);
     for (final k in appointmentKinds) {
       for (final s in menuSuggestions(k)) {
         expect(

@@ -38,3 +38,4 @@ distribution.key
 distribution.csr
 distribution.cer
 distribution.pem
+backend/private/licences/

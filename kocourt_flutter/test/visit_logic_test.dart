@@ -4,9 +4,9 @@ import 'package:kocourt/screens/places/visit_logic.dart';
 import 'package:kocourt/screens/places/visit_pin_screen.dart' show mapsOn;
 
 void main() {
-  test('the bookable home services match the server; electricians wait', () {
+  test('the home services match the server, electricians included', () {
     expect(isVisitBusiness('ac_service'), isTrue);
-    expect(isVisitBusiness('electrician'), isFalse);
+    expect(isVisitBusiness('electrician'), isTrue);
     expect(isVisitBusiness('salon'), isFalse);
     final reply = {
       'categories': [

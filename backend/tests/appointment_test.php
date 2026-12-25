@@ -21,10 +21,10 @@ function refused(callable $fn): ?string
 
 // ── Which kinds ────────────────────────────────────────────────────────────
 check(Appointment::bookable('salon') && Appointment::bookable('car_service') && Appointment::bookable('barber'), 'salons, garages and barbers book appointments');
-check(Appointment::isAppointment('dentist') && !Appointment::bookable('dentist') && !Appointment::bookable('clinic'), 'health care waits for the registration check');
+check(Appointment::bookable('dentist') && Appointment::bookable('clinic') && LicenceCheck::needed('dentist') && !LicenceCheck::needed('salon'), 'health care books appointments once its registration is checked');
 check(!Appointment::isAppointment('caterer') && !Appointment::isAppointment('hall') && !Appointment::isAppointment(null), 'services, halls and courts are not appointments');
-check(BusinessCategory::bookable('salon') && !BusinessCategory::bookable('dentist') && !BusinessCategory::bookable('electrician') && BusinessCategory::bookable('caterer'), 'the catalogue says the same');
-check(!in_array('dentist', Appointment::kinds(), true) && in_array('salon', Appointment::kinds(), true), 'the kinds served are the bookable ones');
+check(BusinessCategory::bookable('salon') && BusinessCategory::bookable('dentist') && BusinessCategory::bookable('electrician') && BusinessCategory::bookable('caterer'), 'the catalogue says the same');
+check(in_array('dentist', Appointment::kinds(), true) && in_array('salon', Appointment::kinds(), true), 'the kinds served include health care');
 check(in_array('060_appointments.sql', DayBookingSchema::FILES, true), 'migration 060 is applied with the others');
 
 // ── Setup ──────────────────────────────────────────────────────────────────

@@ -373,7 +373,7 @@ The list works anywhere only if the engine assumes nothing about India or Tamil 
 | Maps and places | MapmyIndia, then Google | the map provider per country |
 | Units | sq ft, km | per country (m², mi) |
 | Calendars | Tamil auspicious dates | regional calendars as a layer the business turns on |
-| Licence checks | none | per category and country, where needed |
+| Licence checks | India: an admin checks each licence (LICENCES.md) | per category and country, where needed |
 
 None of these block the next categories in India, but each new piece of code should take them from the business's country rather than assume India.
 

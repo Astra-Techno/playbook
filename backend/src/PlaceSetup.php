@@ -9,6 +9,7 @@ require_once __DIR__ . '/StaffAccess.php';
 require_once __DIR__ . '/Appointment.php';
 require_once __DIR__ . '/Visit.php';
 require_once __DIR__ . '/ClassBatch.php';
+require_once __DIR__ . '/LicenceCheck.php';
 
 /**
  * The owner's side of a place booked by the session (day booking PR 5a): what kind of place
@@ -172,6 +173,12 @@ final class PlaceSetup
         $appointment = Appointment::isAppointment($category) ? Appointment::setup($db, $court, true) : null;
         $visit = Visit::isVisit($category) ? Visit::setup($db, $court, true) : null;
         $classes = ClassBatch::isClass($category) ? ['batches' => ClassBatch::batches($db, $id, true)] : null;
+        $licence = null;
+        if (LicenceCheck::needed($category)) {
+            $stmt = $db->prepare('SELECT licence_until FROM courts WHERE id = ?');
+            $stmt->execute([$id]);
+            $licence = LicenceCheck::forOwner($db, ['id' => $id, 'category' => $category]) + ['cleared' => LicenceCheck::cleared(['category' => $category, 'licence_until' => $stmt->fetchColumn() ?: null])];
+        }
         return [
             'place' => ['id' => $id, 'name' => $court['name']],
             'category' => $category,
@@ -190,14 +197,17 @@ final class PlaceSetup
             'appointment' => $appointment,
             'visit' => $visit,
             'classes' => $classes,
-            'ready' => self::missing($category, $p, $sessions, $service, $appointment, $visit, $classes),
+            'licence' => $licence,
+            'ready' => self::missing($category, $p, $sessions, $service, $appointment, $visit, $classes, $licence),
         ];
     }
 
     /** What still stops players booking: an empty list means the place is ready. */
-    public static function missing(string $category, $profile, array $sessions, ?array $service = null, ?array $appointment = null, ?array $visit = null, ?array $classes = null): array
+    public static function missing(string $category, $profile, array $sessions, ?array $service = null, ?array $appointment = null, ?array $visit = null, ?array $classes = null, ?array $licence = null): array
     {
         $out = [];
+        // Electricians and health care: hidden until a KoCourt admin has checked the licence.
+        if (LicenceCheck::needed($category) && empty($licence['cleared'])) $out[] = 'licence';
         $model = BusinessCategory::model($category);
         if (!in_array($model, self::MODELS, true)) $out[] = 'kind';
         if (!$profile) $out[] = 'profile';
@@ -232,8 +242,6 @@ final class PlaceSetup
         $category = (string)($b['category'] ?? $court['category'] ?? '');
         if (BusinessCategory::exists($category) && BusinessCategory::model($category) === BusinessCategory::SLOT) return self::backToHourly($db, $court, $category);
         if (!BusinessCategory::exists($category) || !in_array(BusinessCategory::model($category), self::MODELS, true)) throw new InvalidArgumentException('Choose a kind of place or service');
-        if (Appointment::isAppointment($category) && !Appointment::bookable($category)) throw new InvalidArgumentException('Clinics and other health care open for bookings after a registration check, which is coming soon');
-        if (Visit::isVisit($category) && !Visit::bookable($category)) throw new InvalidArgumentException('Electricians and pest control open for bookings after a licence check, which is coming soon');
         $model = BusinessCategory::model($category);
         $was = (string)($court['category'] ?? 'sports');
         if ($was !== $category && BusinessCategory::model($was) !== BusinessCategory::SESSION && $model === BusinessCategory::SESSION) {
@@ -306,6 +314,8 @@ final class PlaceSetup
         $db->beginTransaction();
         try {
             $db->prepare('UPDATE courts SET category = ? WHERE id = ?')->execute([$category, $id]);
+            // A licence checked for one kind doesn't cover another.
+            if ($was !== $category) LicenceCheck::sync($db, $id, $category);
             $db->prepare('INSERT INTO booking_profiles (court_id, capacity, details, advance_percent, balance_due_days, balance_online, instant_booking)
                 VALUES (?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE capacity = VALUES(capacity), details = VALUES(details), advance_percent = VALUES(advance_percent),
                 balance_due_days = VALUES(balance_due_days), balance_online = VALUES(balance_online), instant_booking = VALUES(instant_booking)')
@@ -365,6 +375,7 @@ final class PlaceSetup
         if ((int)$stmt->fetchColumn() > 0) throw new DomainException('A customer is paying for a booking here now. Try again in a few minutes.', 409);
         if ((float)($court['hourly_rate'] ?? 0) <= 0) throw new DomainException('Set an hourly price for this venue first, so nobody can book it for free.', 409);
         $db->prepare('UPDATE courts SET category = ? WHERE id = ?')->execute([$category, $id]);
+        LicenceCheck::sync($db, $id, $category);
         $court['category'] = $category;
         return self::get($db, $court);
     }

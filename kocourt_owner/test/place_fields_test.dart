@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kocourt_owner/screens/owner/owner_tamil.dart';
 import 'package:kocourt_owner/screens/owner/place_fields.dart';
+import 'package:kocourt_owner/screens/owner/licence_fields.dart';
 import 'package:kocourt_owner/screens/owner/appointment_fields.dart';
 import 'package:kocourt_owner/screens/owner/visit_fields.dart';
 import 'package:kocourt_owner/screens/owner/class_fields.dart';
@@ -219,6 +220,7 @@ void main() {
       'lib/screens/owner/appointment_screens.dart',
       'lib/screens/owner/visit_screens.dart',
       'lib/screens/owner/class_screens.dart',
+      'lib/screens/owner/licence_screen.dart',
       'lib/screens/owner/venue_detail_screen.dart',
     ]) {
       final src = File(f).readAsStringSync();
@@ -244,6 +246,7 @@ void main() {
     }
     keys.addAll(_visitMessages());
     keys.addAll(_classMessages());
+    keys.addAll(_licenceMessages());
     for (final s in ['free', 'some', 'full', 'blocked', 'past']) {
       keys.add(serviceDayWord(s));
     }
@@ -367,6 +370,31 @@ List<String> _visitMessages() => [
     for (final s in visitMenuSuggestions(k)) s.$1,
   // The server's replies to a mark and a phone visit.
   'The customer is told you are on the way.', 'Marked: no one home.', 'Visit added.',
+];
+
+/// Every licence message the business app can show, for the Tamil check.
+List<String> _licenceMessages() => [
+  ...missingSteps({'ready': ['licence']}),
+  ...missingSteps({'ready': ['licence'], 'licence': {'state': 'pending'}}),
+  for (final st in ['none', 'pending', 'approved', 'expiring', 'expired', 'rejected']) ...[
+    licenceTitle(st),
+    licenceLine({'state': st, 'approved': {'valid_until': '2028-03-31'}}),
+  ],
+  licenceLine({'state': 'approved', 'approved': {'valid_until': null}}),
+  for (final (n, h, b, u, e, p) in [
+    ('', 'S. Murugan', 'Board', DateTime(2030), false, true),
+    ('A#1', 'S. Murugan', 'Board', DateTime(2030), false, true),
+    ('EC 1', 'S', 'Board', DateTime(2030), false, true),
+    ('EC 1', 'S. Murugan', '', DateTime(2030), false, true),
+    ('EC 1', 'S. Murugan', 'Board', null, false, true),
+    ('EC 1', 'S. Murugan', 'Board', DateTime(2020), false, true),
+    ('EC 1', 'S. Murugan', 'Board', null, true, false),
+  ])
+    licenceBody(number: n, holderName: h, issuedBy: b, validUntil: u, noEndDate: e, hasPhoto: p, today: DateTime(2027)).$2!,
+  // What to send, as the server names it for each kind (LicenceCheck::DOCS).
+  'Electrical contractor licence or wireman permit', 'Pest control operator licence (Insecticides Act)', "Doctor's registration",
+  "Dentist's registration", 'Clinical establishment registration', 'Registration as a Siddha or Ayurveda doctor', "Physiotherapist's registration",
+  'Sent. KoCourt checks it within two working days.',
 ];
 
 /// Every class message the business app can show, for the Tamil check.

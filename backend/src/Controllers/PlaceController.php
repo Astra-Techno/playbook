@@ -187,6 +187,8 @@ class PlaceController
                 'landmark' => $c['landmark'], 'lat' => $c['lat'], 'lng' => $c['lng'], 'image_url' => $c['image_url'],
                 'contact_phone' => $c['contact_phone'], 'accepting_bookings' => (int)($c['accepting_bookings'] ?? 1) === 1,
                 'photos' => $photos,
+                // Electricians and health care: the licence a KoCourt admin checked.
+                'licence' => LicenceCheck::shown($db, $c),
             ],
             'category' => ['key' => $c['category'], 'label' => $category['label'], 'label_ta' => BusinessCategory::label($c['category'], 'ta'),
                 'model' => $category['model'], 'capacity_label' => $category['capacity_label']],

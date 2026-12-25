@@ -30,7 +30,7 @@ final class Visit
         return BusinessCategory::model($category) === BusinessCategory::VISIT;
     }
 
-    /** Visit kinds customers can book now: not those that must show a licence first. */
+    /** Visit kinds customers can book. An electrician or pest control is also hidden until its licence is checked (LicenceCheck). */
     public static function bookable(?string $category): bool
     {
         return self::isVisit($category) && BusinessCategory::bookable((string)$category);

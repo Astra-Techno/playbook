@@ -3,7 +3,11 @@
 
 /// Appointment kinds customers can book now. Must match the appointment kinds without a
 /// licence in backend/src/BusinessCategory.php; health care waits for a registration check.
-const appointmentKinds = {'car_service', 'bike_service', 'vehicle_wash', 'tyres', 'salon', 'beauty_parlour', 'barber', 'astrologer'};
+const appointmentKinds = {
+  'car_service', 'bike_service', 'vehicle_wash', 'tyres', 'salon', 'beauty_parlour', 'barber', 'astrologer',
+  // Health care: found by customers only once its registration is checked (licence_fields.dart).
+  'clinic', 'dentist', 'lab_test', 'siddha', 'physiotherapy',
+};
 
 bool isAppointmentBusiness(Object? category) => appointmentKinds.contains('$category');
 
@@ -59,6 +63,11 @@ List<(String, int, int)> menuSuggestions(String? kind) => switch (kind) {
   'vehicle_wash' => const [('Bike wash', 20, 100), ('Car wash', 30, 300), ('Car interior cleaning', 60, 800)],
   'tyres' => const [('Puncture repair', 20, 100), ('Tyre fitting', 30, 200), ('Wheel balancing', 30, 300)],
   'astrologer' => const [('Horoscope matching', 30, 300), ('Consultation', 30, 500)],
+  'clinic' => const [('Consultation', 15, 300), ('Follow-up visit', 10, 150), ('Online consultation', 15, 250)],
+  'dentist' => const [('Check-up', 20, 300), ('Cleaning and polishing', 45, 1000), ('Filling', 45, 1200), ('Tooth removal', 30, 1000)],
+  'lab_test' => const [('Blood count (CBC)', 15, 300), ('Blood sugar', 10, 100), ('Thyroid profile', 15, 500), ('Home sample collection', 20, 100)],
+  'siddha' => const [('Consultation', 20, 200), ('Varmam therapy', 45, 600), ('Oil massage', 60, 800)],
+  'physiotherapy' => const [('Assessment', 30, 400), ('Therapy session', 45, 500), ('Home visit session', 60, 800)],
   _ => const [],
 };
 

@@ -9,6 +9,7 @@
  * - A quote ending within 6 hours: one reminder to the player.
  * - Balances: the player is reminded 3 days before and on the due day; the venue the day after.
  * - Appointments (salons, garages): one reminder about two hours before.
+ * - Licences: the owner 30 and 7 days before one ends, and on the day it has run out.
  * Safe to run more than once: every message has an event key and is sent once.
  */
 if (PHP_SAPI !== 'cli') {
@@ -24,6 +25,7 @@ require_once __DIR__ . '/../src/ServiceBooking.php';
 require_once __DIR__ . '/../src/Appointment.php';
 require_once __DIR__ . '/../src/Visit.php';
 require_once __DIR__ . '/../src/ClassBatch.php';
+require_once __DIR__ . '/../src/LicenceCheck.php';
 
 $db = Database::getConnection();
 $now = DayBooking::now();
@@ -106,5 +108,6 @@ foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $b) {
 $counts['appointment'] = Appointment::reminders($db, $now);
 $counts['visit'] = Visit::reminders($db, $now);
 $counts['class_fee'] = ClassBatch::reminders($db, $now);
+$counts['licence'] = LicenceCheck::reminders($db, substr($now, 0, 10));
 
 echo date('c') . ' day booking: ' . json_encode($counts) . "\n";

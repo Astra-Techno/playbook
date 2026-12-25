@@ -4,18 +4,24 @@ import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
 import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
+import LicenceReviews from '../components/LicenceReviews.vue'
 import {
     MapPin, Users, Star, ChevronDown, ChevronUp, ChevronRight, ArrowLeft,
     Phone, Globe, CheckCircle2, Loader2, TrendingUp,
     Building2, Filter, X, ShieldCheck, UserCheck, BarChart2,
-    ClipboardCheck, Clock, XCircle, FileImage
+    ClipboardCheck, Clock, XCircle, FileImage, BadgeCheck
 } from 'lucide-vue-next'
 
 const auth  = useAuthStore()
 const toast = useToastStore()
 
 // ── Section navigation ────────────────────────────────────────────
-const section = ref('home')   // 'home' | 'demand' | 'users' | 'verification' | 'claims'
+const section = ref('home')   // 'home' | 'demand' | 'users' | 'verification' | 'claims' | 'licences'
+// Licences waiting for review (electricians, health care): hidden from customers until approved.
+const pendingLicences = ref(0)
+const fetchLicenceCount = async () => {
+    try { pendingLicences.value = ((await axios.get('/admin/licences')).data.licences || []).length } catch { pendingLicences.value = 0 }
+}
 
 // ── Demand Signals ────────────────────────────────────────────────
 const places       = ref([])
@@ -270,6 +276,7 @@ const roleBadge = { admin: 'bg-gray-100 text-on-surface', user: 'bg-gray-100 tex
 onMounted(() => {
     fetchDemand()
     fetchClaims()
+    fetchLicenceCount()
 })
 </script>
 
@@ -354,6 +361,21 @@ onMounted(() => {
                         </div>
                         <ChevronRight :size="16" class="text-gray-300" />
                     </button>
+                    <button @click="goTo('licences')"
+                        class="w-full flex items-center gap-3 px-4 py-4 hover:bg-white active:bg-gray-100 transition-colors relative">
+                        <div class="w-9 h-9 bg-emerald-50 rounded-xl flex items-center justify-center shrink-0">
+                            <BadgeCheck :size="17" class="text-free" />
+                        </div>
+                        <div class="flex-1 text-left">
+                            <p class="text-sm font-semibold text-on-surface">Licence Checks</p>
+                            <p class="text-[11px] text-outline">Electricians, pest control and health care</p>
+                        </div>
+                        <div v-if="pendingLicences > 0"
+                            class="w-5 h-5 bg-red-500 text-white text-[10px] font-black rounded-full flex items-center justify-center mr-1">
+                            {{ pendingLicences }}
+                        </div>
+                        <ChevronRight :size="16" class="text-gray-300" />
+                    </button>
                     <button @click="goTo('verification')"
                         class="w-full flex items-center gap-3 px-4 py-4 hover:bg-white active:bg-gray-100 transition-colors">
                         <div class="w-9 h-9 bg-emerald-50 rounded-xl flex items-center justify-center shrink-0">
@@ -378,7 +400,7 @@ onMounted(() => {
                     <ArrowLeft :size="20" class="text-on-surface-variant" />
                 </button>
                 <h1 class="flex-1 font-extrabold text-on-surface text-base">
-                    {{ section === 'demand' ? 'Demand Signals' : section === 'users' ? 'Users' : section === 'claims' ? 'Claim Reviews' : 'Court Verification' }}
+                    {{ section === 'demand' ? 'Demand Signals' : section === 'users' ? 'Users' : section === 'claims' ? 'Claim Reviews' : section === 'licences' ? 'Licence Checks' : 'Court Verification' }}
                 </h1>
             </div>
         </template>
@@ -594,6 +616,11 @@ onMounted(() => {
                     </div>
                 </div>
             </div>
+        </template>
+
+        <!-- ── LICENCE CHECKS ── -->
+        <template v-if="section === 'licences'">
+            <LicenceReviews @count="n => pendingLicences = n" />
         </template>
 
         <!-- ── CLAIM REVIEWS ── -->
