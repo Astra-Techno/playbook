@@ -3,6 +3,7 @@
 // GET /explore/upcoming (backend/src/Controllers/ExploreController.php).
 
 import 'package:kocourt_shared/kocourt_shared.dart' show rupees, friendlyDay, clockRange;
+import '../places/class_logic.dart' show dayInLine;
 
 /// The sections the menu shows before the server answers, or when it can't: sports always.
 const fallbackSections = [
@@ -118,6 +119,22 @@ DateTime? _at(Object? v) => DateTime.tryParse('${v ?? ''}'.replaceFirst(' ', 'T'
         ].join(' · '),
         urgent: item['attendance'] == 'on_the_way',
         route: item['visit_id'] != null ? '/visits/${item['visit_id']}' : '/bookings',
+      );
+    case 'class':
+      // A fee due soon leads; otherwise the next class.
+      final due = _at(item['due_on']);
+      final fee = '${item['fee_state']}';
+      final owing = fee == 'due' || fee == 'overdue' || (due != null && due.difference(n).inDays < 2 && fee != 'paid');
+      return (
+        top: fee == 'overdue' ? 'Fee overdue' : (owing && due != null ? 'Fee due ${dayInLine(due, now: n)}' : when()),
+        title: venue,
+        line: [
+          if ('${item['batch'] ?? ''}'.isNotEmpty) '${item['batch']}',
+          if ('${item['student'] ?? ''}'.isNotEmpty) '${item['student']}',
+          if (owing && item['fee'] != null) '${rupees(item['fee'])} at the class' else if (start != null && end != null) clockRange(start, end),
+        ].join(' · '),
+        urgent: fee == 'overdue',
+        route: item['student_id'] != null ? '/classes/${item['student_id']}' : '/bookings',
       );
     default:
       return (

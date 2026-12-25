@@ -40,6 +40,12 @@ String appointmentTab(String key) =>
       'ro_service': 'RO service',
       'tank_cleaning': 'Tank cleaning',
       'deep_cleaning': 'Deep cleaning',
+      'tuition': 'Tuition',
+      'abacus': 'Abacus',
+      'spoken_english': 'Spoken English',
+      'bharatanatyam': 'Bharatanatyam',
+      'carnatic_music': 'Carnatic music',
+      'silambam': 'Silambam',
       'vehicle_battery': 'Batteries',
     }[key] ??
     key;

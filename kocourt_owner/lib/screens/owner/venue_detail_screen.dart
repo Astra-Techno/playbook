@@ -35,6 +35,8 @@ import 'appointment_fields.dart';
 import 'appointment_screens.dart';
 import 'visit_fields.dart';
 import 'visit_screens.dart';
+import 'class_fields.dart';
+import 'class_screens.dart';
 import '../onboarding/venue_go_live_card.dart';
 
 class VenueDetailScreen extends StatefulWidget {
@@ -120,7 +122,9 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
     // Home services (AC, plumbing, cleaning): booked by arrival window at the customer's address.
     final visits = isVisitBusiness(_court!['category']);
     final byTime = appointments || visits;
-    final sports = !byTheSession && !byTime;
+    // Tuition, music, dance: batches with seats and a monthly fee.
+    final classes = isClassBusiness(_court!['category']);
+    final sports = !byTheSession && !byTime && !classes;
     final service = isServiceBusiness(_court!['category']);
     Widget month({bool canAdd = true}) =>
         service ? ServiceMonthScreen(courtId: widget.courtId, canBlock: canAdd) : PlaceMonthScreen(courtId: widget.courtId, canAdd: canAdd);
@@ -227,6 +231,32 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                       ],
                     ),
                   ],
+                  if (can.desk && classes) ...[
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _quickAction(Icons.groups_outlined, ot('Batches'), () {
+                            Navigator.push(context, MaterialPageRoute(builder: (_) => ClassBatchesScreen(courtId: widget.courtId, canEdit: can.settings)));
+                          }),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _quickAction(Icons.currency_rupee, ot('Fees'), () {
+                            Navigator.push(context, MaterialPageRoute(builder: (_) => FeesDueScreen(courtId: widget.courtId)));
+                          }),
+                        ),
+                        if (can.settings) ...[
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _quickAction(Icons.tune, ot('Business setup'), () {
+                              Navigator.push(context, MaterialPageRoute(builder: (_) => PlaceSetupScreen(courtId: widget.courtId))).then((_) => _load());
+                            }),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
                   if (can.desk && sports) ...[
                     const SizedBox(height: 16),
                     Row(
@@ -279,6 +309,10 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                   if (!can.desk && visits)
                     _menuItem(AppIcons.calendarDays, ot('Visits'), ot('Who is booked, when and where'), () {
                       Navigator.push(context, MaterialPageRoute(builder: (_) => VisitDayScreen(courtId: widget.courtId, canAdd: false)));
+                    }),
+                  if (!can.desk && classes)
+                    _menuItem(Icons.groups_outlined, ot('Batches'), ot('Batches and their students'), () {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => ClassBatchesScreen(courtId: widget.courtId, canEdit: false)));
                     }),
                   if (!can.desk && sports)
                     _menuItem(AppIcons.calendarDays, ot('Booking calendar'), ot('Day view'), () {
@@ -353,12 +387,16 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                     _menuItem(AppIcons.pencil, ot('Edit Venue'), ot('Update name, location, rate, photos'), () {
                       Navigator.push(context, MaterialPageRoute(builder: (_) => EditVenueScreen(courtId: widget.courtId))).then((_) => _load());
                     }),
-                  if (!service && !byTime)
+                  if (!service && !byTime && !classes)
                     _menuItem(AppIcons.layoutGrid, ot('Spaces'), canManage ? ot('Manage courts, lanes, rooms') : ot('View courts, lanes, rooms'), () {
                       Navigator.push(context, MaterialPageRoute(builder: (_) => SpacesScreen(courtId: widget.courtId))).then((_) => _load());
                     }),
                   if (canManage && sports)
                     _menuItem(Icons.celebration_outlined, ot('A hall, a service, a salon or a home service?'), ot('Sessions, quotes, appointments or visits instead of hourly bookings'), () {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => PlaceSetupScreen(courtId: widget.courtId))).then((_) => _load());
+                    }),
+                  if (canManage && classes)
+                    _menuItem(Icons.tune, ot('Business setup'), ot('What you teach, and your batches'), () {
                       Navigator.push(context, MaterialPageRoute(builder: (_) => PlaceSetupScreen(courtId: widget.courtId))).then((_) => _load());
                     }),
                   if (canManage && byTime)

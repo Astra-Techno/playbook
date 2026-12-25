@@ -6,6 +6,7 @@
 // must match the session kinds in backend/src/BusinessCategory.php.
 import 'appointment_fields.dart';
 import 'visit_fields.dart';
+import 'class_fields.dart';
 
 const sessionKinds = {'hall', 'farmhouse', 'studio'};
 
@@ -42,7 +43,7 @@ List<Map<String, dynamic>> sessionCategories(Object? setup) => _categories(setup
 List<Map<String, dynamic>> serviceCategories(Object? setup) => _categories(setup, 'quote');
 
 Map<String, dynamic>? categoryOf(Object? setup, String? key) {
-  for (final c in [...sessionCategories(setup), ...serviceCategories(setup), ...appointmentCategories(setup), ...visitCategories(setup)]) {
+  for (final c in [...sessionCategories(setup), ...serviceCategories(setup), ...appointmentCategories(setup), ...visitCategories(setup), ...classCategories(setup)]) {
     if (c['key'] == key) return c;
   }
   return null;
@@ -71,6 +72,7 @@ List<String> missingSteps(Object? setup) {
     'menu': 'Add at least one service to your menu',
     'per_window': 'Say how many visits you can make in each window',
     'location': 'Set your location on the map in Edit Venue, so customers know how far you travel',
+    'batches': 'Add at least one batch, with its days, time, seats and fee',
   };
   return [
     for (final k in ready)

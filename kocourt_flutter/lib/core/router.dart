@@ -12,6 +12,7 @@ import '../screens/onboarding/onboarding_screen.dart';
 import '../screens/court_details/court_details_screen.dart';
 import '../screens/places/appointment_view.dart' show AppointmentScreen;
 import '../screens/places/visit_view.dart' show VisitScreen;
+import '../screens/places/class_view.dart' show ClassScreen;
 import '../screens/places/hall_booking_screen.dart';
 import '../screens/places/my_enquiries_screen.dart';
 import '../screens/places/place_screen.dart';
@@ -157,6 +158,10 @@ GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
       GoRoute(
         path: '/visits/:id',
         pageBuilder: (_, state) => _slideFadePage(VisitScreen(visitId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0), state),
+      ),
+      GoRoute(
+        path: '/classes/:id',
+        pageBuilder: (_, state) => _slideFadePage(ClassScreen(studentId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0), state),
       ),
 
       // Bookings
