@@ -125,6 +125,12 @@ if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'refund-requests') {
     require_once __DIR__ . '/src/Controllers/RefundController.php';
     (new RefundController())->admin($seg); exit();
 }
+// Halls booked by the session: public list, profile, calendar (day booking PR 2)
+if (($seg[0] ?? '') === 'halls') {
+    require_once __DIR__ . '/src/Controllers/HallController.php';
+    (new HallController())->handle($seg); exit();
+}
+
 // Venue onboarding: cases, setup, member import (plan PRs 2-4)
 if (($seg[0] ?? '') === 'onboarding') {
     require_once __DIR__ . '/src/Controllers/OnboardingController.php';
