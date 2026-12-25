@@ -45,8 +45,14 @@ Services ride the hall booking path, so payment, the ticket, balances, refunds a
 - The day-before reminder names the venue: "Sri Lakshmi Caterers for your Wedding, 6:00 AM tomorrow at Sri Murugan Mahal."
 - Migration 057 (schema v50) adds the starting price and distance to `booking_profiles`, and the venue to `hall_enquiries`.
 
+## 5. Owner app (PR 8b)
+
+- **Business setup** (the hall's Place setup screen, renamed for services): the kinds in two groups, "A place rented by the session" and "A wedding or event service, priced for each job"; the kind's own details; **How you work**: events at the same time, "prices from", how far they travel; advance, balance and GST. No sessions, date prices or instant booking.
+- **Month calendar** for a service: each date shows how many events are on, and whether there is room for more or it is full. A date opens to its events (customer, times, where, call) and open quotes, with "Stop taking work on this date" and "Take work on this date again".
+- **Enquiries** show where the event is. **Balances** are the same as for halls.
+- Everything has Tamil, including each kind's own fields.
+
 ## 5. Next
 
-- **8b, owner app:** setting up a service (the kind, details, events at once, starting price, distance, terms), its month view, and the existing enquiries and balances screens.
 - **8c, player app:** a "Wedding services" part next to halls, the business page and its calendar, the enquiry sheet with times and venue (offering the family's own hall bookings first), and the ticket showing where the business comes.
 - **Later:** diary entries for jobs taken by phone; quotes for several businesses from one enquiry ("send to 3 caterers").

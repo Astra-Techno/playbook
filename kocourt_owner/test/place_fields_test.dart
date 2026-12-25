@@ -58,6 +58,68 @@ void main() {
     expect(body['instant_booking'], isFalse);
   });
 
+  test('services priced per job are offered beside places, and set up without sessions', () {
+    final both = {
+      'categories': [
+        {'key': 'hall', 'model': 'session', 'details': []},
+        {'key': 'caterer', 'model': 'quote', 'capacity_label': 'Guests served', 'details': [{'key': 'food', 'type': 'enum', 'options': ['veg', 'non_veg']}]},
+        {'key': 'sports', 'model': 'slot', 'details': []},
+      ],
+    };
+    expect(sessionCategories(both).map((c) => c['key']), ['hall']);
+    expect(serviceCategories(both).map((c) => c['key']), ['caterer']);
+    expect(categoryOf(both, 'caterer')?['capacity_label'], 'Guests served');
+    expect(categoryOf(both, 'sports'), isNull);
+    expect(isServiceBusiness('caterer') && isServiceBusiness('nadaswaram'), isTrue);
+    expect(isServiceBusiness('hall') || isServiceBusiness('salon') || isServiceBusiness(null), isFalse);
+    expect(isEnquiryBusiness('hall') && isEnquiryBusiness('photographer'), isTrue);
+    expect(isEnquiryBusiness('sports'), isFalse);
+    expect(missingSteps({'ready': ['events_at_once']}), ['Say how many events you can cover at the same time']);
+
+    Map<String, dynamic> body({bool service = true, String at = '2', String from = '', String km = ' 60 '}) => setupBody(
+      category: 'caterer',
+      capacity: '1500',
+      details: {'food': 'veg'},
+      fields: detailFields(categoryOf(both, 'caterer')),
+      advancePercent: '25',
+      balanceDueDays: '7',
+      balanceOnline: true,
+      instantBooking: true,
+      gstRegistered: false,
+      gstin: '',
+      service: service,
+      eventsAtOnce: at,
+      priceFrom: from,
+      areaKm: km,
+    );
+    final b = body(from: '2,50');
+    expect(b['events_at_once'], 2);
+    expect(b['price_from'], 250);
+    expect(b['area_km'], 60);
+    expect(b['instant_booking'], isFalse, reason: 'a service always quotes first');
+    final blank = body(from: '', km: '');
+    expect(blank.containsKey('price_from') && blank['price_from'] == null, isTrue, reason: 'blank clears the price');
+    expect(blank['area_km'], isNull);
+    final hall = body(service: false);
+    expect(hall.containsKey('events_at_once'), isFalse);
+    expect(hall['instant_booking'], isTrue);
+  });
+
+  test('a service day reads as free, with room, full, blocked or past', () {
+    expect(serviceDayState(null), 'none');
+    expect(serviceDayState({'status': 'free', 'left': 2, 'events': [], 'quotes': []}), 'free');
+    expect(serviceDayState({'status': 'free', 'left': 1, 'events': [{}], 'quotes': []}), 'some');
+    expect(serviceDayState({'status': 'free', 'left': 1, 'events': [], 'quotes': [{}]}), 'some');
+    expect(serviceDayState({'status': 'booked', 'left': 0}), 'full');
+    expect(serviceDayState({'status': 'held', 'left': 0}), 'full');
+    expect(serviceDayState({'status': 'blocked'}), 'blocked');
+    expect(serviceDayState({'status': 'past'}), 'past');
+    expect(serviceDayWord('some'), 'Room for more');
+    expect(eventHours('2027-02-14 06:00:00', '2027-02-14 14:00:00'), '6 AM – 2 PM');
+    expect(eventHours('2027-02-14 17:00:00', '2027-02-15 01:30:00'), '5 PM – 1:30 AM (next day)');
+    expect(eventHours(null, '2027-02-14 14:00:00'), '');
+  });
+
   test('times typed loosely become HH:MM, and overnight sessions are spotted', () {
     expect(cleanClock('6'), '06:00');
     expect(cleanClock('16:30'), '16:30');
@@ -150,6 +212,7 @@ void main() {
       'lib/screens/owner/place_month_screen.dart',
       'lib/screens/owner/place_enquiries_screen.dart',
       'lib/screens/owner/place_balances_screen.dart',
+      'lib/screens/owner/service_month_screen.dart',
     ]) {
       final src = File(f).readAsStringSync();
       for (final m in RegExp(r"\bot[f]?\(\s*'((?:[^'\\]|\\.)*)'").allMatches(src)) {
@@ -162,10 +225,13 @@ void main() {
     for (final s in ['free', 'some', 'full', 'past']) {
       keys.add(dayWord(s));
     }
-    for (final o in ['none', 'partial', 'full', 'optional', 'mandatory', 'allowed', 'in_house', 'not_allowed']) {
+    for (final o in ['none', 'partial', 'full', 'optional', 'mandatory', 'allowed', 'in_house', 'not_allowed', 'veg', 'non_veg', 'both']) {
       keys.add(optionWord(o));
     }
-    keys.addAll(missingSteps({'ready': ['kind', 'profile', 'sessions']}));
+    keys.addAll(missingSteps({'ready': ['kind', 'profile', 'sessions', 'events_at_once']}));
+    for (final s in ['free', 'some', 'full', 'blocked', 'past']) {
+      keys.add(serviceDayWord(s));
+    }
     for (final s in ['new', 'quoted', 'booked', 'declined', 'expired', 'withdrawn']) {
       keys.add(enquiryStatusWord(s));
     }
@@ -177,6 +243,8 @@ void main() {
       keys.add(quoteBody(price: price, note: note, hours: hours).error!);
     }
     keys.addAll(['Cash', 'UPI', 'the app']);
+    // The labels of each service kind's own fields, as the server sends them.
+    keys.addAll(['Guests served', 'Food', 'Smallest order (guests)', 'Banana leaf service', 'Candid photos', 'Drone shots', 'Saree draping']);
     final missing = [for (final k in keys) if (!ownerTamil.containsKey(k)) k];
     expect(missing, isEmpty);
   });
