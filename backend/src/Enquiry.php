@@ -45,6 +45,16 @@ final class Enquiry
         return in_array($status, self::ALLOWED[$action] ?? [], true);
     }
 
+    /**
+     * May an order paid for this enquiry still become a booking? Not once the venue declined it,
+     * the customer withdrew it, or another order already booked it: that payment is refunded.
+     * A quote that ran out while its customer was paying still counts, if the dates are free.
+     */
+    public static function honoursPayment(?string $status): bool
+    {
+        return in_array($status, [self::QUOTED, self::EXPIRED], true);
+    }
+
     public static function open(string $status): bool
     {
         return in_array($status, [self::NEW, self::QUOTED], true);

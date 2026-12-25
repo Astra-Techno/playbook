@@ -189,12 +189,18 @@ final class PlaceSetup
     {
         $id = (int)$court['id'];
         $category = (string)($b['category'] ?? $court['category'] ?? '');
+        if (BusinessCategory::exists($category) && BusinessCategory::model($category) === BusinessCategory::SLOT) return self::backToHourly($db, $court, $category);
         if (!BusinessCategory::exists($category) || BusinessCategory::model($category) !== BusinessCategory::SESSION) throw new InvalidArgumentException('Choose a kind of place booked by the session');
         $was = (string)($court['category'] ?? 'sports');
         if ($was !== $category && BusinessCategory::model($was) !== BusinessCategory::SESSION) {
             $stmt = $db->prepare("SELECT COUNT(*) FROM bookings WHERE court_id = ? AND status = 'confirmed' AND type <> 'day' AND end_time > ?");
             $stmt->execute([$id, DayBooking::now()]);
             if ((int)$stmt->fetchColumn() > 0) throw new DomainException('This venue has hourly bookings still to come. Finish or cancel them before it is booked by the session.', 409);
+            // Members paid for hours that a place booked by the session no longer offers.
+            $stmt = $db->prepare("SELECT COUNT(DISTINCT user_id) FROM user_subscriptions WHERE court_id = ? AND status = 'active' AND end_date >= ?");
+            $stmt->execute([$id, substr(DayBooking::now(), 0, 10)]);
+            $members = (int)$stmt->fetchColumn();
+            if ($members > 0) throw new DomainException('This venue has ' . ($members === 1 ? '1 active member' : "$members active members") . '. Memberships must end before it is booked by the session.', 409);
         }
         $stmt = $db->prepare('SELECT * FROM booking_profiles WHERE court_id = ?');
         $stmt->execute([$id]);
@@ -237,6 +243,32 @@ final class PlaceSetup
             if ($db->inTransaction()) $db->rollBack();
             throw $e;
         }
+        $court['category'] = $category;
+        return self::get($db, $court);
+    }
+
+    /**
+     * Back to a venue booked by the hour, for an owner who chose hall, farm house or studio by
+     * mistake. Refused while customers still count on a session booking or an enquiry. The
+     * sessions, rates and terms are kept, so choosing the kind again brings them back.
+     */
+    private static function backToHourly(PDO $db, array $court, string $category): array
+    {
+        $id = (int)$court['id'];
+        if (!BusinessCategory::bySession($court['category'] ?? null)) throw new InvalidArgumentException('Choose a kind of place booked by the session');
+        $now = DayBooking::now();
+        $stmt = $db->prepare("SELECT COUNT(*) FROM bookings WHERE court_id = ? AND status = 'confirmed' AND type = 'day' AND end_time > ?");
+        $stmt->execute([$id, $now]);
+        if ((int)$stmt->fetchColumn() > 0) throw new DomainException('This place has bookings still to come. Finish or cancel them before it goes back to hourly bookings.', 409);
+        $stmt = $db->prepare("SELECT COUNT(*) FROM hall_enquiries WHERE court_id = ? AND status IN ('new', 'quoted')");
+        $stmt->execute([$id]);
+        if ((int)$stmt->fetchColumn() > 0) throw new DomainException('This place has open enquiries. Decline them before it goes back to hourly bookings.', 409);
+        // Someone paying right now would otherwise get a session booking at an hourly venue.
+        $stmt = $db->prepare('SELECT COUNT(*) FROM booking_holds WHERE court_id = ? AND released_at IS NULL AND expires_at > ?');
+        $stmt->execute([$id, $now]);
+        if ((int)$stmt->fetchColumn() > 0) throw new DomainException('A customer is paying for a booking here now. Try again in a few minutes.', 409);
+        if ((float)($court['hourly_rate'] ?? 0) <= 0) throw new DomainException('Set an hourly price for this venue first, so nobody can book it for free.', 409);
+        $db->prepare('UPDATE courts SET category = ? WHERE id = ?')->execute([$category, $id]);
         $court['category'] = $category;
         return self::get($db, $court);
     }

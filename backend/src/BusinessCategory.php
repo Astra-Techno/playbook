@@ -88,6 +88,12 @@ final class BusinessCategory
         return self::ALL[(string)$category]['model'] ?? self::SLOT;
     }
 
+    /** Halls, farm houses and studios: booked by the session (/places), never by the hour. */
+    public static function bySession(?string $category): bool
+    {
+        return self::model($category) === self::SESSION;
+    }
+
     /** @return list<string> categories booked with $model */
     public static function withModel(string $model): array
     {

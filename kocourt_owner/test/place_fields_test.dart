@@ -138,6 +138,11 @@ void main() {
     expect(entry().body!.containsKey('method'), isFalse);
   });
 
+  test('going back to hourly bookings sends only the sports kind', () {
+    expect(hourlyAgainBody, {'category': 'sports'});
+    expect(isSessionPlace(hourlyAgainBody['category']), isFalse);
+  });
+
   test('every line on the hall, farm house and studio screens has Tamil', () {
     final keys = <String>{};
     for (final f in [

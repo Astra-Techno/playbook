@@ -6,6 +6,12 @@ require_once __DIR__ . '/../BookingExportQuery.php';
 require_once __DIR__ . '/../PayoutRequest.php';
 
 class EarningsController {
+    /**
+     * From a balance payment (its reference is the installment) to one booking of its group,
+     * so the payment is counted once however many sessions the booking has.
+     */
+    private const BALANCE_JOIN = "JOIN booking_installments i ON p.reference_id = i.id
+                JOIN bookings b ON b.id = (SELECT MIN(g.id) FROM bookings g WHERE g.booking_group = i.booking_group)";
 
     // GET /earnings[?owner_id=X]
     public function index(): void {
@@ -168,7 +174,7 @@ class EarningsController {
         $credits = [];
 
         if ($type === 'all' || $type === 'booking') {
-            $extra = "AND p.status IN ('paid','demo') AND p.type = 'booking'";
+            $extra = "AND p.status IN ('paid','demo')";
             $params = [$owner_id];
             if ($from) { $extra .= " AND p.created_at >= ?"; $params[] = $from; }
             if ($to)   { $extra .= " AND p.created_at <= ?"; $params[] = $to . ' 23:59:59'; }
@@ -180,10 +186,18 @@ class EarningsController {
                 JOIN bookings b ON p.reference_id = b.id
                 JOIN courts c ON b.court_id = c.id
                 JOIN users u ON b.user_id = u.id
-                WHERE c.owner_id = ? $extra
+                WHERE c.owner_id = ? AND p.type = 'booking' $extra
+                UNION ALL
+                SELECT p.id, 'booking' AS kind, p.amount, p.created_at AS dated,
+                       c.name AS label, u.name AS party
+                FROM payments p
+                " . self::BALANCE_JOIN . "
+                JOIN courts c ON b.court_id = c.id
+                JOIN users u ON p.user_id = u.id
+                WHERE c.owner_id = ? AND p.type = 'balance' $extra
             ";
             $stmt = $db->prepare($sql);
-            $stmt->execute($params);
+            $stmt->execute(array_merge($params, $params));
             $credits = array_merge($credits, $stmt->fetchAll(PDO::FETCH_ASSOC));
         }
 
@@ -227,13 +241,16 @@ class EarningsController {
         // ── Merge, sort by date desc, add running balance ──────────────────────
         // Confirmed refunds are separate debits; pending requests are not money movement.
         if (in_array($type, ['all','booking','subscription'], true)) {
-            $filter = $type === 'all' ? '' : ' AND p.type=?';
-            $params=[$owner_id]; if ($type !== 'all') $params[]=$type;
+            // A hall's balance is part of its booking, so it is listed with bookings.
+            $filter = $type === 'all' ? '' : ($type === 'booking' ? " AND p.type IN ('booking','balance')" : " AND p.type='subscription'");
+            $params=[$owner_id];
             if ($from) { $filter.=' AND r.updated_at>=?'; $params[]=$from; }
             if ($to) { $filter.=' AND r.updated_at<=?'; $params[]=$to.' 23:59:59'; }
             $stmt=$db->prepare("SELECT r.id,'refund' AS kind,r.amount_paise/100 AS amount,r.updated_at AS dated,c.name AS label,'Customer refund' AS party
                 FROM refund_requests r JOIN payments p ON p.id=r.payment_id
-                LEFT JOIN bookings b ON p.type='booking' AND p.reference_id=b.id
+                LEFT JOIN booking_installments i ON p.type='balance' AND p.reference_id=i.id
+                LEFT JOIN bookings b ON b.id = CASE WHEN p.type='booking' THEN p.reference_id
+                    WHEN p.type='balance' THEN (SELECT MIN(g.id) FROM bookings g WHERE g.booking_group=i.booking_group) END
                 LEFT JOIN user_subscriptions us ON p.type='subscription' AND p.reference_id=us.id
                 JOIN courts c ON c.id=COALESCE(b.court_id,us.court_id)
                 WHERE c.owner_id=? AND r.status='success' $filter");
@@ -431,12 +448,27 @@ class EarningsController {
         $stmt = $db->prepare("
             SELECT COALESCE(SUM(b.total_price), 0)
             FROM bookings b JOIN courts c ON c.id = b.court_id
-            WHERE c.owner_id = ? AND b.status = 'confirmed'
+            WHERE c.owner_id = ? AND b.status = 'confirmed' AND b.type <> 'day'
               AND b.collection_method IN ('cash', 'external_upi')
               AND COALESCE(b.collected_at, b.start_time) >= ?
         ");
         $stmt->execute([$ownerId, $from]);
         $bookings = (float)$stmt->fetchColumn();
+        try {
+            // A place booked by the session takes an advance and a balance: each counts for what
+            // was received, on the day it was received, never the whole price of the booking.
+            $parts = $db->prepare("
+                SELECT COALESCE(SUM(i.amount_paise), 0) / 100.0
+                FROM booking_installments i
+                WHERE i.status = 'paid' AND i.collection_method IN ('cash', 'external_upi') AND i.paid_at >= ?
+                  AND EXISTS (SELECT 1 FROM bookings b JOIN courts c ON c.id = b.court_id
+                              WHERE b.booking_group = i.booking_group AND b.status = 'confirmed' AND c.owner_id = ?)
+            ");
+            $parts->execute([$from, $ownerId]);
+            $bookings += (float)$parts->fetchColumn();
+        } catch (PDOException $e) {
+            // Table arrives with schema v47.
+        }
         try {
             $memberships = $db->prepare("
                 SELECT COALESCE(SUM(us.desk_amount), 0)
@@ -477,10 +509,10 @@ class EarningsController {
 
     private function sumEarnings($db, int $owner_id, ?string $from, ?string $to): float {
         $p1 = [$owner_id];
-        $p2 = [$owner_id];
         $extra = '';
-        if ($from) { $extra .= " AND p.created_at >= ?"; $p1[] = $from; $p2[] = $from; }
-        if ($to)   { $extra .= " AND p.created_at <= ?"; $p1[] = $to;   $p2[] = $to;   }
+        if ($from) { $extra .= " AND p.created_at >= ?"; $p1[] = $from; }
+        if ($to)   { $extra .= " AND p.created_at <= ?"; $p1[] = $to; }
+        $balances = self::BALANCE_JOIN;
 
         $sql = "
             SELECT COALESCE(SUM(amt),0) FROM (
@@ -495,14 +527,21 @@ class EarningsController {
                 JOIN user_subscriptions s ON p.reference_id = s.id
                 JOIN courts c ON s.court_id = c.id
                 WHERE c.owner_id = ? AND p.status IN ('paid','demo') AND p.type = 'subscription' $extra
+                UNION ALL
+                SELECT p.amount - COALESCE((SELECT SUM(r.amount_paise)/100 FROM refund_requests r WHERE r.payment_id=p.id AND r.status='success'),0) AS amt
+                FROM payments p
+                $balances
+                JOIN courts c ON b.court_id = c.id
+                WHERE c.owner_id = ? AND p.status IN ('paid','demo') AND p.type = 'balance' $extra
             ) t
         ";
         $stmt = $db->prepare($sql);
-        $stmt->execute(array_merge($p1, $p2));
+        $stmt->execute(array_merge($p1, $p1, $p1));
         return (float)$stmt->fetchColumn();
     }
 
     private function getTransactions($db, int $owner_id, int $limit): array {
+        $balances = self::BALANCE_JOIN;
         $sql = "
             SELECT p.id, p.amount - COALESCE((SELECT SUM(r.amount_paise)/100 FROM refund_requests r WHERE r.payment_id=p.id AND r.status='success'),0) AS amount,
                    'booking' AS type,
@@ -528,11 +567,24 @@ class EarningsController {
             JOIN users u ON s.user_id = u.id
             WHERE c.owner_id = ? AND p.status IN ('paid','demo') AND p.type = 'subscription'
 
+            UNION ALL
+
+            SELECT p.id, p.amount - COALESCE((SELECT SUM(r.amount_paise)/100 FROM refund_requests r WHERE r.payment_id=p.id AND r.status='success'),0) AS amount,
+                   'booking' AS type,
+                   p.created_at,
+                   c.name AS court_name, u.name AS customer_name,
+                   b.start_time AS slot_time
+            FROM payments p
+            $balances
+            JOIN courts c ON b.court_id = c.id
+            JOIN users u ON p.user_id = u.id
+            WHERE c.owner_id = ? AND p.status IN ('paid','demo') AND p.type = 'balance'
+
             ORDER BY created_at DESC
             LIMIT ?
         ";
         $stmt = $db->prepare($sql);
-        $stmt->execute([$owner_id, $owner_id, $limit]);
+        $stmt->execute([$owner_id, $owner_id, $owner_id, $limit]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 

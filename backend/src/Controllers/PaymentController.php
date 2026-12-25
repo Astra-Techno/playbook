@@ -473,7 +473,19 @@ class PaymentController {
             $commerce = json_decode($payment['commerce_snapshot'] ?? 'null', true);
             $fulfilled = [];
             $courtId = (int)$payload['court_id'];
+            // The venue may have declined the enquiry, or the customer withdrawn it, while the payment
+            // page was open. Its row is locked until this order commits, so neither can cross it.
+            $enquiryClosed = null;
+            if (($payload['type'] ?? '') === 'day' && !empty($payload['enquiry_id'])) {
+                require_once __DIR__ . '/../Enquiry.php';
+                $enquiryStatus = Enquiry::find($db, (int)$payload['enquiry_id'], true)['status'] ?? 'closed';
+                if (!Enquiry::honoursPayment($enquiryStatus)) $enquiryClosed = $enquiryStatus;
+            }
             foreach ($slots as $slotIndex => $slot) {
+                if ($enquiryClosed !== null) {
+                    $takenSlots[] = $slot['start_time'];
+                    continue;
+                }
                 // Race-condition guard per slot
                 if (!$booking->isSlotAvailable($payload['court_id'], $slot['start_time'], $slot['end_time'], $subCourtId, null, (int)$payment['id'])) {
                     $takenSlots[] = $slot['start_time'];
@@ -539,7 +551,10 @@ class PaymentController {
             }
             if (empty($bookingIds)) {
                 $db->prepare("UPDATE payments SET status = 'refund_pending' WHERE id = ?")->execute([$payment['id']]);
-                return ['http' => 409, 'json' => ['message' => 'Selected slots could not be booked. Refund has been recorded.' , 'refund'=>$unfulfilledRefund ? RefundService::publicStatus($unfulfilledRefund) : ['status'=>'manual_review']]];
+                $message = $enquiryClosed === null ? 'Selected slots could not be booked. Refund has been recorded.'
+                    : ($enquiryClosed === Enquiry::DECLINED ? 'The place declined this booking while you were paying. Nothing was booked, and a full refund has been recorded.'
+                        : 'This enquiry was already closed. Nothing was booked, and a full refund has been recorded.');
+                return ['http' => 409, 'json' => ['message' => $message, 'refund'=>$unfulfilledRefund ? RefundService::publicStatus($unfulfilledRefund) : ['status'=>'manual_review']]];
             }
 
             // Link first booking to payment record

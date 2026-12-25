@@ -54,6 +54,28 @@ class VenueReportController
         ");
         $bookingPay->execute([$courtId, $from, $to]);
 
+        // The balance of a hall booking paid online, with the first session's date like its advance.
+        $balancePay = 0.0;
+        try {
+            $balance = $db->prepare("
+                SELECT COALESCE(SUM(
+                    p.amount - COALESCE((
+                        SELECT SUM(r.amount_paise) / 100 FROM refund_requests r
+                        WHERE r.payment_id = p.id AND r.status = 'success'
+                    ), 0)
+                ), 0)
+                FROM payments p
+                JOIN booking_installments i ON p.type = 'balance' AND p.reference_id = i.id
+                JOIN bookings b ON b.id = (SELECT MIN(g.id) FROM bookings g WHERE g.booking_group = i.booking_group)
+                WHERE b.court_id = ? AND p.status IN ('paid','demo')
+                  AND DATE(b.start_time) >= ? AND DATE(b.start_time) <= ?
+            ");
+            $balance->execute([$courtId, $from, $to]);
+            $balancePay = (float)$balance->fetchColumn();
+        } catch (PDOException $e) {
+            // Table arrives with schema v47.
+        }
+
         $subscriptionPay = $db->prepare("
             SELECT COALESCE(SUM(
                 p.amount - COALESCE((
@@ -97,7 +119,7 @@ class VenueReportController
             // Table arrives with schema v45.
         }
 
-        $collected = (float)$bookingPay->fetchColumn() + (float)$subscriptionPay->fetchColumn() + $deskMembership + $dueCollections;
+        $collected = (float)$bookingPay->fetchColumn() + $balancePay + (float)$subscriptionPay->fetchColumn() + $deskMembership + $dueCollections;
         echo json_encode([
             'from' => $from,
             'to' => $to,

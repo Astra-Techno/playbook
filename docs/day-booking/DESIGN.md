@@ -326,6 +326,7 @@ PRs 1–4 are server-side and can ship before any app change, because nothing is
   - Every message is sent once (event keys).
 - **Chat:** an enquiry connects the customer and the place's owner.
 - **Offline bookings over an open quote** are refused until the owner declines that enquiry (PR 5a).
+- **Declined or withdrawn while the customer is paying:** nothing is booked, and the whole payment is recorded for refund.
 
 ### Owner setup and diary as built (PR 5a)
 - **Setup is one screen** (Place setup):
@@ -334,7 +335,9 @@ PRs 1–4 are server-side and can ship before any app change, because nothing is
   - advance %, balance due days, balance in the app on or off, instant booking on or off
   - GST registration and GSTIN, saved in the existing per-venue settings, with an audit row
   - sessions and special-date rates
-- **Turning a sports venue into a hall** is refused while it has hourly bookings still to come.
+- **Turning a sports venue into a hall** is refused while it has hourly bookings still to come or active members. The owner can go back to hourly bookings from Place setup, once no session booking or enquiry is open.
+- **No hourly booking at a hall:** checkout, booking without checkout and the walk-in desk refuse it on the server, whatever an old app or link asks for.
+- **What the owner sees as collected** is each advance and balance on the day it was received, never the full price of the booking.
 - **Sessions are switched off, never deleted**, because enquiries and bookings name them.
 - **Diary entries:**
   - They are `day` bookings entered by the owner, with the customer's name and phone.

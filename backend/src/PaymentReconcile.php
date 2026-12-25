@@ -13,6 +13,8 @@ final class PaymentReconcile
     /** Cashfree checkout links do not outlive this; older open orders are not chased. */
     public const MAX_AGE_HOURS = 72;
     public const BATCH = 100;
+    /** Every kind of order the gateway takes money for. A new payment type must be added here too. */
+    public const TYPES = ['booking', 'subscription', 'tournament', 'balance'];
 
     /**
      * What one settle() answer means for the reconciler.
@@ -31,9 +33,10 @@ final class PaymentReconcile
     /** Orders worth asking Cashfree about: real gateway orders still open after the grace period. */
     public static function candidates(PDO $db): array
     {
+        $types = "'" . implode("', '", self::TYPES) . "'";
         $stmt = $db->prepare("
             SELECT cf_order_id FROM payments
-            WHERE status = 'created' AND type IN ('booking', 'subscription', 'tournament')
+            WHERE status = 'created' AND type IN ($types)
               AND cf_order_id LIKE 'pb\\_%'
               AND created_at < NOW() - INTERVAL " . self::GRACE_MINUTES . " MINUTE
               AND created_at > NOW() - INTERVAL " . self::MAX_AGE_HOURS . " HOUR
