@@ -1,0 +1,688 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:kocourt_shared/kocourt_shared.dart';
+import 'package:provider/provider.dart';
+import '../court_details/venue_contact.dart';
+import 'appointment_logic.dart';
+import 'places_logic.dart' show detailLines;
+
+/// A salon, garage or similar: its hours and menu, then services, a day and a free time.
+/// Booking is straight away and paid at the shop.
+class AppointmentView extends StatefulWidget {
+  const AppointmentView({super.key, required this.placeId, required this.data, this.fields});
+  final int placeId;
+  final Map<String, dynamic> data;
+  final List? fields;
+
+  @override
+  State<AppointmentView> createState() => _AppointmentViewState();
+}
+
+class _AppointmentViewState extends State<AppointmentView> {
+  final List<int> _picked = [];
+  late DateTime _day;
+  Object? _slots;
+  bool _loadingTimes = false;
+  String? _timesError;
+  String? _time;
+  int _request = 0;
+
+  Map get _place => (widget.data['place'] as Map?) ?? const {};
+  Map get _category => (widget.data['category'] as Map?) ?? const {};
+  Map get _appointment => (widget.data['appointment'] as Map?) ?? const {};
+  List<Map<String, dynamic>> get _menu => menuOf(_appointment);
+  Set<int> get _closed => closedDaysOf(_appointment);
+
+  @override
+  void initState() {
+    super.initState();
+    _day = firstOpenDay(closedDaysOf(widget.data['appointment']));
+  }
+
+  Future<void> _loadTimes() async {
+    final request = ++_request;
+    if (_picked.isEmpty) {
+      setState(() {
+        _slots = null;
+        _time = null;
+      });
+      return;
+    }
+    setState(() {
+      _loadingTimes = true;
+      _timesError = null;
+    });
+    try {
+      final res = await Api().get(
+        '/places/${widget.placeId}/slots',
+        params: {
+          'date': bookBody(day: _day, time: '', serviceIds: const [])['date'],
+          'services': _picked.join(','),
+        },
+      );
+      if (!mounted || request != _request) return;
+      setState(() {
+        _slots = res.data;
+        if (!freeTimes(_slots).contains(_time)) _time = null;
+        _loadingTimes = false;
+      });
+    } catch (e) {
+      if (!mounted || request != _request) return;
+      setState(() {
+        _timesError = Api.failureMessage(e, fallback: 'The times could not be loaded.');
+        _loadingTimes = false;
+      });
+    }
+  }
+
+  void _toggle(int id) {
+    if (!_picked.contains(id) && _picked.length >= maxServices) {
+      context.toastError('Up to $maxServices services in one booking.');
+      return;
+    }
+    HapticFeedback.selectionClick();
+    setState(() => _picked.contains(id) ? _picked.remove(id) : _picked.add(id));
+    _loadTimes();
+  }
+
+  void _pickDay(DateTime day) {
+    setState(() {
+      _day = day;
+      _time = null;
+    });
+    _loadTimes();
+  }
+
+  Future<void> _moreDays() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _day,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: now.add(const Duration(days: daysAhead)),
+      selectableDayPredicate: (d) => !closedOn(d, _closed),
+      helpText: 'Which day?',
+    );
+    if (picked != null && mounted) _pickDay(picked);
+  }
+
+  Future<void> _book() async {
+    if (!context.read<AuthProvider>().isLoggedIn) {
+      context.push(Uri(path: '/login', queryParameters: {'return': '1', 'reason': 'Sign in to book your appointment'}).toString());
+      return;
+    }
+    // Fixed now: the sheet rebuilds while it closes, after the choice below is cleared.
+    final choice = picked(_menu, _picked);
+    final day = _day;
+    final time = _time!;
+    final id = await showAppSheet<int>(
+      context: context,
+      builder: (_) => _ConfirmSheet(
+        placeId: widget.placeId,
+        place: '${_place['name']}',
+        day: day,
+        time: time,
+        serviceIds: [for (final m in choice.items) (m['id'] as num).toInt()],
+        services: [for (final m in choice.items) '${m['name']}'].join(', '),
+        minutes: choice.minutes,
+        total: choice.total,
+      ),
+    );
+    if (!mounted) return;
+    if (id == null) {
+      _loadTimes();
+      return;
+    }
+    setState(() {
+      _picked.clear();
+      _slots = null;
+      _time = null;
+    });
+    context.push('/appointments/$id');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final image = '${_place['image_url'] ?? ''}';
+    final details = detailLines((widget.data['profile'] as Map?)?['details'] as Map?, widget.fields);
+    final today = hoursToday(_appointment);
+    final menu = _menu;
+    final accepting = _place['accepting_bookings'] != false;
+    return Scaffold(
+      backgroundColor: AppColors.surface,
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar(
+            pinned: true,
+            expandedHeight: 170,
+            backgroundColor: Colors.white,
+            flexibleSpace: FlexibleSpaceBar(
+              background: image.isNotEmpty
+                  ? Image.network(image, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink())
+                  : DecoratedBox(
+                      decoration: BoxDecoration(color: brand.primary.withValues(alpha: 0.12)),
+                      child: Icon(appointmentIcon('${_category['key']}'), size: 56, color: brand.primary.withValues(alpha: 0.5)),
+                    ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${_category['label'] ?? ''}'.toUpperCase(),
+                    style: TextStyle(fontSize: 12, letterSpacing: 0.6, fontWeight: FontWeight.w800, color: brand.primary),
+                  ),
+                  const SizedBox(height: 4),
+                  Text('${_place['name']}', style: AppFonts.display(fontSize: 26, color: brand.ink)),
+                  if ('${_place['location'] ?? ''}'.isNotEmpty) Text('${_place['location']}', style: const TextStyle(color: AppColors.textSecondary)),
+                  const SizedBox(height: 10),
+                  if (today.isNotEmpty)
+                    Text(
+                      today,
+                      style: TextStyle(fontWeight: FontWeight.w800, color: today.startsWith('Open now') ? AppColors.secondary : AppColors.textPrimary),
+                    ),
+                  Text(hoursLine(_appointment), style: const TextStyle(color: AppColors.textSecondary)),
+                  if (details.isNotEmpty) Text(details.join(' · '), style: const TextStyle(color: AppColors.textSecondary)),
+                  const SizedBox(height: 4),
+                  const Text('Book a time, and pay at the shop.', style: TextStyle(color: AppColors.textSecondary)),
+                  if ('${_place['description'] ?? ''}'.trim().isNotEmpty) ...[const SizedBox(height: 10), Text('${_place['description']}')],
+                  VenueContact(court: Map<String, dynamic>.from(_place)),
+                  const SizedBox(height: 24),
+                  if (!accepting || menu.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: AppColors.warningLight, borderRadius: BorderRadius.circular(14)),
+                      child: Text(
+                        !accepting ? 'Not taking bookings in the app right now. Call them instead.' : 'Their menu is not ready yet. Call them to book.',
+                      ),
+                    )
+                  else ...[
+                    Text('Choose services', style: AppFonts.display(fontSize: 18, color: brand.ink)),
+                    const SizedBox(height: 8),
+                    for (final m in menu) _serviceRow(m),
+                    const SizedBox(height: 20),
+                    Text('Choose a day', style: AppFonts.display(fontSize: 18, color: brand.ink)),
+                    const SizedBox(height: 8),
+                    _dayStrip(),
+                    const SizedBox(height: 20),
+                    Text('Choose a time', style: AppFonts.display(fontSize: 18, color: brand.ink)),
+                    const SizedBox(height: 8),
+                    _times(),
+                  ],
+                  const SizedBox(height: 120),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: _picked.isEmpty ? null : _bar(),
+    );
+  }
+
+  Widget _serviceRow(Map<String, dynamic> m) {
+    final id = (m['id'] as num).toInt();
+    final on = _picked.contains(id);
+    final brand = context.brand;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      // One item for screen readers: the name, time and price, checked or not.
+      child: MergeSemantics(
+        child: Material(
+          color: on ? brand.primary.withValues(alpha: 0.08) : Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => _toggle(id),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: on ? brand.primary : AppColors.border),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${m['name']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                        Text(durationWord(m['minutes']), style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                      ],
+                    ),
+                  ),
+                  Text(rupees(m['price']), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Checkbox(value: on, onChanged: (_) => _toggle(id)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _dayStrip() {
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final brand = context.brand;
+    final days = bookingDays(_closed);
+    final inStrip = days.any((d) => DateUtils.isSameDay(d.day, _day));
+    return SizedBox(
+      height: 76,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (final d in days)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Semantics(
+                button: true,
+                selected: DateUtils.isSameDay(d.day, _day),
+                label: '${friendlyDay(d.day)}${d.closed ? ', closed' : ''}',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: d.closed ? null : () => _pickDay(d.day),
+                  child: Container(
+                    width: 58,
+                    decoration: BoxDecoration(
+                      color: DateUtils.isSameDay(d.day, _day) ? brand.primary : Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: DateUtils.isSameDay(d.day, _day) ? brand.primary : AppColors.border),
+                    ),
+                    child: ExcludeSemantics(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            names[d.day.weekday - 1],
+                            style: TextStyle(fontSize: 12, color: DateUtils.isSameDay(d.day, _day) ? Colors.white : AppColors.textSecondary),
+                          ),
+                          Text(
+                            '${d.day.day}',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: DateUtils.isSameDay(d.day, _day) ? Colors.white : (d.closed ? AppColors.textDisabled : AppColors.textPrimary),
+                            ),
+                          ),
+                          if (d.closed) const Text('Closed', style: TextStyle(fontSize: 10, color: AppColors.textMuted)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: OutlinedButton.icon(
+              onPressed: _moreDays,
+              icon: const Icon(Icons.calendar_month_outlined, size: 18),
+              label: Text(inStrip ? 'Later' : friendlyDay(_day)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _times() {
+    const note = TextStyle(color: AppColors.textSecondary);
+    if (_picked.isEmpty) return const Text('Choose a service first, to see the free times.', style: note);
+    if (_loadingTimes && _slots == null) return const LinearProgressIndicator();
+    if (_timesError != null) return LoadError(message: _timesError!, onRetry: _loadTimes);
+    final reason = noTimesReason(_slots);
+    if (reason != null) return Text(reason, style: note);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (part, list) in timeGroups(freeTimes(_slots))) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 6),
+            child: Text(
+              part,
+              style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+            ),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final t in list)
+                ChoiceChip(
+                  label: Text(clock(t)),
+                  selected: _time == t,
+                  onSelected: (_) {
+                    HapticFeedback.selectionClick();
+                    setState(() => _time = t);
+                  },
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _bar() {
+    final choice = picked(_menu, _picked);
+    return SafeArea(
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: AppColors.border)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${rupees(choice.total)} · ${durationWord(choice.minutes)}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text(
+                    _time == null ? 'Now choose a time' : '${friendlyDay(_day)}, ${clock(_time)}',
+                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            FilledButton(onPressed: _time == null ? null : _book, child: const Text('Book')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The last look before booking: what, when, the total to pay at the shop, and a note.
+/// Pops the new appointment's id.
+class _ConfirmSheet extends StatefulWidget {
+  const _ConfirmSheet({
+    required this.placeId,
+    required this.place,
+    required this.day,
+    required this.time,
+    required this.serviceIds,
+    required this.services,
+    required this.minutes,
+    required this.total,
+  });
+  final int placeId;
+  final String place;
+  final DateTime day;
+  final String time;
+  final List<int> serviceIds;
+  final String services;
+  final int minutes;
+  final num total;
+
+  @override
+  State<_ConfirmSheet> createState() => _ConfirmSheetState();
+}
+
+class _ConfirmSheetState extends State<_ConfirmSheet> {
+  final _note = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    setState(() => _busy = true);
+    try {
+      final res = await Api().post(
+        '/places/${widget.placeId}/appointments',
+        data: bookBody(day: widget.day, time: widget.time, serviceIds: widget.serviceIds, note: _note.text),
+      );
+      if (!mounted) return;
+      HapticFeedback.mediumImpact();
+      context.toastSuccess('${res.data['message'] ?? 'Booked. Pay at the shop.'}');
+      Navigator.pop(context, ((res.data['appointment'] as Map?)?['id'] as num?)?.toInt());
+    } catch (e) {
+      if (!mounted) return;
+      context.toastError(Api.failureMessage(e, fallback: 'Could not book. Try another time.'));
+      setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FormSheet(
+      title: 'Book this time?',
+      subtitle: '${widget.place}\n${friendlyDay(widget.day)}, ${clock(widget.time)} · ${durationWord(widget.minutes)}',
+      submitLabel: _busy ? 'Booking…' : 'Book appointment',
+      onSubmit: _busy ? null : _send,
+      children: [
+        Text(widget.services, style: const TextStyle(fontWeight: FontWeight.w700)),
+        Text('${rupees(widget.total)} to pay at the shop. Nothing to pay now.', style: const TextStyle(color: AppColors.textSecondary)),
+        AppTextField(controller: _note, label: 'Note for them (optional)', hint: 'Vehicle number, the style you want…', maxLength: 300, maxLines: 2),
+        const Text('Plans change? Cancel from Bookings, so the time goes to someone else.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+      ],
+    );
+  }
+}
+
+/// One appointment: when, where, what, the total to pay there; directions, call, cancel.
+class AppointmentScreen extends StatefulWidget {
+  const AppointmentScreen({super.key, required this.appointmentId});
+  final int appointmentId;
+
+  @override
+  State<AppointmentScreen> createState() => _AppointmentScreenState();
+}
+
+class _AppointmentScreenState extends State<AppointmentScreen> {
+  Map<String, dynamic>? _a;
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final res = await Api().get('/appointments/${widget.appointmentId}');
+      if (!mounted) return;
+      setState(() {
+        _a = Map<String, dynamic>.from(res.data['appointment'] as Map);
+        _error = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = Api.failureMessage(e, fallback: 'This appointment could not be loaded.'));
+    }
+  }
+
+  Future<void> _cancel() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Cancel this appointment?'),
+        content: const Text('The shop is told, and the time goes to someone else. Nothing was paid, so there is nothing to refund.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Keep it')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Cancel it')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final res = await Api().post('/appointments/${widget.appointmentId}/cancel', data: const {});
+      if (!mounted) return;
+      context.toastSuccess('${res.data['message'] ?? 'Appointment cancelled.'}');
+      setState(() {
+        _a = Map<String, dynamic>.from(res.data['appointment'] as Map);
+        _busy = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      context.toastError(Api.failureMessage(e, fallback: 'Could not cancel it.'));
+      setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = _a;
+    final brand = context.brand;
+    return Scaffold(
+      backgroundColor: AppColors.surface,
+      appBar: AppBar(title: const Text('Appointment'), backgroundColor: Colors.white, surfaceTintColor: Colors.transparent),
+      body: _error != null
+          ? LoadError(message: _error!, onRetry: _load)
+          : a == null
+          ? const AppLoader()
+          : ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _StateBadge(state: appointmentState(a)),
+                      const SizedBox(height: 10),
+                      Text(appointmentWhen(a), style: AppFonts.display(fontSize: 22, color: brand.ink)),
+                      const SizedBox(height: 4),
+                      InkWell(
+                        onTap: a['place_id'] == null ? null : () => context.push('/places/${a['place_id']}'),
+                        child: Text(
+                          '${a['place'] ?? ''}',
+                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: brand.primary),
+                        ),
+                      ),
+                      if ('${a['location'] ?? ''}'.isNotEmpty) Text('${a['location']}', style: const TextStyle(color: AppColors.textSecondary)),
+                      const Divider(height: 28),
+                      for (final i in (a['items'] as List? ?? const []))
+                        if (i is Map)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Row(
+                              children: [
+                                Expanded(child: Text('${i['name']} · ${durationWord(i['minutes'])}')),
+                                Text(rupees(i['price'])),
+                              ],
+                            ),
+                          ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(a['status'] == 'cancelled' ? 'Total' : 'To pay at the shop', style: const TextStyle(fontWeight: FontWeight.w800)),
+                          ),
+                          Text(rupees(a['total']), style: const TextStyle(fontWeight: FontWeight.w800)),
+                        ],
+                      ),
+                      if ('${a['note'] ?? ''}'.trim().isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Text('Your note: ${a['note']}', style: const TextStyle(color: AppColors.textSecondary)),
+                      ],
+                      if ('${a['cancel_reason'] ?? ''}'.trim().isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Text('Reason: ${a['cancel_reason']}', style: const TextStyle(color: AppColors.textSecondary)),
+                      ],
+                    ],
+                  ),
+                ),
+                VenueContact(court: {'name': a['place'], 'location': a['location'], 'lat': a['lat'], 'lng': a['lng'], 'contact_phone': a['contact_phone']}),
+                const SizedBox(height: 20),
+                if (a['can_cancel'] == true)
+                  OutlinedButton(
+                    onPressed: _busy ? null : _cancel,
+                    style: OutlinedButton.styleFrom(foregroundColor: AppColors.error),
+                    child: Text(_busy ? 'Cancelling…' : 'Cancel appointment'),
+                  ),
+                if (a['status'] != 'confirmed' && a['place_id'] != null)
+                  FilledButton(onPressed: () => context.push('/places/${a['place_id']}'), child: const Text('Book again')),
+              ],
+            ),
+    );
+  }
+}
+
+class _StateBadge extends StatelessWidget {
+  const _StateBadge({required this.state});
+  final String state;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (state) {
+      'Cancelled' || 'Missed' => AppColors.error,
+      'Booked' || 'Checked in' || 'Done' => AppColors.secondary,
+      _ => AppColors.textSecondary,
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
+      child: Text(
+        state,
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: color),
+      ),
+    );
+  }
+}
+
+/// An appointment in Bookings: when, where, what; tapping opens it.
+class AppointmentCard extends StatelessWidget {
+  const AppointmentCard({super.key, required this.booking});
+  final Map<String, dynamic> booking;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = appointmentFromBooking(booking);
+    final state = appointmentState(a);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => context.push('/appointments/${a['id']}'),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(color: context.brand.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
+                  child: Icon(Icons.content_cut_rounded, color: context.brand.primary),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${a['place'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                      Text(appointmentWhen(a), style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                      Text(appointmentLine(a), style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                    ],
+                  ),
+                ),
+                _StateBadge(state: state),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -94,6 +94,18 @@ DateTime? _at(Object? v) => DateTime.tryParse('${v ?? ''}'.replaceFirst(' ', 'T'
         urgent: balance != null && dueSoon,
         route: item['payment_id'] != null ? '/hall-booking/${item['payment_id']}' : '/bookings',
       );
+    case 'appointment':
+      return (
+        top: when(),
+        title: venue,
+        line: [
+          if (start != null && end != null) clockRange(start, end),
+          if ('${item['services'] ?? ''}'.isNotEmpty) '${item['services']}',
+          if (item['total'] != null) '${rupees(item['total'])} at the shop',
+        ].join(' · '),
+        urgent: false,
+        route: item['appointment_id'] != null ? '/appointments/${item['appointment_id']}' : '/bookings',
+      );
     default:
       return (
         top: when(),

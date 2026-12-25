@@ -1,0 +1,144 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kocourt/screens/home/sections_logic.dart';
+import 'package:kocourt/screens/places/appointment_logic.dart';
+
+void main() {
+  final hours = {
+    'open_time': '09:00',
+    'close_time': '21:00',
+    'closed_days': [2],
+  };
+
+  test('appointment kinds: salons and garages, not clinics yet', () {
+    expect(isAppointmentBusiness('salon'), isTrue);
+    expect(isAppointmentBusiness('tyres'), isTrue);
+    expect(isAppointmentBusiness('dentist'), isFalse);
+    final reply = {
+      'categories': [
+        {'key': 'salon', 'model': 'appointment', 'bookable': true},
+        {'key': 'dentist', 'model': 'appointment', 'bookable': false},
+        {'key': 'caterer', 'model': 'quote', 'bookable': true},
+      ],
+    };
+    expect(appointmentKindsOf(reply).map((k) => k['key']), ['salon']);
+    expect(appointmentTab('vehicle_wash'), 'Wash');
+  });
+
+  test('hours today read plainly', () {
+    // 6 Jan 2027 is a Wednesday, 5 Jan a Tuesday.
+    expect(hoursToday(hours, now: DateTime(2027, 1, 6, 8, 0)), 'Opens 9 AM today');
+    expect(hoursToday(hours, now: DateTime(2027, 1, 6, 12, 0)), 'Open now · till 9 PM');
+    expect(hoursToday(hours, now: DateTime(2027, 1, 6, 21, 0)), 'Closed for today');
+    expect(hoursToday(hours, now: DateTime(2027, 1, 5, 12, 0)), 'Closed today · shut on Tuesdays');
+    expect(hoursToday(null), '');
+    expect(hoursLine(hours), '9 AM – 9 PM · shut on Tuesdays');
+    expect(hoursLine({'open_time': '10:00', 'close_time': '19:30', 'closed_days': []}), '10 AM – 7:30 PM');
+  });
+
+  test('days to pick from skip the closed weekday, and start on an open day', () {
+    final days = bookingDays({2}, now: DateTime(2027, 1, 4, 22, 0));
+    expect(days.length, 14);
+    expect(days.first.day, DateTime(2027, 1, 4));
+    expect(days[1].closed, isTrue); // Tuesday
+    expect(days.where((d) => d.closed).length, 2);
+    expect(firstOpenDay({2}, now: DateTime(2027, 1, 5, 9)), DateTime(2027, 1, 6));
+    expect(firstOpenDay(const {}, now: DateTime(2027, 1, 5, 9)), DateTime(2027, 1, 5));
+  });
+
+  test('menu, the chosen services and prices', () {
+    final menu = menuOf({
+      'menu': [
+        {'id': 1, 'name': 'Haircut', 'minutes': 30, 'price': 150, 'active': true},
+        {'id': 2, 'name': 'Shave', 'minutes': 15, 'price': 60, 'active': true},
+        {'id': 5, 'name': 'Old', 'minutes': 15, 'price': 10, 'active': false},
+      ],
+    });
+    expect(menu.map((m) => m['id']), [1, 2]);
+    final p = picked(menu, [2, 1]);
+    expect(p.items.map((m) => m['name']), ['Haircut', 'Shave']);
+    expect(p.minutes, 45);
+    expect(p.total, 210);
+    expect(durationWord(45), '45 min');
+    expect(durationWord(90), '1 h 30 min');
+    expect(appointmentFromPrice(60), 'From ₹60');
+    expect(appointmentFromPrice(null), isNull);
+  });
+
+  test('free times by part of day, and why a day has none', () {
+    final reply = {
+      'times': [
+        {'time': '09:00', 'free': true},
+        {'time': '12:30', 'free': false},
+        {'time': '13:00', 'free': true},
+        {'time': '18:15', 'free': true},
+      ],
+      'closed': null,
+    };
+    expect(freeTimes(reply), ['09:00', '13:00', '18:15']);
+    expect(timeGroups(freeTimes(reply)).map((g) => '${g.$1} ${g.$2.join(',')}'), ['Morning 09:00', 'Afternoon 13:00', 'Evening 18:15']);
+    expect(noTimesReason(reply), isNull);
+    expect(noTimesReason({'times': [], 'closed': 'not_taking'}), startsWith('Not taking bookings'));
+    expect(noTimesReason({'times': [], 'closed': 'too_long'}), contains('Choose fewer'));
+    expect(
+      noTimesReason({
+        'times': [
+          {'time': '09:00', 'free': false},
+        ],
+        'closed': null,
+      }),
+      startsWith('Fully booked'),
+    );
+  });
+
+  test('the booking body', () {
+    expect(bookBody(day: DateTime(2027, 1, 6), time: '10:15', serviceIds: [1, 2], note: '  TN 67 AB 1234 '), {
+      'date': '2027-01-06',
+      'time': '10:15',
+      'service_ids': [1, 2],
+      'note': 'TN 67 AB 1234',
+    });
+    expect(bookBody(day: DateTime(2027, 1, 6), time: '10:15', serviceIds: [1]).containsKey('note'), isFalse);
+  });
+
+  test('an appointment reads as booked, done, missed or cancelled', () {
+    final now = DateTime(2027, 1, 6, 9, 0);
+    final a = {'start': '2027-01-06 10:00:00', 'end': '2027-01-06 10:45:00', 'status': 'confirmed', 'services': 'Haircut, Shave', 'total': 210};
+    expect(appointmentState(a, now: now), 'Booked');
+    expect(appointmentState({...a, 'attendance': 'done'}, now: now), 'Done');
+    expect(appointmentState({...a, 'attendance': 'no_show'}, now: now), 'Missed');
+    expect(appointmentState({...a, 'status': 'cancelled'}, now: now), 'Cancelled');
+    expect(appointmentState(a, now: DateTime(2027, 1, 7)), 'Past');
+    expect(appointmentWhen(a, now: now), 'Today · 10–10:45 AM');
+    expect(appointmentLine(a), 'Haircut, Shave · ₹210 · pay at the shop');
+    final row = appointmentFromBooking({
+      'id': 126,
+      'type': 'appointment',
+      'court_name': 'Style Zone Salon',
+      'start_time': '2026-12-31 10:00:00',
+      'end_time': '2026-12-31 11:00:00',
+      'event_type': 'Hair colour',
+      'total_price': '500.00',
+      'status': 'confirmed',
+    });
+    expect(row['place'], 'Style Zone Salon');
+    expect(row['total'], 500);
+    expect(isAppointmentRow({'type': 'appointment'}), isTrue);
+    expect(isAppointmentRow({'type': 'hourly'}), isFalse);
+  });
+
+  test('Upcoming shows an appointment and opens it', () {
+    final card = upcomingCard({
+      'kind': 'appointment',
+      'appointment_id': 126,
+      'venue': 'Style Zone Salon',
+      'start': '2027-01-06 10:00:00',
+      'end': '2027-01-06 11:00:00',
+      'services': 'Hair colour',
+      'total': 500,
+    }, now: DateTime(2027, 1, 5, 18));
+    expect(card.top, 'Tomorrow');
+    expect(card.title, 'Style Zone Salon');
+    expect(card.line, '10–11 AM · Hair colour · ₹500 at the shop');
+    expect(card.route, '/appointments/126');
+  });
+}

@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
 import '../court_details/venue_contact.dart';
+import 'appointment_logic.dart' show appointmentKindsOf;
+import 'appointment_view.dart';
 import 'places_logic.dart';
 import 'service_view.dart';
 
@@ -51,7 +53,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
       List? fields;
       try {
         final cats = await Api().get('/places/categories');
-        fields = [...placeKinds(cats.data), ...serviceKindsOf(cats.data)].where((k) => k['key'] == data['category']?['key']).firstOrNull?['details'] as List?;
+        fields = [...placeKinds(cats.data), ...serviceKindsOf(cats.data), ...appointmentKindsOf(cats.data)].where((k) => k['key'] == data['category']?['key']).firstOrNull?['details'] as List?;
       } catch (_) {}
       if (!mounted) return;
       final spaces = (data['spaces'] as List?) ?? const [];
@@ -62,7 +64,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
         _spaceId = spaces.isNotEmpty ? int.tryParse('${(spaces.first as Map)['id']}') : null;
       });
       // A service loads its own month (dates, not sessions).
-      if (data['service'] == null) _loadMonth();
+      if (data['service'] == null && data['appointment'] == null) _loadMonth();
     } catch (e) {
       if (mounted) setState(() => _error = Api.failureMessage(e, fallback: 'This place could not be loaded.'));
     }
@@ -107,6 +109,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
       );
     }
     if (_data == null) return const Scaffold(body: AppLoader());
+    if (_data!['appointment'] != null) return AppointmentView(placeId: widget.placeId, data: _data!, fields: _fields);
     if (_data!['service'] != null) return ServiceView(placeId: widget.placeId, data: _data!, fields: _fields);
     final brand = context.brand;
     final image = '${_place['image_url'] ?? ''}';

@@ -1,0 +1,247 @@
+// Appointments (salons, garages, washes, astrologers): what the customer sees and sends.
+// Plain logic, no widgets, so it is unit-tested. See docs/services/APPOINTMENTS.md.
+
+import 'package:flutter/material.dart' show IconData, Icons;
+import 'package:kocourt_shared/kocourt_shared.dart' show rupees, clock, clockRange, friendlyDay;
+
+/// Appointment kinds customers can book now. Must match the appointment kinds without a
+/// licence in backend/src/BusinessCategory.php; health care waits for a registration check.
+const appointmentKinds = ['salon', 'barber', 'beauty_parlour', 'car_service', 'bike_service', 'vehicle_wash', 'tyres', 'astrologer'];
+
+bool isAppointmentBusiness(Object? category) => appointmentKinds.contains('$category');
+
+/// The most services in one booking, and how far ahead a customer can book (as the server).
+const maxServices = 5;
+const daysAhead = 30;
+
+/// The bookable appointment kinds in GET /places/categories.
+List<Map<String, dynamic>> appointmentKindsOf(Object? reply) {
+  final list = reply is Map ? reply['categories'] : null;
+  return [
+    for (final c in (list is List ? list : const []))
+      if (c is Map && c['model'] == 'appointment' && c['bookable'] == true) Map<String, dynamic>.from(c),
+  ];
+}
+
+/// Short tab words for the kinds, before the server's labels arrive.
+String appointmentTab(String key) =>
+    const {
+      'salon': 'Salons',
+      'barber': 'Barber shops',
+      'beauty_parlour': 'Beauty parlours',
+      'car_service': 'Car service',
+      'bike_service': 'Bike service',
+      'vehicle_wash': 'Wash',
+      'tyres': 'Tyres',
+      'astrologer': 'Astrologers',
+    }[key] ??
+    key;
+
+/// A plain icon for a kind with no photo yet.
+IconData appointmentIcon(String kind) => switch (kind) {
+  'car_service' => Icons.directions_car_outlined,
+  'bike_service' => Icons.two_wheeler_rounded,
+  'vehicle_wash' => Icons.local_car_wash_outlined,
+  'tyres' => Icons.tire_repair_outlined,
+  'astrologer' => Icons.auto_awesome_outlined,
+  'beauty_parlour' => Icons.face_retouching_natural_outlined,
+  _ => Icons.content_cut_rounded,
+};
+
+int _int(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
+
+/// "30 min", "1 h", "1 h 30 min".
+String durationWord(Object? minutes) {
+  final m = _int(minutes);
+  if (m < 60) return '$m min';
+  final rest = m % 60;
+  return rest == 0 ? '${m ~/ 60} h' : '${m ~/ 60} h $rest min';
+}
+
+/// "From ₹60" on a card, from the cheapest service.
+String? appointmentFromPrice(Object? price) {
+  final p = num.tryParse('${price ?? ''}');
+  return p == null ? null : (p == 0 ? 'Free' : 'From ${rupees(p)}');
+}
+
+/// The shown services on the menu.
+List<Map<String, dynamic>> menuOf(Object? appointment) {
+  final menu = appointment is Map ? appointment['menu'] : null;
+  return [
+    for (final m in (menu is List ? menu : const []))
+      if (m is Map && m['active'] != false) Map<String, dynamic>.from(m),
+  ];
+}
+
+/// The weekdays a business is closed, Sunday = 0 as the server counts.
+Set<int> closedDaysOf(Object? hours) => {
+  for (final d in (hours is Map && hours['closed_days'] is List ? hours['closed_days'] as List : const []))
+    if (d is num) d.toInt(),
+};
+
+bool closedOn(DateTime day, Set<int> closed) => closed.contains(day.weekday % 7);
+
+const _dayNames = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
+
+/// The business's hours today, for a card or the page: "Open now · till 9 PM", "Opens 9 AM",
+/// "Closed for today", "Closed today · shut on Tuesdays".
+String hoursToday(Object? hours, {DateTime? now}) {
+  if (hours is! Map) return '';
+  final n = now ?? DateTime.now();
+  final closed = closedDaysOf(hours);
+  if (closedOn(n, closed)) return 'Closed today · shut on ${[for (final d in closed.toList()..sort()) _dayNames[d]].join(', ')}';
+  int at(Object? hhmm) {
+    final p = '${hhmm ?? ''}'.split(':');
+    return p.length < 2 ? -1 : (int.tryParse(p[0]) ?? 0) * 60 + (int.tryParse(p[1]) ?? 0);
+  }
+
+  final open = at(hours['open_time']), close = at(hours['close_time']);
+  if (open < 0 || close < 0) return '';
+  final minute = n.hour * 60 + n.minute;
+  if (minute < open) return 'Opens ${clock(hours['open_time'])} today';
+  if (minute < close) return 'Open now · till ${clock(hours['close_time'])}';
+  return 'Closed for today';
+}
+
+/// "9 AM – 9 PM · shut on Tuesdays", for the page.
+String hoursLine(Object? hours) {
+  if (hours is! Map) return '';
+  final closed = closedDaysOf(hours);
+  return [
+    '${clock(hours['open_time'])} – ${clock(hours['close_time'])}',
+    if (closed.isNotEmpty) 'shut on ${[for (final d in closed.toList()..sort()) _dayNames[d]].join(', ')}',
+  ].join(' · ');
+}
+
+/// The days a customer can pick from: today and the next [daysAhead], each with whether the
+/// business is shut that weekday.
+List<({DateTime day, bool closed})> bookingDays(Set<int> closed, {DateTime? now, int days = 14}) {
+  final n = now ?? DateTime.now();
+  final today = DateTime(n.year, n.month, n.day);
+  return [
+    for (var i = 0; i < days; i++)
+      (day: DateTime(today.year, today.month, today.day + i), closed: closedOn(DateTime(today.year, today.month, today.day + i), closed)),
+  ];
+}
+
+/// The first day open for bookings, from today.
+DateTime firstOpenDay(Set<int> closed, {DateTime? now}) =>
+    bookingDays(closed, now: now, days: 8).firstWhere((d) => !d.closed, orElse: () => bookingDays(closed, now: now).first).day;
+
+/// The chosen services, in menu order: their minutes and total.
+({List<Map<String, dynamic>> items, int minutes, num total}) picked(List<Map<String, dynamic>> menu, Iterable<int> ids) {
+  final items = [
+    for (final m in menu)
+      if (ids.contains(_int(m['id']))) m,
+  ];
+  return (
+    items: items,
+    minutes: items.fold<int>(0, (s, m) => s + _int(m['minutes'])),
+    total: items.fold<num>(0, (s, m) => s + (num.tryParse('${m['price'] ?? 0}') ?? 0)),
+  );
+}
+
+/// The free start times from GET /places/:id/slots.
+List<String> freeTimes(Object? reply) {
+  final times = reply is Map ? reply['times'] : null;
+  return [
+    for (final t in (times is List ? times : const []))
+      if (t is Map && t['free'] == true) '${t['time']}',
+  ];
+}
+
+/// Free times by part of the day, keeping only parts that have some.
+List<(String, List<String>)> timeGroups(List<String> times) {
+  int hour(String t) => int.tryParse(t.split(':').first) ?? 0;
+  final parts = [
+    (
+      'Morning',
+      [
+        for (final t in times)
+          if (hour(t) < 12) t,
+      ],
+    ),
+    (
+      'Afternoon',
+      [
+        for (final t in times)
+          if (hour(t) >= 12 && hour(t) < 17) t,
+      ],
+    ),
+    (
+      'Evening',
+      [
+        for (final t in times)
+          if (hour(t) >= 17) t,
+      ],
+    ),
+  ];
+  return [
+    for (final p in parts)
+      if (p.$2.isNotEmpty) p,
+  ];
+}
+
+/// Why a day shows no times, for the customer; null when it has some free.
+String? noTimesReason(Object? reply) {
+  if (reply is! Map) return null;
+  final why = switch ('${reply['closed']}') {
+    'closed' => 'Closed on this day of the week. Pick another day.',
+    'not_taking' => 'Not taking bookings on this date. Pick another day.',
+    'too_late' => 'No time left today. Try tomorrow.',
+    'too_long' => 'These services together take longer than they are open. Choose fewer.',
+    _ => null,
+  };
+  if (why != null) return why;
+  return freeTimes(reply).isEmpty ? 'Fully booked on this day. Pick another day.' : null;
+}
+
+/// The body for POST /places/:id/appointments.
+Map<String, dynamic> bookBody({required DateTime day, required String time, required List<int> serviceIds, String note = ''}) => {
+  'date': '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}',
+  'time': time,
+  'service_ids': serviceIds,
+  if (note.trim().isNotEmpty) 'note': note.trim(),
+};
+
+DateTime? _at(Object? v) => DateTime.tryParse('${v ?? ''}'.replaceFirst(' ', 'T'));
+
+/// Where an appointment stands, in a word, for its card and page.
+String appointmentState(Map a, {DateTime? now}) {
+  final n = now ?? DateTime.now();
+  if (a['status'] == 'cancelled') return 'Cancelled';
+  return switch ('${a['attendance']}') {
+    'done' => 'Done',
+    'no_show' => 'Missed',
+    'arrived' => 'Checked in',
+    _ => (_at(a['end'])?.isBefore(n) ?? false) ? 'Past' : 'Booked',
+  };
+}
+
+/// "Wed 6 Jan · 10–10:45 AM".
+String appointmentWhen(Map a, {DateTime? now}) {
+  final start = _at(a['start']), end = _at(a['end']);
+  if (start == null) return '';
+  return '${friendlyDay(start, now: now)} · ${end == null ? clock(start) : clockRange(start, end)}';
+}
+
+/// "Haircut, Shave · ₹210 · pay at the shop".
+String appointmentLine(Map a) => [
+  if ('${a['services'] ?? ''}'.isNotEmpty) '${a['services']}',
+  if (a['total'] != null) rupees(a['total']),
+  if (a['status'] == 'confirmed') 'pay at the shop',
+].join(' · ');
+
+/// A booking row of GET /bookings that is an appointment, shaped like GET /appointments/mine.
+Map<String, dynamic> appointmentFromBooking(Map b) => {
+  'id': b['id'],
+  'place': b['court_name'],
+  'start': b['start_time'],
+  'end': b['end_time'],
+  'services': b['event_type'],
+  'total': num.tryParse('${b['total_price'] ?? ''}'),
+  'status': b['status'],
+  'attendance': b['attendance'],
+};
+
+bool isAppointmentRow(Map b) => b['type'] == 'appointment';

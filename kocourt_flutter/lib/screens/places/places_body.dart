@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
+import 'appointment_logic.dart';
 import 'places_logic.dart';
 import 'service_view.dart' show serviceIcon;
 
@@ -22,6 +23,7 @@ class PlacesBody extends StatefulWidget {
 class _PlacesBodyState extends State<PlacesBody> {
   List<Map<String, dynamic>> _kinds = const [];
   List<Map<String, dynamic>> _serviceKinds = const [];
+  List<Map<String, dynamic>> _appointmentKinds = const [];
   String _kind = 'hall';
 
   bool get _services => widget.services;
@@ -48,6 +50,7 @@ class _PlacesBodyState extends State<PlacesBody> {
         setState(() {
           _kinds = placeKinds(res.data);
           _serviceKinds = serviceKindsOf(res.data);
+          _appointmentKinds = appointmentKindsOf(res.data);
         });
       }
     } catch (_) {
@@ -55,9 +58,13 @@ class _PlacesBodyState extends State<PlacesBody> {
     }
   }
 
-  Map<String, dynamic>? get _kindInfo => [..._kinds, ..._serviceKinds].where((k) => k['key'] == _kind).firstOrNull;
+  Map<String, dynamic>? get _kindInfo => [..._kinds, ..._serviceKinds, ..._appointmentKinds].where((k) => k['key'] == _kind).firstOrNull;
 
-  String _tab(String key) => _services ? '${_serviceKinds.where((k) => k['key'] == key).firstOrNull?['label'] ?? key}' : kindTab(key);
+  /// Salons, garages and the like, booked by time: a list of businesses open on a day.
+  bool get _appointments => isAppointmentBusiness(_kind);
+
+  String _tab(String key) =>
+      _services ? '${[..._serviceKinds, ..._appointmentKinds].where((k) => k['key'] == key).firstOrNull?['label'] ?? appointmentTab(key)}' : kindTab(key);
 
   Future<void> _load() async {
     final request = ++_request;
@@ -95,8 +102,8 @@ class _PlacesBodyState extends State<PlacesBody> {
       context: context,
       initialDate: _date ?? now,
       firstDate: DateTime(now.year, now.month, now.day),
-      lastDate: now.add(const Duration(days: 540)),
-      helpText: 'Free on which date?',
+      lastDate: now.add(Duration(days: _appointments ? daysAhead : 540)),
+      helpText: _appointments ? 'Open on which day?' : 'Free on which date?',
     );
     if (picked == null || !mounted) return;
     setState(() => _date = picked);
@@ -147,9 +154,18 @@ class _PlacesBodyState extends State<PlacesBody> {
           child: Row(
             children: [
               Expanded(
-                child: Text(_services ? 'Services for your event' : 'Book a place for your event', style: AppFonts.display(fontSize: 18, color: brand.ink)),
+                child: Text(
+                  _appointments ? 'Book a time' : (_services ? 'Services for your event' : 'Book a place for your event'),
+                  style: AppFonts.display(fontSize: 18, color: brand.ink),
+                ),
               ),
-              if (loggedIn)
+              if (loggedIn && _appointments)
+                TextButton.icon(
+                  onPressed: () => context.push('/bookings'),
+                  icon: const Icon(Icons.event_note_outlined, size: 18),
+                  label: const Text('My bookings'),
+                )
+              else if (loggedIn)
                 TextButton.icon(
                   onPressed: () => context.push('/enquiries'),
                   icon: const Icon(Icons.forum_outlined, size: 18),
@@ -188,7 +204,7 @@ class _PlacesBodyState extends State<PlacesBody> {
             children: [
               InputChip(
                 avatar: const Icon(Icons.event_rounded, size: 18),
-                label: Text(_date == null ? 'Any date' : 'Free on ${friendlyDay(_date!)}'),
+                label: Text(_date == null ? (_appointments ? 'Any day' : 'Any date') : '${_appointments ? 'Open' : 'Free on'} ${friendlyDay(_date!)}'),
                 selected: _date != null,
                 onPressed: _pickDate,
                 onDeleted: _date == null
@@ -237,7 +253,9 @@ class _PlacesBodyState extends State<PlacesBody> {
                 const SizedBox(height: 12),
                 Text(
                   _date != null || _guests != null || _filters.isNotEmpty
-                      ? 'No ${_tab(_kind).toLowerCase()} match. Try another date or fewer filters.'
+                      ? (_appointments
+                            ? 'None of these open on that day. Try another day.'
+                            : 'No ${_tab(_kind).toLowerCase()} match. Try another date or fewer filters.')
                       : 'No ${_tab(_kind).toLowerCase()} on KoCourt near you yet.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: AppColors.textSecondary, fontSize: 15),
@@ -269,7 +287,11 @@ class PlaceCard extends StatelessWidget {
     final km = num.tryParse('${place['distance_km'] ?? ''}');
     final facts = placeFacts(place, capacityLabel: capacityLabel);
     final service = isServiceBusiness(place['category']);
-    final price = service ? serviceFromPrice(place['from_price']) : fromPrice(place['from_price']);
+    final appointment = isAppointmentBusiness(place['category']);
+    final price = appointment
+        ? appointmentFromPrice(place['from_price'])
+        : (service ? serviceFromPrice(place['from_price']) : fromPrice(place['from_price']));
+    final today = appointment ? hoursToday(place['hours']) : '';
     final free = int.tryParse('${place['free_sessions'] ?? ''}');
     final travel = service ? travelLine(place['area_km']) : null;
     return Semantics(
@@ -347,7 +369,16 @@ class PlaceCard extends StatelessWidget {
                                 style: TextStyle(fontWeight: FontWeight.w800, color: brand.primary),
                               ),
                             ),
-                          if (date != null && free != null)
+                          if (today.isNotEmpty)
+                            Text(
+                              today,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: today.startsWith('Open now') ? AppColors.secondary : AppColors.textSecondary,
+                              ),
+                            ),
+                          if (date != null && free != null && !appointment)
                             Text(
                               service ? (free > 0 ? 'Free that day' : 'Booked that day') : (free == 1 ? '1 session free' : '$free sessions free'),
                               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.secondary),
@@ -377,6 +408,7 @@ class _PlaceArt extends StatelessWidget {
       'farmhouse' => Icons.cottage_outlined,
       'studio' => Icons.photo_camera_outlined,
       _ when isServiceBusiness(category) => serviceIcon(category),
+      _ when isAppointmentBusiness(category) => appointmentIcon(category),
       _ => Icons.celebration_outlined,
     };
     final brand = context.brand.primary;
