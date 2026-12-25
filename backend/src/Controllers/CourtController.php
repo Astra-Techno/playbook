@@ -223,14 +223,17 @@ class CourtController {
 
         $booking = new Booking();
         $court   = new Court();
-        $stmt    = $court->read(null, 'All', null, $lat, $lng, $radius, false);
+        // One sport only: ?type=shuttle, as in GET /courts, so a venue with several sports counts for each.
+        $type    = trim((string)($_GET['type'] ?? '')) ?: 'All';
+        $stmt    = $court->read(null, $type, null, $lat, $lng, $radius, false);
+        $playerId = (int)(Auth::user()['id'] ?? 0);
 
         $records = [];
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
             if (!$this->courtOpenForWindow($row, $start_dt, $end_dt)) {
                 continue;
             }
-            if (!$this->courtHasFreeSlot($booking, (int)$row['id'], $start_dt, $end_dt)) {
+            if (!$this->courtHasSlotFor($booking, $row, $start_dt, $end_dt, $playerId)) {
                 continue;
             }
             $records[] = [
@@ -381,6 +384,26 @@ class CourtController {
             $start_dt,
             $end_dt
         );
+    }
+
+    /**
+     * Is a space free that this player may book? The venue page's rule: an hour kept for
+     * members does not count for anyone without the membership that opens it.
+     */
+    private function courtHasSlotFor(Booking $booking, array $court, string $start_dt, string $end_dt, int $playerId): bool {
+        require_once __DIR__ . '/../Models/Subscription.php';
+        $stmt = $booking->conn->prepare('SELECT * FROM sub_courts WHERE court_id = ? ORDER BY id');
+        $stmt->execute([$court['id']]);
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [null] as $space) {
+            $spaceId = $space === null ? null : (int)$space['id'];
+            if (!$booking->isSlotAvailable((int)$court['id'], $start_dt, $end_dt, $spaceId)) continue;
+            $locked = false;
+            for ($at = strtotime($start_dt); $at < strtotime($end_dt) && !$locked; $at += 3600) {
+                $locked = Subscription::peakBlocked($court, $space, date('Y-m-d H:i:s', $at), $playerId) !== null;
+            }
+            if (!$locked) return true;
+        }
+        return false;
     }
 
     private function courtHasFreeSlot(Booking $booking, int $court_id, string $start_dt, string $end_dt): bool {

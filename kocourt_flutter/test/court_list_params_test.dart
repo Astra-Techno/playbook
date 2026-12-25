@@ -13,4 +13,11 @@ void main() {
       'type': 'badminton',
     });
   });
+
+  test('venues free at an hour, for every sport or one', () {
+    final all = freeAtParams('2026-12-26', 7, 13.08, 80.21);
+    expect(all['start'], '07:00');
+    expect(all.containsKey('type'), isFalse);
+    expect(freeAtParams('2026-12-26', 19, 13.08, 80.21, type: 'shuttle')['type'], 'shuttle');
+  });
 }

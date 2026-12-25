@@ -59,12 +59,12 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
       final at = widget.freeAt;
       final res = at == null
           ? await Api().get('/courts', params: courtListParams(query: _searchCtrl.text, type: _selectedType))
-          : await Api().get('/courts/available-at', params: freeAtParams(at.date, at.hour, at.lat, at.lng));
+          : await Api().get('/courts/available-at', params: freeAtParams(at.date, at.hour, at.lat, at.lng, type: _selectedType));
       _results = List<Map<String, dynamic>>.from(
         (res.data['records'] ?? []).map((e) => Map<String, dynamic>.from(e)),
       );
       if (at != null) {
-        _results.removeWhere((v) => '${v['id']}' == '${at.exceptId}' || (_selectedType != 'All' && v['type'] != _selectedType));
+        _results.removeWhere((v) => '${v['id']}' == '${at.exceptId}');
       }
     } catch (caught) {
       _results = [];

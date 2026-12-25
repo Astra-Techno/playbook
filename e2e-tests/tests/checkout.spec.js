@@ -92,3 +92,46 @@ test('C13 slot is free again after cancellation', async ({ request }) => {
   console.log('rebook after cancel', o.status());
   expect(o.status()).toBe(200);
 });
+
+// ── "7 PM is full here": the other venues offered for that hour ──
+const later = new Date(Date.now() + (60 + Math.floor(Math.random()*30)) * 864e5).toISOString().slice(0, 10);
+async function offered(request, extra = {}, headers = {}) {
+  const r = await request.get(`${API}/courts/available-at`, { headers, params: { date: later, start: '19:00', duration_minutes: 60, lat: 13.085, lng: 80.2101, ...extra } });
+  expect(r.status()).toBe(200);
+  return (await r.json()).records.map(v => v.id);
+}
+async function boardAt7(request) {
+  const b = await (await request.get(`${API}/courts/day-board?court_id=${COURT}&date=${later}`)).json();
+  return b.spaces.map(s => ({ id: s.id, ...s.slots.find(x => x.hour === 19) }));
+}
+test('C14 a venue is offered until its last court is taken', async ({ request }) => {
+  const spaces = await boardAt7(request);
+  expect(spaces.length).toBeGreaterThan(1);
+  for (const [i, s] of spaces.entries()) {
+    expect(await offered(request), `${i} of ${spaces.length} courts taken`).toContain(COURT);
+    const payload = { court_id: COURT, sub_court_id: s.id, slots: [{ start_time: `${later} 19:00:00`, end_time: `${later} 20:00:00` }] };
+    const q = await (await request.post(`${API}/payments/quote`, { headers: H(p1), data: { type: 'booking', payload } })).json();
+    const o = await (await request.post(`${API}/payments/create-order`, { headers: H(p1), data: { type: 'booking', amount: q.amount, quote_hash: q.quote_hash, payload } })).json();
+    expect((await request.post(`${API}/payments/verify`, { headers: H(p1), data: { order_id: o.order_id } })).status()).toBe(200);
+  }
+  expect((await boardAt7(request)).every(s => !s.free)).toBe(true);
+  expect(await offered(request)).not.toContain(COURT);
+});
+test('C15 an hour kept for members is not offered to others, and one sport can be asked for', async ({ request }) => {
+  const owner = await login(request, '9994439081', 'Owner');
+  const venue = (await (await request.get(`${API}/courts/${COURT}`)).json());
+  const c = venue.court || venue;
+  const save = on => request.post(`${API}/courts/${COURT}`, { headers: { ...H(owner), 'X-HTTP-Method-Override': 'PUT' }, data: { name: c.name, hourly_rate: c.hourly_rate, peak_members_only: on } });
+  const next = { date: new Date(Date.parse(later) + 864e5).toISOString().slice(0, 10) };
+  expect(await offered(request, { ...next, type: c.type })).toContain(COURT);
+  expect(await offered(request, { ...next, type: 'tennis' })).not.toContain(COURT);
+  expect((await save(true)).status()).toBe(200);
+  try {
+    expect(await offered(request, next)).not.toContain(COURT);
+    expect(await offered(request, next, H(p1))).not.toContain(COURT);
+    expect(await offered(request, { ...next, start: '14:00' })).toContain(COURT);
+  } finally {
+    expect((await save(false)).status()).toBe(200);
+  }
+  expect(await offered(request, next)).toContain(COURT);
+});
