@@ -1,0 +1,130 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kocourt_owner/screens/owner/appointment_fields.dart';
+import 'package:kocourt_owner/screens/owner/place_fields.dart';
+
+void main() {
+  test('appointment kinds: salons and garages, not clinics yet', () {
+    expect(isAppointmentBusiness('salon'), isTrue);
+    expect(isAppointmentBusiness('car_service'), isTrue);
+    expect(isAppointmentBusiness('dentist'), isFalse);
+    expect(isAppointmentBusiness('caterer'), isFalse);
+    final setup = {
+      'categories': [
+        {'key': 'salon', 'model': 'appointment', 'bookable': true},
+        {'key': 'dentist', 'model': 'appointment', 'bookable': false},
+        {'key': 'hall', 'model': 'session', 'bookable': true},
+      ],
+    };
+    expect(appointmentCategories(setup).map((c) => c['key']), ['salon']);
+    expect(categoryOf(setup, 'salon')?['model'], 'appointment');
+    expect(categoryOf(setup, 'dentist'), isNull);
+  });
+
+  test('setup: appointment fields ride on the setup body, booked straight away', () {
+    final body = setupBody(
+      category: 'salon',
+      capacity: '',
+      details: const {},
+      fields: const [],
+      advancePercent: '25',
+      balanceDueDays: '7',
+      balanceOnline: false,
+      instantBooking: false,
+      gstRegistered: false,
+      gstin: '',
+      appointment: appointmentSetupFields(atOnce: '2', openTime: '09:00', closeTime: '21:00', closedDays: {2, 0}),
+    );
+    expect(body['at_once'], 2);
+    expect(body['open_time'], '09:00');
+    expect(body['closed_days'], [0, 2]);
+    expect(body['instant_booking'], isTrue);
+    expect(
+      missingSteps({
+        'ready': ['at_once', 'menu'],
+      }),
+      ['Say how many customers you serve at once', 'Add at least one service to your menu'],
+    );
+  });
+
+  test('a service on the menu: name, minutes in steps of 5, price', () {
+    final ok = menuItemBody(name: '  Hair   cut ', minutes: '30', price: '1,500');
+    expect(ok.body, {'name': 'Hair cut', 'minutes': 30, 'price': 1500, 'active': true});
+    expect(menuItemBody(name: 'Check', minutes: '45', price: '0', active: false).body?['active'], isFalse);
+    expect(menuItemBody(name: 'C', minutes: '30', price: '1').error, 'Name the service');
+    expect(menuItemBody(name: 'Cut', minutes: '7', price: '1').error, startsWith('Say how long'));
+    expect(menuItemBody(name: 'Cut', minutes: '485', price: '1').error, startsWith('Say how long'));
+    expect(menuItemBody(name: 'Cut', minutes: '30', price: '').error, startsWith('Enter the price'));
+  });
+
+  test('durations read plainly', () {
+    expect(durationWord(15), '15 min');
+    expect(durationWord(60), '1 h');
+    expect(durationWord(90), '1 h 30 min');
+    expect(durationWord('180'), '3 h');
+  });
+
+  test('suggestions for a kind start a menu', () {
+    expect(menuSuggestions('salon').first, ('Haircut', 30, 150));
+    expect(menuSuggestions('car_service').map((s) => s.$1), contains('General service'));
+    expect(menuSuggestions('dentist'), isEmpty);
+    for (final k in appointmentKinds) {
+      for (final s in menuSuggestions(k)) {
+        expect(
+          menuItemBody(name: s.$1, minutes: '${s.$2}', price: '${s.$3}').error,
+          isNull,
+          reason: '${s.$1} must be a valid service',
+        );
+      }
+    }
+  });
+
+  test('a phone or walk-in booking: services, a time, a name', () {
+    final r = phoneBookingBody(date: '2027-01-06', time: '10:30', serviceIds: [1, 2], name: ' Murugan ', phone: '98765 43210', note: ' Bike TN 67 ');
+    expect(r.body, {
+      'date': '2027-01-06',
+      'time': '10:30',
+      'service_ids': [1, 2],
+      'customer_name': 'Murugan',
+      'customer_phone': '9876543210',
+      'note': 'Bike TN 67',
+    });
+    expect(phoneBookingBody(date: 'd', time: '10:30', serviceIds: [1], name: 'Selvi', phone: '', note: '').body?.containsKey('customer_phone'), isFalse);
+    expect(phoneBookingBody(date: 'd', time: '10:30', serviceIds: [], name: 'A B', phone: '', note: '').error, 'Choose a service');
+    expect(phoneBookingBody(date: 'd', time: null, serviceIds: [1], name: 'A B', phone: '', note: '').error, 'Choose a time');
+    expect(phoneBookingBody(date: 'd', time: '10:30', serviceIds: [1], name: '', phone: '', note: '').error, "Enter the customer's name");
+    expect(phoneBookingBody(date: 'd', time: '10:30', serviceIds: [1], name: 'Ravi', phone: '123', note: '').error, 'The mobile number has 10 digits');
+  });
+
+  test('marks: arrived and done from an hour before, no-show once started', () {
+    final now = DateTime(2027, 1, 6, 10, 0);
+    Map a(String start, {String? attendance, String status = 'confirmed'}) => {'start': start, 'attendance': attendance, 'status': status};
+    expect(marksNow(a('2027-01-06 13:00:00'), now), isEmpty);
+    expect(marksNow(a('2027-01-06 10:30:00'), now), ['arrived', 'done']);
+    expect(marksNow(a('2027-01-06 09:45:00'), now), ['arrived', 'done', 'no_show']);
+    expect(marksNow(a('2027-01-06 09:45:00', attendance: 'arrived'), now), ['done', 'no_show']);
+    expect(marksNow(a('2027-01-06 09:45:00', attendance: 'done'), now), isEmpty);
+    expect(marksNow(a('2027-01-06 09:45:00', status: 'cancelled'), now), isEmpty);
+    expect(attendanceWord('no_show'), 'No-show');
+  });
+
+  test('free times and why a day has none', () {
+    final reply = {
+      'times': [
+        {'time': '09:00', 'free': true},
+        {'time': '09:15', 'free': false},
+        {'time': '09:30', 'free': true},
+      ],
+      'closed': null,
+    };
+    expect(freeTimes(reply), ['09:00', '09:30']);
+    expect(noTimesReason(reply), isNull);
+    expect(noTimesReason({'times': [], 'closed': 'closed'}), 'You are closed on this day of the week.');
+    expect(freeTimes(null), isEmpty);
+    expect(timeGroups(['09:00', '11:45', '12:00', '16:45', '17:00']).map((g) => '${g.$1} ${g.$2.join(',')}'), [
+      'Morning 09:00,11:45',
+      'Afternoon 12:00,16:45',
+      'Evening 17:00',
+    ]);
+    expect(timeGroups(['18:00']).map((g) => g.$1), ['Evening']);
+  });
+}

@@ -86,6 +86,6 @@ The **health** kinds (clinic, dentist, lab tests, Siddha and Ayurveda, physiothe
 
 ## 6. Next steps
 
-- **A2, business app:** the setup fields, the Menu screen, the Today list with Arrived, Done and No-show, and Add a booking. All in Tamil.
+- **A2, business app (done):** Business setup has a third group of kinds, "A salon, garage or similar, booked by time", with customers at once, opening hours and closed weekdays; no advance, balance or GST, since customers pay at the shop. The Menu screen lists each service with its time and price, can hide one, and offers common services for the kind. Appointments shows a day at a time: Call, Arrived, Done, No-show and Cancel (with a reason the customer is told), Add a booking for phone and walk-in customers (free times by morning, afternoon and evening), and Stop taking bookings on a date. The venue page opens with Appointments, Menu and Business setup. All in Tamil. Logic in `kocourt_owner/lib/screens/owner/appointment_fields.dart`, screens in `appointment_screens.dart`.
 - **A3, customer app:** the menu on the business page, the time picker, booking and cancelling, and Upcoming and Bookings.
 - **Later:** paying online, picking a person, the registration check for health, pickup and drop for vehicles.
