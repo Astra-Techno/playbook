@@ -357,7 +357,7 @@ final class Appointment
             $db->prepare("INSERT INTO bookings (user_id, court_id, sub_court_id, start_time, end_time, type, total_price, status, payment_status, collection_method,
                     guest_name, guest_phone, notes, event_type, items) VALUES (?, ?, ?, ?, ?, 'appointment', ?, 'confirmed', 'pending', 'pay_at_venue', ?, ?, ?, ?, ?)")
                 ->execute([(int)$user['id'], $courtId, (int)$team['id'], $start, $end, $picked['paise'] / 100, $name, $phone !== '' ? $phone : null,
-                    $note !== '' ? $note : null, mb_substr(self::itemsLine($picked['items']), 0, 100), json_encode($picked['items'])]);
+                    $note !== '' ? $note : null, mb_substr(self::itemsLine($picked['items']), 0, 120), json_encode($picked['items'])]);
             $id = (int)$db->lastInsertId();
         } finally {
             SlotLock::release($db, $courtId);

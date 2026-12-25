@@ -5,3 +5,6 @@
 ALTER TABLE bookings MODIFY COLUMN type ENUM('hourly', 'subscription', 'day', 'appointment', 'visit') NOT NULL;
 ALTER TABLE bookings ADD COLUMN visit_lat DECIMAL(10,7) NULL DEFAULT NULL;
 ALTER TABLE bookings ADD COLUMN visit_lng DECIMAL(10,7) NULL DEFAULT NULL;
+-- The services of an appointment or visit are summed up in event_type ("Haircut, Shave, Hair
+-- colour"); 30 characters was too short for three or more.
+ALTER TABLE bookings MODIFY COLUMN event_type VARCHAR(120) NULL DEFAULT NULL;
