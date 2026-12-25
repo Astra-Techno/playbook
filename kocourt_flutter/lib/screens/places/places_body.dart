@@ -5,6 +5,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'places_logic.dart';
+import 'service_view.dart' show serviceIcon;
 
 /// Halls, farm houses and studios near the player, for Home's "Halls" side: the kind of
 /// place, a date it must be free on, guests, quick filters, then the places.
@@ -17,7 +18,11 @@ class PlacesBody extends StatefulWidget {
 
 class _PlacesBodyState extends State<PlacesBody> {
   List<Map<String, dynamic>> _kinds = const [];
+  List<Map<String, dynamic>> _serviceKinds = const [];
   String _kind = 'hall';
+
+  /// Places rented by the session, or wedding and event services priced per job.
+  bool _services = false;
   DateTime? _date;
   int? _guests;
   final Map<String, String> _filters = {};
@@ -36,13 +41,30 @@ class _PlacesBodyState extends State<PlacesBody> {
   Future<void> _loadKinds() async {
     try {
       final res = await Api().get('/places/categories');
-      if (mounted) setState(() => _kinds = placeKinds(res.data));
+      if (mounted) {
+        setState(() {
+          _kinds = placeKinds(res.data);
+          _serviceKinds = serviceKindsOf(res.data);
+        });
+      }
     } catch (_) {
       // The tabs fall back to the three known kinds; filters just don't show.
     }
   }
 
-  Map<String, dynamic>? get _kindInfo => _kinds.where((k) => k['key'] == _kind).firstOrNull;
+  Map<String, dynamic>? get _kindInfo => [..._kinds, ..._serviceKinds].where((k) => k['key'] == _kind).firstOrNull;
+
+  String _tab(String key) => _services ? '${_serviceKinds.where((k) => k['key'] == key).firstOrNull?['label'] ?? key}' : kindTab(key);
+
+  void _chooseGroup(bool services) {
+    if (services == _services) return;
+    setState(() {
+      _services = services;
+      _kind = services ? (_serviceKinds.isNotEmpty ? '${_serviceKinds.first['key']}' : serviceKinds.first) : 'hall';
+      _filters.clear();
+    });
+    _load();
+  }
 
   Future<void> _load() async {
     final request = ++_request;
@@ -118,7 +140,9 @@ class _PlacesBodyState extends State<PlacesBody> {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
-    final kinds = _kinds.isNotEmpty ? [for (final k in _kinds) '${k['key']}'] : sessionKinds;
+    final kinds = _services
+        ? (_serviceKinds.isNotEmpty ? [for (final k in _serviceKinds) '${k['key']}'] : serviceKinds)
+        : (_kinds.isNotEmpty ? [for (final k in _kinds) '${k['key']}'] : sessionKinds);
     final loggedIn = context.watch<AuthProvider>().isLoggedIn;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -128,7 +152,7 @@ class _PlacesBodyState extends State<PlacesBody> {
           child: Row(
             children: [
               Expanded(
-                child: Text('Book a place for your event', style: AppFonts.display(fontSize: 18, color: brand.ink)),
+                child: Text(_services ? 'Services for your event' : 'Book a place for your event', style: AppFonts.display(fontSize: 18, color: brand.ink)),
               ),
               if (loggedIn)
                 TextButton.icon(
@@ -137,6 +161,18 @@ class _PlacesBodyState extends State<PlacesBody> {
                   label: const Text('My enquiries'),
                 ),
             ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+          child: SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: false, label: Text('Halls & places'), icon: Icon(Icons.celebration_outlined, size: 18)),
+              ButtonSegment(value: true, label: Text('Wedding services'), icon: Icon(Icons.room_service_outlined, size: 18)),
+            ],
+            selected: {_services},
+            onSelectionChanged: (v) => _chooseGroup(v.first),
           ),
         ),
         SingleChildScrollView(
@@ -148,7 +184,7 @@ class _PlacesBodyState extends State<PlacesBody> {
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
-                    label: Text(kindTab(k)),
+                    label: Text(_tab(k)),
                     selected: _kind == k,
                     onSelected: (_) {
                       setState(() {
@@ -179,13 +215,14 @@ class _PlacesBodyState extends State<PlacesBody> {
                         _load();
                       },
               ),
-              const SizedBox(width: 8),
-              InputChip(
-                avatar: const Icon(Icons.groups_rounded, size: 18),
-                label: Text(_guests == null ? 'Guests' : '$_guests guests'),
-                selected: _guests != null,
-                onPressed: _pickGuests,
-              ),
+              if (!_services) const SizedBox(width: 8),
+              if (!_services)
+                InputChip(
+                  avatar: const Icon(Icons.groups_rounded, size: 18),
+                  label: Text(_guests == null ? 'Guests' : '$_guests guests'),
+                  selected: _guests != null,
+                  onPressed: _pickGuests,
+                ),
               for (final (label, key, value) in quickFilters(_kindInfo)) ...[
                 const SizedBox(width: 8),
                 FilterChip(
@@ -217,8 +254,8 @@ class _PlacesBodyState extends State<PlacesBody> {
                 const SizedBox(height: 12),
                 Text(
                   _date != null || _guests != null || _filters.isNotEmpty
-                      ? 'No ${kindTab(_kind).toLowerCase()} match. Try another date or fewer filters.'
-                      : 'No ${kindTab(_kind).toLowerCase()} on KoCourt near you yet.',
+                      ? 'No ${_tab(_kind).toLowerCase()} match. Try another date or fewer filters.'
+                      : 'No ${_tab(_kind).toLowerCase()} on KoCourt near you yet.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: AppColors.textSecondary, fontSize: 15),
                 ),
@@ -248,8 +285,10 @@ class PlaceCard extends StatelessWidget {
     final image = '${place['image_url'] ?? ''}';
     final km = num.tryParse('${place['distance_km'] ?? ''}');
     final facts = placeFacts(place, capacityLabel: capacityLabel);
-    final price = fromPrice(place['from_price']);
+    final service = isServiceBusiness(place['category']);
+    final price = service ? serviceFromPrice(place['from_price']) : fromPrice(place['from_price']);
     final free = int.tryParse('${place['free_sessions'] ?? ''}');
+    final travel = service ? travelLine(place['area_km']) : null;
     return Semantics(
       button: true,
       label: 'Open ${place['name']}',
@@ -308,6 +347,7 @@ class PlaceCard extends StatelessWidget {
                         [
                           if ('${place['location'] ?? ''}'.isNotEmpty) '${place['location']}',
                           if (km != null) '${km.toStringAsFixed(km < 10 ? 1 : 0)} km',
+                          ?travel,
                         ].join(' · '),
                         style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
                         maxLines: 1,
@@ -326,7 +366,7 @@ class PlaceCard extends StatelessWidget {
                             ),
                           if (date != null && free != null)
                             Text(
-                              free == 1 ? '1 session free' : '$free sessions free',
+                              service ? (free > 0 ? 'Free that day' : 'Booked that day') : (free == 1 ? '1 session free' : '$free sessions free'),
                               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.secondary),
                             ),
                         ],
@@ -353,6 +393,7 @@ class _PlaceArt extends StatelessWidget {
     final icon = switch (category) {
       'farmhouse' => Icons.cottage_outlined,
       'studio' => Icons.photo_camera_outlined,
+      _ when isServiceBusiness(category) => serviceIcon(category),
       _ => Icons.celebration_outlined,
     };
     final brand = context.brand.primary;

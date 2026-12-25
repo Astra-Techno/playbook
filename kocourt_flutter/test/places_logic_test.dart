@@ -222,4 +222,69 @@ void main() {
     expect(bookedPaymentId({'payment_id': null}), isNull);
     expect(bookedPaymentId({}), isNull);
   });
+
+  test('services: kinds, price, distance and dates', () {
+    final cats = {
+      'categories': [
+        {'key': 'hall', 'model': 'session'},
+        {'key': 'caterer', 'model': 'quote', 'label': 'Caterers'},
+        {'key': 'salon', 'model': 'appointment'},
+      ],
+    };
+    expect(serviceKindsOf(cats).map((k) => k['key']), ['caterer']);
+    expect(placeKinds(cats).map((k) => k['key']), ['hall']);
+    expect(isServiceBusiness('caterer') && isServiceBusiness('photographer'), isTrue);
+    expect(isServiceBusiness('hall') || isServiceBusiness('salon'), isFalse);
+    expect(serviceFromPrice(250), 'From ₹250');
+    expect(serviceFromPrice(0), isNull);
+    expect(travelLine(60), 'Travels up to 60 km');
+    expect(travelLine(null), isNull);
+    expect(capacityLine(1500, 'Guests served'), 'Serves up to 1500 guests');
+    expect(optionLine('food', 'non_veg'), 'Non-veg');
+    expect(serviceDayState({'status': 'free', 'left': 2}), 'free');
+    expect(serviceDayState({'status': 'free', 'left': 0}), 'full');
+    expect(serviceDayState({'status': 'held', 'left': 0}), 'full');
+    expect(serviceDayState({'status': 'blocked', 'left': 0}), 'full');
+    expect(serviceDayState({'status': 'past'}), 'past');
+    expect(serviceDayState(null), 'none');
+    expect(hoursLine('06:00', '14:00'), '6 AM – 2 PM');
+    expect(hoursLine('18:30', '01:00'), '6:30 PM – 1 AM (next day)');
+    expect(ServiceDate('2027-02-14', from: '18:00', to: '01:00').nextDay, isTrue);
+  });
+
+  test('a service enquiry needs dates, the event and where it is', () {
+    final dates = [ServiceDate('2027-02-15', from: '17:00', to: '23:00'), ServiceDate('2027-02-14')];
+    final hall = serviceEnquiryBody(dates: dates, eventType: ' Wedding ', guests: '500', message: '', venueCourtId: 7, venueText: 'ignored');
+    expect(hall.error, isNull);
+    expect(hall.body, {
+      'dates': [
+        {'date': '2027-02-14', 'from': '06:00', 'to': '22:00'},
+        {'date': '2027-02-15', 'from': '17:00', 'to': '23:00'},
+      ],
+      'event_type': 'Wedding',
+      'guests': 500,
+      'venue_court_id': 7,
+    });
+    final home = serviceEnquiryBody(dates: dates, eventType: 'Puja', guests: '', message: ' Veg only ', venueText: ' Our house, Sivakasi ');
+    expect(home.body!['venue_text'], 'Our house, Sivakasi');
+    expect(home.body!.containsKey('venue_court_id'), isFalse);
+    expect(home.body!['message'], 'Veg only');
+    expect(serviceEnquiryBody(dates: const [], eventType: 'Wedding', guests: '', message: '', venueCourtId: 7).error, 'Choose at least one date');
+    expect(serviceEnquiryBody(dates: [for (var i = 1; i <= 8; i++) ServiceDate('2027-02-0$i')], eventType: 'Wedding', guests: '', message: '', venueCourtId: 7).error, 'Choose up to 7 dates');
+    expect(serviceEnquiryBody(dates: dates, eventType: 'W', guests: '', message: '', venueCourtId: 7).error, 'Say what the event is');
+    expect(serviceEnquiryBody(dates: dates, eventType: 'Wedding', guests: 'x', message: '', venueCourtId: 7).error, 'Enter the number of guests');
+    expect(serviceEnquiryBody(dates: dates, eventType: 'Wedding', guests: '', message: '', venueText: 'ab').error, 'Say where the event is: your hall, or an address');
+  });
+
+  test('halls the family booked are offered as the venue', () {
+    final halls = bookedHalls([
+      {'status': 'booked', 'model': 'session', 'place_id': 7, 'place': 'Sri Murugan Mahal', 'sessions': [{'date': '2027-02-14'}]},
+      {'status': 'booked', 'model': 'session', 'place_id': 7, 'place': 'Sri Murugan Mahal', 'sessions': [{'date': '2027-02-13'}]},
+      {'status': 'quoted', 'model': 'session', 'place_id': 8, 'place': 'Green Acres', 'sessions': [{'date': '2027-03-01'}]},
+      {'status': 'booked', 'model': 'quote', 'place_id': 9, 'place': 'Sri Lakshmi Caterers', 'sessions': [{'date': '2027-02-14'}]},
+    ]);
+    expect(halls, hasLength(1));
+    expect(halls.first.placeId, 7);
+    expect(halls.first.dates, ['2027-02-13', '2027-02-14']);
+  });
 }

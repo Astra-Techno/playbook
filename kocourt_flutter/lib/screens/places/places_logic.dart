@@ -30,6 +30,7 @@ String? capacityLine(Object? capacity, Object? label) {
     'Seating' => 'Seats $n',
     'Guests' => 'Up to $n guests',
     'People' => 'Up to $n people',
+    'Guests served' => 'Serves up to $n guests',
     _ => 'For $n',
   };
 }
@@ -251,6 +252,9 @@ String? optionLine(String key, String option) => const {
   'decoration.allowed': 'Your own decoration allowed',
   'decoration.in_house': 'Decoration by the hall only',
   'decoration.not_allowed': 'No decoration',
+  'food.veg': 'Veg',
+  'food.non_veg': 'Non-veg',
+  'food.both': 'Veg and non-veg',
 }['$key.$option'];
 
 /// "25% advance to book · balance 7 days before".
@@ -364,4 +368,121 @@ DateTime? orderFirstStart(Map order) {
 int? bookedPaymentId(Map enquiry) {
   final id = int.tryParse('${enquiry['payment_id'] ?? ''}');
   return id != null && id > 0 ? id : null;
+}
+
+// ── Wedding and event services (businesses priced per job) ─────────────────
+
+/// Caterers, decorators, photographers… They come to the family's event, price each job,
+/// and show which dates still have room. Must match the quote kinds in BusinessCategory.php.
+const serviceKinds = [
+  'caterer', 'flower_decoration', 'decorator', 'photographer', 'nadaswaram', 'pandal', 'sound_light', //
+  'invitation_print', 'priest', 'bridal_makeup', 'mehendi', 'return_gifts', 'sweets_bulk',
+];
+
+bool isServiceBusiness(Object? category) => serviceKinds.contains('$category');
+
+/// Category entries from GET /places/categories that are priced per job.
+List<Map<String, dynamic>> serviceKindsOf(Object? reply) {
+  final list = reply is Map ? reply['categories'] : null;
+  if (list is! List) return const [];
+  return [
+    for (final c in list)
+      if (c is Map && c['model'] == 'quote') Map<String, dynamic>.from(c),
+  ];
+}
+
+/// "From ₹250", the starting price a service shows.
+String? serviceFromPrice(Object? price) {
+  final n = num.tryParse('${price ?? ''}');
+  return n == null || n <= 0 ? null : 'From ${rupees(n)}';
+}
+
+/// "Travels up to 60 km".
+String? travelLine(Object? km) {
+  final n = int.tryParse('${km ?? ''}');
+  return n == null || n <= 0 ? null : 'Travels up to $n km';
+}
+
+/// One word for a service's date: 'free' (room left), 'full' (booked, held or not working), 'past'.
+String serviceDayState(Map? day) {
+  if (day == null) return 'none';
+  final status = '${day['status']}';
+  if (status == 'past') return 'past';
+  return status == 'free' && (int.tryParse('${day['left'] ?? 0}') ?? 0) > 0 ? 'free' : 'full';
+}
+
+/// One date the family wants the service: the day and the hours of their event.
+class ServiceDate {
+  ServiceDate(this.date, {this.from = '06:00', this.to = '22:00'});
+  final String date;
+  String from;
+  String to;
+
+  bool get nextDay => to.compareTo(from) <= 0;
+  Map<String, String> toJson() => {'date': date, 'from': from, 'to': to};
+}
+
+/// "6 AM – 2 PM", or "6 PM – 1 AM (next day)", from two 'HH:MM'.
+String hoursLine(String from, String to) {
+  String c(String t) {
+    final p = t.split(':');
+    final h = int.tryParse(p.first) ?? 0;
+    final m = p.length > 1 ? p[1] : '00';
+    final h12 = h % 12 == 0 ? 12 : h % 12;
+    return '$h12${m == '00' ? '' : ':$m'} ${h < 12 ? 'AM' : 'PM'}';
+  }
+
+  return '${c(from)} – ${c(to)}${to.compareTo(from) <= 0 ? ' (next day)' : ''}';
+}
+
+/// Halls the family has booked in the app, to say where a service should come: from
+/// GET /enquiries/mine, booked enquiries at places by the session, with their dates.
+List<({int placeId, String name, List<String> dates})> bookedHalls(List<Map<String, dynamic>> enquiries) {
+  final out = <int, ({int placeId, String name, List<String> dates})>{};
+  for (final e in enquiries) {
+    if (e['status'] != 'booked' || e['model'] == 'quote') continue;
+    final id = int.tryParse('${e['place_id']}');
+    if (id == null) continue;
+    final dates = [
+      for (final s in (e['sessions'] as List? ?? const []))
+        if (s is Map && s['date'] != null) '${s['date']}',
+    ];
+    final had = out[id];
+    out[id] = (placeId: id, name: '${e['place'] ?? 'Your hall'}', dates: {...?had?.dates, ...dates}.toList()..sort());
+  }
+  return out.values.toList();
+}
+
+/// The body for POST /places/:id/enquiries to a service, or the reason it can't be sent yet.
+({Map<String, dynamic>? body, String? error}) serviceEnquiryBody({
+  required List<ServiceDate> dates,
+  required String eventType,
+  required String guests,
+  required String message,
+  int? venueCourtId,
+  String venueText = '',
+}) {
+  if (dates.isEmpty) return (body: null, error: 'Choose at least one date');
+  if (dates.length > 7) return (body: null, error: 'Choose up to 7 dates');
+  final event = eventType.trim();
+  if (event.length < 2) return (body: null, error: 'Say what the event is');
+  if (event.length > 60) return (body: null, error: 'Keep the event under 60 characters');
+  final g = guests.trim();
+  final n = g.isEmpty ? null : int.tryParse(g);
+  if (g.isNotEmpty && (n == null || n <= 0 || n > 100000)) return (body: null, error: 'Enter the number of guests');
+  final where = venueText.trim();
+  if (venueCourtId == null && where.length < 3) return (body: null, error: 'Say where the event is: your hall, or an address');
+  if (where.length > 200) return (body: null, error: 'Keep the address under 200 characters');
+  if (message.trim().length > 500) return (body: null, error: 'Keep the message under 500 characters');
+  final sorted = [...dates]..sort((a, b) => a.date.compareTo(b.date));
+  return (
+    body: {
+      'dates': [for (final d in sorted) d.toJson()],
+      'event_type': event,
+      'guests': ?n,
+      if (venueCourtId != null) 'venue_court_id': venueCourtId else 'venue_text': where,
+      if (message.trim().isNotEmpty) 'message': message.trim(),
+    },
+    error: null,
+  );
 }

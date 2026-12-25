@@ -5,6 +5,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
 import '../court_details/venue_contact.dart';
 import 'places_logic.dart';
+import 'service_view.dart';
 
 /// A hall, farm house or studio: what it offers, how to reach it, and a month of sessions.
 /// The player picks sessions and sends an enquiry, or books and pays the advance when the
@@ -50,7 +51,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
       List? fields;
       try {
         final cats = await Api().get('/places/categories');
-        fields = placeKinds(cats.data).where((k) => k['key'] == data['category']?['key']).firstOrNull?['details'] as List?;
+        fields = [...placeKinds(cats.data), ...serviceKindsOf(cats.data)].where((k) => k['key'] == data['category']?['key']).firstOrNull?['details'] as List?;
       } catch (_) {}
       if (!mounted) return;
       final spaces = (data['spaces'] as List?) ?? const [];
@@ -60,7 +61,8 @@ class _PlaceScreenState extends State<PlaceScreen> {
         _error = null;
         _spaceId = spaces.isNotEmpty ? int.tryParse('${(spaces.first as Map)['id']}') : null;
       });
-      _loadMonth();
+      // A service loads its own month (dates, not sessions).
+      if (data['service'] == null) _loadMonth();
     } catch (e) {
       if (mounted) setState(() => _error = Api.failureMessage(e, fallback: 'This place could not be loaded.'));
     }
@@ -105,6 +107,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
       );
     }
     if (_data == null) return const Scaffold(body: AppLoader());
+    if (_data!['service'] != null) return ServiceView(placeId: widget.placeId, data: _data!, fields: _fields);
     final brand = context.brand;
     final image = '${_place['image_url'] ?? ''}';
     final facts = placeFacts({
