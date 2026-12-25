@@ -5,13 +5,21 @@ tags:
 ---
 - tapOn:
     id: "nav_explore"
+# The section menu scrolls away with Home: bring it back first.
+- scrollUntilVisible:
+    element:
+      id: "section_sports"
+    direction: UP
+    timeout: 10000
 - tapOn:
     id: "section_sports"
+# Centred, so the tap can't land on the floating bottom bar over the screen's lower edge.
 - scrollUntilVisible:
     element:
       id: "play_entry"
     direction: DOWN
     timeout: 15000
+    centerElement: true
 - tapOn:
     id: "play_entry"
 - waitForAnimationToEnd:

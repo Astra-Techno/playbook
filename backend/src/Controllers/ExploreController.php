@@ -4,6 +4,7 @@ require_once __DIR__ . '/../BusinessCategory.php';
 require_once __DIR__ . '/../VenuePublicationPolicy.php';
 require_once __DIR__ . '/../DayBooking.php';
 require_once __DIR__ . '/../DayBookingMoney.php';
+require_once __DIR__ . '/../ClassBatch.php';
 require_once __DIR__ . '/../Models/Court.php';
 require_once __DIR__ . '/PlacesController.php';
 
@@ -112,6 +113,8 @@ class ExploreController
      *   quote     a price to pay           {enquiry_id, venue, court_id, price, expires_at, start}
      *   appointment  at a salon, garage…    {appointment_id, venue, court_id, category, start, end, services, total}
      *   visit     a home service coming   {visit_id, venue, court_id, category, start, end (the arrival window), services, total, attendance}
+     *   class     a class today or tomorrow, or a fee due within 2 days or late
+     *                                     {student_id, venue, court_id, category, batch, student, start, end (the next class), fee, due_on, fee_state}
      * Things to act on (a quote, a balance due within 7 days) come before the rest.
      */
     public static function upcoming(PDO $db, int $userId, string $now): array
@@ -171,9 +174,19 @@ class ExploreController
             $orders[$key]['balance'] = ['installment_id' => (int)$i['id'], 'amount' => (int)$i['amount_paise'] / 100, 'due_at' => $i['due_at']];
         }
         $items = array_merge($items, array_values($orders));
+        // Classes: the next one when it is today or tomorrow, or a fee to pay soon.
+        $today = substr($now, 0, 10);
+        $dayAfter = date('Y-m-d', strtotime("$today +2 days"));
+        foreach (ClassBatch::mine($db, ['id' => $userId])['active'] as $s) {
+            $feeSoon = $s['fee'] > 0 && in_array($s['fee_state'], ['first', 'due', 'overdue'], true) && $s['due_on'] <= $dayAfter;
+            if (!$feeSoon && $s['next']['start'] >= "$dayAfter 00:00:00") continue;
+            $items[] = ['kind' => 'class', 'student_id' => $s['id'], 'venue' => $s['place'], 'court_id' => $s['place_id'], 'category' => $s['category'],
+                'batch' => $s['batch'], 'student' => $s['student'], 'start' => $s['next']['start'], 'end' => $s['next']['end'],
+                'fee' => $s['fee'], 'due_on' => $feeSoon ? $s['due_on'] : null, 'fee_state' => $s['fee_state']];
+        }
         $soon = date('Y-m-d H:i:s', strtotime($now . ' +7 days'));
         // To act on first: a quote to pay, a balance due within a week (or overdue).
-        $act = fn($x) => $x['kind'] === 'quote' || ($x['kind'] === 'day' && $x['balance'] && $x['balance']['due_at'] !== null && $x['balance']['due_at'] <= $soon) ? 0 : 1;
+        $act = fn($x) => $x['kind'] === 'quote' || ($x['kind'] === 'class' && $x['due_on'] !== null && $x['due_on'] <= $today) || ($x['kind'] === 'day' && $x['balance'] && $x['balance']['due_at'] !== null && $x['balance']['due_at'] <= $soon) ? 0 : 1;
         usort($items, fn($a, $b) => $act($a) <=> $act($b) ?: strcmp((string)($a['start'] ?? '9'), (string)($b['start'] ?? '9')));
         return array_slice($items, 0, self::UPCOMING_MAX);
     }

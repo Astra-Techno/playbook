@@ -3,7 +3,7 @@
 /** Creates the day-booking tables and columns from the migration file (safe to run again). */
 final class DayBookingSchema
 {
-    public const FILES = ['054_day_booking.sql', '055_booking_profiles.sql', '056_booking_group.sql', '057_services.sql', '058_service_diary.sql', '059_enquiry_requests.sql', '060_appointments.sql', '061_visits.sql'];
+    public const FILES = ['054_day_booking.sql', '055_booking_profiles.sql', '056_booking_group.sql', '057_services.sql', '058_service_diary.sql', '059_enquiry_requests.sql', '060_appointments.sql', '061_visits.sql', '062_classes.sql'];
 
     public static function ensure(PDO $db): void
     {

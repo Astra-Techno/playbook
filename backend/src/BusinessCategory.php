@@ -35,7 +35,7 @@ final class BusinessCategory
         self::VISIT => true, // those needing a licence (electrician, pest control) wait: see bookable()
         self::QUOTE => true,
         self::RENTAL => false,
-        self::CLASSES => false,
+        self::CLASSES => true, // batches with seats and a monthly fee (ClassBatch)
     ];
 
     /** Where the work is done. A category can allow more than one. */
