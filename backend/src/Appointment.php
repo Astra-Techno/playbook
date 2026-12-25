@@ -236,7 +236,8 @@ final class Appointment
             'at_once' => $team ? (int)$team['capacity'] : null,
             'open_time' => self::hhmm($court['open_time'] ?? null, self::OPEN),
             'close_time' => self::hhmm($court['close_time'] ?? null, self::CLOSE),
-            'closed_days' => self::closedList($stmt->fetchColumn() ?: null),
+            // '0' is Sunday: not empty.
+            'closed_days' => self::closedList(($stored = $stmt->fetchColumn()) === false ? null : $stored),
             'menu' => array_map(fn($m) => array_diff_key($m, ['price_paise' => 1]), self::menu($db, (int)$court['id'], $all)),
         ];
     }

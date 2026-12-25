@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS appointment_services (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_appointment_services_court (court_id)
 );
-ALTER TABLE bookings MODIFY COLUMN type ENUM('hourly', 'subscription', 'day', 'appointment') NOT NULL;
+-- The full list of booking types: these files run again on each schema bump, so a shorter list would fail on later types.
+ALTER TABLE bookings MODIFY COLUMN type ENUM('hourly', 'subscription', 'day', 'appointment', 'visit') NOT NULL;
 ALTER TABLE bookings ADD COLUMN items TEXT NULL DEFAULT NULL;
 ALTER TABLE booking_profiles ADD COLUMN closed_days VARCHAR(20) NULL DEFAULT NULL;

@@ -65,6 +65,19 @@ class BookingController {
         if ($b['status'] === 'cancelled') { http_response_code(400); echo json_encode(["message" => "Already cancelled"]); return; }
         if ((new DateTimeImmutable($b['start_time'], new DateTimeZone('Asia/Kolkata')))->getTimestamp() <= time()) { http_response_code(400); echo json_encode(["message" => "Cannot cancel past bookings"]); return; }
 
+        // A visit (home service) has its own rules and messages.
+        if (($b['type'] ?? '') === 'visit') {
+            require_once __DIR__ . '/../Visit.php';
+            try {
+                $body = json_decode((string)file_get_contents('php://input'), true);
+                Visit::cancel($booking->conn, (int)$id, $authUser, (string)(is_array($body) ? ($body['reason'] ?? '') : ''));
+                echo json_encode(['message' => 'Visit cancelled.', 'cancelled' => 1]);
+            } catch (InvalidArgumentException | DomainException $e) {
+                http_response_code(in_array($e->getCode(), [404, 409], true) ? $e->getCode() : 400);
+                echo json_encode(['message' => $e->getMessage()]);
+            }
+            return;
+        }
         // An appointment (salon, garage…) has its own rules and messages.
         if (($b['type'] ?? '') === 'appointment') {
             require_once __DIR__ . '/../Appointment.php';

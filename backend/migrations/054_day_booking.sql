@@ -6,7 +6,8 @@ ALTER TABLE courts ADD COLUMN category VARCHAR(20) NOT NULL DEFAULT 'sports';
 ALTER TABLE courts ADD INDEX idx_courts_category (category);
 
 -- A session booking is its own booking type, with the event it is for.
-ALTER TABLE bookings MODIFY type ENUM('hourly','subscription','day') NOT NULL;
+-- The full list of booking types: these files run again on each schema bump, so a shorter list would fail on later types.
+ALTER TABLE bookings MODIFY type ENUM('hourly', 'subscription', 'day', 'appointment', 'visit') NOT NULL;
 ALTER TABLE bookings ADD COLUMN event_type VARCHAR(30) NULL DEFAULT NULL;
 ALTER TABLE bookings ADD COLUMN guests INT NULL DEFAULT NULL;
 ALTER TABLE bookings ADD COLUMN enquiry_id INT NULL DEFAULT NULL;

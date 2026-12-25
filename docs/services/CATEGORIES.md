@@ -30,8 +30,8 @@ Seven methods cover everything below. Each method's booking code is written once
 |---|---|---|---|
 | **slot** | a resource by the hour | the resource's hours (court, table, room) | yes (sports) |
 | **session** | a place by the session or day | the place's sessions and dates | yes (halls) |
-| **appointment** | a person's time for a service | staff × service length | no |
-| **visit** | a job at the customer's place | staff, service area and a time window | no |
+| **appointment** | a person's time for a service | staff × service length | yes (salons, garages: `APPOINTMENTS.md`) |
+| **visit** | a job at the customer's place | staff, service area and a time window | server (AC, plumbing, cleaning: `VISITS.md`) |
 | **quote** | a job priced by the business | an enquiry, then a quote, then the advance | partly (halls' enquiry and quote) |
 | **rental** | a number of items for some days | stock per item, per day | no |
 | **class** | a seat in a class or a batch | the batch's seats; often paid monthly | partly (owner app coaching) |

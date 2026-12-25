@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../Appointment.php';
 require_once __DIR__ . '/../PlaceSetup.php';
+require_once __DIR__ . '/../Visit.php';
 
 /**
  * Appointments with salons, garages and the like (docs/services/APPOINTMENTS.md). The user
@@ -51,7 +52,8 @@ class AppointmentController
             }
             if ($section === 'menu') {
                 $court = PlaceSetup::owned($db, $placeId, $user);
-                if (!Appointment::isAppointment($court['category'] ?? null)) throw new InvalidArgumentException('Choose a salon, garage or similar kind first');
+                // The same menu serves appointments and visits.
+                if (!Appointment::isAppointment($court['category'] ?? null) && !Visit::isVisit($court['category'] ?? null)) throw new InvalidArgumentException('Choose a salon, garage, home service or similar kind first');
                 $ref = $seg[3] ?? null;
                 if ($ref === null && $method === 'GET') return ['menu' => Appointment::menu($db, $placeId, true)];
                 if ($ref === null && $method === 'POST') { http_response_code(201); return ['message' => 'Service added.', 'menu' => Appointment::saveMenuItem($db, $court, $this->body(), null)]; }

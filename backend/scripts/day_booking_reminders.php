@@ -22,6 +22,7 @@ require_once __DIR__ . '/../src/Enquiry.php';
 require_once __DIR__ . '/../src/DayBookingMoney.php';
 require_once __DIR__ . '/../src/ServiceBooking.php';
 require_once __DIR__ . '/../src/Appointment.php';
+require_once __DIR__ . '/../src/Visit.php';
 
 $db = Database::getConnection();
 $now = DayBooking::now();
@@ -102,5 +103,6 @@ foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $b) {
 }
 
 $counts['appointment'] = Appointment::reminders($db, $now);
+$counts['visit'] = Visit::reminders($db, $now);
 
 echo date('c') . ' day booking: ' . json_encode($counts) . "\n";

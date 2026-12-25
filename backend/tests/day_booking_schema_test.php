@@ -37,7 +37,7 @@ $statements = array_filter(array_map('trim', explode(';', preg_replace('/--[^\n]
 check(count(array_filter($statements, fn($s) => !preg_match('/^(ALTER TABLE \w+ (ADD|MODIFY) |CREATE TABLE IF NOT EXISTS )/i', $s))) === 0, 'every statement only adds a table, column or index, or widens a type');
 check(count(array_filter($statements, fn($s) => stripos($s, 'CREATE TABLE') === 0 && stripos($s, 'IF NOT EXISTS') === false)) === 0, 'every new table is CREATE TABLE IF NOT EXISTS');
 check(str_contains($sql, "category VARCHAR(20) NOT NULL DEFAULT 'sports'"), 'existing venues default to sports');
-check(str_contains($sql, "ENUM('hourly','subscription','day')"), 'bookings keep their old types and add day');
+check(str_contains($sql, "ENUM('hourly', 'subscription', 'day', 'appointment', 'visit')"), 'bookings keep every type: this file runs again on each upgrade');
 check(str_contains($sql, "ENUM('booking','subscription','tournament','balance')"), 'payments keep their old types and add balance');
 
 echo $failed ? "\n$failed failed\n" : "\nall passed\n";
