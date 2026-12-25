@@ -101,7 +101,7 @@ class _ServiceViewState extends State<ServiceView> {
       'details': _profile['details'],
       'category': _category['key'],
     }, capacityLabel: _category['capacity_label']);
-    final details = detailLines(_profile['details'] as Map?, widget.fields);
+    final details = detailLines(_profile['details'], widget.fields);
     final terms = termsLine(_profile);
     final price = serviceFromPrice(_service['price_from']);
     final travel = travelLine(_service['area_km']);

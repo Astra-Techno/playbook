@@ -14,6 +14,8 @@ import '../chat/slot_groups_screen.dart';
 import '../places/hall_booking_screen.dart' show HallBookingCard;
 import '../places/appointment_logic.dart' show isAppointmentRow;
 import '../places/appointment_view.dart' show AppointmentCard;
+import '../places/visit_logic.dart' show isVisitRow;
+import '../places/visit_view.dart' show VisitCard;
 import '../places/places_logic.dart' show foldHallBookings, isHallRow;
 
 class BookingsScreen extends StatefulWidget {
@@ -237,6 +239,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                                   // v5: the soonest game gets the "Next up" card.
                                   if (isHallRow(shown[i])) return HallBookingCard(booking: shown[i]);
                                   if (isAppointmentRow(shown[i])) return AppointmentCard(booking: shown[i]);
+                                  if (isVisitRow(shown[i])) return VisitCard(booking: shown[i]);
                                   if (!_showPast && i == 0) return _buildNextUp(shown.first);
                                   return _buildBookingCard(shown[i]);
                                 },

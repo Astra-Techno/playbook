@@ -133,6 +133,8 @@ void main() {
       'Rooms: 8',
       'Generator backup',
     ]);
+    // A business with no details once came as an empty list from the server.
+    expect(detailLines(const [], fields), isEmpty);
     expect(termsLine({'advance_percent': 25, 'balance_due_days': 7}), '25% advance to book · balance 7 days before');
     expect(termsLine({'advance_percent': 100, 'balance_due_days': 7}), 'Pay in full to book');
     expect(termsLine({'advance_percent': 30, 'balance_due_days': 0}), '30% advance to book · balance on the day');

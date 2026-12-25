@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
 import 'appointment_logic.dart';
+import 'visit_logic.dart';
 import 'places_logic.dart';
 import 'service_view.dart' show serviceIcon;
 
@@ -24,6 +25,7 @@ class _PlacesBodyState extends State<PlacesBody> {
   List<Map<String, dynamic>> _kinds = const [];
   List<Map<String, dynamic>> _serviceKinds = const [];
   List<Map<String, dynamic>> _appointmentKinds = const [];
+  List<Map<String, dynamic>> _visitKinds = const [];
   String _kind = 'hall';
 
   bool get _services => widget.services;
@@ -51,6 +53,7 @@ class _PlacesBodyState extends State<PlacesBody> {
           _kinds = placeKinds(res.data);
           _serviceKinds = serviceKindsOf(res.data);
           _appointmentKinds = appointmentKindsOf(res.data);
+          _visitKinds = visitKindsOf(res.data);
         });
       }
     } catch (_) {
@@ -58,13 +61,15 @@ class _PlacesBodyState extends State<PlacesBody> {
     }
   }
 
-  Map<String, dynamic>? get _kindInfo => [..._kinds, ..._serviceKinds, ..._appointmentKinds].where((k) => k['key'] == _kind).firstOrNull;
+  Map<String, dynamic>? get _kindInfo => [..._kinds, ..._serviceKinds, ..._appointmentKinds, ..._visitKinds].where((k) => k['key'] == _kind).firstOrNull;
 
-  /// Salons, garages and the like, booked by time: a list of businesses open on a day.
-  bool get _appointments => isAppointmentBusiness(_kind);
+  /// Salons, garages and the like, booked by time: a list of businesses open on a day. Home
+  /// services too, booked by arrival window: only those that travel to the customer are listed.
+  bool get _appointments => isAppointmentBusiness(_kind) || isVisitBusiness(_kind);
+  bool get _visits => isVisitBusiness(_kind);
 
   String _tab(String key) =>
-      _services ? '${[..._serviceKinds, ..._appointmentKinds].where((k) => k['key'] == key).firstOrNull?['label'] ?? appointmentTab(key)}' : kindTab(key);
+      _services ? '${[..._serviceKinds, ..._appointmentKinds, ..._visitKinds].where((k) => k['key'] == key).firstOrNull?['label'] ?? appointmentTab(key)}' : kindTab(key);
 
   Future<void> _load() async {
     final request = ++_request;
@@ -155,7 +160,7 @@ class _PlacesBodyState extends State<PlacesBody> {
             children: [
               Expanded(
                 child: Text(
-                  _appointments ? 'Book a time' : (_services ? 'Services for your event' : 'Book a place for your event'),
+                  _visits ? 'They come to you' : (_appointments ? 'Book a time' : (_services ? 'Services for your event' : 'Book a place for your event')),
                   style: AppFonts.display(fontSize: 18, color: brand.ink),
                 ),
               ),
@@ -254,7 +259,7 @@ class _PlacesBodyState extends State<PlacesBody> {
                 Text(
                   _date != null || _guests != null || _filters.isNotEmpty
                       ? (_appointments
-                            ? 'None of these open on that day. Try another day.'
+                            ? (_visits ? 'None of these work on that day. Try another day.' : 'None of these open on that day. Try another day.')
                             : 'No ${_tab(_kind).toLowerCase()} match. Try another date or fewer filters.')
                       : 'No ${_tab(_kind).toLowerCase()} on KoCourt near you yet.',
                   textAlign: TextAlign.center,
@@ -287,13 +292,14 @@ class PlaceCard extends StatelessWidget {
     final km = num.tryParse('${place['distance_km'] ?? ''}');
     final facts = placeFacts(place, capacityLabel: capacityLabel);
     final service = isServiceBusiness(place['category']);
-    final appointment = isAppointmentBusiness(place['category']);
+    final visit = isVisitBusiness(place['category']);
+    final appointment = isAppointmentBusiness(place['category']) || visit;
     final price = appointment
         ? appointmentFromPrice(place['from_price'])
         : (service ? serviceFromPrice(place['from_price']) : fromPrice(place['from_price']));
-    final today = appointment ? hoursToday(place['hours']) : '';
+    final today = appointment && !visit ? hoursToday(place['hours']) : '';
     final free = int.tryParse('${place['free_sessions'] ?? ''}');
-    final travel = service ? travelLine(place['area_km']) : null;
+    final travel = service || visit ? travelLine(place['area_km']) : null;
     return Semantics(
       button: true,
       label: 'Open ${place['name']}',
@@ -409,6 +415,7 @@ class _PlaceArt extends StatelessWidget {
       'studio' => Icons.photo_camera_outlined,
       _ when isServiceBusiness(category) => serviceIcon(category),
       _ when isAppointmentBusiness(category) => appointmentIcon(category),
+      _ when isVisitBusiness(category) => visitIcon(category),
       _ => Icons.celebration_outlined,
     };
     final brand = context.brand.primary;
