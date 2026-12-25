@@ -7,6 +7,7 @@ require_once __DIR__ . '/DayBookingMoney.php';
 require_once __DIR__ . '/CommerceSettings.php';
 require_once __DIR__ . '/StaffAccess.php';
 require_once __DIR__ . '/Appointment.php';
+require_once __DIR__ . '/Visit.php';
 
 /**
  * The owner's side of a place booked by the session (day booking PR 5a): what kind of place
@@ -168,6 +169,7 @@ final class PlaceSetup
             ];
         }
         $appointment = Appointment::isAppointment($category) ? Appointment::setup($db, $court, true) : null;
+        $visit = Visit::isVisit($category) ? Visit::setup($db, $court, true) : null;
         return [
             'place' => ['id' => $id, 'name' => $court['name']],
             'category' => $category,
@@ -184,12 +186,13 @@ final class PlaceSetup
             'rates' => $rates,
             'service' => $service,
             'appointment' => $appointment,
-            'ready' => self::missing($category, $p, $sessions, $service, $appointment),
+            'visit' => $visit,
+            'ready' => self::missing($category, $p, $sessions, $service, $appointment, $visit),
         ];
     }
 
     /** What still stops players booking: an empty list means the place is ready. */
-    public static function missing(string $category, $profile, array $sessions, ?array $service = null, ?array $appointment = null): array
+    public static function missing(string $category, $profile, array $sessions, ?array $service = null, ?array $appointment = null, ?array $visit = null): array
     {
         $out = [];
         $model = BusinessCategory::model($category);
@@ -202,6 +205,11 @@ final class PlaceSetup
             // Appointments need how many customers at once and at least one service shown on the menu.
             if (empty($appointment['at_once'])) $out[] = 'at_once';
             if (!array_filter($appointment['menu'] ?? [], fn($m) => $m['active'])) $out[] = 'menu';
+        } elseif ($model === BusinessCategory::VISIT) {
+            // Visits need how many per window, a base on the map to measure travel from, and a menu.
+            if (empty($visit['per_window'])) $out[] = 'per_window';
+            if (empty($visit['has_location'])) $out[] = 'location';
+            if (!array_filter($visit['menu'] ?? [], fn($m) => $m['active'])) $out[] = 'menu';
         } elseif (!array_filter($sessions, fn($s) => $s['active'])) {
             $out[] = 'sessions';
         }
@@ -209,7 +217,7 @@ final class PlaceSetup
     }
 
     /** Booking models this setup serves: places by the session, and businesses priced per job. */
-    public const MODELS = [BusinessCategory::SESSION, BusinessCategory::QUOTE, BusinessCategory::APPOINTMENT];
+    public const MODELS = [BusinessCategory::SESSION, BusinessCategory::QUOTE, BusinessCategory::APPOINTMENT, BusinessCategory::VISIT];
 
     /** PUT /places/:id/setup: kind of place, capacity, details, terms, GST. */
     public static function save(PDO $db, array $court, array $user, array $b): array
@@ -219,6 +227,7 @@ final class PlaceSetup
         if (BusinessCategory::exists($category) && BusinessCategory::model($category) === BusinessCategory::SLOT) return self::backToHourly($db, $court, $category);
         if (!BusinessCategory::exists($category) || !in_array(BusinessCategory::model($category), self::MODELS, true)) throw new InvalidArgumentException('Choose a kind of place or service');
         if (Appointment::isAppointment($category) && !Appointment::bookable($category)) throw new InvalidArgumentException('Clinics and other health care open for bookings after a registration check, which is coming soon');
+        if (Visit::isVisit($category) && !Visit::bookable($category)) throw new InvalidArgumentException('Electricians and pest control open for bookings after a licence check, which is coming soon');
         $model = BusinessCategory::model($category);
         $was = (string)($court['category'] ?? 'sports');
         if ($was !== $category && BusinessCategory::model($was) !== BusinessCategory::SESSION && $model === BusinessCategory::SESSION) {
@@ -232,12 +241,12 @@ final class PlaceSetup
             if ($members > 0) throw new DomainException('This venue has ' . ($members === 1 ? '1 active member' : "$members active members") . '. Memberships must end before it is booked by the session.', 409);
         }
         // Moving between a place, a service and appointments (or from courts) mixes two kinds of calendar: only with nothing ahead.
-        $own = [BusinessCategory::QUOTE, BusinessCategory::APPOINTMENT];
+        $own = [BusinessCategory::QUOTE, BusinessCategory::APPOINTMENT, BusinessCategory::VISIT];
         if (BusinessCategory::model($was) !== $model && (in_array($model, $own, true) || in_array(BusinessCategory::model($was), $own, true))) {
             $stmt = $db->prepare("SELECT COUNT(*) FROM bookings WHERE court_id = ? AND status = 'confirmed' AND end_time > ?");
             $stmt->execute([$id, DayBooking::now()]);
             if ((int)$stmt->fetchColumn() > 0) throw new DomainException('This business has bookings still to come. Finish or cancel them before changing what it is.', 409);
-            if (in_array($model, $own, true) && BusinessCategory::model($was) !== BusinessCategory::QUOTE && BusinessCategory::model($was) !== BusinessCategory::APPOINTMENT) {
+            if (in_array($model, $own, true) && !in_array(BusinessCategory::model($was), $own, true)) {
                 $stmt = $db->prepare('SELECT COUNT(*) FROM sub_courts WHERE court_id = ?');
                 $stmt->execute([$id]);
                 if ((int)$stmt->fetchColumn() > 0) throw new DomainException('This venue has courts or halls set up. Use a new listing for a service business.', 409);
@@ -250,6 +259,15 @@ final class PlaceSetup
         $terms = self::cleanTerms($b, $current);
         $service = null;
         $appointment = null;
+        $visit = null;
+        if ($model === BusinessCategory::VISIT) {
+            // Booked straight away at the listed price and paid after the work, like appointments.
+            $terms['instant_booking'] = 1;
+            $team = ServiceBooking::team($db, $id);
+            $visit = Visit::cleanSetup(array_key_exists('per_window', $b) ? $b + ['at_once' => $b['per_window']] : $b,
+                ['at_once' => $team ? (int)$team['capacity'] : null, 'open_time' => $court['open_time'] ?? null, 'close_time' => $court['close_time'] ?? null,
+                 'closed_days' => $current['closed_days'] ?? '', 'area_km' => $current['service_area_km'] ?? null]);
+        }
         if ($model === BusinessCategory::APPOINTMENT) {
             // Booked straight away at the listed price; no advance or balance: paid at the shop.
             $terms['instant_booking'] = 1;
@@ -290,6 +308,7 @@ final class PlaceSetup
                 ServiceBooking::saveTeam($db, $id, $service['events_at_once']);
             }
             if ($appointment !== null) Appointment::saveSetup($db, $id, $appointment);
+            if ($visit !== null) Visit::saveSetup($db, $id, $visit);
             if ($gst !== null) {
                 $key = CommerceSettings::KEY . '.venue.' . $id;
                 $stmt = $db->prepare('SELECT `value` FROM config WHERE `key` = ?');
@@ -308,9 +327,10 @@ final class PlaceSetup
             throw $e;
         }
         $court['category'] = $category;
-        if ($appointment !== null) {
-            $court['open_time'] = $appointment['open_time'];
-            $court['close_time'] = $appointment['close_time'];
+        foreach ([$appointment, $visit] as $hours) {
+            if ($hours === null) continue;
+            $court['open_time'] = $hours['open_time'];
+            $court['close_time'] = $hours['close_time'];
         }
         return self::get($db, $court);
     }

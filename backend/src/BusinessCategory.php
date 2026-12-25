@@ -10,7 +10,7 @@
  *   slot         by the hour: courts, turfs, pools (courts, sub_courts, bookings)
  *   session      by the session or day: halls, farm houses, studios (DayBooking, /places)
  *   appointment  a person's or a bay's time: salons, garages (clinics after a registration check)
- *   visit        at the customer's home: electrician, cleaning (planned)
+ *   visit        at the customer's home: AC service, plumbing, cleaning
  *   quote        priced per job: caterers, decorators (planned)
  *   rental       items by the day: chairs, cars, cameras (planned)
  *   class        a seat in a batch, often monthly: tuition, dance (planned)
@@ -32,7 +32,7 @@ final class BusinessCategory
         self::SLOT => true,
         self::SESSION => true,
         self::APPOINTMENT => true, // those needing a licence wait for the registration check: see bookable()
-        self::VISIT => false,
+        self::VISIT => true, // those needing a licence (electrician, pest control) wait: see bookable()
         self::QUOTE => true,
         self::RENTAL => false,
         self::CLASSES => false,
@@ -304,7 +304,7 @@ final class BusinessCategory
     {
         $c = self::ALL[$key] ?? null;
         if (!$c || !self::MODELS[$c['model']]) return false;
-        return !($c['model'] === self::APPOINTMENT && !empty($c['licence']));
+        return !(in_array($c['model'], [self::APPOINTMENT, self::VISIT], true) && !empty($c['licence']));
     }
 
     public static function exists(?string $category): bool

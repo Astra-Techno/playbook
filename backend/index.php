@@ -148,6 +148,15 @@ if (($seg[0] ?? '') === 'appointments') {
     require_once __DIR__ . '/src/Controllers/AppointmentController.php';
     (new AppointmentController())->handle($seg); exit();
 }
+// Visits (home services): arrival windows, booking, the business's day
+if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && in_array($seg[2], ['windows', 'visits'], true)) {
+    require_once __DIR__ . '/src/Controllers/VisitController.php';
+    (new VisitController())->forPlace((int)$seg[1], $seg); exit();
+}
+if (($seg[0] ?? '') === 'visits') {
+    require_once __DIR__ . '/src/Controllers/VisitController.php';
+    (new VisitController())->handle($seg); exit();
+}
 // The owner's side of a place booked by the session: setup, sessions, rates, diary
 if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && in_array($seg[2], ['setup', 'sessions', 'rates', 'diary', 'balances'], true)) {
     require_once __DIR__ . '/src/Controllers/PlaceSetupController.php';

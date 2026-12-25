@@ -110,13 +110,14 @@ class ExploreController
      *   day       a hall or service order  {payment_id (null when entered at the desk), venue, court_id, category, model,
      *             start, end, sessions, event_type, balance: {installment_id, amount, due_at} while one is due, or null}
      *   quote     a price to pay           {enquiry_id, venue, court_id, price, expires_at, start}
- *   appointment  at a salon, garage…    {appointment_id, venue, court_id, category, start, end, services, total}
+     *   appointment  at a salon, garage…    {appointment_id, venue, court_id, category, start, end, services, total}
+     *   visit     a home service coming   {visit_id, venue, court_id, category, start, end (the arrival window), services, total, attendance}
      * Things to act on (a quote, a balance due within 7 days) come before the rest.
      */
     public static function upcoming(PDO $db, int $userId, string $now): array
     {
         $items = [];
-        $stmt = $db->prepare("SELECT b.id, b.type, b.payment_id, b.court_id, b.start_time, b.end_time, b.event_type, b.total_price, b.guest_name, c.name AS venue, c.category
+        $stmt = $db->prepare("SELECT b.id, b.type, b.payment_id, b.court_id, b.start_time, b.end_time, b.event_type, b.total_price, b.guest_name, b.attendance, c.name AS venue, c.category
             FROM bookings b JOIN courts c ON c.id = b.court_id
             WHERE b.user_id = ? AND b.status = 'confirmed' AND b.end_time > ? ORDER BY b.start_time LIMIT 60");
         $stmt->execute([$userId, $now]);
@@ -127,6 +128,13 @@ class ExploreController
                 if ($b['guest_name'] !== null) continue;
                 $items[] = ['kind' => 'appointment', 'appointment_id' => (int)$b['id'], 'venue' => $b['venue'], 'court_id' => (int)$b['court_id'], 'category' => $b['category'],
                     'start' => $b['start_time'], 'end' => $b['end_time'], 'services' => $b['event_type'], 'total' => (float)$b['total_price']];
+                continue;
+            }
+            if ($b['type'] === 'visit') {
+                // A business's own phone booking is not the owner's visit; a finished one is not coming.
+                if ($b['guest_name'] !== null || in_array($b['attendance'], ['done', 'no_access'], true)) continue;
+                $items[] = ['kind' => 'visit', 'visit_id' => (int)$b['id'], 'venue' => $b['venue'], 'court_id' => (int)$b['court_id'], 'category' => $b['category'],
+                    'start' => $b['start_time'], 'end' => $b['end_time'], 'services' => $b['event_type'], 'total' => (float)$b['total_price'], 'attendance' => $b['attendance']];
                 continue;
             }
             if ($b['type'] === 'day') {

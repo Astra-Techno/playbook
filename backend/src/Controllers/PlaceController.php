@@ -7,6 +7,7 @@ require_once __DIR__ . '/../StaffAccess.php';
 require_once __DIR__ . '/../BusinessCategory.php';
 require_once __DIR__ . '/../ServiceBooking.php';
 require_once __DIR__ . '/../Appointment.php';
+require_once __DIR__ . '/../Visit.php';
 
 /**
  * Places booked by the session (halls, farm houses, studios…) and businesses priced per job
@@ -50,7 +51,7 @@ class PlaceController
     /** Every kind served here: places by the session, then services priced per job. */
     private static function kinds(): array
     {
-        return array_merge(BusinessCategory::withModel(BusinessCategory::SESSION), BusinessCategory::withModel(BusinessCategory::QUOTE), Appointment::kinds());
+        return array_merge(BusinessCategory::withModel(BusinessCategory::SESSION), BusinessCategory::withModel(BusinessCategory::QUOTE), Appointment::kinds(), Visit::kinds());
     }
 
     private function place(PDO $db, int $id): ?array
@@ -111,18 +112,23 @@ class PlaceController
                 ? round(self::km($lat, $lng, (float)$r['lat'], (float)$r['lng']), 1) : null;
             $r['from_price'] = $r['from_price'] !== null ? (float)$r['from_price'] : null;
             $r['area_km'] = $r['service_area_km'] !== null ? (int)$r['service_area_km'] : null;
-            if (Appointment::isAppointment($r['category'])) {
+            // Booked by time (appointments, visits): hours and closed weekdays.
+            $byTime = Appointment::isAppointment($r['category']) || Visit::isVisit($r['category']);
+            $closedDays = Appointment::closedList($r['closed_days']);
+            if ($byTime) {
                 $r['hours'] = ['open_time' => Appointment::hhmm($r['open_time'], Appointment::OPEN), 'close_time' => Appointment::hhmm($r['close_time'], Appointment::CLOSE),
-                    'closed_days' => Appointment::closedList($r['closed_days'])];
+                    'closed_days' => $closedDays];
             }
+            // A visit business always has a travel distance (the default until it sets one).
+            if (Visit::isVisit($r['category']) && $r['area_km'] === null) $r['area_km'] = Visit::DEFAULT_AREA_KM;
             unset($r['service_area_km'], $r['closed_days'], $r['open_time'], $r['close_time']);
             // A service lists only near enough to come, when it says how far it travels.
             if ($r['area_km'] !== null && $r['distance_km'] !== null && $r['distance_km'] > $r['area_km']) continue;
             if ($date !== null) {
                 // Free on that date in any space of the place.
                 // An appointment business counts as free on a day it is open.
-                $r['free_sessions'] = Appointment::isAppointment($r['category'])
-                    ? (in_array((int)date('w', strtotime($date)), Appointment::closedList($r['closed_days']), true)
+                $r['free_sessions'] = $byTime
+                    ? (in_array((int)date('w', strtotime($date)), $closedDays, true)
                         || ServiceBooking::blocked($db, (int)$r['id'], "$date 00:00:00", date('Y-m-d', strtotime("$date +1 day")) . ' 00:00:00') ? 0 : 1)
                     : (ServiceBooking::isService($r['category'])
                         ? (ServiceBooking::days($db, (int)$r['id'], $date, $date, $now)[0]['left'] ?? 0)
@@ -181,7 +187,8 @@ class PlaceController
                 'area_km' => $c['service_area_km'] !== null ? (int)$c['service_area_km'] : null,
             ] : null,
             'appointment' => Appointment::isAppointment($c['category']) ? Appointment::setup($db, $c) : null,
-            'spaces' => ServiceBooking::isService($c['category']) || Appointment::isAppointment($c['category']) ? [] : $spaces,
+            'visit' => Visit::isVisit($c['category']) ? Visit::setup($db, $c) : null,
+            'spaces' => ServiceBooking::isService($c['category']) || Appointment::isAppointment($c['category']) || Visit::isVisit($c['category']) ? [] : $spaces,
             'sessions' => array_map(fn($s) => [
                 'id' => (int)$s['id'], 'sub_court_id' => $s['sub_court_id'] !== null ? (int)$s['sub_court_id'] : null,
                 'name' => $s['name'], 'start_time' => $s['start_time'], 'end_time' => $s['end_time'],
@@ -200,8 +207,8 @@ class PlaceController
             $this->json(['month' => $month, 'days' => ServiceBooking::days($db, (int)$c['id'], $range[0], $range[1], $now)]);
             return;
         }
-        if (Appointment::isAppointment($c['category'])) {
-            // Open, closed or past by date; the times come from /places/:id/slots.
+        if (Appointment::isAppointment($c['category']) || Visit::isVisit($c['category'])) {
+            // Open, closed or past by date; the times come from /places/:id/slots (or /windows).
             $closed = Appointment::closedList($c['closed_days'] ?? null);
             $today = substr($now, 0, 10);
             $last = date('Y-m-d', strtotime("$today +" . Appointment::AHEAD_DAYS . ' days'));

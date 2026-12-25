@@ -1,0 +1,85 @@
+# Visits: home services
+
+Draft, 25 Dec 2026. The third booking method for local businesses, after quotes (`WEDDING_SERVICES.md`) and appointments (`APPOINTMENTS.md`). These are businesses that come to the customer's home for a fixed-price job: AC service, plumbing, RO service, tank cleaning, deep cleaning, battery replacement. A customer picks the services, a day and an **arrival window**, and gives the address. The booking is confirmed straight away, and they pay after the work. These are the `visit` kinds in `BusinessCategory` (see `CATEGORIES.md`).
+
+## 1. Who it is for, first
+
+| Sector | Kinds now bookable | Example menu |
+|---|---|---|
+| Home services | AC service and repair, plumber, water purifier (RO) service, water tank and sump cleaning, home deep cleaning | AC service (split) 1 h ₹599 · Gas refill 1 h 30 min ₹2,500 · Tap or leak repair 30 min ₹199 · RO service 45 min ₹399 · Tank cleaning up to 1000 L 1 h 30 min ₹800 |
+| Vehicles | Vehicle battery (comes to you) | Battery check 15 min ₹0 · Battery fitting 30 min ₹150 |
+
+**Electrician** and **pest control** use the same engine but stay closed to bookings. They need a licence check first (`licence` in `BusinessCategory`), as health care does, and that check isn't built yet.
+
+## 2. How it works for a customer
+
+1. They find a business from Home's Home services section (or Vehicles for batteries). Only businesses that travel to where the customer is are listed.
+2. The business page shows the **menu**: each job with its usual time and price, and "Extra parts or work are agreed with you before they start".
+3. They pick one or more jobs (up to 5).
+4. They pick a day (today up to 30 days ahead) and an **arrival window**: two-hour windows from the business's opening (9–11 AM, 11 AM–1 PM…). A window shows as full when the business has no one free then. Today's windows start an hour from now.
+5. They give the **address** (house, street, area; a landmark helps) and confirm the map spot, which starts at their location. A spot outside the business's area is refused before booking.
+6. **Book**. It is confirmed at once. They **pay after the work**, to the person who comes.
+7. It shows in Upcoming and Bookings with the window, the jobs, the total, Call and Cancel (free, until the window starts).
+8. They are told when the business marks **On the way**, and reminded two hours before the window.
+
+## 3. How it works for the business
+
+- **Setup** (the same Business setup screen):
+  - what it is
+  - **visits it can make in each window** (people or teams working)
+  - **how far it travels** (1 to 50 km from the business's location)
+  - working hours and closed weekdays
+- **Menu:** the same menu screen as appointments. Each job has a name, usual minutes and a price.
+- **Visits** (a day list):
+  - each visit by window, with the customer, the address with a map link, the jobs, the total, Call
+  - **On the way** (the customer is told), **Done**, or **No one home**, and Cancel with a reason (the customer is told)
+  - **Add a visit** for a phone call, with the customer's name, number and address
+- **Stop taking bookings on a date:** the same blocked dates as appointments.
+
+## 4. Decisions
+
+| Question | Decision |
+|---|---|
+| Payment | **Pay after the work** (`collection_method = pay_at_venue`). No platform fee. Online payment comes later |
+| Confirmation | Instant: no approval and no quote |
+| Time | **Arrival windows** of 2 hours from opening, ending by closing. Not an exact time: travel varies |
+| How busy | **Visits per window** (1 to 20). A window is free while fewer visits than that are booked in it. How long the jobs take is shown, not counted: the business sets the number for its usual jobs |
+| Where | The customer's address (text, required) and map spot (required). The spot must be within the business's travel distance, by straight-line distance from the business's location. A business without a location on the map can't take visits until it sets one |
+| Today | Windows from an hour from now. Phone bookings by the business can be in the window that is under way |
+| How far ahead | Up to 30 days |
+| Several jobs | Up to 5 in one visit: prices add up |
+| Extra work | Agreed with the customer on the spot. The app shows the listed total |
+| Limits | Up to 2 upcoming visits per customer from one business, and up to 6 in all |
+| Cancelling | The customer can cancel free until the window starts. The business can cancel with a reason, and the customer is told |
+| Marks | **On the way** and **Done** from two hours before the window, **No one home** once it has started |
+| Privacy | The business sees the address and number only for its own visits. Other customers never see them |
+| Reminder | One push and notification 2 hours before the window (the hourly reminders script) |
+
+## 5. How it is built
+
+### Server (PR V1, done)
+
+- **Bookings:** each visit is one row in `bookings` with `type = 'visit'`:
+  - the team space (`sub_courts`, mode `shared`, capacity = visits per window), as appointments
+  - start and end are the window
+  - the total in `total_price`, `payment_status = 'pending'`, `collection_method = 'pay_at_venue'`
+  - the jobs in `items` (JSON) and their names in `event_type`
+  - the address in `venue_text`, the map spot in the new `visit_lat` and `visit_lng`
+  - phone bookings carry `guest_name` and `guest_phone`
+- **Menu:** the appointments' `appointment_services` table and endpoints, for both kinds.
+- **Travel distance:** `booking_profiles.service_area_km`, as wedding services.
+- `Visit` (`backend/src/Visit.php`): windows, the area check, booking under `SlotLock`, cancelling, marking, the day list, reminders. It reuses the appointment rules for hours, closed days and the menu.
+- **`VisitController` endpoints:**
+  - `GET /places/:id/windows?date&services=1,2`: arrival windows with room (public)
+  - `POST /places/:id/visits` `{date, window, service_ids, address, lat, lng, note}`: a customer books. The team uses the same call with `customer_name` and `customer_phone`
+  - `GET /places/:id/visits?date`: the business's day
+  - `GET /visits/mine`, `GET /visits/:id`
+  - `POST /visits/:id/cancel` `{reason}`: the customer or the business
+  - `POST /visits/:id/mark` `{as: on_the_way|done|no_access}`: the business
+
+### Next
+
+Until V2 and V3, the apps don't yet know the visit kinds. A business choosing one is asked for visits per window, and a customer opening one sees the plain place page.
+
+- **V2, business app:** the setup fields, the Visits day list with the address and map, the marks, Add a visit.
+- **V3, customer app:** the menu, the windows, the address and map spot, booking and cancelling, Upcoming and Bookings.
