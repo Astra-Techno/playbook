@@ -63,7 +63,7 @@ class PlaceSetupController
                 if ($ref === null && $method === 'POST') { http_response_code(201); return $this->out(['message' => 'Booking added to the calendar.'] + PlaceSetup::diary($db, $court, $user, $body)); }
                 if ($ref !== null && ($seg[4] ?? '') === 'cancel' && $method === 'POST') {
                     $n = PlaceSetup::cancelDiary($db, $court, $ref);
-                    return $this->out(['message' => $n === 1 ? 'Booking removed.' : "Booking removed ($n sessions).", 'cancelled' => $n]);
+                    return $this->out(['message' => $n === 1 ? 'Booking removed.' : "Booking removed ($n " . (ServiceBooking::isService($court['category'] ?? null) ? 'dates' : 'sessions') . ').', 'cancelled' => $n]);
                 }
             }
             throw new DomainException('Not found', 404);

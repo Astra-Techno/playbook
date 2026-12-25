@@ -291,6 +291,55 @@ String eventHours(Object? start, Object? end, {String nextDay = 'next day'}) {
   );
 }
 
+/// One date of a service job: the day and its hours ("06:00"–"22:00" unless changed).
+typedef JobDate = ({String date, String from, String to});
+
+/// The body for POST /places/:id/diary at a service business (a caterer, a photographer…):
+/// a job taken by phone, on one or more dates, or the reason it can't be sent yet.
+({Map<String, dynamic>? body, String? error}) serviceDiaryBody({
+  required List<JobDate> dates,
+  required String name,
+  required String phone,
+  required String event,
+  required String guests,
+  required String venue,
+  required String total,
+  required String advance,
+  required String? method,
+  required String notes,
+}) {
+  if (dates.isEmpty) return (body: null, error: 'Choose the dates');
+  if (dates.length > 7) return (body: null, error: 'Up to 7 dates in one job');
+  for (final d in dates) {
+    if (d.to.compareTo(d.from) <= 0 && d.to != '00:00') return (body: null, error: 'Each date must end after it starts');
+  }
+  if (name.trim().length < 2) return (body: null, error: 'Enter the customer’s name');
+  if (event.trim().length < 2) return (body: null, error: 'Say what the event is');
+  if (venue.trim().length < 3) return (body: null, error: 'Say where the event is: the hall or the address');
+  final t = num.tryParse(total.replaceAll(',', '').trim());
+  if (t == null || t < 0) return (body: null, error: 'Enter the total agreed for the job');
+  final a = advance.trim().isEmpty ? 0 : num.tryParse(advance.replaceAll(',', '').trim());
+  if (a == null || a < 0) return (body: null, error: 'Enter the advance paid, or leave it blank');
+  if (a > t) return (body: null, error: 'The advance cannot be more than the total');
+  if (a > 0 && method == null) return (body: null, error: 'Say how the advance was paid: cash or UPI');
+  final sorted = [...dates]..sort((x, y) => '${x.date} ${x.from}'.compareTo('${y.date} ${y.from}'));
+  return (
+    body: {
+      'dates': [for (final d in sorted) {'date': d.date, 'from': d.from, 'to': d.to}],
+      'customer_name': name.trim(),
+      'customer_phone': phone.replaceAll(RegExp(r'\D'), ''),
+      'event_type': event.trim(),
+      if (_int(guests.trim()) != null) 'guests': _int(guests.trim()),
+      'venue_text': venue.trim(),
+      'total': t,
+      'advance_paid': a,
+      if (a > 0) 'method': method,
+      'notes': notes.trim(),
+    },
+    error: null,
+  );
+}
+
 /// English words for what the server sends; the screens pass them through ot().
 String statusWord(String status) =>
     const {'free': 'Free', 'booked': 'Booked', 'held': 'Held for a quote', 'blocked': 'Blocked', 'past': 'Past'}[status] ?? status;

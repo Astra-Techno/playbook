@@ -52,7 +52,20 @@ Services ride the hall booking path, so payment, the ticket, balances, refunds a
 - **Enquiries** show where the event is. **Balances** are the same as for halls.
 - Everything has Tamil, including each kind's own fields.
 
-## 5. Next
+## 6. Customer app (PR 8c) and Home (PR 9)
 
-- **8c, player app:** a "Wedding services" part next to halls, the business page and its calendar, the enquiry sheet with times and venue (offering the family's own hall bookings first), and the ticket showing where the business comes.
-- **Later:** diary entries for jobs taken by phone; quotes for several businesses from one enquiry ("send to 3 caterers").
+- A family finds services from Home's **Wedding services** section: businesses on KoCourt near them, then the ones on Google Maps that are not on KoCourt yet.
+- The business page has a calendar of dates with room. The enquiry sheet takes up to 7 dates with hours and where the event is (their own hall bookings first). The booking page says where the business will come.
+
+## 7. Jobs taken by phone
+
+The business adds a job it took outside the app from a date in its month: **Add a job taken by phone**.
+- One or more dates (up to 7), each with hours (6 AM to 10 PM unless changed).
+- The customer, the event, guests, **where the event is** (required), the total agreed, any advance received in cash or UPI, and notes.
+- `POST /places/:id/diary` takes `dates: [{date, from, to}]` and `venue_text` for a service. It is refused on a date the business has blocked, one held for a quote, or one already at its number of events at once.
+- The job takes room the same way an app booking does, so families see that date as fuller. The balance joins the business's balance list. **Remove** frees every date of the job (the business returns any advance itself).
+- Migration 058 (schema v51) adds `bookings.venue_text`, used only by these jobs.
+
+## 8. Next
+
+- Quotes from several businesses for one enquiry ("send to 3 caterers").

@@ -393,7 +393,8 @@ final class PlaceSetup
     {
         $days = ServiceBooking::days($db, $id, $from, $to, $now);
         $end = date('Y-m-d', strtotime($to . ' +1 day')) . ' 00:00:00';
-        $stmt = $db->prepare("SELECT b.id, b.start_time, b.end_time, b.booking_group, b.payment_id, b.event_type, b.guests, b.enquiry_id, e.venue_court_id, e.venue_text,
+        $stmt = $db->prepare("SELECT b.id, b.start_time, b.end_time, b.booking_group, b.payment_id, b.event_type, b.guests, b.enquiry_id, b.notes, b.total_price,
+                e.venue_court_id, COALESCE(e.venue_text, b.venue_text) AS venue_text,
                 COALESCE(NULLIF(TRIM(b.guest_name), ''), u.name) AS customer, COALESCE(NULLIF(TRIM(b.guest_phone), ''), u.phone) AS phone
             FROM bookings b LEFT JOIN users u ON u.id = b.user_id LEFT JOIN hall_enquiries e ON e.id = b.enquiry_id
             WHERE b.court_id = ? AND b.status = 'confirmed' AND b.start_time < ? AND b.end_time > ? ORDER BY b.start_time");
@@ -417,6 +418,7 @@ final class PlaceSetup
                 'source' => str_starts_with((string)$r['booking_group'], 'd') ? 'diary' : 'app', 'customer' => $r['customer'], 'phone' => $r['phone'],
                 'event_type' => $r['event_type'], 'guests' => $r['guests'] !== null ? (int)$r['guests'] : null,
                 'enquiry_id' => $r['enquiry_id'] !== null ? (int)$r['enquiry_id'] : null, 'venue' => ServiceBooking::venueLine($db, $r),
+                'notes' => $r['notes'], 'total' => (float)$r['total_price'],
             ], array_filter($bookings, $on)));
             $day['quotes'] = array_values(array_map(fn($h) => ['enquiry_id' => (int)$h['enquiry_id'], 'customer' => $h['customer'], 'event_type' => $h['event_type'],
                 'start' => $h['start_time'], 'end' => $h['end_time'], 'expires_at' => $h['quote_expires_at']], array_filter($holds, $on)));
@@ -491,7 +493,8 @@ final class PlaceSetup
     {
         require_once __DIR__ . '/SlotLock.php';
         $id = (int)$court['id'];
-        if (BusinessCategory::model((string)($court['category'] ?? '')) !== BusinessCategory::SESSION) throw new InvalidArgumentException('Set this place up as a hall, farm house or studio first');
+        $service = ServiceBooking::isService($court['category'] ?? null);
+        if (!$service && BusinessCategory::model((string)($court['category'] ?? '')) !== BusinessCategory::SESSION) throw new InvalidArgumentException('Set this place up as a hall, farm house or studio first');
         $name = trim((string)($b['customer_name'] ?? ''));
         if (mb_strlen($name) < 2 || mb_strlen($name) > 100) throw new InvalidArgumentException('Enter the customer\'s name');
         $phone = preg_replace('/\D/', '', (string)($b['customer_phone'] ?? ''));
@@ -509,6 +512,7 @@ final class PlaceSetup
         if ($advance > 0 && !in_array($method, ['cash', 'external_upi'], true)) throw new InvalidArgumentException('Say how the advance was paid: cash or UPI');
         $notes = trim((string)($b['notes'] ?? ''));
         if (mb_strlen($notes) > 300) throw new InvalidArgumentException('Keep the notes under 300 characters');
+        if ($service) return self::serviceDiary($db, $court, $user, $b, $name, $phone, $event, $guests, $total, $advance, $method, $notes);
         $date = self::date($b['date'] ?? null, 'Date');
         $ids = array_values(array_unique(array_map('intval', is_array($b['session_ids'] ?? null) ? $b['session_ids'] : [])));
         if (!$ids || count($ids) > self::MAX_SESSIONS) throw new InvalidArgumentException('Choose the sessions booked');
@@ -550,18 +554,7 @@ final class PlaceSetup
                 $bookingIds[] = (int)$db->lastInsertId();
             }
             // The group is named after the first booking, so it is known only now.
-            $group = 'd' . $bookingIds[0];
-            $inIds = implode(',', array_fill(0, count($bookingIds), '?'));
-            $db->prepare("UPDATE bookings SET booking_group = ? WHERE id IN ($inIds)")->execute(array_merge([$group], $bookingIds));
-            $add = $db->prepare('INSERT INTO booking_installments (booking_group, kind, amount_paise, due_at, status, collection_method, paid_at, recorded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-            if ($advance > 0) $add->execute([$group, 'advance', $advance, null, 'paid', $method, $now, (int)$user['id']]);
-            if ($total > $advance) {
-                $stmt = $db->prepare('SELECT balance_due_days FROM booking_profiles WHERE court_id = ?');
-                $stmt->execute([$id]);
-                $dueDays = (int)($stmt->fetchColumn() ?: 7);
-                $due = date('Y-m-d H:i:s', strtotime($slots[0]['start'] . " -$dueDays days"));
-                $add->execute([$group, 'balance', $total - $advance, max($due, $now), 'due', null, null, (int)$user['id']]);
-            }
+            $group = self::diaryMoney($db, $id, $user, $bookingIds, $slots[0]['start'], $total, $advance, $method, $now);
             $db->commit();
         } catch (Throwable $e) {
             if ($db->inTransaction()) $db->rollBack();
@@ -570,6 +563,83 @@ final class PlaceSetup
             SlotLock::release($db, $id);
         }
         return ['group' => $group, 'booking_ids' => $bookingIds];
+    }
+
+    /**
+     * A job a service business took by phone: dates with hours (up to ServiceBooking::MAX_DATES,
+     * 6 AM to 10 PM unless given) and where the event is, in the business's one shared space.
+     * Refused where the business is full or has stopped work on a date; open quotes count as taken.
+     */
+    private static function serviceDiary(PDO $db, array $court, array $user, array $b, string $name, string $phone, string $event, ?int $guests,
+        int $total, int $advance, string $method, string $notes): array
+    {
+        require_once __DIR__ . '/SlotLock.php';
+        $id = (int)$court['id'];
+        $venue = trim((string)($b['venue_text'] ?? ''));
+        if (mb_strlen($venue) < 3 || mb_strlen($venue) > 200) throw new InvalidArgumentException('Say where the event is: the hall or the address');
+        $team = ServiceBooking::team($db, $id);
+        if (!$team) throw new InvalidArgumentException('Finish the business setup first');
+        $now = DayBooking::now();
+        $picks = is_array($b['dates'] ?? null) && array_is_list($b['dates']) ? $b['dates'] : [];
+        if (!$picks || count($picks) > ServiceBooking::MAX_DATES) throw new InvalidArgumentException('Choose between 1 and ' . ServiceBooking::MAX_DATES . ' dates');
+        $slots = [];
+        foreach ($picks as $pick) {
+            $date = self::date(is_array($pick) ? ($pick['date'] ?? null) : null, 'Date');
+            [$start, $end] = ServiceBooking::window($date, isset($pick['from']) ? (string)$pick['from'] : null, isset($pick['to']) ? (string)$pick['to'] : null);
+            if ($end <= $now) throw new InvalidArgumentException(date('D j M', strtotime($start)) . ' has already passed');
+            foreach ($slots as $other) {
+                if ($start < $other['end_time'] && $end > $other['start_time']) throw new InvalidArgumentException('Two of the dates overlap');
+            }
+            $slots[] = ['start_time' => $start, 'end_time' => $end];
+        }
+        usort($slots, fn($x, $y) => strcmp($x['start_time'], $y['start_time']));
+
+        if (!SlotLock::hold($db, $id)) throw new DomainException('The calendar is busy. Try again.', 409);
+        try {
+            foreach (ServiceBooking::statuses($db, $id, $slots, $now) as $i => $status) {
+                $day = date('D j M', strtotime($slots[$i]['start_time']));
+                if ($status === DayBooking::BLOCKED) throw new DomainException("You stopped taking work on $day. Take work on that date again first.", 409);
+                if ($status === DayBooking::HELD) throw new DomainException("$day is held for a customer's quote. Decline that enquiry first.", 409);
+                if ($status !== DayBooking::FREE && $status !== DayBooking::PAST) throw new DomainException("$day is fully booked: you already have as many events as you cover at once", 409);
+            }
+            $shares = self::shares($total, array_map(fn($s) => max(1, strtotime($s['end_time']) - strtotime($s['start_time'])), $slots));
+            $db->beginTransaction();
+            $insert = $db->prepare("INSERT INTO bookings (user_id, court_id, sub_court_id, start_time, end_time, type, total_price, status, payment_status,
+                    guest_name, guest_phone, notes, collection_method, event_type, guests, venue_text)
+                VALUES (?, ?, ?, ?, ?, 'day', ?, 'confirmed', ?, ?, ?, ?, ?, ?, ?, ?)");
+            $bookingIds = [];
+            foreach ($slots as $i => $slot) {
+                $insert->execute([(int)$user['id'], $id, (int)$team['id'], $slot['start_time'], $slot['end_time'], $shares[$i] / 100, $advance >= $total ? 'paid' : 'pending',
+                    $name, $phone !== '' ? $phone : null, $notes !== '' ? $notes : null, $advance > 0 ? $method : 'pay_at_venue', $event, $guests, $venue]);
+                $bookingIds[] = (int)$db->lastInsertId();
+            }
+            $group = self::diaryMoney($db, $id, $user, $bookingIds, $slots[0]['start_time'], $total, $advance, $method, $now);
+            $db->commit();
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            throw $e;
+        } finally {
+            SlotLock::release($db, $id);
+        }
+        return ['group' => $group, 'booking_ids' => $bookingIds];
+    }
+
+    /** Names a diary entry's group after its first booking and records the advance and the balance due. */
+    private static function diaryMoney(PDO $db, int $id, array $user, array $bookingIds, string $firstStart, int $total, int $advance, string $method, string $now): string
+    {
+        $group = 'd' . $bookingIds[0];
+        $inIds = implode(',', array_fill(0, count($bookingIds), '?'));
+        $db->prepare("UPDATE bookings SET booking_group = ? WHERE id IN ($inIds)")->execute(array_merge([$group], $bookingIds));
+        $add = $db->prepare('INSERT INTO booking_installments (booking_group, kind, amount_paise, due_at, status, collection_method, paid_at, recorded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+        if ($advance > 0) $add->execute([$group, 'advance', $advance, null, 'paid', $method, $now, (int)$user['id']]);
+        if ($total > $advance) {
+            $stmt = $db->prepare('SELECT balance_due_days FROM booking_profiles WHERE court_id = ?');
+            $stmt->execute([$id]);
+            $dueDays = (int)($stmt->fetchColumn() ?: 7);
+            $due = date('Y-m-d H:i:s', strtotime($firstStart . " -$dueDays days"));
+            $add->execute([$group, 'balance', $total - $advance, max($due, $now), 'due', null, null, (int)$user['id']]);
+        }
+        return $group;
     }
 
     /**

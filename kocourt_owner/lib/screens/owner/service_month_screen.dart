@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'owner_copy.dart';
@@ -6,7 +7,8 @@ import 'place_fields.dart';
 
 /// The month at a business priced per job (a caterer, a photographer…): each date shows
 /// how many events are on and whether there is room for more. Tap a date to see each event
-/// (customer, times, where), open quotes, and to stop or start taking work that day.
+/// (customer, times, where), open quotes, to add a job taken by phone, and to stop or start
+/// taking work that day.
 class ServiceMonthScreen extends StatefulWidget {
   final int courtId;
   final bool canBlock;
@@ -246,6 +248,32 @@ class _ServiceDaySheetState extends State<_ServiceDaySheet> {
     await Api().delete('/blocked-slots/$id');
   }, ot('Could not open this date again.'));
 
+  Future<void> _addJob() async {
+    final added = await showAppSheet<bool>(
+      context: context,
+      builder: (_) => ServiceJobSheet(courtId: widget.courtId, date: widget.date),
+    );
+    if (added == true && mounted) Navigator.pop(context, true);
+  }
+
+  Future<void> _remove(Map<String, dynamic> e) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ot('Remove this job?')),
+        content: Text(ot('Every date of this job is freed. Return any advance yourself.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ot('Keep'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ot('Remove'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _run(() async {
+      await Api().post('/places/${widget.courtId}/diary/${e['group']}/cancel');
+    }, ot('Could not remove the job.'));
+  }
+
   @override
   Widget build(BuildContext context) {
     final events = _rows('events');
@@ -283,6 +311,14 @@ class _ServiceDaySheetState extends State<_ServiceDaySheet> {
                   subtitle: Text(eventHours(q['start'], q['end'], nextDay: ot('next day'))),
                 ),
               ),
+            if (widget.canBlock && status != 'past' && block == null && left is num && left > 0) ...[
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: _busy ? null : _addJob,
+                icon: const Icon(Icons.add_rounded),
+                label: Text(ot('Add a job taken by phone')),
+              ),
+            ],
             if (widget.canBlock && status != 'past') ...[
               const SizedBox(height: 8),
               if (block != null)
@@ -340,18 +376,188 @@ class _ServiceDaySheetState extends State<_ServiceDaySheet> {
               e['source'] == 'diary' ? ot('From your diary') : ot('Booked in the app'),
               style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
-            if (phone.isNotEmpty)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: () => launchUrl(Uri.parse('tel:$phone')),
-                  icon: const Icon(Icons.call_outlined, size: 18),
-                  label: Text(ot('Call')),
-                ),
+            if ('${e['notes'] ?? ''}'.trim().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text('${e['notes']}', style: const TextStyle(fontSize: 13)),
               ),
+            Wrap(
+              spacing: 4,
+              children: [
+                if (phone.isNotEmpty)
+                  TextButton.icon(
+                    onPressed: () => launchUrl(Uri.parse('tel:$phone')),
+                    icon: const Icon(Icons.call_outlined, size: 18),
+                    label: Text(ot('Call')),
+                  ),
+                if (e['source'] == 'diary' && widget.canBlock && e['group'] != null)
+                  TextButton.icon(
+                    onPressed: _busy ? null : () => _remove(e),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                    label: Text(ot('Remove')),
+                    style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                  ),
+              ],
+            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A job the business took by phone or in person: the dates with their hours, the customer,
+/// where the event is and the money agreed. The first date is the one tapped.
+class ServiceJobSheet extends StatefulWidget {
+  final int courtId;
+  final String date;
+  const ServiceJobSheet({super.key, required this.courtId, required this.date});
+
+  @override
+  State<ServiceJobSheet> createState() => _ServiceJobSheetState();
+}
+
+class _ServiceJobSheetState extends State<ServiceJobSheet> {
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  final _event = TextEditingController();
+  final _guests = TextEditingController();
+  final _venue = TextEditingController();
+  final _total = TextEditingController();
+  final _advance = TextEditingController();
+  final _notes = TextEditingController();
+  late final List<JobDate> _dates = [(date: widget.date, from: '06:00', to: '22:00')];
+  String? _method;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    for (final c in [_name, _phone, _event, _guests, _venue, _total, _advance, _notes]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  static String _two(int n) => n.toString().padLeft(2, '0');
+  static String _ymd(DateTime d) => '${d.year}-${_two(d.month)}-${_two(d.day)}';
+
+  String _clockWord(String hhmm) => clock(hhmm);
+
+  Future<void> _time(int i, bool start) async {
+    final cur = start ? _dates[i].from : _dates[i].to;
+    final p = cur.split(':');
+    final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: int.parse(p[0]), minute: int.parse(p[1])));
+    if (t == null || !mounted) return;
+    final v = '${_two(t.hour)}:${_two(t.minute)}';
+    setState(() => _dates[i] = start ? (date: _dates[i].date, from: v, to: _dates[i].to) : (date: _dates[i].date, from: _dates[i].from, to: v));
+  }
+
+  Future<void> _addDate() async {
+    final last = DateTime.parse(_dates.last.date);
+    final d = await showDatePicker(
+      context: context,
+      initialDate: last.add(const Duration(days: 1)),
+      firstDate: DateTime.now(),
+      lastDate: DateTime.now().add(const Duration(days: 730)),
+    );
+    if (d == null || !mounted) return;
+    final key = _ymd(d);
+    if (_dates.any((x) => x.date == key)) return;
+    setState(() => _dates.add((date: key, from: '06:00', to: '22:00')));
+  }
+
+  Future<void> _save() async {
+    final r = serviceDiaryBody(
+      dates: _dates,
+      name: _name.text,
+      phone: _phone.text,
+      event: _event.text,
+      guests: _guests.text,
+      venue: _venue.text,
+      total: _total.text,
+      advance: _advance.text,
+      method: _method,
+      notes: _notes.text,
+    );
+    if (r.error != null) {
+      context.toastError(ot(r.error!));
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await Api().post('/places/${widget.courtId}/diary', data: r.body);
+      if (!mounted) return;
+      context.toastSuccess(ot('Job added to the calendar.'));
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        context.toastError(Api.failureMessage(e, fallback: ot('Could not add the job.')));
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final digits = [FilteringTextInputFormatter.digitsOnly];
+    return FormSheet(
+      title: ot('Add a job taken by phone'),
+      subtitle: ot('It takes room on these dates, so the app does not offer them again.'),
+      submitLabel: _busy ? ot('Saving…') : ot('Add job'),
+      cancelLabel: ot('Cancel'),
+      onSubmit: _busy ? null : _save,
+      children: [
+        for (var i = 0; i < _dates.length; i++)
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(otDay(DateTime.parse(_dates[i].date), relative: false), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                  TextButton(onPressed: () => _time(i, true), child: Text(_clockWord(_dates[i].from))),
+                  const Text('–'),
+                  TextButton(onPressed: () => _time(i, false), child: Text(_clockWord(_dates[i].to))),
+                  if (i > 0)
+                    IconButton(
+                      tooltip: ot('Remove this date'),
+                      onPressed: () => setState(() => _dates.removeAt(i)),
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        if (_dates.length < 7)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(onPressed: _addDate, icon: const Icon(Icons.add_rounded), label: Text(ot('Add another date'))),
+          ),
+        AppTextField(controller: _name, label: ot('Customer’s name')),
+        PhoneField(controller: _phone, label: ot('Mobile number (optional)')),
+        AppTextField(controller: _event, label: ot('Event'), hint: ot('Wedding, reception, birthday')),
+        AppTextField(controller: _guests, label: ot('Guests (optional)'), keyboardType: TextInputType.number, inputFormatters: digits),
+        AppTextField(controller: _venue, label: ot('Where is the event?'), hint: ot('Hall name or address')),
+        AppTextField(controller: _total, label: ot('Total agreed (₹)'), keyboardType: TextInputType.number, inputFormatters: digits),
+        AppTextField(
+          controller: _advance,
+          label: ot('Advance received (₹)'),
+          keyboardType: TextInputType.number,
+          inputFormatters: digits,
+          onChanged: (_) => setState(() {}),
+        ),
+        if ((num.tryParse(_advance.text) ?? 0) > 0)
+          Wrap(
+            spacing: 8,
+            children: [
+              ChoiceChip(label: Text(ot('Cash')), selected: _method == 'cash', onSelected: (_) => setState(() => _method = 'cash')),
+              ChoiceChip(label: Text(ot('UPI')), selected: _method == 'external_upi', onSelected: (_) => setState(() => _method = 'external_upi')),
+            ],
+          ),
+        AppTextField(controller: _notes, label: ot('Notes (optional)'), hint: ot('Menu, items, anything agreed'), maxLines: 2, maxLength: 300),
+      ],
     );
   }
 }
