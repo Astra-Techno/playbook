@@ -5,17 +5,20 @@ require_once __DIR__ . '/../VenuePublicationPolicy.php';
 require_once __DIR__ . '/../DayBookingMoney.php';
 require_once __DIR__ . '/../StaffAccess.php';
 require_once __DIR__ . '/../BusinessCategory.php';
+require_once __DIR__ . '/../ServiceBooking.php';
 
 /**
- * Places booked by the session, whatever the kind of business (BusinessCategory: halls,
- * farm houses, studios…). One set of endpoints for all of them; the category only changes
- * labels, details and filters. Only places players can see are served; a sports venue or a
+ * Places booked by the session (halls, farm houses, studios…) and businesses priced per job
+ * (caterers, decorators, photographers…): BusinessCategory models 'session' and 'quote'.
+ * One set of endpoints for all of them; the category only changes labels, details and
+ * filters, and a service's calendar is by date, not by session. Only places players can see are served; a sports venue or a
  * hidden place reads as not found.
  *
  *   GET /places/categories                 every kind of business, its booking model and details
  *   GET /places?category&lat&lng&date&guests&<detail filters>   places to book
  *   GET /places/:id                        profile, spaces, sessions
- *   GET /places/:id/calendar?month&sub_court_id   status and price per date and session
+ *   GET /places/:id/calendar?month&sub_court_id   status and price per date and session;
+ *                                          for a service, status and events still open per date
  *   GET /places/orders/:paymentId          a booking: sessions, advance, balance (booker, venue)
  *   POST /places/installments/:id/collect  the venue records a balance paid at the venue {method}
  */
@@ -43,13 +46,19 @@ class PlaceController
     }
 
     /** A place booked by the session that players can see, with its booking profile. */
+    /** Every kind served here: places by the session, then services priced per job. */
+    private static function kinds(): array
+    {
+        return array_merge(BusinessCategory::withModel(BusinessCategory::SESSION), BusinessCategory::withModel(BusinessCategory::QUOTE));
+    }
+
     private function place(PDO $db, int $id): ?array
     {
-        $in = implode(',', array_fill(0, count(BusinessCategory::withModel(BusinessCategory::SESSION)), '?'));
-        $stmt = $db->prepare("SELECT c.*, p.capacity, p.details, p.advance_percent, p.balance_due_days, p.balance_online, p.instant_booking
+        $in = implode(',', array_fill(0, count(self::kinds()), '?'));
+        $stmt = $db->prepare("SELECT c.*, p.capacity, p.details, p.advance_percent, p.balance_due_days, p.balance_online, p.instant_booking, p.price_from_paise, p.service_area_km
             FROM courts c JOIN booking_profiles p ON p.court_id = c.id
             WHERE c.id = ? AND c.category IN ($in)");
-        $stmt->execute(array_merge([$id], BusinessCategory::withModel(BusinessCategory::SESSION)));
+        $stmt->execute(array_merge([$id], self::kinds()));
         $court = $stmt->fetch(PDO::FETCH_ASSOC);
         return $court && VenuePublicationPolicy::visible($court) ? $court : null;
     }
@@ -62,7 +71,9 @@ class PlaceController
 
     private function index(PDO $db, array $q): void
     {
+        // Without a category, the places by the session; services are asked for by their kind.
         $categories = BusinessCategory::withModel(BusinessCategory::SESSION);
+        if (isset($q['category']) && in_array($q['category'], self::kinds(), true)) $categories = self::kinds();
         if (isset($q['category']) && $q['category'] !== '') {
             if (!in_array($q['category'], $categories, true)) { $this->fail(400, 'Unknown kind of place'); return; }
             $categories = [(string)$q['category']];
@@ -74,7 +85,8 @@ class PlaceController
         if ($guests > 0) { $where[] = 'p.capacity >= ?'; $args[] = $guests; }
         $sql = "SELECT c.id, c.name, c.category, c.location, c.landmark, c.lat, c.lng, c.image_url, c.accepting_bookings,
                        p.capacity, p.details, p.instant_booking,
-                       (SELECT MIN(s.price) FROM hall_sessions s WHERE s.court_id = c.id AND s.active = 1) AS from_price
+                       p.service_area_km,
+                       COALESCE((SELECT MIN(s.price) FROM hall_sessions s WHERE s.court_id = c.id AND s.active = 1), p.price_from_paise / 100) AS from_price
                 FROM courts c JOIN booking_profiles p ON p.court_id = c.id
                 WHERE " . implode(' AND ', $where);
         $stmt = $db->prepare($sql);
@@ -94,9 +106,15 @@ class PlaceController
             $r['distance_km'] = ($lat !== null && $lng !== null && $r['lat'] !== null && $r['lng'] !== null)
                 ? round(self::km($lat, $lng, (float)$r['lat'], (float)$r['lng']), 1) : null;
             $r['from_price'] = $r['from_price'] !== null ? (float)$r['from_price'] : null;
+            $r['area_km'] = $r['service_area_km'] !== null ? (int)$r['service_area_km'] : null;
+            unset($r['service_area_km']);
+            // A service lists only near enough to come, when it says how far it travels.
+            if ($r['area_km'] !== null && $r['distance_km'] !== null && $r['distance_km'] > $r['area_km']) continue;
             if ($date !== null) {
                 // Free on that date in any space of the place.
-                $r['free_sessions'] = $this->freeOn($db, (int)$r['id'], $date, $now);
+                $r['free_sessions'] = ServiceBooking::isService($r['category'])
+                    ? (ServiceBooking::days($db, (int)$r['id'], $date, $date, $now)[0]['left'] ?? 0)
+                    : $this->freeOn($db, (int)$r['id'], $date, $now);
                 if ($r['free_sessions'] === 0) continue;
             }
             $out[] = $r;
@@ -146,7 +164,11 @@ class PlaceController
                 'balance_due_days' => (int)$c['balance_due_days'], 'balance_online' => (bool)$c['balance_online'],
                 'instant_booking' => (bool)$c['instant_booking'],
             ],
-            'spaces' => $spaces,
+            'service' => ServiceBooking::isService($c['category']) ? [
+                'price_from' => $c['price_from_paise'] !== null ? (int)$c['price_from_paise'] / 100 : null,
+                'area_km' => $c['service_area_km'] !== null ? (int)$c['service_area_km'] : null,
+            ] : null,
+            'spaces' => ServiceBooking::isService($c['category']) ? [] : $spaces,
             'sessions' => array_map(fn($s) => [
                 'id' => (int)$s['id'], 'sub_court_id' => $s['sub_court_id'] !== null ? (int)$s['sub_court_id'] : null,
                 'name' => $s['name'], 'start_time' => $s['start_time'], 'end_time' => $s['end_time'],
@@ -161,6 +183,10 @@ class PlaceController
         $month = (string)($q['month'] ?? substr($now, 0, 7));
         $range = DayBooking::monthRange($month);
         if (!$range) { $this->fail(400, 'month must be YYYY-MM'); return; }
+        if (ServiceBooking::isService($c['category'])) {
+            $this->json(['month' => $month, 'days' => ServiceBooking::days($db, (int)$c['id'], $range[0], $range[1], $now)]);
+            return;
+        }
         $requested = isset($q['sub_court_id']) && ctype_digit((string)$q['sub_court_id']) ? (int)$q['sub_court_id'] : null;
         [$space, $error] = DayBooking::space($db, (int)$c['id'], $requested);
         if ($error !== null) { $this->fail(400, $error); return; }
@@ -171,8 +197,10 @@ class PlaceController
     /** The order's sessions and money, for the person who booked or the venue's team. */
     private function order(PDO $db, array $user, int $paymentId): void
     {
-        $stmt = $db->prepare("SELECT b.id, b.user_id, b.court_id, b.sub_court_id, b.start_time, b.end_time, b.status, b.total_price, b.event_type, b.guests, b.commerce_snapshot, c.name AS venue, c.contact_phone, c.location
-            FROM bookings b JOIN courts c ON c.id = b.court_id WHERE b.payment_id = ? AND b.type = 'day' ORDER BY b.start_time");
+        $stmt = $db->prepare("SELECT b.id, b.user_id, b.court_id, b.sub_court_id, b.start_time, b.end_time, b.status, b.total_price, b.event_type, b.guests, b.commerce_snapshot, c.name AS venue, c.contact_phone, c.location, c.category,
+                e.venue_court_id, e.venue_text
+            FROM bookings b JOIN courts c ON c.id = b.court_id LEFT JOIN hall_enquiries e ON e.id = b.enquiry_id
+            WHERE b.payment_id = ? AND b.type = 'day' ORDER BY b.start_time");
         $stmt->execute([$paymentId]);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
         $mine = $rows && (int)$rows[0]['user_id'] === (int)$user['id'];
@@ -188,6 +216,9 @@ class PlaceController
         $this->json([
             'payment_id' => $paymentId, 'venue' => $rows[0]['venue'], 'court_id' => (int)$rows[0]['court_id'],
             'location' => $rows[0]['location'], 'contact_phone' => $rows[0]['contact_phone'],
+            // A service works at the family's venue: say where, and that this is a service.
+            'model' => BusinessCategory::model($rows[0]['category']),
+            'event_venue' => ServiceBooking::isService($rows[0]['category']) ? ServiceBooking::venueLine($db, $rows[0]) : null,
             'event_type' => $rows[0]['event_type'], 'guests' => $rows[0]['guests'] !== null ? (int)$rows[0]['guests'] : null,
             'status' => count(array_filter($rows, fn($r) => $r['status'] === 'confirmed')) ? 'confirmed' : 'cancelled',
             'total' => array_sum(array_map(fn($r) => (float)$r['total_price'], $rows)),

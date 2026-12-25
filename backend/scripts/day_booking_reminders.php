@@ -19,6 +19,7 @@ require_once __DIR__ . '/../config/env.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../src/Enquiry.php';
 require_once __DIR__ . '/../src/DayBookingMoney.php';
+require_once __DIR__ . '/../src/ServiceBooking.php';
 
 $db = Database::getConnection();
 $now = DayBooking::now();
@@ -71,10 +72,11 @@ foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $i) {
 
 // The day before an app booking's first session: one note to the player, with any balance still due.
 $tomorrow = date('Y-m-d', strtotime(substr($now, 0, 10) . ' +1 day'));
-$stmt = $db->prepare("SELECT b.booking_group, b.payment_id, b.user_id, b.court_id, c.name, MIN(b.start_time) AS first_start, MAX(b.event_type) AS event_type
-    FROM bookings b JOIN courts c ON c.id = b.court_id
+$stmt = $db->prepare("SELECT b.booking_group, b.payment_id, b.user_id, b.court_id, c.name, c.category, MIN(b.start_time) AS first_start, MAX(b.event_type) AS event_type,
+        MAX(e.venue_court_id) AS venue_court_id, MAX(e.venue_text) AS venue_text
+    FROM bookings b JOIN courts c ON c.id = b.court_id LEFT JOIN hall_enquiries e ON e.id = b.enquiry_id
     WHERE b.type = 'day' AND b.status = 'confirmed' AND b.booking_group LIKE 'p%' AND b.payment_id IS NOT NULL
-    GROUP BY b.booking_group, b.payment_id, b.user_id, b.court_id, c.name
+    GROUP BY b.booking_group, b.payment_id, b.user_id, b.court_id, c.name, c.category
     HAVING DATE(MIN(b.start_time)) = ?");
 $stmt->execute([$tomorrow]);
 $counts['tomorrow'] = 0;
@@ -82,9 +84,16 @@ foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $b) {
     $due = $db->prepare("SELECT amount_paise FROM booking_installments WHERE booking_group = ? AND kind = 'balance' AND status = 'due'");
     $due->execute([(string)$b['booking_group']]);
     $owed = (int)$due->fetchColumn();
-    $what = $b['event_type'] ? $b['event_type'] . ' at ' . $b['name'] : 'Your booking at ' . $b['name'];
-    $body = "$what starts " . date('g:i A', strtotime($b['first_start'])) . ' tomorrow.'
-        . ($owed > 0 ? ' ₹' . number_format($owed / 100) . ' balance is still due.' : '');
+    $at = date('g:i A', strtotime($b['first_start']));
+    if (ServiceBooking::isService($b['category'])) {
+        // A service comes to the family's venue: "Sri Lakshmi Caterers for your Wedding, 6:00 AM tomorrow at Sri Murugan Mahal."
+        $where = ServiceBooking::venueLine($db, $b);
+        $body = $b['name'] . ($b['event_type'] ? ' for your ' . $b['event_type'] : '') . ", $at tomorrow" . ($where ? " at $where." : '.');
+    } else {
+        $what = $b['event_type'] ? $b['event_type'] . ' at ' . $b['name'] : 'Your booking at ' . $b['name'];
+        $body = "$what starts $at tomorrow.";
+    }
+    if ($owed > 0) $body .= ' ₹' . number_format($owed / 100) . ' balance is still due.';
     $sent = Notify::once($db, (int)$b['user_id'], 'balance', 'Your booking is tomorrow', $body, (int)$b['court_id'],
         "day-tomorrow:{$b['booking_group']}", ['payment_id' => (string)$b['payment_id']]);
     if ($sent) $counts['tomorrow']++;

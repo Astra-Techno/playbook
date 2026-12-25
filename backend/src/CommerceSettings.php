@@ -66,6 +66,9 @@ class CommerceSettings {
         ],
     ];
 
+    /** Services priced per job (caterers, decorators…) start from the same terms as halls. */
+    public const MODEL_ALIASES = [BusinessCategory::QUOTE => BusinessCategory::SESSION];
+
     /** The category keys an admin may set for every venue of a kind. */
     public static function categoryField(string $key): bool {
         return str_starts_with($key, 'cancellation.') || str_starts_with($key, 'booking.') || str_starts_with($key, 'fee.') || str_starts_with($key, 'venue.gst_rate') || $key === 'venue.tax_inclusive';
@@ -128,6 +131,7 @@ class CommerceSettings {
         if (isset($rows['platform_commission_pct']) && is_numeric($rows['platform_commission_pct'])) $base['settlement.commission_percent'] = (float)$rows['platform_commission_pct'];
         if (isset($rows[self::KEY])) $base = self::normalize(array_replace($base, json_decode($rows[self::KEY], true, 512, JSON_THROW_ON_ERROR)));
         $model = BusinessCategory::model($category);
+        $model = self::MODEL_ALIASES[$model] ?? $model;
         if (isset(self::MODEL_DEFAULTS[$model])) $base = self::normalize(array_replace($base, self::MODEL_DEFAULTS[$model]));
         if (isset($rows[$categoryKey])) $base = self::normalize(array_replace($base, json_decode($rows[$categoryKey], true, 512, JSON_THROW_ON_ERROR)));
         $override = json_decode($rows[self::KEY . '.venue.' . (int)$courtId] ?? '{}', true, 512, JSON_THROW_ON_ERROR);

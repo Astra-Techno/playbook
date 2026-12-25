@@ -81,6 +81,7 @@ class CommerceCheckout {
         if ($type === 'day') return self::quoteDay($db, $court, $policy, $payload, $userId);
         // A hall, farm house or studio has no hourly slots or memberships to sell, whatever an old app or link asks for.
         if (BusinessCategory::bySession($court['category'] ?? null)) throw new InvalidArgumentException('This place is booked by the session, not by the hour. Update your app to send an enquiry.');
+        if (BusinessCategory::byEnquiry($court['category'] ?? null)) throw new InvalidArgumentException('This business prices each job. Send an enquiry.');
         $amount = 0;
         $slotAmounts = [];
         $addons = ['lines' => [], 'paise' => 0];
@@ -175,7 +176,13 @@ class CommerceCheckout {
             $payload = ['court_id' => $courtId, 'sub_court_id' => $enquiry['sub_court_id'], 'sessions' => json_decode((string)$enquiry['ranges'], true),
                 'event_type' => $enquiry['event_type'], 'guests' => $enquiry['guests'], 'enquiry_id' => (int)$enquiry['id']];
         }
-        ['profile' => $profile, 'space' => $space, 'slots' => $slots, 'event_type' => $eventType, 'guests' => $guests] = DayBooking::pick($db, $court, $policy, $payload, $now);
+        // A service business is checked by date and time, a place by session; the rest is the same.
+        require_once __DIR__ . '/ServiceBooking.php';
+        $service = ServiceBooking::isService($court['category'] ?? null);
+        if ($service && !$enquiry) throw new InvalidArgumentException('This business prices each job. Send an enquiry.');
+        ['profile' => $profile, 'space' => $space, 'slots' => $slots, 'event_type' => $eventType, 'guests' => $guests] = $service
+            ? ServiceBooking::pick($db, $court, $policy, $payload, $now)
+            : DayBooking::pick($db, $court, $policy, $payload, $now);
         if (!$enquiry && (int)$profile['instant_booking'] !== 1) throw new InvalidArgumentException('This place agrees the price with you first. Send an enquiry.');
 
         $weights = array_column($slots, 'paise');
