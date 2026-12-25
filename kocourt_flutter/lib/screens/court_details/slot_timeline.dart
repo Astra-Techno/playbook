@@ -7,7 +7,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 
 /// Hour cells come from CourtDetailsScreen._applyBoard: start, key, booked (every court is
 /// taken), blocked (kept for members), past, price (the lowest free one), band (the lowest
-/// of the hour, free or not) and note ("3 free").
+/// of the hour, free or not), varies (courts cost different amounts) and note ("3 free").
 bool slotFree(Map<String, dynamic> slot) =>
     slot['booked'] != true && slot['blocked'] != true && slot['past'] != true;
 
@@ -115,12 +115,16 @@ class SlotTimeline extends StatefulWidget {
     required this.selected,
     required this.onChanged,
     required this.onTakenTap,
+    this.focusHour,
   });
 
   final List<Map<String, dynamic>> slots;
   final Set<String> selected;
   final ValueChanged<Set<String>> onChanged;
   final ValueChanged<int> onTakenTap;
+
+  /// Brought into view: a full hour the player asked for.
+  final int? focusHour;
 
   @override
   State<SlotTimeline> createState() => _SlotTimelineState();
@@ -134,14 +138,17 @@ class _SlotTimelineState extends State<SlotTimeline> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToFirstFree());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollTo(_startIndex));
   }
 
   @override
   void didUpdateWidget(SlotTimeline old) {
     super.didUpdateWidget(old);
-    if (!identical(old.slots, widget.slots)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToFirstFree());
+    final newDay = !identical(old.slots, widget.slots);
+    // Picked from outside ("Take 8 PM instead"): show it when it is off to the side.
+    final picked = !setEquals(old.selected, widget.selected) || old.focusHour != widget.focusHour;
+    if (newDay || picked) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollTo(_startIndex, onlyIfHidden: !newDay));
     }
   }
 
@@ -151,12 +158,20 @@ class _SlotTimelineState extends State<SlotTimeline> {
     super.dispose();
   }
 
-  void _scrollToFirstFree() {
-    if (!_scroll.hasClients) return;
-    final i = widget.slots.indexWhere(slotFree);
-    if (i <= 0) return;
+  /// The chosen hour, else the hour asked for, else the first free one.
+  int get _startIndex {
+    final chosen = _firstSelectedIndex;
+    if (chosen != null) return chosen;
+    final asked = widget.slots.indexWhere((s) => slotHour(s) == widget.focusHour);
+    return asked >= 0 ? asked : widget.slots.indexWhere(slotFree);
+  }
+
+  void _scrollTo(int i, {bool onlyIfHidden = false}) {
+    if (!mounted || !_scroll.hasClients || i < 0) return;
+    final left = i * _cell + 12 - _scroll.offset;
+    if (onlyIfHidden && left >= 0 && left + _cell <= _scroll.position.viewportDimension) return;
     _scroll.animateTo(
-      (i * _cell - 24).clamp(0.0, _scroll.position.maxScrollExtent),
+      (i * _cell - _cell).clamp(0.0, _scroll.position.maxScrollExtent),
       duration: const Duration(milliseconds: 450),
       curve: Curves.easeOutCubic,
     );
@@ -184,6 +199,12 @@ class _SlotTimelineState extends State<SlotTimeline> {
     if (range.isEmpty || setEquals(range, widget.selected)) return;
     HapticFeedback.selectionClick();
     widget.onChanged(range);
+  }
+
+  /// "₹400/hr", or "from ₹400/hr" when the courts cost different amounts.
+  String _bandPrice(double price) {
+    final label = tr('{0}/hr', [rupees(price)]);
+    return widget.slots.any((s) => s['varies'] == true) ? tr('from {0}', [label]) : label;
   }
 
   int? get _firstSelectedIndex {
@@ -256,7 +277,7 @@ class _SlotTimelineState extends State<SlotTimeline> {
                             if (band.peak) const Icon(Icons.bolt_rounded, size: 13, color: Color(0xFFB45309)),
                             Text(
                               band.hours > 1
-                                  ? '${band.peak ? '${tr('Peak')} · ' : ''}${tr('{0}/hr', [rupees(band.price)])}'
+                                  ? '${band.peak ? '${tr('Peak')} · ' : ''}${_bandPrice(band.price)}'
                                   : rupees(band.price),
                               style: TextStyle(
                                 fontSize: 12,
@@ -311,12 +332,11 @@ class _SlotTimelineState extends State<SlotTimeline> {
         ),
         const SizedBox(height: 12),
         // Quick lengths from the first picked hour
-        Row(
+        Wrap(
+          spacing: 8,
           children: [
             for (final hours in const [1, 2, 3])
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
+              ChoiceChip(
                   label: Text(_hrs(hours)),
                   selected: widget.selected.length == hours && first != null && extendFrom(slots, first, hours) != null,
                   onSelected: first == null || extendFrom(slots, first, hours) == null
@@ -325,7 +345,6 @@ class _SlotTimelineState extends State<SlotTimeline> {
                           HapticFeedback.selectionClick();
                           widget.onChanged(extendFrom(slots, first, hours)!);
                         },
-                ),
               ),
           ],
         ),
@@ -347,6 +366,7 @@ class _SlotTimelineState extends State<SlotTimeline> {
     return Semantics(
       button: free,
       selected: picked,
+      onTap: slot['past'] == true ? null : () => _tap(i),
       label: '${_clock(slotHour(slot))}, ${free ? (picked ? tr('selected') : note.isEmpty ? tr('Free') : note) : label}',
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
@@ -361,11 +381,11 @@ class _SlotTimelineState extends State<SlotTimeline> {
             right: Radius.circular(picked && !nextPicked ? 12 : (picked ? 0 : 4)),
           ),
         ),
-        foregroundDecoration: free ? null : const _HatchDecoration(),
-        alignment: Alignment.center,
         child: Stack(
           alignment: Alignment.center,
           children: [
+            // Under the word, so "Full" stays readable.
+            if (!free) const Positioned.fill(child: DecoratedBox(decoration: _HatchDecoration())),
             // Handles mark the ends of a run of two or more hours. A single
             // hour shows only the tick: with both handles it read as a pause sign.
             if (picked && !prevPicked && nextPicked) const Positioned(left: 4, child: _Handle()),
@@ -391,7 +411,7 @@ class _SlotTimelineState extends State<SlotTimeline> {
 
 /// One line inside a narrow cell: longer (Tamil) words shrink instead of wrapping.
 Widget _fit(String text, TextStyle style) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 1),
       child: FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1, style: style)),
     );
 

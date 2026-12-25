@@ -13,7 +13,7 @@ typedef Covers = bool Function(String band);
 bool _noCover(String band) => false;
 
 class HourRow {
-  const HourRow({required this.hour, required this.state, this.free = 0, this.from, this.price = 0, this.left});
+  const HourRow({required this.hour, required this.state, this.free = 0, this.from, this.price = 0, this.varies = false, this.left});
 
   final int hour;
   final HourState state;
@@ -26,6 +26,9 @@ class HourRow {
 
   /// The lowest price of the hour, free or not, so the price band has no gaps.
   final double price;
+
+  /// Courts cost different amounts at this hour, so [price] reads "from".
+  final bool varies;
 
   /// Places left when the venue is one shared space (a gym or pool).
   final int? left;
@@ -86,6 +89,7 @@ HourRow _row(List<Map> spaces, int hour, bool past, Covers covers) {
     free: mine.length,
     from: mine.isEmpty ? null : mine.map(_price).reduce(min),
     price: all.isEmpty ? 0 : all.map(_price).reduce(min),
+    varies: all.map(_price).toSet().length > 1,
     left: spaces.length == 1 && mine.isNotEmpty ? _left(mine.first) : null,
   );
 }

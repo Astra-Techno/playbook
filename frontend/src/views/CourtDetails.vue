@@ -1,6 +1,6 @@
 <script setup>
 import { rupees } from '../utils/format'
-import { ref, onMounted, watch, computed } from 'vue'
+import { ref, onMounted, watch, computed, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import { useAuthStore } from '../stores/auth'
@@ -17,7 +17,7 @@ import AddonsSheet from '../components/AddonsSheet.vue'
 import PayReviewSheet from '../components/PayReviewSheet.vue'
 import VenuePhoto from '../components/VenuePhoto.vue'
 import { weeklyDates } from '../utils/weekly'
-import { clock, clockRange } from '../utils/format'
+import { clockRange } from '../utils/format'
 import { hourLabel } from '../utils/playTime'
 import { hourRows, courtsFor, courtToTick, nextFree, runs, runWindow, hourGone } from '../utils/dayBoard'
 import { loginRoute, pickQuery, pickFromQuery } from '../utils/returnPath'
@@ -52,6 +52,8 @@ const selectedHours = ref([])      // time first: 0-23, kept sorted
 const board = ref(null)            // GET /courts/day-board: every court's hours and prices for the day
 const boardLoading = ref(false)
 const boardError = ref(false)
+const timeStep = ref(null)         // the "Pick a time" part of the page
+const fullCard = ref(null)
 const fullHour = ref(null)         // a full hour the player tapped or came for: offer what else is free
 // What the page was opened with: Home's "Free 6 PM", a rebook, or a choice made before signing in.
 const wanted = pickFromQuery(route.query)
@@ -302,6 +304,11 @@ const tapHour = (row) => {
     tickCourt()
 }
 
+watch(fullHour, async (hour) => {
+    if (hour == null) return
+    await nextTick()
+    fullCard.value?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+})
 const nextAfterFull = computed(() => (fullHour.value == null ? null : nextFree(hours.value, fullHour.value)))
 const takeNextFree = () => {
     selectedHours.value = [nextAfterFull.value]
@@ -359,9 +366,13 @@ const sportInfo = {
 const getSport = (t) => sportInfo[t] || sportInfo.other
 
 /** Shown until a time and court are chosen. */
-const price = computed(() => {
-    if (selectedSpace.value?.hourly_rate) return parseFloat(selectedSpace.value.hourly_rate)
-    return court.value ? parseFloat(court.value.hourly_rate) : 0
+const priceText = computed(() => {
+    const base = parseFloat(court.value?.hourly_rate) || 0
+    const rate = (space) => parseFloat(space?.hourly_rate) || base
+    if (selectedSpace.value) return rupees(rate(selectedSpace.value))
+    const rates = spaces.value.length ? spaces.value.map(rate) : [base]
+    const low = Math.min(...rates)
+    return Math.max(...rates) > low ? t('from {0}', rupees(low)) : rupees(low)
 })
 
 // Squad split estimate shown under the total (matches the app's SquadSplit).
@@ -441,6 +452,8 @@ onMounted(async () => {
     if (!court.value) return
     if (wanted) {
         await openDay(wanted.date, wanted.hours)
+        // Came for a time: go to it (a full hour scrolls to what else is free).
+        if (fullHour.value == null) timeStep.value?.scrollIntoView({ block: 'start' })
         if (wanted.book) return carryOn()
         if (wanted.squad.length && wanted.hours.length) {
             const same = selectedHours.value.length === wanted.hours.length
@@ -922,7 +935,7 @@ const subscribePlan = async (plan) => {
                         {{ clockRange(court.open_time || '06:00:00', court.close_time || '22:00:00') }}
                     </span>
                     <p class="text-on-surface font-bold text-[18px]">
-                        {{ rupees(court.hourly_rate) }}<span class="font-normal text-[15px] text-on-surface-variant"> {{ t('/ hour') }}</span>
+                        {{ priceText }}<span class="font-normal text-[15px] text-on-surface-variant"> {{ t('/ hour') }}</span>
                     </p>
                 </div>
 
@@ -990,7 +1003,7 @@ const subscribePlan = async (plan) => {
                     </div>
 
                     <!-- 2. Time -->
-                    <h3 class="text-base font-extrabold text-on-surface">{{ t('Pick a time') }}</h3>
+                    <h3 ref="timeStep" class="scroll-mt-16 text-base font-extrabold text-on-surface">{{ t('Pick a time') }}</h3>
                     <p class="mb-3 mt-0.5 text-[13px] text-on-surface-variant">{{ t('Tap more than one hour to play longer.') }}</p>
                     <div v-if="boardLoading && !board" class="mb-6 grid grid-cols-4 gap-2">
                         <div v-for="i in 12" :key="i" class="h-[68px] animate-pulse rounded-xl bg-gray-100"></div>
@@ -1022,7 +1035,7 @@ const subscribePlan = async (plan) => {
                         </div>
 
                         <!-- A full hour: the next free one here, or venues nearby at the same hour -->
-                        <div v-if="fullHour != null" class="mt-3 rounded-2xl border border-outline-variant bg-white p-4" role="status">
+                        <div v-if="fullHour != null" ref="fullCard" class="mt-3 rounded-2xl border border-outline-variant bg-white p-4" role="status">
                             <p class="text-sm font-bold text-on-surface">{{ t('{0} is full here.', hourLabel(fullHour)) }}</p>
                             <div class="mt-3 flex flex-wrap gap-2">
                                 <button v-if="nextAfterFull != null" type="button" class="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary" @click="takeNextFree">
@@ -1304,7 +1317,8 @@ const subscribePlan = async (plan) => {
             </div>
 
             <!-- Sticky Bottom Button -->
-            <div class="fixed left-1/2 z-40 w-full max-w-[430px] -translate-x-1/2 border-t border-gray-200 bg-white px-6 pt-4 pb-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))]">
+            <div class="fixed left-1/2 z-40 w-full max-w-[430px] -translate-x-1/2 border-t border-gray-200 bg-white px-6 pt-4 pb-3"
+                :class="auth.isLoggedIn ? 'bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))]' : 'bottom-0 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]'">
 
                 <!-- Booking tab button -->
                 <template v-if="activeTab === 'booking'">
@@ -1344,7 +1358,7 @@ const subscribePlan = async (plan) => {
                                     <p class="truncate text-on-surface-variant text-[13px]">{{ [selectedSpace?.name, rangeText(selectedHours)].filter(Boolean).join(' · ') }}</p>
                                 </template>
                                 <template v-else>
-                                    <p class="text-on-surface font-bold text-[18px]">{{ rupees(price) }}</p>
+                                    <p class="text-on-surface font-bold text-[18px]">{{ priceText }}</p>
                                     <p class="text-on-surface-variant text-[13px]">{{ t('per hour') }}</p>
                                 </template>
                             </div>

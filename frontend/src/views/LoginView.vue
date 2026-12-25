@@ -177,7 +177,7 @@ const categories = ['🏸 Badminton', '⚽ Football', '🏋️ Gym', '🎾 Tenni
                 <div class="flex gap-2 mt-8 flex-wrap justify-center">
                     <span v-for="c in categories" :key="c"
                         class="bg-gray-100 text-on-surface-variant text-[11px] font-semibold px-3 py-1.5 rounded-full">
-                        {{ c }}
+                        {{ c.split(' ')[0] }} {{ t(c.split(' ')[1]) }}
                     </span>
                 </div>
             </div>

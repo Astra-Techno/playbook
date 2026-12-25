@@ -78,7 +78,7 @@ class _FreeNowStackState extends State<FreeNowStack> {
                     final delta = (_page - i).clamp(-1.0, 1.0);
                     final card = _VenueCard(
                       venue: venues[i],
-                      position: '${i + 1} of ${venues.length}',
+                      position: tr('{0} of {1}', [i + 1, venues.length]),
                       onOpen: () => widget.onOpen(venues[i]),
                       date: widget.date,
                     );

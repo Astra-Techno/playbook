@@ -945,7 +945,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
+                    Expanded(
+                      child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
@@ -969,6 +970,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         const DayStripLegend(),
                       ],
                     ),
+                    ),
+                    const SizedBox(width: 8),
                     GestureDetector(
                       onTap: () => context.push('/find-courts'),
                       child: Container(

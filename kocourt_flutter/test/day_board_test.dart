@@ -28,6 +28,7 @@ void main() {
       (20, HourState.free, 1, 500.0),
     ]);
     expect(rows[2].price, 500, reason: 'a full hour still has its price for the band');
+    expect(rows[0].varies, isTrue, reason: 'Court A 500, Court B 700');
   });
 
   test('an hour that has started is past', () {

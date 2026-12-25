@@ -309,6 +309,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
           'past': row.state == HourState.past,
           'price': row.from ?? row.price,
           'band': row.price,
+          'varies': row.varies,
           'note': row.state != HourState.free
               ? ''
               : row.left != null
@@ -1090,6 +1091,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         SlotTimeline(
           slots: _slots,
           selected: _selectedSlots,
+          focusHour: _fullHour,
           onChanged: (next) => setState(() {
             _selectedSlots = next;
             _fullHour = null;

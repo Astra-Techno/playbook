@@ -16,7 +16,7 @@ const router = createRouter({
             path: '/login',
             name: 'login',
             component: () => import('../views/LoginView.vue'),
-            meta: { guestOnly: true, title: 'Welcome' },
+            meta: { guestOnly: true, title: 'Sign in' },
         },
         {
             path: '/bookings',
@@ -256,7 +256,7 @@ const router = createRouter({
             path: '/booking-confirmation/:bookingId',
             name: 'booking-confirmation',
             component: () => import('../views/BookingConfirmationView.vue'),
-            meta: { title: 'Booking Confirmed', requiresAuth: true },
+            meta: { title: 'Booking confirmed', requiresAuth: true },
         },
         {
             path: '/notifications',
