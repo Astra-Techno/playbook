@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/ScheduleRules.php';
 require_once __DIR__ . '/VenuePublicationPolicy.php';
+require_once __DIR__ . '/BusinessCategory.php';
 
 /**
  * Halls booked by the session (docs/day-booking/DESIGN.md, PR 2): which sessions
@@ -169,6 +170,68 @@ final class DayBooking
         if ($requested !== null) return in_array($requested, $ids, true) ? [$requested, null] : [null, 'That space is not part of this place'];
         if (count($ids) > 1) return [null, 'Choose which space to book'];
         return [$ids[0] ?? null, null];
+    }
+
+    /**
+     * Check what a player chose at a place booked by the session: its kind, its booking profile,
+     * the space, the sessions (in time order, with today's price) and the event.
+     * Payload: sub_court_id, sessions [{date, session_id}], event_type, guests.
+     * @throws InvalidArgumentException with a message for the player
+     */
+    public static function pick(PDO $db, array $court, array $policy, array $payload, string $now): array
+    {
+        $courtId = (int)$court['id'];
+        if (BusinessCategory::model($court['category'] ?? null) !== BusinessCategory::SESSION) throw new InvalidArgumentException('This venue is not booked by the session');
+        $stmt = $db->prepare('SELECT * FROM booking_profiles WHERE court_id = ?');
+        $stmt->execute([$courtId]);
+        $profile = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$profile) throw new InvalidArgumentException('This place is not ready for booking yet');
+        $requested = isset($payload['sub_court_id']) && $payload['sub_court_id'] !== null && $payload['sub_court_id'] !== '' ? (int)$payload['sub_court_id'] : null;
+        [$space, $error] = self::space($db, $courtId, $requested);
+        if ($error !== null) throw new InvalidArgumentException($error);
+
+        $picks = $payload['sessions'] ?? null;
+        if (!is_array($picks) || !array_is_list($picks) || !$picks || count($picks) > 30) throw new InvalidArgumentException('Choose between 1 and 30 sessions');
+        $stmt = $db->prepare('SELECT * FROM hall_sessions WHERE court_id = ? AND active = 1');
+        $stmt->execute([$courtId]);
+        $sessions = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $s) $sessions[(int)$s['id']] = $s;
+
+        $dates = [];
+        foreach ($picks as $pick) {
+            $date = is_array($pick) ? (string)($pick['date'] ?? '') : '';
+            if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])) throw new InvalidArgumentException('Each session needs a date as YYYY-MM-DD');
+            $dates[] = $date;
+        }
+        $stmt = $db->prepare('SELECT * FROM hall_date_rates WHERE court_id = ? AND date_to >= ? AND date_from <= ?');
+        $stmt->execute([$courtId, min($dates), max($dates)]);
+        $rates = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $slots = [];
+        foreach ($picks as $i => $pick) {
+            $session = $sessions[(int)($pick['session_id'] ?? 0)] ?? null;
+            if (!$session) throw new InvalidArgumentException('That session is not offered here');
+            if ($session['sub_court_id'] !== null && (int)$session['sub_court_id'] !== (int)$space) throw new InvalidArgumentException('That session is for another space');
+            [$start, $end] = self::window($session, $dates[$i]);
+            if ($start <= $now) throw new InvalidArgumentException('This date has already passed');
+            $notice = (strtotime($start) - strtotime($now)) / 60;
+            if ($notice < $policy['booking.minimum_notice_minutes']) throw new InvalidArgumentException('This session is too soon to book online');
+            if ($policy['booking.advance_hours'] > 0 && $notice > $policy['booking.advance_hours'] * 60) throw new InvalidArgumentException('This date is too far ahead to book');
+            foreach ($slots as $other) {
+                if ($start < $other['end_time'] && $end > $other['start_time']) throw new InvalidArgumentException('Selected sessions overlap');
+            }
+            $price = self::price($session, $dates[$i], $rates);
+            $slots[] = ['date' => $dates[$i], 'session_id' => (int)$session['id'], 'name' => (string)$session['name'], 'start_time' => $start, 'end_time' => $end, 'paise' => $price['paise'], 'label' => $price['label']];
+        }
+        usort($slots, fn($a, $b) => strcmp($a['start_time'], $b['start_time']));
+
+        $eventType = trim((string)($payload['event_type'] ?? ''));
+        if (mb_strlen($eventType) < 2 || mb_strlen($eventType) > 30) throw new InvalidArgumentException('Say what the event is (for example, Wedding)');
+        $guests = $payload['guests'] ?? null;
+        if ($guests !== null && $guests !== '' && (!is_numeric($guests) || (int)$guests < 1 || (int)$guests > 100000)) throw new InvalidArgumentException('Guests must be a number');
+        $guests = $guests === null || $guests === '' ? null : (int)$guests;
+
+        return ['profile' => $profile, 'space' => $space, 'slots' => $slots, 'event_type' => $eventType, 'guests' => $guests];
     }
 
     public static function now(): string

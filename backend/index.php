@@ -125,6 +125,15 @@ if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'refund-requests') {
     require_once __DIR__ . '/src/Controllers/RefundController.php';
     (new RefundController())->admin($seg); exit();
 }
+// Enquiries and quotes for places booked by the session
+if (($seg[0] ?? '') === 'enquiries') {
+    require_once __DIR__ . '/src/Controllers/EnquiryController.php';
+    (new EnquiryController())->handle($seg); exit();
+}
+if (($seg[0] ?? '') === 'places' && isset($seg[1]) && ctype_digit((string)$seg[1]) && ($seg[2] ?? '') === 'enquiries' && !isset($seg[3])) {
+    require_once __DIR__ . '/src/Controllers/EnquiryController.php';
+    (new EnquiryController())->forPlace((int)$seg[1]); exit();
+}
 // Places booked by the session (halls, farm houses, studios): one API for every kind of business
 if (($seg[0] ?? '') === 'places') {
     require_once __DIR__ . '/src/Controllers/PlaceController.php';

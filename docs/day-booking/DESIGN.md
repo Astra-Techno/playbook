@@ -263,12 +263,14 @@ One API for every kind of business that is booked by the session (§0). The cate
 | POST | `/places/installments/:id/collect` | owner/staff | Balance collected at the venue (`cash`, `external_upi`) |
 | POST | `/payments/quote` (`type: day`) | player | Advance quote |
 | POST | `/payments/quote` (`type: balance`) | player | Balance quote |
-| POST | `/places/:id/enquiries` | player | Send enquiry (PR 4) |
-| GET | `/enquiries/mine` | player | Player's enquiries and quotes (PR 4) |
-| POST | `/enquiries/:id/withdraw` | player | Withdraw (PR 4) |
-| GET | `/owner/places/:id/enquiries` | owner/staff | Inbox (PR 4) |
-| POST | `/owner/enquiries/:id/quote` | owner/staff | Send quote, which holds the dates (PR 4) |
-| POST | `/owner/enquiries/:id/decline` | owner/staff | Decline, which releases the hold (PR 4) |
+| POST | `/places/:id/enquiries` | player | Send enquiry `{sub_court_id, sessions, event_type, guests, message}` |
+| GET | `/places/:id/enquiries?status=open\|all\|<status>` | owner/staff | Inbox, with the customer's name and phone |
+| GET | `/enquiries/mine` | player | Player's enquiries and quotes |
+| GET | `/enquiries/:id` | player, owner/staff | One enquiry |
+| POST | `/enquiries/:id/quote` | owner/staff | Send or replace a quote `{price, note, valid_hours: 24\|48\|72}`; holds the dates |
+| POST | `/enquiries/:id/decline` | owner/staff | Decline `{reason}`; releases the hold |
+| POST | `/enquiries/:id/withdraw` | player | Withdraw; releases the hold |
+| POST | `/payments/quote` (`type: day`, `{court_id, enquiry_id}`) | player | Advance at the quoted price |
 | PUT | `/owner/places/:id/profile`, `/sessions`, `/date-rates` | owner | Setup (PR 5) |
 | POST | `/owner/places/:id/offline-booking` | owner/staff | Diary entry with the advance collected (PR 5) |
 
@@ -301,6 +303,24 @@ PRs 1–4 are server-side and can ship before any app change, because nothing is
    These are built into `CommerceSettings::CATEGORY_DEFAULTS['hall']`. An admin can change them for every hall (`/admin/settings?category=hall`), and a venue can set its own.
 3. **The fixed platform fee per hall booking** is a setting: `fee.mode = fixed`, `fee.amount`. It starts at ₹0 for the pilot and is set for every hall from the admin settings, without changing the court fee.
 4. **GSTIN.** Hall setup (PR 5) asks whether the venue is GST registered and for its GSTIN. These are saved in the existing per-venue settings (`venue.gst_registered`, `venue.gstin`).
+
+### Enquiries as built (PR 4)
+- **Instant booking is off by default.** A place takes enquiries first, and checkout at the listed price is refused until the owner turns instant booking on.
+- **One open enquiry per customer per place.** Others may ask for the same dates. A date that is booked or blocked is refused at once.
+- **Quotes:**
+  - A quote holds the dates for that customer until it runs out (24, 48 or 72 hours).
+  - Quoting dates held by another open quote is refused, with the reason.
+  - A new quote replaces the old one and its hold.
+- **Paying a quote:**
+  - The quote's hold is set aside for the availability check, then moved onto the payment's hold. If the customer abandons payment, the dates stay held until the quote's end.
+  - On payment, the enquiry is `booked` and its bookings carry `enquiry_id`.
+- **`scripts/day_booking_reminders.php`** runs hourly:
+  - It closes quotes past their time, and enquiries unanswered for 14 days.
+  - It reminds the customer once when a quote ends within 6 hours.
+  - It sends balance reminders 3 days before and on the due day, and tells the venue the day after.
+  - Every message is sent once (event keys).
+- **Chat:** an enquiry connects the customer and the place's owner.
+- **Offline bookings over an open quote** are handled with the owner's diary in PR 5.
 
 ### Changes from the plan made in PR 3
 - **`booking_group` is `p<payment id>`** of the advance order, not its hold key. Every booking the order made already carries `payment_id`, so no new column is needed.

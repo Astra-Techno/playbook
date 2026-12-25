@@ -482,6 +482,16 @@ class ChatGroupController {
         $stmt->execute([$userId, $userId]);
         foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) $ids[(int)$id] = true;
 
+        // Enquiries: a customer and the owner of the place they asked (either way)
+        try {
+            $stmt = $db->prepare("
+                SELECT c.owner_id FROM hall_enquiries e JOIN courts c ON c.id = e.court_id WHERE e.user_id = ? AND c.owner_id <> ?
+                UNION SELECT e.user_id FROM hall_enquiries e JOIN courts c ON c.id = e.court_id WHERE c.owner_id = ? AND e.user_id <> ?
+            ");
+            $stmt->execute([$userId, $userId, $userId, $userId]);
+            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) $ids[(int)$id] = true;
+        } catch (PDOException $e) { /* before schema v47 */ }
+
         // 4. Post interactions: people who liked/commented on my posts, or whose posts I liked/commented on
         $stmt = $db->prepare("
             SELECT DISTINCT pl.user_id
@@ -639,6 +649,16 @@ class ChatGroupController {
         ");
         $stmt->execute([$userId, $otherId, $otherId, $userId, $userId, $otherId, $otherId, $userId]);
         if ($stmt->fetch()) $types[] = 'post-interaction';
+
+        // 5. Enquiry: one asked about a place the other owns
+        try {
+            $stmt = $db->prepare("
+                SELECT 1 FROM hall_enquiries e JOIN courts c ON c.id = e.court_id
+                WHERE (e.user_id = ? AND c.owner_id = ?) OR (e.user_id = ? AND c.owner_id = ?) LIMIT 1
+            ");
+            $stmt->execute([$userId, $otherId, $otherId, $userId]);
+            if ($stmt->fetch()) $types[] = 'enquiry';
+        } catch (PDOException $e) { /* before schema v47 */ }
 
         return $types;
     }
