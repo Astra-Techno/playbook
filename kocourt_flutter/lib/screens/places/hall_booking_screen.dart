@@ -103,6 +103,20 @@ class _HallBookingScreenState extends State<HallBookingScreen> {
                     child: Text('${o['venue']}', style: AppFonts.display(fontSize: 24, color: brand.ink)),
                   ),
                   if ('${o['location'] ?? ''}'.isNotEmpty) Text('${o['location']}', style: const TextStyle(color: AppColors.textSecondary)),
+                  if ('${o['event_venue'] ?? ''}'.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.place_outlined, size: 18, color: brand.primary),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text('They come to ${o['event_venue']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                          ),
+                        ],
+                      ),
+                    ),
                   const SizedBox(height: 12),
                   for (final line in orderSessionLines(o))
                     Padding(

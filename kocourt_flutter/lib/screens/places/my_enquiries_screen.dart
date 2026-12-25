@@ -128,6 +128,8 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
           Text([e['event_type'], if (e['guests'] != null) '${e['guests']} guests'].join(' · '), style: const TextStyle(color: AppColors.textSecondary)),
           const SizedBox(height: 6),
           for (final line in enquiryLines(e)) Text(line, style: const TextStyle(fontWeight: FontWeight.w600)),
+          // A service comes to the family's event: where.
+          if ('${e['venue'] ?? ''}'.trim().isNotEmpty) Text('At ${e['venue']}', style: const TextStyle(color: AppColors.textSecondary)),
           if (quote != null && status != 'withdrawn' && status != 'declined') ...[
             const SizedBox(height: 10),
             Text('Price for everything: ${rupees(quote['price'])}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
