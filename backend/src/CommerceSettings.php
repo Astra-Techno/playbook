@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/BusinessCategory.php';
+
 /** Versioned, typed commercial policy. Credentials remain in server configuration. */
 class CommerceSettings {
     public const KEY = 'commerce_policy';
@@ -22,8 +24,8 @@ class CommerceSettings {
             'venue.gst_rate' => ['Venue tax defaults', 'Venue GST (%) - verify service classification', 'number', 18, 0, 40],
             'venue.tax_inclusive' => ['Venue tax defaults', 'Venue prices include GST', 'bool', true],
             'cancellation.enabled' => ['Cancellation', 'Allow customer cancellation before play', 'bool', true],
-            'cancellation.full_hours' => ['Cancellation', 'Full-refund notice (hours)', 'number', 12, 0, 720],
-            'cancellation.partial_hours' => ['Cancellation', 'Partial-refund notice (hours)', 'number', 6, 0, 720],
+            'cancellation.full_hours' => ['Cancellation', 'Full-refund notice (hours)', 'number', 12, 0, 8760],
+            'cancellation.partial_hours' => ['Cancellation', 'Partial-refund notice (hours)', 'number', 6, 0, 8760],
             'cancellation.partial_percent' => ['Cancellation', 'Partial refund of venue charge (%)', 'number', 50, 0, 100],
             'cancellation.late_percent' => ['Cancellation', 'Late cancellation refund of venue charge (%)', 'number', 0, 0, 100],
             'cancellation.fee_refund' => ['Cancellation', 'Platform fee refunded on customer cancellation', 'enum', 'full_refund_only', ['always', 'full_refund_only', 'never']],
@@ -41,6 +43,32 @@ class CommerceSettings {
             'settlement.split_percent' => ['Cost estimates', 'Estimated split cost (%)', 'number', 0.25, 0, 100],
             'settlement.cost_gst_percent' => ['Cost estimates', 'GST on processing cost (%)', 'number', 18, 0, 40],
         ];
+    }
+
+    /**
+     * Starting values by booking model, between the platform policy and the venue's own.
+     * Places booked by the session (halls, farm houses) are booked months ahead and pay an
+     * advance: cancellation is counted in days (full refund 60+ days before, half from 60 to
+     * 30, nothing after), and the platform fee is a fixed amount per booking, charged once
+     * with the advance (₹0 until it is set). An admin can change these for one kind of
+     * business (commerce_policy.category.<category>).
+     */
+    public const MODEL_DEFAULTS = [
+        BusinessCategory::SESSION => [
+            'cancellation.enabled' => true,
+            'cancellation.full_hours' => 1440,
+            'cancellation.partial_hours' => 720,
+            'cancellation.partial_percent' => 50,
+            'cancellation.late_percent' => 0,
+            'cancellation.fee_refund' => 'full_refund_only',
+            'fee.mode' => 'fixed',
+            'fee.amount' => 0,
+        ],
+    ];
+
+    /** The category keys an admin may set for every venue of a kind. */
+    public static function categoryField(string $key): bool {
+        return str_starts_with($key, 'cancellation.') || str_starts_with($key, 'booking.') || str_starts_with($key, 'fee.') || str_starts_with($key, 'venue.gst_rate') || $key === 'venue.tax_inclusive';
     }
 
     public static function defaults(): array {
@@ -78,13 +106,30 @@ class CommerceSettings {
         return $result;
     }
 
-    public static function load(PDO $db, ?int $courtId = null): array {
-        $stmt = $db->prepare('SELECT `key`, `value` FROM config WHERE `key` IN (?, ?, ?)');
-        $stmt->execute([self::KEY, self::KEY . '.venue.' . (int)$courtId, 'platform_commission_pct']);
+    /**
+     * The policy for a venue: platform → its kind's defaults → its kind's stored settings → the venue's own.
+     * With no venue, $category gives the policy every venue of that kind starts from.
+     */
+    public static function load(PDO $db, ?int $courtId = null, ?string $category = null): array {
+        if ($courtId && $category === null) {
+            try {
+                $stmt = $db->prepare('SELECT category FROM courts WHERE id = ?');
+                $stmt->execute([$courtId]);
+                $category = $stmt->fetchColumn() ?: null;
+            } catch (PDOException $e) {
+                $category = null; // before schema v47
+            }
+        }
+        $categoryKey = self::KEY . '.category.' . (string)$category;
+        $stmt = $db->prepare('SELECT `key`, `value` FROM config WHERE `key` IN (?, ?, ?, ?)');
+        $stmt->execute([self::KEY, self::KEY . '.venue.' . (int)$courtId, 'platform_commission_pct', $categoryKey]);
         $rows = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
         $base = self::defaults();
         if (isset($rows['platform_commission_pct']) && is_numeric($rows['platform_commission_pct'])) $base['settlement.commission_percent'] = (float)$rows['platform_commission_pct'];
         if (isset($rows[self::KEY])) $base = self::normalize(array_replace($base, json_decode($rows[self::KEY], true, 512, JSON_THROW_ON_ERROR)));
+        $model = BusinessCategory::model($category);
+        if (isset(self::MODEL_DEFAULTS[$model])) $base = self::normalize(array_replace($base, self::MODEL_DEFAULTS[$model]));
+        if (isset($rows[$categoryKey])) $base = self::normalize(array_replace($base, json_decode($rows[$categoryKey], true, 512, JSON_THROW_ON_ERROR)));
         $override = json_decode($rows[self::KEY . '.venue.' . (int)$courtId] ?? '{}', true, 512, JSON_THROW_ON_ERROR);
         return self::normalize(array_replace($base, $override));
     }

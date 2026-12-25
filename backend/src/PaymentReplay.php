@@ -33,6 +33,12 @@ class PaymentReplay
         if ($type === 'booking' && $status === 'refund_pending') {
             return ['http' => 409, 'json' => ['message' => 'Selected slots could not be booked. Refund has been recorded.', 'refund' => $refund ?? ['status' => 'manual_review']]];
         }
+        if ($type === 'balance' && $status === 'paid') {
+            return ['http' => 200, 'json' => ['message' => 'Balance paid.', 'installment_id' => (int)($payment['reference_id'] ?? 0)]];
+        }
+        if ($type === 'balance' && $status === 'refund_pending') {
+            return ['http' => 409, 'json' => ['message' => 'This balance was already settled, so the payment will be refunded.', 'refund' => $refund ?? ['status' => 'manual_review']]];
+        }
         if ($type === 'subscription' && $status === 'paid') {
             return ['http' => 200, 'json' => ['message' => 'Subscription activated!']];
         }

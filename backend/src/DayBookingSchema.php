@@ -3,11 +3,16 @@
 /** Creates the day-booking tables and columns from the migration file (safe to run again). */
 final class DayBookingSchema
 {
-    public const FILE = '054_day_booking.sql';
+    public const FILES = ['054_day_booking.sql', '055_booking_profiles.sql'];
 
     public static function ensure(PDO $db): void
     {
-        $sql = preg_replace('/^--.*$/m', '', (string)file_get_contents(__DIR__ . '/../migrations/' . self::FILE));
+        foreach (self::FILES as $file) self::run($db, $file);
+    }
+
+    private static function run(PDO $db, string $file): void
+    {
+        $sql = preg_replace('/^--.*$/m', '', (string)file_get_contents(__DIR__ . '/../migrations/' . $file));
         foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
             try {
                 $db->exec($statement);
