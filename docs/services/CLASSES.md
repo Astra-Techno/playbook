@@ -86,9 +86,16 @@ A parent can join more than one child to the same batch, up to 3 students.
   - Bookings: the customer's classes in their own list (they aren't rows in `bookings`, which are for times).
   - The reminders script: fee reminders.
 
-### Business app (PR C2)
+### Business app (PR C2, done)
 
-The class kinds in Business setup, the Batches screen, the Students screen with Paid and Remove, Add a student, Fees due, quick actions on the venue page, and Tamil.
+- `kocourt_owner/lib/screens/owner/class_fields.dart`: the class kinds, the batch and student bodies with their checks, fee words. Unit-tested in `test/class_fields_test.dart`.
+- `class_screens.dart`:
+  - **Batches**: each batch's days, time, seats and fee, with a "fees to collect" card on top. Add a batch, or change one (students are told when the days, time or fee change). Close a batch to new students.
+  - **Students** of a batch: the fee state (paid until, first fee, due, overdue), Call, Mark fee paid, and Remove with a reason. Add a student taken by phone or at the door, with the first month paid or not.
+  - **Fees to collect**: due and overdue fees across all batches, the longest waiting first.
+- Business setup: the class kinds, "Students can join your batches", and a Batches card. No advance, GST or capacity box, since each batch has its own seats and the fee is paid at the class.
+- Venue page: Batches, Fees and Business setup quick actions. Staff without desk access see the batches read-only.
+- Tamil for every line. The Tamil check now also scans double-quoted words.
 
 ### Customer app (PR C3)
 

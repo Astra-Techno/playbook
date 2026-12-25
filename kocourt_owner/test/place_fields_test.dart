@@ -5,6 +5,7 @@ import 'package:kocourt_owner/screens/owner/owner_tamil.dart';
 import 'package:kocourt_owner/screens/owner/place_fields.dart';
 import 'package:kocourt_owner/screens/owner/appointment_fields.dart';
 import 'package:kocourt_owner/screens/owner/visit_fields.dart';
+import 'package:kocourt_owner/screens/owner/class_fields.dart';
 
 void main() {
   final setup = {
@@ -217,10 +218,14 @@ void main() {
       'lib/screens/owner/service_month_screen.dart',
       'lib/screens/owner/appointment_screens.dart',
       'lib/screens/owner/visit_screens.dart',
+      'lib/screens/owner/class_screens.dart',
       'lib/screens/owner/venue_detail_screen.dart',
     ]) {
       final src = File(f).readAsStringSync();
       for (final m in RegExp(r"\bot[f]?\(\s*'((?:[^'\\]|\\.)*)'").allMatches(src)) {
+        if (!m.group(1)!.contains(r'$')) keys.add(m.group(1)!);
+      }
+      for (final m in RegExp(r'\bot[f]?\(\s*"([^"\\]*)"').allMatches(src)) {
         if (!m.group(1)!.contains(r'$')) keys.add(m.group(1)!);
       }
     }
@@ -233,11 +238,12 @@ void main() {
     for (final o in ['none', 'partial', 'full', 'optional', 'mandatory', 'allowed', 'in_house', 'not_allowed', 'veg', 'non_veg', 'both']) {
       keys.add(optionWord(o));
     }
-    keys.addAll(missingSteps({'ready': ['kind', 'profile', 'sessions', 'events_at_once', 'at_once', 'menu', 'per_window', 'location']}));
+    keys.addAll(missingSteps({'ready': ['kind', 'profile', 'sessions', 'events_at_once', 'at_once', 'menu', 'per_window', 'location', 'batches']}));
     for (final e in _appointmentMessages()) {
       keys.add(e);
     }
     keys.addAll(_visitMessages());
+    keys.addAll(_classMessages());
     for (final s in ['free', 'some', 'full', 'blocked', 'past']) {
       keys.add(serviceDayWord(s));
     }
@@ -362,6 +368,24 @@ List<String> _visitMessages() => [
   // The server's replies to a mark and a phone visit.
   'The customer is told you are on the way.', 'Marked: no one home.', 'Visit added.',
 ];
+
+/// Every class message the business app can show, for the Tamil check.
+List<String> _classMessages() {
+  String? b({String name = 'Maths', Set<int> days = const {1}, String? start = '17:00', String end = '18:00', String seats = '5', String fee = '100'}) =>
+      batchBody(name: name, forWhom: '', weekdays: {...days}, start: start, end: end, seats: seats, fee: fee, mode: 'place').error;
+  String? s({String name = 'Anu', String age = '', String phone = ''}) =>
+      studentBody(student: name, age: age, parent: '', phone: phone, firstMonthPaid: false).error;
+  return [
+    b(name: '')!, b(days: {})!, b(start: null)!, b(end: '17:00')!, b(end: '23:30')!, b(seats: '0')!, b(fee: 'x')!,
+    s(name: '')!, s(age: '1')!, s(phone: '1')!,
+    for (final f in ['paid', 'first', 'due', 'overdue']) feeWord(f),
+    ...classDayNames.values,
+    // The server's replies and refusals.
+    'Batch added.', 'Batch saved.', 'Student added.', 'Marked paid.', 'Student removed.',
+    'This batch is closed. Open it to add students.', 'This student has left the batch', 'This student just changed. Reload.',
+    'Enter the name to call', 'Start within 6 months', 'The class is busy. Try again.',
+  ];
+}
 
 /// Every message serviceDiaryBody can give, for the Tamil check.
 List<String> _jobErrors() {

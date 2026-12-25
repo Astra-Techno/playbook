@@ -4,6 +4,8 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import 'appointment_fields.dart';
 import 'appointment_screens.dart';
 import 'visit_fields.dart';
+import 'class_fields.dart';
+import 'class_screens.dart';
 import 'owner_copy.dart';
 import 'place_fields.dart';
 
@@ -120,6 +122,14 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
   /// A home service (AC, plumbing, cleaning…), booked by arrival window and paid after the work.
   bool get _visit => isVisitBusiness(_category) || categoryOf(_setup, _category)?['model'] == 'visit';
 
+  /// Tuition, music, dance and the like: batches with seats and a monthly fee.
+  bool get _classes => isClassBusiness(_category) || categoryOf(_setup, _category)?['model'] == 'class';
+
+  int get _openBatches => [
+    for (final b in ((_setup?['classes'] as Map?)?['batches'] as List? ?? const []))
+      if (b is Map && b['status'] == 'open') b,
+  ].length;
+
   /// Booked by time from a menu: appointments and visits.
   bool get _byTime => _appointment || _visit;
 
@@ -201,7 +211,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_service || _byTime ? ot('Business setup') : ot('Place setup'))),
+      appBar: AppBar(title: Text(_service || _byTime || _classes ? ot('Business setup') : ot('Place setup'))),
       body: _error != null
           ? LoadError(message: _error!, onRetry: _load)
           : _setup == null
@@ -220,7 +230,8 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
                     if (_service) ...[_section(ot('How you work')), _serviceForm()],
                     if (_byTime) ...[_section(ot('How you work')), _appointmentForm()],
                     // Appointments are paid at the shop and visits after the work: no advance, balance or GST here.
-                    if (!_byTime) ...[
+                    // Classes too: the fee is paid at the class each month.
+                    if (!_byTime && !_classes) ...[
                       _section(ot('Advance and balance')),
                       _terms(),
                       _section(ot('GST')),
@@ -229,13 +240,14 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
                     const SizedBox(height: 16),
                     FilledButton(
                       onPressed: _saving ? null : _save,
-                      child: Text(_saving ? ot('Saving…') : (_byTime ? ot('Save details and hours') : ot('Save details and terms'))),
+                      child: Text(_saving ? ot('Saving…') : (_classes ? ot('Save details') : (_byTime ? ot('Save details and hours') : ot('Save details and terms')))),
                     ),
                     if ((_appointment && _setup!['appointment'] != null) || (_visit && _setup!['visit'] != null)) ...[
                       _section(_visit ? ot('Menu of jobs') : ot('Menu of services')),
                       _menuCard(),
                     ],
-                    if (_setup!['profile'] != null && !_service && !_byTime) ...[
+                    if (_classes && _setup!['classes'] != null) ...[_section(ot('Batches')), _batchesCard()],
+                    if (_setup!['profile'] != null && !_service && !_byTime && !_classes) ...[
                       _section(ot('Sessions and prices')),
                       _sessions(),
                       _section(ot('Special-date rates')),
@@ -272,12 +284,17 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
               children: [
                 Text(
                   ready
-                      ? (_visit ? ot('Customers can book visits') : (_appointment ? ot('Customers can book appointments') : ot('Customers can send enquiries')))
+                      ? (_classes ? ot('Students can join your batches') : _visit ? ot('Customers can book visits') : (_appointment ? ot('Customers can book appointments') : ot('Customers can send enquiries')))
                       : ot('Before customers can book'),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 4),
-                if (ready && _visit)
+                if (ready && _classes)
+                  Text(
+                    ot('They pick a batch and join for a student. The fee is paid at the class each month.'),
+                    style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  )
+                else if (ready && _visit)
                   Text(
                     ot('They pick a job, a day and an arrival window, give their address, and pay after the work.'),
                     style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
@@ -330,6 +347,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
     final services = serviceCategories(_setup);
     final appointments = appointmentCategories(_setup);
     final visits = visitCategories(_setup);
+    final classes = classCategories(_setup);
     const note = TextStyle(fontSize: 13, color: AppColors.textSecondary);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -355,7 +373,30 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
           const SizedBox(height: 6),
           chips(visits),
         ],
+        if (classes.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Text(ot('Classes in batches, with a monthly fee'), style: note),
+          const SizedBox(height: 6),
+          chips(classes),
+        ],
       ],
+    );
+  }
+
+  Widget _batchesCard() {
+    final n = _openBatches;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: const Icon(Icons.groups_outlined),
+        title: Text(n == 0 ? ot('No batches yet') : (n == 1 ? ot('1 batch taking students') : otf('{0} batches taking students', ['$n']))),
+        subtitle: Text(ot('Each with its days, time, seats and monthly fee.')),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () async {
+          await Navigator.push(context, MaterialPageRoute(builder: (_) => ClassBatchesScreen(courtId: widget.courtId)));
+          if (mounted) _load();
+        },
+      ),
     );
   }
 
@@ -487,7 +528,8 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!_byTime)
+        // Appointments and visits count customers at once, and each class batch has its own seats.
+        if (!_byTime && !_classes)
         AppTextField(
           controller: _capacity,
           label: ot('${category?['capacity_label'] ?? 'Capacity'}'),
