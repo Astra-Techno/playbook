@@ -271,8 +271,12 @@ One API for every kind of business that is booked by the session (§0). The cate
 | POST | `/enquiries/:id/decline` | owner/staff | Decline `{reason}`; releases the hold |
 | POST | `/enquiries/:id/withdraw` | player | Withdraw; releases the hold |
 | POST | `/payments/quote` (`type: day`, `{court_id, enquiry_id}`) | player | Advance at the quoted price |
-| PUT | `/owner/places/:id/profile`, `/sessions`, `/date-rates` | owner | Setup (PR 5) |
-| POST | `/owner/places/:id/offline-booking` | owner/staff | Diary entry with the advance collected (PR 5) |
+| GET, PUT | `/places/:id/setup` | owner | Kind of place, capacity, details, advance and balance terms, instant booking, GST and GSTIN; `ready` lists what is missing |
+| POST, PUT, DELETE | `/places/:id/sessions[/:sid]` | owner | Sessions and prices; DELETE switches a session off |
+| POST, DELETE | `/places/:id/rates[/:rid]` | owner | Special-date rates: a price or a percentage, one session or all |
+| GET | `/places/:id/diary?month=&sub_court_id=` | owner, staff | The owner's month: who has each session (app, diary, quote, block) |
+| POST | `/places/:id/diary` | owner, manager | A booking from the venue's own diary, with any advance received in cash or UPI |
+| POST | `/places/:id/diary/:group/cancel` | owner, manager | Remove a diary booking, every session of it |
 
 Auth: owner endpoints use `StaffAccess`, the same rule as courts. The user is always taken from the token, never from the request body.
 
@@ -320,7 +324,29 @@ PRs 1–4 are server-side and can ship before any app change, because nothing is
   - It sends balance reminders 3 days before and on the due day, and tells the venue the day after.
   - Every message is sent once (event keys).
 - **Chat:** an enquiry connects the customer and the place's owner.
-- **Offline bookings over an open quote** are handled with the owner's diary in PR 5.
+- **Offline bookings over an open quote** are refused until the owner declines that enquiry (PR 5a).
+
+### Owner setup and diary as built (PR 5a)
+- **Setup is one screen** (Place setup):
+  - the kind of place
+  - capacity and the details for that kind, drawn from the category list, so a new kind needs no new screen
+  - advance %, balance due days, balance in the app on or off, instant booking on or off
+  - GST registration and GSTIN, saved in the existing per-venue settings, with an audit row
+  - sessions and special-date rates
+- **Turning a sports venue into a hall** is refused while it has hourly bookings still to come.
+- **Sessions are switched off, never deleted**, because enquiries and bookings name them.
+- **Diary entries:**
+  - They are `day` bookings entered by the owner, with the customer's name and phone.
+  - They are grouped by `bookings.booking_group = "d<first booking id>"` (migration 056, schema v49). Orders paid in the app now carry `"p<payment id>"` too.
+  - Any advance received is recorded as paid. The balance is due by the place's terms; the venue records it with collect, and it can't be paid in the app.
+  - Removing one removes every session of it, and no money moves.
+  - The reminder script tells only the venue when a diary balance is overdue, since the customer has no account.
+- **Owner app:**
+  - For halls, farm houses and studios, the venue page shows Month calendar and Place setup, and hides the hourly tools (court register, ledger, pricing rules, plans, members).
+  - Sports venues get a "Hall, farm house or studio?" entry that opens Place setup.
+  - **Month calendar:** a dot per session (free, booked, held for a quote, blocked), and a star for a special-date rate.
+  - **Tapping a date** shows who has each session, and offers Call, Add booking, Block, Unblock and Remove.
+  - Every new line has Tamil (first pass, to be checked by a native speaker).
 
 ### Changes from the plan made in PR 3
 - **`booking_group` is `p<payment id>`** of the advance order, not its hold key. Every booking the order made already carries `payment_id`, so no new column is needed.

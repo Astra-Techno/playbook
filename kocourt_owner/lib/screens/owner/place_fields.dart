@@ -1,0 +1,276 @@
+// Places booked by the session (halls, farm houses, studios): the owner's setup, the
+// month calendar and diary entries. Plain logic, no widgets, so it is unit-tested.
+//
+// The kinds of place come from the server (GET /places/:id/setup → categories); the
+// set below only decides which menu a venue shows before anything is loaded, and
+// must match the session kinds in backend/src/BusinessCategory.php.
+const sessionKinds = {'hall', 'farmhouse', 'studio'};
+
+bool isSessionPlace(Object? category) => sessionKinds.contains('$category');
+
+int? _int(Object? v) => v is int ? v : (v is num ? v.toInt() : int.tryParse('${v ?? ''}'));
+double? _num(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
+
+/// The kinds a place booked by the session can be, from the setup reply.
+List<Map<String, dynamic>> sessionCategories(Object? setup) {
+  final list = setup is Map ? setup['categories'] : null;
+  if (list is! List) return const [];
+  return [
+    for (final c in list)
+      if (c is Map && c['model'] == 'session') Map<String, dynamic>.from(c),
+  ];
+}
+
+Map<String, dynamic>? categoryOf(Object? setup, String? key) {
+  for (final c in sessionCategories(setup)) {
+    if (c['key'] == key) return c;
+  }
+  return null;
+}
+
+/// The detail fields of a kind of place: key, label, type (bool, number, enum), options.
+List<Map<String, dynamic>> detailFields(Map<String, dynamic>? category) {
+  final list = category?['details'];
+  if (list is! List) return const [];
+  return [
+    for (final f in list)
+      if (f is Map) Map<String, dynamic>.from(f),
+  ];
+}
+
+/// What still stops players booking, from the server's `ready` list, in plain words.
+List<String> missingSteps(Object? setup) {
+  final ready = setup is Map ? setup['ready'] : null;
+  if (ready is! List) return const [];
+  const words = {'kind': 'Choose what kind of place this is', 'profile': 'Save the details and terms', 'sessions': 'Add at least one session, with its price'};
+  return [
+    for (final k in ready)
+      if (words.containsKey(k)) words[k]!,
+  ];
+}
+
+/// The body for PUT /places/:id/setup. Details keep only filled-in values of this kind.
+Map<String, dynamic> setupBody({
+  required String category,
+  required String capacity,
+  required Map<String, Object?> details,
+  required List<Map<String, dynamic>> fields,
+  required String advancePercent,
+  required String balanceDueDays,
+  required bool balanceOnline,
+  required bool instantBooking,
+  required bool gstRegistered,
+  required String gstin,
+}) {
+  final clean = <String, Object?>{};
+  for (final f in fields) {
+    final key = '${f['key']}';
+    final value = details[key];
+    if (value == null || value == '') continue;
+    if (f['type'] == 'number') {
+      final n = int.tryParse('$value'.trim());
+      if (n != null) clean[key] = n;
+    } else if (f['type'] == 'bool') {
+      if (value is bool) clean[key] = value;
+    } else {
+      clean[key] = '$value';
+    }
+  }
+  return {
+    'category': category,
+    'capacity': int.tryParse(capacity.trim()),
+    'details': clean,
+    'advance_percent': num.tryParse(advancePercent.trim()),
+    'balance_due_days': int.tryParse(balanceDueDays.trim()),
+    'balance_online': balanceOnline,
+    'instant_booking': instantBooking,
+    'gst_registered': gstRegistered,
+    'gstin': gstin.trim().toUpperCase(),
+  };
+}
+
+/// 'HH:MM' from what the owner typed: "6", "6:30", "06:30", "18" all work.
+String? cleanClock(String text) {
+  final m = RegExp(r'^\s*(\d{1,2})(?::(\d{2}))?\s*$').firstMatch(text);
+  if (m == null) return null;
+  final h = int.parse(m.group(1)!);
+  final min = int.parse(m.group(2) ?? '0');
+  if (h > 23 || min > 59) return null;
+  return '${h.toString().padLeft(2, '0')}:${min.toString().padLeft(2, '0')}';
+}
+
+/// A session that ends at or before it starts runs past midnight.
+bool endsNextDay(String start, String end) => end.compareTo(start) <= 0;
+
+/// "6 AM – 3 PM" or "4 PM – 1 AM (next day)".
+String sessionHours(Map session, {String nextDay = 'next day'}) {
+  String c(Object? t) {
+    final parts = '${t ?? ''}'.split(':');
+    final h = int.tryParse(parts.first) ?? 0;
+    final m = parts.length > 1 ? parts[1] : '00';
+    final h12 = h % 12 == 0 ? 12 : h % 12;
+    return '$h12${m == '00' ? '' : ':$m'} ${h < 12 ? 'AM' : 'PM'}';
+  }
+
+  final next = session['ends_next_day'] == true || session['ends_next_day'] == 1;
+  return '${c(session['start_time'])} – ${c(session['end_time'])}${next ? ' ($nextDay)' : ''}';
+}
+
+/// "₹45,000", "₹1,25,000" (Indian grouping), whole rupees.
+String inr(Object? value) {
+  final n = (_num(value) ?? 0).round();
+  final s = n.abs().toString();
+  String grouped;
+  if (s.length <= 3) {
+    grouped = s;
+  } else {
+    final last3 = s.substring(s.length - 3);
+    var rest = s.substring(0, s.length - 3);
+    final parts = <String>[];
+    while (rest.length > 2) {
+      parts.insert(0, rest.substring(rest.length - 2));
+      rest = rest.substring(0, rest.length - 2);
+    }
+    if (rest.isNotEmpty) parts.insert(0, rest);
+    grouped = '${parts.join(',')},$last3';
+  }
+  return '${n < 0 ? '-' : ''}₹$grouped';
+}
+
+/// A special-date rate in words: "₹60,000" or "20% off" or "10% more".
+String rateWords(Map rate) {
+  final price = _num(rate['price']);
+  if (price != null) return inr(price);
+  final pct = _num(rate['percent']) ?? 0;
+  final p = pct.abs() % 1 == 0 ? pct.abs().toInt().toString() : pct.abs().toString();
+  return pct < 0 ? '$p% off' : '$p% more';
+}
+
+/// The month grid: weeks starting Monday, with null for days outside the month.
+List<List<String?>> monthWeeks(String month) {
+  final parts = month.split('-');
+  final first = DateTime(int.parse(parts[0]), int.parse(parts[1]));
+  final days = DateTime(first.year, first.month + 1, 0).day;
+  final cells = <String?>[for (var i = 1; i < first.weekday; i++) null];
+  for (var d = 1; d <= days; d++) {
+    cells.add('${first.year}-${first.month.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}');
+  }
+  while (cells.length % 7 != 0) {
+    cells.add(null);
+  }
+  return [for (var i = 0; i < cells.length; i += 7) cells.sublist(i, i + 7)];
+}
+
+String shiftMonth(String month, int by) {
+  final parts = month.split('-');
+  final d = DateTime(int.parse(parts[0]), int.parse(parts[1]) + by);
+  return '${d.year}-${d.month.toString().padLeft(2, '0')}';
+}
+
+/// The days of a month reply, by date.
+Map<String, Map<String, dynamic>> daysByDate(Object? reply) {
+  final list = reply is Map ? reply['days'] : null;
+  if (list is! List) return const {};
+  return {
+    for (final d in list)
+      if (d is Map && d['date'] != null) '${d['date']}': Map<String, dynamic>.from(d),
+  };
+}
+
+/// One word for a day in the grid: 'free' (all free), 'full' (none free), 'some', 'past'.
+String dayState(Map<String, dynamic>? day) {
+  final sessions = day?['sessions'];
+  if (sessions is! List || sessions.isEmpty) return 'none';
+  final states = [
+    for (final s in sessions)
+      if (s is Map) '${s['status']}',
+  ];
+  if (states.every((s) => s == 'past')) return 'past';
+  final free = states.where((s) => s == 'free').length;
+  if (free == states.length) return 'free';
+  if (free == 0) return 'full';
+  return 'some';
+}
+
+/// The body for POST /places/:id/diary, or the reason it can't be sent yet.
+({Map<String, dynamic>? body, String? error}) diaryBody({
+  required String date,
+  required List<int> sessionIds,
+  required int? spaceId,
+  required String name,
+  required String phone,
+  required String event,
+  required String guests,
+  required String total,
+  required String advance,
+  required String? method,
+  required String notes,
+}) {
+  if (sessionIds.isEmpty) return (body: null, error: 'Choose the sessions booked');
+  if (name.trim().length < 2) return (body: null, error: 'Enter the customer’s name');
+  if (event.trim().length < 2) return (body: null, error: 'Say what the event is');
+  final t = num.tryParse(total.replaceAll(',', '').trim());
+  if (t == null || t < 0) return (body: null, error: 'Enter the total agreed for the booking');
+  final a = advance.trim().isEmpty ? 0 : num.tryParse(advance.replaceAll(',', '').trim());
+  if (a == null || a < 0) return (body: null, error: 'Enter the advance paid, or leave it blank');
+  if (a > t) return (body: null, error: 'The advance cannot be more than the total');
+  if (a > 0 && method == null) return (body: null, error: 'Say how the advance was paid: cash or UPI');
+  return (
+    body: {
+      'date': date,
+      'session_ids': sessionIds,
+      'sub_court_id': ?spaceId,
+      'customer_name': name.trim(),
+      'customer_phone': phone.replaceAll(RegExp(r'\D'), ''),
+      'event_type': event.trim(),
+      if (_int(guests.trim()) != null) 'guests': _int(guests.trim()),
+      'total': t,
+      'advance_paid': a,
+      if (a > 0) 'method': method,
+      'notes': notes.trim(),
+    },
+    error: null,
+  );
+}
+
+/// English words for what the server sends; the screens pass them through ot().
+String statusWord(String status) => const {
+      'free': 'Free',
+      'booked': 'Booked',
+      'held': 'Held for a quote',
+      'blocked': 'Blocked',
+      'past': 'Past',
+    }[status] ??
+    status;
+
+String dayWord(String state) => const {
+      'free': 'All sessions free',
+      'some': 'Some sessions free',
+      'full': 'Fully booked',
+      'past': 'Past',
+    }[state] ??
+    '';
+
+String optionWord(String option) => const {
+      'none': 'None',
+      'partial': 'Partly',
+      'full': 'Fully',
+      'optional': 'Optional',
+      'mandatory': 'Must use the hall’s',
+      'allowed': 'Allowed',
+      'in_house': 'Only the hall’s own',
+      'not_allowed': 'Not allowed',
+    }[option] ??
+    option;
+
+/// A rate as a template and its value, for otf(): ('{0}', ['₹60,000']) or ('{0}% off', ['20']).
+(String, List<Object>) rateTemplate(Map rate) {
+  final price = _num(rate['price']);
+  if (price != null) return ('{0}', [inr(price)]);
+  final pct = _num(rate['percent']) ?? 0;
+  final p = pct.abs() % 1 == 0 ? pct.abs().toInt().toString() : pct.abs().toString();
+  return (pct < 0 ? '{0}% off' : '{0}% more', [p]);
+}
+
+/// Monday-first weekday letters from Sunday-first ones.
+List<String> mondayFirst(List<String> sundayFirst) => [...sundayFirst.skip(1), sundayFirst.first];

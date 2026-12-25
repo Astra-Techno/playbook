@@ -45,22 +45,26 @@ foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $e) {
     }
 }
 
-$stmt = $db->query("SELECT i.*, p.user_id FROM booking_installments i JOIN payments p ON p.id = CAST(SUBSTRING(i.booking_group, 2) AS UNSIGNED)
+// Orders paid in the app ("p…") remind the player; diary entries ("d…") have no player
+// account, so only the venue hears about them, when overdue.
+$stmt = $db->query("SELECT i.*, p.user_id FROM booking_installments i
+    LEFT JOIN payments p ON i.booking_group LIKE 'p%' AND p.id = CAST(SUBSTRING(i.booking_group, 2) AS UNSIGNED)
     WHERE i.kind = 'balance' AND i.status = 'due' AND i.due_at IS NOT NULL");
 foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $i) {
     $which = Enquiry::balanceReminder((string)$i['due_at'], $now);
-    if ($which === null) continue;
+    if ($which === null || ($i['user_id'] === null && $which !== 'overdue')) continue;
     $paymentId = (int)DayBookingMoney::paymentOf((string)$i['booking_group']);
-    $b = $db->prepare("SELECT b.court_id, MIN(b.start_time) AS first_start, c.name, c.owner_id FROM bookings b JOIN courts c ON c.id = b.court_id
-        WHERE b.payment_id = ? AND b.status = 'confirmed' GROUP BY b.court_id, c.name, c.owner_id");
-    $b->execute([$paymentId]);
+    $b = $db->prepare("SELECT b.court_id, MIN(b.start_time) AS first_start, c.name, c.owner_id, MAX(b.guest_name) AS guest FROM bookings b JOIN courts c ON c.id = b.court_id
+        WHERE b.booking_group = ? AND b.status = 'confirmed' GROUP BY b.court_id, c.name, c.owner_id");
+    $b->execute([(string)$i['booking_group']]);
     $booking = $b->fetch(PDO::FETCH_ASSOC);
     if (!$booking) continue;
     $amount = '₹' . number_format((int)$i['amount_paise'] / 100);
     $event = date('D j M', strtotime($booking['first_start']));
-    $data = ['payment_id' => (string)$paymentId, 'installment_id' => (string)$i['id']];
+    $data = ['installment_id' => (string)$i['id']] + ($paymentId ? ['payment_id' => (string)$paymentId] : []);
+    $who = $booking['guest'] ? " ({$booking['guest']})" : '';
     $sent = $which === 'overdue'
-        ? Notify::once($db, (int)$booking['owner_id'], 'balance', 'Balance not received', "$amount for the booking on $event was due yesterday. Record it if it was paid at the venue.", (int)$booking['court_id'], "balance-$which:{$i['id']}", $data)
+        ? Notify::once($db, (int)$booking['owner_id'], 'balance', 'Balance not received', "$amount for the booking on $event$who was due yesterday. Record it if it was paid at the venue.", (int)$booking['court_id'], "balance-$which:{$i['id']}", $data)
         : Notify::once($db, (int)$i['user_id'], 'balance', $which === 'due-0' ? 'Balance due today' : 'Balance due in 3 days', "$amount for {$booking['name']} on $event is due " . ($which === 'due-0' ? 'today' : 'on ' . date('D j M', strtotime($i['due_at']))) . '.', (int)$booking['court_id'], "balance-$which:{$i['id']}", $data);
     if ($sent) $counts['balance']++;
 }
