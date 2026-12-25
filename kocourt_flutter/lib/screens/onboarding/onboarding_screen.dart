@@ -49,21 +49,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ],
         );
       case 1:
-        return const KoCard(
+        return KoCard(
           sport: 'turf',
-          kicker: 'Free tonight',
+          kicker: tr('Free tonight'),
           title: 'Kick Arena',
-          meta: 'Football · 2.4 km',
+          meta: '${tr('Football')} · ${tr('{0} km', [2.4])}',
           badge: '7 PM',
-          middle: DayStrip(strip: 'ttfftftttftftfppt', tone: Color(0xFF047857), highlightHour: 19),
+          middle: const DayStrip(strip: 'ttfftftttftftfppt', tone: Color(0xFF047857), highlightHour: 19),
         );
       default:
-        return const KoCard(
-          kicker: 'Your squad',
+        return KoCard(
+          kicker: tr('Your squad'),
           title: 'Tuesday 5s',
           meta: 'Kick Arena · Tue 7 PM',
           badge: '\u20B9240',
-          middle: JerseyRow(names: ['Arjun K', 'Ravi', 'Sam', 'Priya'], open: 1, note: '1 spot open'),
+          middle: JerseyRow(names: const ['Arjun K', 'Ravi', 'Sam', 'Priya'], open: 1, note: tr('{0} open', [1])),
         );
     }
   }
@@ -100,7 +100,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               alignment: Alignment.topRight,
               child: TextButton(
                 onPressed: () => _finish(signIn: false),
-                child: Text('Skip', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+                child: Text(tr('Skip'), style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
               ),
             ),
             // Pages
@@ -116,11 +116,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
+                        if (i == 0) ...[const PlayerLanguageSwitch(), const SizedBox(height: 28)],
                         _visual(i),
                         const SizedBox(height: 40),
-                        Text(p['title'] as String, style: AppFonts.display(fontSize: 26, height: 1.15), textAlign: TextAlign.center),
+                        Text(tr(p['title']!), style: AppFonts.display(fontSize: 26, height: 1.15), textAlign: TextAlign.center),
                         const SizedBox(height: 16),
-                        Text(p['desc'] as String, style: TextStyle(fontSize: 15, color: AppColors.textSecondary, height: 1.5), textAlign: TextAlign.center),
+                        Text(tr(p['desc']!), style: TextStyle(fontSize: 15, color: AppColors.textSecondary, height: 1.5), textAlign: TextAlign.center),
                       ],
                     ),
                   );
@@ -149,7 +150,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 width: double.infinity, height: 52,
                 child: ElevatedButton(
                   onPressed: _next,
-                  child: Text(_page == _pages.length - 1 ? 'Get started' : 'Next', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                  child: Text(_page == _pages.length - 1 ? tr('Get started') : tr('Next'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                 ),
               ),
             ),

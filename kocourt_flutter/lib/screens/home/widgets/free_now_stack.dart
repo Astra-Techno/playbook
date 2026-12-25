@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 
@@ -141,14 +140,14 @@ class _VenueCard extends StatelessWidget {
     final strip = venue['strip'] is String ? venue['strip'] as String : null;
     final hour = freeHour(venue);
     final meta = [
-      'Open till ${clockLabel(venue['close_time'] ?? '22:00:00')}',
+      tr('Open till {0}', [clockLabel(venue['close_time'] ?? '22:00:00')]),
       if (venueRateLabel(venue).isNotEmpty) venueRateLabel(venue),
-      if (km != null) '$km km',
+      if (km != null) tr('{0} km', [km]),
     ].join(' · ');
 
     return Semantics(
       button: true,
-      label: '${venue['name'] ?? 'Venue'}, $meta',
+      label: '${venue['name'] ?? ''}, $meta',
       child: Material(
         color: Colors.white,
         borderRadius: BorderRadius.circular(26),
@@ -170,11 +169,7 @@ class _VenueCard extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      CachedNetworkImage(
-                        imageUrl: getVenueImage(venue),
-                        fit: BoxFit.cover,
-                        errorWidget: (_, _, _) => ColoredBox(color: sportTint(venue['type']).bg),
-                      ),
+                      VenuePhoto(url: venue['image_url'], type: venue['type']),
                       // v5: photos fade into the white card instead of darkening.
                       const Align(
                         alignment: Alignment.bottomCenter,
@@ -243,7 +238,7 @@ class _VenueCard extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 18),
                           shape: const StadiumBorder(),
                         ),
-                        child: Text(hour == null ? 'Book' : 'Book ${hourLabel(hour)}'),
+                        child: Text(hour == null ? tr('Book') : tr('Book {0}', [hourLabel(hour)])),
                       ),
                     ],
                   ),

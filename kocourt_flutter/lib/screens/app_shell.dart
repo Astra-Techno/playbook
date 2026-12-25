@@ -19,12 +19,13 @@ class _AppShellState extends State<AppShell> {
   bool _navVisible = true;
   Timer? _navTimer;
 
-  static const _navItems = [
-    AppNavItem(icon: AppIcons.compass, label: 'Explore'),
-    AppNavItem(icon: AppIcons.users, label: 'Play'),
-    AppNavItem(icon: AppIcons.calendarDays, label: 'Bookings'),
-    AppNavItem(icon: AppIcons.user, label: 'Profile'),
-  ];
+  // The ids stay English so tests and screen readers' stable ids don't move with the language.
+  static List<AppNavItem> get _navItems => [
+        AppNavItem(icon: AppIcons.compass, label: tr('Explore'), id: 'explore'),
+        AppNavItem(icon: AppIcons.users, label: tr('Play'), id: 'play'),
+        AppNavItem(icon: AppIcons.calendarDays, label: tr('Bookings'), id: 'bookings'),
+        AppNavItem(icon: AppIcons.user, label: tr('Profile'), id: 'profile'),
+      ];
 
   void _setNav(bool visible) {
     if (visible != _navVisible && mounted) setState(() => _navVisible = visible);

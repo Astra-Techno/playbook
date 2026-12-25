@@ -51,10 +51,10 @@ class _AddonsSheetState extends State<AddonsSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Add kit?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          Text(tr('Add kit?'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
           const SizedBox(height: 4),
-          const Text('Rent from the venue. Paid now with your slot; any deposit is taken at the counter.',
-              style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.textMuted)),
+          Text(tr('Rent it from the venue. You pay the rent now with your booking, and any deposit at the counter.'),
+              style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.textMuted)),
           const SizedBox(height: 12),
           for (final a in widget.addons) _row(a),
           const SizedBox(height: 16),
@@ -62,7 +62,7 @@ class _AddonsSheetState extends State<AddonsSheet> {
             height: 52,
             child: ElevatedButton(
               onPressed: () => Navigator.pop(context, Map<int, int>.from(_counts)),
-              child: Text(total > 0 ? 'Continue · +₹$total' : 'Continue without kit',
+              child: Text(total > 0 ? tr('Continue with kit, {0}', ['₹$total']) : tr('Continue without kit'),
                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
             ),
           ),
@@ -85,20 +85,20 @@ class _AddonsSheetState extends State<AddonsSheet> {
               children: [
                 Text('${a['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                 Text(
-                  '₹${a['rental_rupees']} each${deposit > 0 ? ' · ₹$deposit deposit at venue' : ''}',
+                  '${tr('{0} each', ['₹${a['rental_rupees']}'])}${deposit > 0 ? ' · ${tr('{0} deposit at the venue', ['₹$deposit'])}' : ''}',
                   style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
               ],
             ),
           ),
           IconButton(
-            tooltip: 'Remove one ${a['name']}',
+            tooltip: tr('Remove one {0}', [a['name']]),
             onPressed: count == 0 ? null : () => setState(() => _counts[id] = count - 1),
             icon: const Icon(Icons.remove_circle_outline),
           ),
           SizedBox(width: 24, child: Text('$count', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800))),
           IconButton(
-            tooltip: 'Add one ${a['name']}',
+            tooltip: tr('Add one {0}', [a['name']]),
             onPressed: count >= 20 ? null : () => setState(() => _counts[id] = count + 1),
             icon: const Icon(Icons.add_circle_outline, color: AppColors.primary),
           ),

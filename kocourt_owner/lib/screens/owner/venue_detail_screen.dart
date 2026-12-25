@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
@@ -104,7 +103,6 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
       );
     }
 
-    final img = getVenueImage(_court!);
     final can = VenueAbilities(owner: widget.openedAsOwner || venueOwnedBy(_court!, context.watch<AuthProvider>().userId), staffRole: widget.staffRole);
     final canManage = can.settings;
     // Halls, farm houses and studios are rented by the session: their own calendar and setup.
@@ -120,7 +118,7 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
             pinned: true,
             backgroundColor: context.brand.primary,
             flexibleSpace: FlexibleSpaceBar(
-              background: CachedNetworkImage(imageUrl: img, fit: BoxFit.cover),
+              background: VenuePhoto(url: _court!['image_url'], type: _court!['type'], label: ''),
             ),
           ),
           SliverToBoxAdapter(

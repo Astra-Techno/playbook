@@ -40,9 +40,9 @@ class VenueContact extends StatelessWidget {
     final chat = venueWhatsAppUri(court['contact_phone'], name);
     final route = venueDirectionsUri(court['lat'], court['lng'], '${court['location'] ?? ''}');
     final buttons = [
-      if (call != null) (Icons.call_rounded, 'Call', call, AppColors.secondary),
+      if (call != null) (Icons.call_rounded, tr('Call'), call, AppColors.secondary),
       if (chat != null) (Icons.chat_rounded, 'WhatsApp', chat, const Color(0xFF047857)),
-      if (route != null) (Icons.directions_rounded, 'Directions', route, const Color(0xFF1D4ED8)),
+      if (route != null) (Icons.directions_rounded, tr('Directions'), route, const Color(0xFF1D4ED8)),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

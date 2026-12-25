@@ -2,6 +2,8 @@
 /// friendly days and compact time ranges. Use these instead of raw values.
 library;
 
+import 'player_copy.dart' show tr;
+
 const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -95,5 +97,6 @@ bool venueRateVaries(Map venue) => venue['rate_varies'] == true;
 String venueRateLabel(Map venue) {
   final rate = venueListRate(venue);
   if (rate == null || rupees(rate).isEmpty) return '';
-  return '${venueRateVaries(venue) ? 'from ' : ''}${rupees(rate)}/hr';
+  final label = tr('{0}/hr', [rupees(rate)]);
+  return venueRateVaries(venue) ? tr('from {0}', [label]) : label;
 }

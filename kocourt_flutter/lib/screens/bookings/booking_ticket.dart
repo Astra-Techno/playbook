@@ -1,14 +1,14 @@
 import 'dart:convert';
 
-import 'package:kocourt_shared/kocourt_shared.dart' show PaymentService, rupees;
+import 'package:kocourt_shared/kocourt_shared.dart' show PaymentService, rupees, tr, trMonth;
 import '../home/home_logic.dart' show kickoffIn;
 
 /// Countdown line on the pass: before, during and after the game.
 String passCountdown(DateTime? start, DateTime? end, DateTime now) {
   if (start == null) return '';
-  if (now.isBefore(start)) return 'Starts in ${kickoffIn(start.difference(now))}';
-  if (end != null && now.isBefore(end)) return 'Live now · ends in ${kickoffIn(end.difference(now))}';
-  return 'Finished';
+  if (now.isBefore(start)) return tr('Starts in {0}', [kickoffIn(start.difference(now))]);
+  if (end != null && now.isBefore(end)) return tr('Live now · ends in {0}', [kickoffIn(end.difference(now))]);
+  return tr('Finished');
 }
 
 class BookingTicket {
@@ -51,7 +51,7 @@ String? skippedSlotsNotice(Map<String, dynamic>? data) {
   if (raw is! List || raw.isEmpty) return null;
   // "2026-12-05 18:00:00 (members only)" reads "6:00 PM (members only)".
   final items = [for (final s in raw) '$s'.replaceFirstMapped(RegExp(r'^\d{4}-\d{2}-\d{2} (\d{2}:\d{2}):\d{2}'), (m) => _clock(m[1]!))];
-  return 'Not booked: ${items.join(', ')}. That part of your payment is being refunded.';
+  return tr('Not booked: {0}. That part of your payment is being refunded.', [items.join(', ')]);
 }
 
 /// A pay-at-the-venue booking the desk has not collected yet (it is then marked cash or UPI).
@@ -60,9 +60,9 @@ bool paysAtVenue(Map<String, dynamic>? booking) => '${booking?['collection_metho
 /// "to pay" at the venue, "paid" once paid, else "pending": never "paid" for money not received.
 /// Used by Home's next game and the Bookings list, so the two never disagree.
 String bookingPriceLabel(Map<String, dynamic> booking) {
-  if (paysAtVenue(booking)) return 'to pay';
+  if (paysAtVenue(booking)) return tr('to pay');
   final status = '${booking['payment_status'] ?? ''}';
-  return status == 'paid' || status == 'demo' || status.isEmpty ? 'paid' : 'pending';
+  return status == 'paid' || status == 'demo' || status.isEmpty ? tr('paid') : tr('pending');
 }
 
 /// Cancellation terms saved on the booking at checkout (commerce_snapshot.policy), or null.
@@ -110,21 +110,21 @@ int? cancelRefundPaise(Map<String, dynamic> booking, {DateTime? now}) {
 String? cancelTermsBody(Map<String, dynamic> booking, {DateTime? now}) {
   final policy = bookingPolicy(booking);
   if (policy != null && policy['cancellation.enabled'] != true) return null;
-  if (paysAtVenue(booking)) return 'Nothing has been paid yet, so there is no refund.';
+  if (paysAtVenue(booking)) return tr('Nothing has been paid yet, so there is no refund.');
   if (policy == null) {
     final unpaid = '${booking['payment_status'] ?? ''}' == 'pending' && '${booking['payment_id'] ?? ''}'.isEmpty;
-    return unpaid ? 'Nothing has been paid yet, so there is no refund.' : 'Any refund is reviewed after you cancel.';
+    return unpaid ? tr('Nothing has been paid yet, so there is no refund.') : tr('Any refund is reviewed after you cancel.');
   }
   final back = cancelRefundPaise(booking, now: now);
   final headline = back == null
       ? null
       : back > 0
-          ? 'If you cancel now, ${rupees(back / 100)} comes back to you.'
-          : 'If you cancel now, nothing is refunded.';
+          ? tr('If you cancel now, {0} comes back to you.', [rupees(back / 100)])
+          : tr('If you cancel now, nothing is refunded.');
   return [
     ?headline,
     if (headline != null) '',
-    'Refunds follow the terms you accepted:',
+    tr('Refunds follow the terms you accepted:'),
     ...PaymentService.refundTermLines(policy),
   ].join('\n');
 }
@@ -133,10 +133,10 @@ String? cancelTermsBody(Map<String, dynamic> booking, {DateTime? now}) {
 /// Pay-at-venue rows are stored with payment_status "paid", so collection_method decides first.
 String bookingPaymentLine(Map<String, dynamic> booking) {
   final amount = rupees(booking['total_price']);
-  if (paysAtVenue(booking)) return amount.isEmpty ? 'Pay at the venue' : 'Pay $amount at the venue';
+  if (paysAtVenue(booking)) return amount.isEmpty ? tr('Pay at the venue') : tr('Pay {0} at the venue', [amount]);
   final status = '${booking['payment_status'] ?? 'paid'}';
-  if (status == 'paid' || status == 'demo') return amount.isEmpty ? 'Paid' : 'Paid $amount';
-  return amount.isEmpty ? 'Payment pending' : '$amount · payment pending';
+  if (status == 'paid' || status == 'demo') return amount.isEmpty ? tr('Paid') : tr('Paid {0}', [amount]);
+  return amount.isEmpty ? tr('Payment pending') : tr('{0} · payment pending', [amount]);
 }
 
 String _clock(String raw) {
@@ -156,7 +156,7 @@ String _day(String raw) {
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   final month = int.tryParse(match.group(2)!) ?? 1;
   final day = int.tryParse(match.group(3)!) ?? 1;
-  return '$day ${months[month - 1]} ${match.group(1)}';
+  return '$day ${trMonth(months[month - 1])} ${match.group(1)}';
 }
 
 BookingTicket ticketFromBooking(Map<String, dynamic> booking) {
@@ -166,7 +166,7 @@ BookingTicket ticketFromBooking(Map<String, dynamic> booking) {
   final space = '${booking['space_name'] ?? booking['sub_court_name'] ?? ''}'.trim();
   return BookingTicket(
     id: int.tryParse('${booking['id']}') ?? 0,
-    venue: '${booking['court_name'] ?? 'Venue'}',
+    venue: '${booking['court_name'] ?? tr('Venue')}',
     place: '${booking['court_location'] ?? booking['location'] ?? ''}'.trim(),
     date: _day(start.isNotEmpty ? start : '${booking['date'] ?? ''}'),
     time: end.isEmpty ? _clock(start) : '${_clock(start)} – ${_clock(end)}',

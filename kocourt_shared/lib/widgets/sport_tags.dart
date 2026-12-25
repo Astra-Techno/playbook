@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/fonts.dart';
 
 import '../core/constants.dart';
+import '../core/player_copy.dart';
 import '../core/theme.dart';
 
 /// v5: every sport has its own light tint (bg) and readable ink (fg).
@@ -31,7 +32,7 @@ SportTint sportTint(Object? type) => switch ('${type ?? ''}'.trim().toLowerCase(
 String sportLabel(Object? type) {
   final id = '${type ?? ''}'.trim();
   for (final c in sportCategories) {
-    if (c.id == id && c.id != 'All') return c.label;
+    if (c.id == id && c.id != 'All') return tr(c.label);
   }
   return id.isEmpty ? '' : id[0].toUpperCase() + id.substring(1);
 }

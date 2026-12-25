@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'day_strip.dart';
 import '../home_logic.dart';
@@ -85,7 +84,6 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final imageUrl = getVenueImage(widget.venue);
     final rate = venueListRate(widget.venue);
     final rating = widget.venue['avg_rating'];
     final reviewCount = int.tryParse('${widget.venue['review_count'] ?? 0}') ?? 0;
@@ -93,8 +91,8 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
     final sportType = '${widget.venue['type'] ?? widget.venue['sport_type'] ?? ''}';
     final openNow = isOpenNow(widget.venue, DateTime.now());
     final statusText = openNow
-        ? 'Open now · till ${clockLabel(widget.venue['close_time'] ?? '22:00:00')}'
-        : 'Closed · opens ${clockLabel(widget.venue['open_time'] ?? '06:00:00')}';
+        ? tr('Open now · till {0}', [clockLabel(widget.venue['close_time'] ?? '22:00:00')])
+        : tr('Closed · opens {0}', [clockLabel(widget.venue['open_time'] ?? '06:00:00')]);
     final category = sportCategories.firstWhere(
       (c) => c.id == sportType,
       orElse: () => sportCategories.first,
@@ -142,22 +140,7 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                         aspectRatio: 16 / 10,
                         child: Hero(
                           tag: venuePhotoHeroTag(widget.venue['id']),
-                          child: CachedNetworkImage(
-                          imageUrl: imageUrl,
-                          fit: BoxFit.cover,
-                          placeholder: (_, __) => Container(
-                            color: AppColors.surfaceDim,
-                            child: Center(
-                              child: Icon(Icons.sports_tennis, size: 40, color: AppColors.textDisabled),
-                            ),
-                          ),
-                          errorWidget: (_, __, ___) => Container(
-                            color: AppColors.surfaceDim,
-                            child: Center(
-                              child: Icon(Icons.image_not_supported_outlined, size: 40, color: AppColors.textDisabled),
-                            ),
-                          ),
-                        ),
+                          child: VenuePhoto(url: widget.venue['image_url'], type: sportType, iconSize: 72),
                         ),
                       ),
 
@@ -188,7 +171,7 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                           children: [
                             if (sportType.isNotEmpty)
                               slanted(_AnimatedBadge(
-                                text: category.label.toUpperCase(),
+                                text: tr(category.label).toUpperCase(),
                                 leading: SportIcon(sportType, size: 13, tint: Colors.white, fallback: category.icon),
                                 color: sportTint(sportType).bg,
                                 textColor: sportTint(sportType).fg,
@@ -250,22 +233,12 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                             child: Text.rich(
                               TextSpan(
                                 children: [
-                                  if (venueRateVaries(widget.venue))
-                                    const TextSpan(text: 'from ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textSecondary)),
                                   TextSpan(
-                                    text: rupees(rate),
+                                    text: venueRateLabel(widget.venue),
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w900,
                                       fontSize: 15,
                                       color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                                  TextSpan(
-                                    text: '/hr',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                      color: AppColors.textSecondary,
                                     ),
                                   ),
                                 ],
@@ -343,8 +316,8 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                             Flexible(
                               child: Text(
                                 widget.venue['distance_km'] != null
-                                    ? '${widget.venue['distance_km']} km away'
-                                    : widget.venue['location'] ?? 'Nearby',
+                                    ? tr('{0} km away', [widget.venue['distance_km']])
+                                    : '${widget.venue['location'] ?? ''}',
                                 style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w500,
@@ -361,7 +334,7 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                           Row(
                             children: [
                               Text(
-                                widget.venue['free_from'] == null ? 'No free hour left' : freeLabel(widget.venue),
+                                widget.venue['free_from'] == null ? tr('No free hour left') : freeLabel(widget.venue),
                                 style: AppFonts.score(fontSize: 14, color: widget.venue['free_from'] == null ? AppColors.textMuted : sportTint(widget.venue['type']).fg),
                               ),
                             ],
@@ -431,7 +404,7 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                                   Icon(Icons.chat_bubble_outline_rounded, size: 13, color: AppColors.textMuted),
                                   const SizedBox(width: 4),
                                   Text(
-                                    '$reviewCount ${reviewCount == 1 ? 'review' : 'reviews'}',
+                                    reviewCount == 1 ? tr('1 review') : tr('{0} reviews', [reviewCount]),
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,

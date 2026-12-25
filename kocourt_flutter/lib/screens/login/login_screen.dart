@@ -75,7 +75,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     setState(() => _error = null);
     final phone = _phoneController.text.trim();
     if (!RegExp(r'^\d{10}$').hasMatch(phone)) {
-      setState(() => _error = 'Enter your 10-digit mobile number');
+      setState(() => _error = tr('Enter your 10-digit mobile number'));
       return;
     }
     final auth = context.read<AuthProvider>();
@@ -95,13 +95,13 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
   Future<void> _verifyOtp() async {
     setState(() => _error = null);
     if (_otpString.length < 4) {
-      setState(() => _error = 'Enter the 4-digit OTP');
+      setState(() => _error = tr('Enter the 4-digit code'));
       return;
     }
     final auth = context.read<AuthProvider>();
     final name = _step == 3 ? _nameController.text.trim() : null;
     if (_step == 3 && (name == null || name.isEmpty)) {
-      setState(() => _error = 'Enter your name');
+      setState(() => _error = tr('Enter your name'));
       return;
     }
 
@@ -122,7 +122,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
         context.go('/');
       }
     } else {
-      setState(() => _error = result['error'] ?? 'Something went wrong');
+      setState(() => _error = result['error'] ?? tr('Something went wrong'));
       // A wrong code: empty the boxes and start again from the first one.
       if (_step == 2) {
         for (final c in _otpControllers) {
@@ -206,7 +206,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('KoCourt', style: AppFonts.display(fontSize: 19, color: AppColors.textPrimary)),
-                    const Text('Book courts. Find players.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    Text(tr('Book courts. Find players.'), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                   ],
                 ),
               ],
@@ -231,12 +231,12 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _buildBrandHeader(
-          subtitle: 'Get started',
-          title: 'Enter your mobile\nnumber',
+          subtitle: tr('Get started'),
+          title: tr('Enter your mobile number'),
           description: widget.reason,
           trailing: context.canPop()
               ? IconButton(
-                  tooltip: 'Close',
+                  tooltip: tr('Close'),
                   onPressed: () => context.pop(false),
                   icon: const Icon(Icons.close_rounded),
                 )
@@ -250,7 +250,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
             children: [
               if (_error != null) _buildError(),
               const SizedBox(height: 4),
-              Text('Mobile number', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+              Text(tr('Mobile number'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
               const SizedBox(height: 8),
               Container(
                 decoration: BoxDecoration(
@@ -319,7 +319,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 builder: (context, auth, _) => _buildPrimaryButton(
                   onPressed: _sendOtp,
                   isLoading: auth.isLoading,
-                  label: 'Continue',
+                  label: tr('Continue'),
                 ),
               ),
               const SizedBox(height: 24),
@@ -327,15 +327,15 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 alignment: WrapAlignment.center,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text('By continuing you agree to our ', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                  Text('${tr('By continuing you agree to our')} ', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
                   GestureDetector(
                     onTap: () => context.push('/terms'),
-                    child: const Text('Terms', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary, decoration: TextDecoration.underline)),
+                    child: Text(tr('Terms'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary, decoration: TextDecoration.underline)),
                   ),
-                  Text(' and ', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                  Text(tr(' and '), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
                   GestureDetector(
                     onTap: () => context.push('/privacy'),
-                    child: const Text('Privacy Policy', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary, decoration: TextDecoration.underline)),
+                    child: Text(tr('Privacy Policy'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary, decoration: TextDecoration.underline)),
                   ),
                 ],
               ),
@@ -352,7 +352,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         SportIcon(c.id, size: 16, tint: Colors.white),
                         const SizedBox(width: 5),
-                        Text(c.label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: sportTint(c.id).fg)),
+                        Text(tr(c.label), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: sportTint(c.id).fg)),
                       ]),
                     ),
                 ],
@@ -369,8 +369,8 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _buildBrandHeader(
-          subtitle: 'Verify',
-          title: 'Check your messages',
+          subtitle: tr('Verify'),
+          title: tr('Check your messages'),
           description: '+91 ${_phoneController.text}',
           leading: _backButton(),
         ),
@@ -382,7 +382,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
             children: [
               if (_error != null) _buildError(),
               const SizedBox(height: 8),
-              Text('Enter the 4-digit code we sent', textAlign: TextAlign.center,
+              Text(tr('Enter the 4-digit code we sent'), textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
               const SizedBox(height: 16),
               AppOtpRow(
@@ -396,7 +396,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 builder: (context, auth, _) => _buildPrimaryButton(
                   onPressed: _verifyOtp,
                   isLoading: auth.isLoading,
-                  label: 'Verify and continue',
+                  label: tr('Verify and continue'),
                 ),
               ),
               const SizedBox(height: 24),
@@ -404,7 +404,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    "Didn't receive the OTP? ",
+                    '${tr("Didn't get the code?")} ',
                     style: TextStyle(fontSize: 14, color: AppColors.textMuted),
                   ),
                   GestureDetector(
@@ -419,7 +419,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                             await context.read<AuthProvider>().sendOtp(_phoneController.text.trim());
                           },
                     child: Text(
-                      _resendIn > 0 ? 'Resend in ${_resendIn}s' : 'Resend',
+                      _resendIn > 0 ? tr('Send again in {0}s', [_resendIn]) : tr('Send again'),
                       style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _resendIn > 0 ? AppColors.textMuted : AppColors.primary),
                     ),
                   ),
@@ -437,8 +437,8 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _buildBrandHeader(
-          subtitle: 'New account',
-          title: 'What should we\ncall you?',
+          subtitle: tr('New account'),
+          title: tr('What is your name?'),
           leading: _backButton(),
         ),
 
@@ -463,7 +463,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                         TextSpan(
                           style: TextStyle(fontSize: 14, color: AppColors.textSecondary, height: 1.4),
                           children: [
-                            const TextSpan(text: 'Welcome! Signing up with\n'),
+                            TextSpan(text: '${tr('Welcome! Signing up with')}\n'),
                             TextSpan(
                               text: '+91 ${_phoneController.text}',
                               style: const TextStyle(
@@ -479,7 +479,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 ),
               ),
               const SizedBox(height: 24),
-              Text('Your name', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+              Text(tr('Your name'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
               const SizedBox(height: 8),
               Semantics(
                 identifier: 'name_input',
@@ -519,7 +519,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 builder: (context, auth, _) => _buildPrimaryButton(
                   onPressed: _verifyOtp,
                   isLoading: auth.isLoading,
-                  label: 'Create account',
+                  label: tr('Create account'),
                 ),
               ),
             ],

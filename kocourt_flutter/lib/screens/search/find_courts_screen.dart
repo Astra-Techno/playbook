@@ -1,12 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../court_details/court_details_screen.dart';
 import 'court_list_params.dart';
-import '../home/home_logic.dart' show isOpenNow;
+import '../home/home_logic.dart' show hourLabel, isOpenNow;
+
+/// Look around one spot for venues free at one hour (a full hour on a venue page).
+class FreeAt {
+  const FreeAt({required this.date, required this.hour, required this.lat, required this.lng, this.exceptId});
+  final String date;
+  final int hour;
+  final double lat;
+  final double lng;
+
+  /// The venue the player came from, which is full then.
+  final int? exceptId;
+}
 
 class FindCourtsScreen extends StatefulWidget {
-  const FindCourtsScreen({super.key});
+  const FindCourtsScreen({super.key, this.freeAt});
+
+  /// Null lists every venue.
+  final FreeAt? freeAt;
 
   @override
   State<FindCourtsScreen> createState() => _FindCourtsScreenState();
@@ -42,13 +56,19 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
       _error = null;
     }
     try {
-      final res = await Api().get('/courts', params: courtListParams(query: _searchCtrl.text, type: _selectedType));
+      final at = widget.freeAt;
+      final res = at == null
+          ? await Api().get('/courts', params: courtListParams(query: _searchCtrl.text, type: _selectedType))
+          : await Api().get('/courts/available-at', params: freeAtParams(at.date, at.hour, at.lat, at.lng));
       _results = List<Map<String, dynamic>>.from(
         (res.data['records'] ?? []).map((e) => Map<String, dynamic>.from(e)),
       );
+      if (at != null) {
+        _results.removeWhere((v) => '${v['id']}' == '${at.exceptId}' || (_selectedType != 'All' && v['type'] != _selectedType));
+      }
     } catch (caught) {
       _results = [];
-      _error = Api.failureMessage(caught, fallback: 'Could not load venues.');
+      _error = Api.failureMessage(caught, fallback: tr('The venues could not be loaded.'));
     }
     if (mounted) {
       setState(() {
@@ -60,21 +80,22 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final freeAt = widget.freeAt;
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: AppBar(title: const Text('All venues')),
+      appBar: AppBar(title: Text(freeAt == null ? tr('All venues') : '${tr('Free at {0}', [hourLabel(freeAt.hour)])} · ${trDay(DateTime.parse(freeAt.date))}')),
       body: Column(
         children: [
           // Search bar
-          Padding(
+          if (freeAt != null) const SizedBox(height: 12) else Padding(
             padding: const EdgeInsets.all(16),
             child: TextField(
               controller: _searchCtrl,
               onSubmitted: (_) => _search(),
               decoration: InputDecoration(
-                hintText: 'Search venues or areas',
+                hintText: tr('Search venues or areas'),
                 prefixIcon: const Icon(AppIcons.search, size: 18),
-                suffixIcon: IconButton(tooltip: 'Search', onPressed: _search, icon: const Icon(Icons.arrow_forward_rounded, size: 18)),
+                suffixIcon: IconButton(tooltip: tr('Search'), onPressed: _search, icon: const Icon(Icons.arrow_forward_rounded, size: 18)),
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none),
@@ -108,7 +129,7 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         SportIcon(c.id, size: 18, tone: sel ? Colors.white : null, tint: sel ? sportTint(c.id).fg : null, fallback: c.icon),
                         const SizedBox(width: 6),
-                        Text(c.label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: sel ? Colors.white : AppColors.textPrimary)),
+                        Text(tr(c.label), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: sel ? Colors.white : AppColors.textPrimary)),
                       ]),
                     ),
                   ),
@@ -130,19 +151,18 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(_error!, textAlign: TextAlign.center),
-                              TextButton(onPressed: _search, child: const Text('Try again')),
+                              TextButton(onPressed: _search, child: Text(tr('Try again'))),
                             ],
                           ),
                         ),
                       )
                     : _results.isEmpty
-                    ? Center(child: Text(_searched ? 'No venues found' : 'Loading venues', style: TextStyle(color: AppColors.textMuted)))
+                    ? Center(child: Text(_searched ? tr(freeAt == null ? 'No venues found' : 'No free venue nearby at this time') : tr('Loading venues'), style: const TextStyle(color: AppColors.textMuted)))
                     : ListView.builder(
                         padding: const EdgeInsets.all(16),
                         itemCount: _results.length,
                         itemBuilder: (_, i) {
                           final c = _results[i];
-                          final img = getVenueImage(c);
                           final tint = sportTint(c['type']);
                           final open = isOpenNow(c, DateTime.now());
                           final rating = num.tryParse('${c['avg_rating'] ?? ''}');
@@ -157,7 +177,7 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
                               borderRadius: BorderRadius.circular(18),
                               child: InkWell(
                                 borderRadius: BorderRadius.circular(18),
-                                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CourtDetailsScreen(courtId: courtIdFrom(c['id'])))),
+                                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CourtDetailsScreen(courtId: courtIdFrom(c['id']), initialDate: freeAt?.date, initialHour: freeAt?.hour))),
                                 child: Container(
                                   padding: const EdgeInsets.all(10),
                                   decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.border)),
@@ -165,13 +185,7 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
                                     children: [
                                       ClipRRect(
                                         borderRadius: BorderRadius.circular(14),
-                                        child: CachedNetworkImage(
-                                          imageUrl: img,
-                                          width: 88,
-                                          height: 88,
-                                          fit: BoxFit.cover,
-                                          errorWidget: (_, _, _) => Container(width: 88, height: 88, color: tint.bg, alignment: Alignment.center, child: SportIcon(c['type'], size: 36)),
-                                        ),
+                                        child: SizedBox.square(dimension: 88, child: VenuePhoto(url: c['image_url'], type: c['type'], iconSize: 36)),
                                       ),
                                       const SizedBox(width: 12),
                                       Expanded(
@@ -190,9 +204,7 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
                                             const SizedBox(height: 6),
                                             Row(children: [
                                               if (venueListRate(c) != null) ...[
-                                                if (venueRateVaries(c)) const Text('from ', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                                                Text(rupees(venueListRate(c)), style: AppFonts.score(fontSize: 16, color: AppColors.textPrimary)),
-                                                const Text('/hr', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                                                Text(venueRateLabel(c), style: AppFonts.score(fontSize: 14, color: AppColors.textPrimary)),
                                                 const SizedBox(width: 10),
                                               ],
                                               if (rating != null && rating > 0) ...[
@@ -201,8 +213,11 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
                                                 const SizedBox(width: 10),
                                               ],
                                               Flexible(
-                                                child: Text(open ? 'Open now' : 'Closed', maxLines: 1,
-                                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: open ? AppColors.secondary : AppColors.textMuted)),
+                                                child: Text(
+                                                    freeAt != null ? tr('Free {0}', [hourLabel(freeAt.hour)]) : (open ? tr('Open now') : tr('Closed')),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: open || freeAt != null ? AppColors.secondary : AppColors.textMuted)),
                                               ),
                                             ]),
                                           ],

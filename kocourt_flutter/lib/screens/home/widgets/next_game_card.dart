@@ -65,16 +65,16 @@ class _NextGameCardState extends State<NextGameCard> {
       padding: const EdgeInsets.only(bottom: 10),
       child: KoCard(
         sport: next['court_type'],
-        kicker: 'Your next game',
-        title: '${next['court_name'] ?? 'Your game'}',
-        meta: friendlyDay(start),
+        kicker: tr('Your next game'),
+        title: '${next['court_name'] ?? tr('Your game')}',
+        meta: trDay(start),
         badge: clockLabel('${start.hour}:${start.minute}'),
         stats: [
-          KoStat(kickoffIn(left), 'to start'),
-          if (minutes != null && minutes > 0) KoStat('$minutes', 'minutes'),
+          KoStat(kickoffIn(left), tr('to start')),
+          if (minutes != null && minutes > 0) KoStat('$minutes', tr('minutes')),
           if (price != null && price > 0) KoStat('₹${price.round()}', bookingPriceLabel(next)),
         ],
-        actionLabel: 'Open pass',
+        actionLabel: tr('Show pass'),
         onAction: open,
         onTap: open,
       ),
@@ -117,11 +117,11 @@ class _PlayersWantedTileState extends State<PlayersWantedTile> {
     if (count == null || count == 0) return const SizedBox.shrink();
     void open() => Navigator.push(context, MaterialPageRoute(builder: (_) => const MatchesScreen()));
     return KoCard(
-      kicker: 'Players wanted',
-      title: count == 1 ? '1 open game needs players' : '$count open games need players',
-      meta: 'Join a game near you',
+      kicker: tr('Players wanted'),
+      title: count == 1 ? tr('1 open game needs players') : tr('{0} open games need players', [count]),
+      meta: tr('Join a game near you'),
       badge: '$count',
-      actionLabel: 'See open games',
+      actionLabel: tr('See open games'),
       secondaryAction: true,
       onAction: open,
       onTap: open,

@@ -1,6 +1,9 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../home/home_logic.dart';
+import '../search/find_courts_screen.dart';
+import 'court_picker.dart';
+import 'day_board.dart';
 import 'slot_block.dart';
 import 'slot_timeline.dart';
 import 'addons_sheet.dart';
@@ -14,7 +17,6 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:intl/intl.dart';
 
 int courtIdFrom(dynamic value) {
@@ -39,22 +41,47 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
   int? _selectedSpaceId;
   bool _loading = true;
   String _selectedDate = DateFormat('yyyy-MM-dd').format(DateTime.now());
+  /// The day's hours for the timeline, worked out from [_board].
   List<Map<String, dynamic>> _slots = [];
+  /// GET /courts/day-board: every court's hours and prices for [_selectedDate].
+  Map<String, dynamic>? _board;
   bool _slotsLoading = true;
   String? _slotsError;
   Set<String> _selectedSlots = {};
   int? _pendingHour;
-  /// Effective price per hour for the selected day (pricing rules); empty = flat hourly rate.
-  Map<int, double> _hourPrices = {};
+  /// A full hour the player asked for: shows the next free hour and venues nearby.
+  int? _fullHour;
+  final _timeKey = GlobalKey();
+  final _courtsKey = GlobalKey();
   int _squad = 4;
+
+  bool _covers(String band) => membershipCovers(_membership?['slot_type'], band);
+
+  List<HourRow> get _rows => hourRows(_board, date: _selectedDate, now: DateTime.now(), covers: _covers);
+
+  List<int> get _hours => [for (final key in _selectedSlots) int.tryParse(key.split(':').first) ?? 0]..sort();
+
+  List<CourtOption> get _courts => courtsFor(_board, _hours, covers: _covers);
+
+  /// The court being booked: the one the player ticked while it is free, or the only free one.
+  CourtOption? get _chosenCourt => courtToTick(_courts, _selectedSpaceId);
+
+  bool get _manyCourts => ((_board?['spaces'] as List?)?.length ?? _spaces.length) > 1;
 
   double get _fallbackRate => double.tryParse('${_court?['hourly_rate'] ?? 0}') ?? 0;
 
-  /// The chosen court's own rate when it has one (Court C ₹600), else the venue rate.
-  Object? get _headerRate {
-    final space = _spaces.firstWhere((s) => courtIdFrom(s['id']) == _selectedSpaceId, orElse: () => const {});
-    final own = double.tryParse('${space['hourly_rate'] ?? ''}');
-    return own != null && own > 0 ? own : _court?['hourly_rate'];
+  /// The chosen court's own rate, else the cheapest one ("from" when they differ).
+  String get _headerRate {
+    double rate(Map space) {
+      final own = double.tryParse('${space['hourly_rate'] ?? ''}') ?? 0;
+      return own > 0 ? own : _fallbackRate;
+    }
+
+    final chosen = _spaces.where((s) => courtIdFrom(s['id']) == _selectedSpaceId).firstOrNull;
+    if (chosen != null) return rupees(rate(chosen));
+    if (_spaces.isEmpty) return rupees(_court?['hourly_rate']);
+    final rates = _spaces.map(rate).toSet().toList()..sort();
+    return rates.length > 1 ? tr('from {0}', [rupees(rates.first)]) : rupees(rates.first);
   }
   bool _bookingLoading = false;
   final _scroll = ScrollController();
@@ -81,6 +108,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
   void initState() {
     super.initState();
     _auth = context.read<AuthProvider>()..addListener(_onAuthChanged);
+    _signedIn = _auth!.isLoggedIn;
     _scroll.addListener(_onScroll);
     _tabController = TabController(length: 3, vsync: this);
     final day = widget.initialDate;
@@ -98,14 +126,24 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
   }
 
   AuthProvider? _auth;
+  bool _signedIn = false;
 
   /// What to carry on with once a guest has signed in (book the picked
   /// hours, join a plan). The sign-in screen is closed by then.
   VoidCallback? _afterSignIn;
 
   void _onAuthChanged() {
+    final signedIn = _auth?.isLoggedIn ?? false;
+    if (signedIn && !_signedIn) {
+      // Hours kept for members open up once we know who this is.
+      _loadMembership().then((_) {
+        if (mounted) setState(_applyBoard);
+      });
+    }
+    _signedIn = signedIn;
+    if (!signedIn) return;
     final next = _afterSignIn;
-    if (next == null || !(_auth?.isLoggedIn ?? false)) return;
+    if (next == null) return;
     _afterSignIn = null;
     _whenOnTop(next);
   }
@@ -156,9 +194,9 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         reviewCount = int.tryParse('${rvRes.data['count'] ?? ''}') ?? reviews.length; // the list stops at 20
         _reviewsError = null;
       } catch (error) {
-        _reviewsError = Api.failureMessage(error, fallback: 'Reviews could not be loaded.');
+        _reviewsError = Api.failureMessage(error, fallback: tr('Reviews could not be loaded.'));
         if (_reviewsError == 'court_id required') {
-          _reviewsError = 'Reviews for this venue could not be loaded.';
+          _reviewsError = tr('Reviews could not be loaded.');
         }
       }
 
@@ -191,139 +229,109 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         _plans = plans;
         _loading = false;
         // Keep the court the player picked when this reloads (after a review, say).
-        final kept = spaces.any((s) => courtIdFrom(s['id']) == _selectedSpaceId);
-        final spaceId = kept ? _selectedSpaceId! : (spaces.isNotEmpty ? courtIdFrom(spaces.first['id']) : 0);
-        _selectedSpaceId = spaceId > 0 ? spaceId : null;
+        // Otherwise none is ticked: the player picks a time first, then a free court.
+        if (!spaces.any((s) => courtIdFrom(s['id']) == _selectedSpaceId)) _selectedSpaceId = null;
       });
 
       _loadSlots();
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _loading = false;
         _slotsLoading = false;
-        _slotsError = 'Slots could not be loaded.';
+        _slotsError = tr('The times could not be loaded.');
       });
     }
   }
-  int _clockHour(dynamic value, int fallback) {
-    final text = '${value ?? ''}'.trim();
-    if (text.isEmpty) return fallback;
-    final hour = int.tryParse(text.split(':').first);
-    if (hour == null || hour < 0 || hour > 23) return fallback;
-    return hour;
-  }
 
-  Future<void> _loadSlots() async {
-    if (mounted) {
-      setState(() {
-        _slotsLoading = true;
-        _slotsError = null;
-      });
-    }
-    var bookings = <Map<String, dynamic>>[];
-    final blocked = <String>{};
+  /// Loads the day. [keep] holds on to the chosen hours that are still free
+  /// (after a payment that found the time taken).
+  Future<void> _loadSlots({bool keep = false}) async {
+    final date = _selectedDate;
+    setState(() {
+      _slotsLoading = true;
+      _slotsError = null;
+      _fullHour = null;
+      if (!keep) _selectedSlots = {};
+    });
+    Map<String, dynamic>? board;
+    String? error;
     try {
-      final params = <String, dynamic>{
-        'court_id': widget.courtId,
-        'date': _selectedDate,
-      };
-      final spaceId = _selectedSpaceId ?? 0;
-      if (spaceId > 0) params['sub_court_id'] = spaceId;
-
-      final res = await Api().get('/bookings', params: params);
-      bookings = List<Map<String, dynamic>>.from(
-        (res.data['records'] ?? []).map((e) => Map<String, dynamic>.from(e)),
-      );
-    } catch (error) {
-      _slotsError = Api.failureMessage(error, fallback: 'Slots could not be loaded.');
+      final res = await Api().get('/courts/day-board', params: {'court_id': widget.courtId, 'date': date});
+      board = Map<String, dynamic>.from(res.data as Map);
+    } catch (caught) {
+      error = Api.failureMessage(caught, fallback: tr('The times could not be loaded.'));
     }
+    // A slower answer for a day the player has already left.
+    if (!mounted || date != _selectedDate) return;
 
-    try {
-      final bRes = await Api().get('/blocked-slots', params: {
-        'court_id': widget.courtId,
-        'date': _selectedDate,
-        if ((_selectedSpaceId ?? 0) > 0) 'sub_court_id': _selectedSpaceId,
-      });
-      final bSlots = bRes.data['blocks'] ?? [];
-      for (final b in bSlots) {
-        final appliesStart = '${b['applies_start'] ?? b['start_time'] ?? ''}';
-        final appliesEnd = '${b['applies_end'] ?? b['end_time'] ?? ''}';
-        blocked.add('$appliesStart|$appliesEnd');
-      }
-    } catch (_) {}
-
-    // Same rules checkout uses; on failure the flat hourly rate is shown.
-    var hourPrices = <int, double>{};
-    try {
-      final pRes = await Api().get('/pricing-rules/calculate-day', params: {
-        'court_id': widget.courtId,
-        'date': _selectedDate,
-        if ((_selectedSpaceId ?? 0) > 0) 'sub_court_id': _selectedSpaceId,
-      });
-      final raw = pRes.data['prices'];
-      // PHP sends hours 0–23 as a JSON list (or an object if keys get gaps).
-      final Iterable<MapEntry<dynamic, dynamic>> entries =
-          raw is Map ? raw.entries : raw is List ? raw.asMap().entries : const [];
-      hourPrices = {
-        for (final e in entries)
-          if (int.tryParse('${e.key}') != null && double.tryParse('${e.value}') != null)
-            int.parse('${e.key}'): double.parse('${e.value}'),
-      };
-    } catch (_) {}
-
-    final slots = <Map<String, dynamic>>[];
-    final now = DateTime.now();
-    final openHour = _clockHour(_court?['open_time'], 6);
-    final closeHour = _clockHour(_court?['close_time'], 22);
-    final firstHour = closeHour > openHour ? openHour : 6;
-    final lastHour = closeHour > openHour ? closeHour : 22;
-    for (int h = firstHour; h < lastHour; h++) {
-      final start = '${h.toString().padLeft(2, '0')}:00';
-      final end = '${(h + 1).toString().padLeft(2, '0')}:00';
-      final key = '$start-$end';
-      final slotStart = '$_selectedDate $start:00';
-      final slotEnd = '$_selectedDate $end:00';
-      final isBooked = bookings.any((b) => intervalsOverlap(
-        appliesStart: '${b['start_time'] ?? ''}',
-        appliesEnd: '${b['end_time'] ?? ''}',
-        slotStart: slotStart,
-        slotEnd: slotEnd,
-      ));
-      final isBlocked = blocked.any((row) {
-        final parts = row.split('|');
-        if (parts.length != 2) return false;
-        return blockCoversSlot(
-          appliesStart: parts[0],
-          appliesEnd: parts[1],
-          slotStart: slotStart,
-          slotEnd: slotEnd,
-        );
-      });
-      slots.add({
-        'start': start,
-        'end': end,
-        'key': key,
-        'booked': isBooked,
-        'blocked': isBlocked,
-        'past': slotStartHasPassed(_selectedDate, h, now),
-      });
-    }
-
-    if (!mounted) return;
-    // The hour the player tapped "Book" for, once, if it is still free.
+    // The hour the player tapped "Book" for, once.
     final wanted = _pendingHour;
     _pendingHour = null;
-    final preselect = wanted == null
-        ? null
-        : slots.where((s) => s['start'] == '${wanted.toString().padLeft(2, '0')}:00' &&
-            s['booked'] != true && s['blocked'] != true && s['past'] != true).map((s) => '${s['key']}').firstOrNull;
+    final before = _hours;
     setState(() {
-      _slots = slots;
-      _hourPrices = hourPrices;
-      _selectedSlots = {?preselect};
+      _board = board;
+      _slotsError = error;
       _slotsLoading = false;
+      _applyBoard();
     });
+    if (board == null) return;
+    HourRow? rowOf(int hour) => _rows.where((r) => r.hour == hour).firstOrNull;
+    final lost = before.where((h) => rowOf(h)?.state != HourState.free).firstOrNull;
+    final asked = wanted ?? lost;
+    if (asked == null) return;
+    switch (rowOf(asked)?.state) {
+      case HourState.free:
+        setState(() => _selectedSlots = {_slotKey(asked)});
+      case HourState.full:
+        setState(() => _fullHour = asked);
+        _show(_timeKey);
+      case HourState.members:
+        _membersOnly();
+      case HourState.past:
+        context.toastInfo(tr('That time has already passed. Pick another time.'));
+      case null:
+        break;
+    }
   }
+
+  String _slotKey(int hour) => '${hour.toString().padLeft(2, '0')}:00-${(hour + 1).toString().padLeft(2, '0')}:00';
+
+  /// Turns the board into timeline cells and drops chosen hours that are no longer free.
+  void _applyBoard() {
+    _slots = [
+      for (final row in _rows)
+        {
+          'start': '${row.hour.toString().padLeft(2, '0')}:00',
+          'key': _slotKey(row.hour),
+          'booked': row.state == HourState.full,
+          'blocked': row.state == HourState.members,
+          'past': row.state == HourState.past,
+          'price': row.from ?? row.price,
+          'band': row.price,
+          'note': row.state != HourState.free
+              ? ''
+              : row.left != null
+                  ? tr('{0} left', [row.left])
+                  : _manyCourts
+                      ? tr('{0} free', [row.free])
+                      : '',
+        },
+    ];
+    final open = {for (final s in _slots) if (slotFree(s)) '${s['key']}'};
+    _selectedSlots = _selectedSlots.intersection(open);
+  }
+
+  void _membersOnly() => context.toastInfo(tr('That time is for members.'),
+      actionLabel: _plans.isEmpty ? null : tr('Plans'), onAction: _plans.isEmpty ? null : () => _tabController.animateTo(2));
+
+  /// Scrolls a step of the booking into view.
+  void _show(GlobalKey key) => WidgetsBinding.instance.addPostFrameCallback((_) {
+        final target = key.currentContext;
+        if (target != null && target.mounted) {
+          Scrollable.ensureVisible(target, alignment: 0.2, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+        }
+      });
 
   Future<void> _shareVenue() async {
     final name = _court?['name'] ?? 'KoCourt Venue';
@@ -341,7 +349,12 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
       _selectedSlots.removeWhere((key) => slotStartHasPassed(_selectedDate, int.tryParse(key.split(':').first) ?? 0, now));
     });
     if (_selectedSlots.isEmpty) {
-      context.toastError('That time has already passed');
+      context.toastError(tr('That time has already passed'));
+      return;
+    }
+    final court = _chosenCourt;
+    if (court == null) {
+      _show(_courtsKey);
       return;
     }
     final auth = context.read<AuthProvider>();
@@ -380,14 +393,14 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             ListTile(
               leading: const Icon(Icons.bolt_rounded, color: AppColors.primary),
-              title: const Text('Pay now'),
-              subtitle: const Text('UPI or card. Your pass is ready straight away.'),
+              title: Text(tr('Pay now')),
+              subtitle: Text(tr('UPI or card. Your pass is ready straight away.')),
               onTap: () => Navigator.pop(sheet, 'now'),
             ),
             ListTile(
               leading: const Icon(Icons.storefront_rounded, color: AppColors.secondary),
-              title: const Text('Pay at the venue'),
-              subtitle: const Text('Book now, pay cash or UPI at the desk.'),
+              title: Text(tr('Pay at the venue')),
+              subtitle: Text(tr('Book now, pay cash or UPI at the desk')),
               onTap: () => Navigator.pop(sheet, 'venue'),
             ),
             const SizedBox(height: 8),
@@ -395,29 +408,27 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         ),
       );
       if (choice == null || !mounted) return;
-      if (choice == 'venue') return _bookPayAtVenue();
+      if (choice == 'venue') return _bookPayAtVenue(court);
     }
 
     setState(() => _bookingLoading = true);
 
     try {
       // Display estimate only: the server quote re-prices every slot.
-      final totalPrice = selectionTotal(_slots, _selectedSlots, _hourPrices, _fallbackRate) + addonsRupees;
+      final totalPrice = court.total + addonsRupees;
 
-      // Build slots array for multi-slot payment
-      final slots = _selectedSlots.map((slotKey) {
-        final parts = slotKey.split('-');
-        final hour = int.tryParse(parts[0].split(':').first) ?? 0;
-        return {
-          'start_time': '$_selectedDate ${parts[0]}:00',
-          'end_time': '$_selectedDate ${parts[1]}:00',
-          'total_price': hourPrice(_hourPrices, hour, _fallbackRate),
-        };
-      }).toList();
+      final slots = [
+        for (final hour in _hours)
+          {
+            'start_time': hourWindow(_selectedDate, hour).start,
+            'end_time': hourWindow(_selectedDate, hour).end,
+            'total_price': courtHourPrice(_board, court.id, hour),
+          },
+      ];
 
       final payload = {
         'court_id': widget.courtId,
-        if (_selectedSpaceId != null) 'sub_court_id': _selectedSpaceId,
+        'sub_court_id': ?court.id,
         'slots': slots,
         if (addonsPayload(addonCounts).isNotEmpty) 'addons': addonsPayload(addonCounts),
         'type': 'hourly',
@@ -429,7 +440,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         amount: totalPrice,
         type: 'booking',
         payload: payload,
-        summary: _checkoutSummary(),
+        summary: _checkoutSummary(court),
       );
 
       if (!mounted) return;
@@ -447,11 +458,12 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         }
       } else if (result.error != 'Payment cancelled') {
         // Closing the review sheet needs no message; a taken slot or failed payment does.
-        context.toastError(result.error ?? 'Payment did not go through. This booking was not confirmed.');
+        context.toastError(result.error ?? tr('Payment did not go through. This booking was not confirmed.'));
+        _loadSlots(keep: true); // the time may have just been taken
       }
     } catch (e) {
       if (mounted) {
-        context.toastError(Api.failureMessage(e, fallback: 'Booking failed. Please try again.'));
+        context.toastError(Api.failureMessage(e, fallback: tr('Booking failed. Please try again.')));
       }
     } finally {
       if (mounted) setState(() => _bookingLoading = false);
@@ -459,11 +471,10 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
   }
 
   /// Venue and court, then the day and the chosen hours, joining back-to-back hours into one range.
-  List<String> _checkoutSummary() {
-    final space = _spaces.firstWhere((s) => int.tryParse('${s['id']}') == _selectedSpaceId, orElse: () => const {});
-    final venue = '${_court?['name'] ?? ''}${space.isNotEmpty ? ' · ${space['name']}' : ''}';
+  List<String> _checkoutSummary(CourtOption court) {
+    final venue = '${_court?['name'] ?? ''}${court.name.isEmpty ? '' : ' · ${court.name}'}';
     final day = DateTime.tryParse(_selectedDate);
-    final hours = _selectedSlots.map((k) => int.tryParse(k.split(':').first) ?? 0).toList()..sort();
+    final hours = _hours;
     final ranges = <String>[];
     var i = 0;
     while (i < hours.length) {
@@ -478,38 +489,40 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
     }
     return [
       if (venue.trim().isNotEmpty) venue,
-      if (day != null) '${friendlyDay(day)} · ${ranges.join(', ')}',
+      if (day != null) '${trDay(day)} · ${ranges.join(', ')}',
     ];
   }
 
   /// One booking per chosen hour, each marked "pay at the venue".
-  Future<void> _bookPayAtVenue() async {
+  Future<void> _bookPayAtVenue(CourtOption court) async {
     setState(() => _bookingLoading = true);
     final ids = <int>[];
     final failed = <String>[];
-    for (final slotKey in _selectedSlots.toList()..sort()) {
-      final parts = slotKey.split('-');
+    for (final hour in _hours) {
+      final window = hourWindow(_selectedDate, hour);
       try {
         final res = await Api().post('/bookings', data: {
           'court_id': widget.courtId,
-          if (_selectedSpaceId != null) 'sub_court_id': _selectedSpaceId,
-          'start_time': '$_selectedDate ${parts[0]}:00',
-          'end_time': '$_selectedDate ${parts[1]}:00',
+          'sub_court_id': ?court.id,
+          'start_time': window.start,
+          'end_time': window.end,
           'type': 'hourly',
           'pay_at_venue': true,
         });
         final id = int.tryParse('${res.data['id']}');
         if (id != null) ids.add(id);
       } catch (error) {
-        failed.add('${parts[0]} (${Api.failureMessage(error, fallback: 'not booked')})');
+        failed.add('${hourLabel(hour)} (${Api.failureMessage(error, fallback: tr('not booked'))})');
       }
     }
     if (!mounted) return;
     setState(() => _bookingLoading = false);
-    if (failed.isNotEmpty) context.toastError('Not booked: ${failed.join(', ')}');
+    if (failed.isNotEmpty) context.toastError(tr('Not booked: {0}', [failed.join(', ')]));
     if (ids.isNotEmpty) {
       HapticFeedback.heavyImpact();
       context.go(confirmationPath(ids.first, _squad));
+    } else {
+      _loadSlots(keep: true);
     }
   }
 
@@ -524,12 +537,11 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
     if (_court == null) {
       return Scaffold(
         appBar: AppBar(leading: const BackButton()),
-        body: const Center(child: Text('Court not found')),
+        body: Center(child: Text(tr('Venue not found'))),
       );
     }
 
-    final imageUrl = getVenueImage(_court!);
-    final totalPrice = selectionTotal(_slots, _selectedSlots, _hourPrices, _fallbackRate);
+    final chosen = _chosenCourt;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -560,7 +572,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
             leading: Padding(
               padding: const EdgeInsets.all(8),
               child: Semantics(
-                label: 'Back',
+                label: tr('Back'),
                 button: true,
                 child: GestureDetector(
                 onTap: () => Navigator.pop(context),
@@ -583,7 +595,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: Semantics(
-                  label: 'Share venue',
+                  label: tr('Share venue'),
                   button: true,
                   child: GestureDetector(
                   onTap: _shareVenue,
@@ -616,9 +628,9 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                     child: _photos.length > 1
                         ? PageView.builder(
                             itemCount: _photos.length,
-                            itemBuilder: (_, i) => CachedNetworkImage(imageUrl: _photos[i], fit: BoxFit.cover),
+                            itemBuilder: (_, i) => VenuePhoto(url: _photos[i], type: _court!['type'], iconSize: 96),
                           )
-                        : CachedNetworkImage(imageUrl: _photos.isNotEmpty ? _photos.first : imageUrl, fit: BoxFit.cover),
+                        : VenuePhoto(url: _photos.isNotEmpty ? _photos.first : _court!['image_url'], type: _court!['type'], iconSize: 96),
                   ),
                   const DecoratedBox(
                     decoration: BoxDecoration(
@@ -647,7 +659,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                             const Icon(Icons.photo_library_rounded, size: 13, color: AppColors.textPrimary),
                             const SizedBox(width: 5),
                             Text(
-                              '${_photos.length} photos',
+                              tr('{0} photos', [_photos.length]),
                               style: const TextStyle(color: AppColors.textPrimary, fontSize: 12, fontWeight: FontWeight.w700),
                             ),
                           ],
@@ -687,7 +699,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                         if (_avgRating != null) const SizedBox(width: 8),
                         if (_reviewCount > 0)
                           Text(
-                            '$_reviewCount ${_reviewCount == 1 ? 'review' : 'reviews'}',
+                            _reviewCount == 1 ? tr('1 review') : tr('{0} reviews', [_reviewCount]),
                             style: TextStyle(
                               color: AppColors.textSecondary,
                               fontSize: 13,
@@ -722,7 +734,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                     children: [
                       StatusTag.sport(_court!['type']),
                       if (isOpenNow(_court!, DateTime.now()))
-                        StatusTag('Open till ${clockLabel(_court!['close_time'] ?? '22:00:00')}', tone: TagTone.free),
+                        StatusTag(tr('Open till {0}', [clockLabel(_court!['close_time'] ?? '22:00:00')]), tone: TagTone.free),
                     ],
                   ),
                   const SizedBox(height: 10),
@@ -767,11 +779,11 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            rupees(_headerRate),
+                            _headerRate,
                             style: AppFonts.score(fontSize: 26, color: AppColors.primary),
                           ),
                           Text(
-                            '/hr',
+                            ' ${tr('/ hour')}',
                             style: TextStyle(fontSize: 14, color: AppColors.textMuted),
                           ),
                         ],
@@ -782,61 +794,6 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
               ),
             ),
           ),
-
-          // Spaces selector
-          if (_spaces.isNotEmpty)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Pick a space', style: AppFonts.display(fontSize: 16)),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      height: 38,
-                      child: ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: _spaces.length,
-                        itemBuilder: (_, i) {
-                          final space = _spaces[i];
-                          final selected = _selectedSpaceId == courtIdFrom(space['id']);
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: GestureDetector(
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                final nextSpace = courtIdFrom(space['id']);
-                                setState(() => _selectedSpaceId = nextSpace > 0 ? nextSpace : null);
-                                _loadSlots();
-                              },
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
-                                decoration: BoxDecoration(
-                                  color: selected ? sportTint(_court!['type']).fg : Colors.white,
-                                  borderRadius: BorderRadius.circular(AppRadius.full),
-                                  border: Border.all(color: selected ? Colors.transparent : AppColors.border),
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  space['name'] ?? 'Space ${i + 1}',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: selected ? Colors.white : AppColors.textSecondary,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
 
           // Tab bar
           SliverToBoxAdapter(
@@ -864,9 +821,9 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                 dividerColor: Colors.transparent,
                 splashBorderRadius: BorderRadius.circular(AppRadius.md),
                 tabs: [
-                  const Tab(text: 'Book'),
-                  Tab(text: _reviewCount > 0 ? 'Reviews · $_reviewCount' : 'Reviews'),
-                  Tab(text: _plans.isNotEmpty ? 'Memberships · ${_plans.length}' : 'Memberships'),
+                  Tab(text: tr('Book')),
+                  Tab(text: _reviewCount > 0 ? '${tr('Reviews')} · $_reviewCount' : tr('Reviews')),
+                  Tab(text: _plans.isNotEmpty ? '${tr('Memberships')} · ${_plans.length}' : tr('Memberships')),
                 ],
               ),
             ),
@@ -881,6 +838,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                   return Padding(
                     padding: const EdgeInsets.all(20),
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _buildDatePicker(),
                         const SizedBox(height: 16),
@@ -947,7 +905,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          rupees(totalPrice),
+                          chosen != null ? rupees(chosen.total) : _fromTotal,
                           style: AppFonts.score(fontSize: 26, color: Colors.white),
                         ),
                       ],
@@ -973,12 +931,12 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                               height: 20,
                               child: AppSpinner(),
                             )
-                          : const FittedBox(
+                          : FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
-                                'Continue to pay',
+                                chosen != null ? tr('Continue to pay') : tr('Pick a court'),
                                 maxLines: 1,
-                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary),
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary),
                               ),
                             ),
                     ),
@@ -996,7 +954,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Pick a day', style: AppFonts.display(fontSize: 16)),
+        Text(tr('Pick a day'), style: AppFonts.display(fontSize: 16)),
         const SizedBox(height: 10),
         SizedBox(
           height: 80,
@@ -1009,7 +967,10 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
               final selected = _selectedDate == dateStr;
               final isToday = i == 0;
 
-              return GestureDetector(
+              return Semantics(
+                button: true,
+                selected: selected,
+                child: GestureDetector(
                 onTap: () {
                   HapticFeedback.selectionClick();
                   setState(() => _selectedDate = dateStr);
@@ -1048,7 +1009,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        isToday ? 'TODAY' : DateFormat('EEE').format(date).toUpperCase(),
+                        (isToday ? tr('Today') : trWeekday(DateFormat('EEE').format(date))).toUpperCase(),
                         style: TextStyle(
                           fontSize: isToday ? 8 : 9,
                           fontWeight: FontWeight.w700,
@@ -1063,7 +1024,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        DateFormat('MMM').format(date).toUpperCase(),
+                        trMonth(DateFormat('MMM').format(date)).toUpperCase(),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -1075,6 +1036,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                     ),
                   ),
                 ),
+                ),
               );
             },
           ),
@@ -1084,7 +1046,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
   }
 
   Widget _peakBanner(String note) {
-    final member = note.startsWith('Your membership');
+    final member = _covers('morning') || _covers('evening');
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 12),
@@ -1095,7 +1057,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         const SizedBox(width: 8),
         Expanded(child: Text(note, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: member ? const Color(0xFF04603F) : AppColors.warningDark))),
         if (!member && _plans.isNotEmpty)
-          TextButton(onPressed: () => _tabController.animateTo(2), child: const Text('Plans')),
+          TextButton(onPressed: () => _tabController.animateTo(2), child: Text(tr('Plans'))),
       ]),
     );
   }
@@ -1112,31 +1074,87 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         padding: const EdgeInsets.symmetric(vertical: 24),
         child: Column(
           children: [
-            Text(_slotsError ?? 'No slots for this day.', textAlign: TextAlign.center),
-            TextButton(onPressed: _loadSlots, child: const Text('Try again')),
+            Text(_slotsError ?? tr('This venue is closed on this day.'), textAlign: TextAlign.center),
+            TextButton(onPressed: _loadSlots, child: Text(tr('Try again'))),
           ],
         ),
       );
     }
 
+    final chosen = _chosenCourt;
+    final full = _fullHour;
     return Column(
+      key: _timeKey,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SlotTimeline(
           slots: _slots,
           selected: _selectedSlots,
-          prices: _hourPrices,
-          fallbackRate: _fallbackRate,
-          onChanged: (next) => setState(() => _selectedSlots = next),
-          onTakenTap: _suggestNextOpenSlot,
+          onChanged: (next) => setState(() {
+            _selectedSlots = next;
+            _fullHour = null;
+          }),
+          onTakenTap: _onTakenTap,
         ),
-        if (_selectedSlots.isNotEmpty)
+        if (full != null)
+          FullHourCard(
+            hour: full,
+            next: nextFreeAfter(_rows, full),
+            onTakeNext: () {
+              final next = nextFreeAfter(_rows, full);
+              setState(() {
+                _fullHour = null;
+                if (next != null) _selectedSlots = {_slotKey(next)};
+              });
+            },
+            onNearby: _nearbyAt(full),
+          ),
+        if (_manyCourts) ...[
+          const SizedBox(height: 20),
+          CourtPicker(
+            key: _courtsKey,
+            courts: _courts,
+            chosen: chosen,
+            onPick: (c) {
+              HapticFeedback.selectionClick();
+              setState(() => _selectedSpaceId = c.id);
+            },
+          ),
+        ],
+        if (chosen != null)
           SquadSplit(
-            total: selectionTotal(_slots, _selectedSlots, _hourPrices, _fallbackRate),
+            total: chosen.total,
             players: _squad,
             onPlayers: (n) => setState(() => _squad = n),
           ),
       ],
     );
+  }
+
+  /// "from ₹300" while several courts are free and none is ticked yet.
+  String get _fromTotal {
+    final totals = [for (final c in _courts) if (c.free) c.total]..sort();
+    if (totals.isEmpty) return '';
+    return totals.first == totals.last ? rupees(totals.first) : tr('from {0}', [rupees(totals.first)]);
+  }
+
+  void _onTakenTap(int index) {
+    final slot = _slots[index];
+    if (slot['blocked'] == true) return _membersOnly();
+    setState(() => _fullHour = slotHour(slot));
+  }
+
+  /// Opens the venues around this one that are free at [hour]; null without a map position.
+  VoidCallback? _nearbyAt(int hour) {
+    final lat = double.tryParse('${_court?['lat'] ?? ''}');
+    final lng = double.tryParse('${_court?['lng'] ?? ''}');
+    if (lat == null || lng == null || (lat == 0 && lng == 0)) return null;
+    return () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => FindCourtsScreen(freeAt: FreeAt(date: _selectedDate, hour: hour, lat: lat, lng: lng, exceptId: widget.courtId)),
+          ),
+        );
   }
 
   Future<void> _loadMembership() async {
@@ -1181,14 +1199,14 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
       padding: const EdgeInsets.only(bottom: 16),
       child: KoCard(
         sport: _court?['type'],
-        kicker: "You're a member",
-        title: '${m['plan_name'] ?? 'Membership'}',
-        meta: paused != null ? 'Paused until ${DateFormat('d MMM').format(paused)}' : null,
+        kicker: tr("You're a member"),
+        title: '${m['plan_name'] ?? tr('Membership')}',
+        meta: paused != null ? tr('Paused until {0}', [trDay(paused)]) : null,
         stats: [
-          if (until != null) KoStat(DateFormat('d MMM').format(until), 'until'),
-          KoStat(access, 'member hours'),
+          if (until != null) KoStat(DateFormat('d MMM').format(until), tr('until')),
+          KoStat(tr(access), tr('member hours')),
         ],
-        actionLabel: 'Show my pass',
+        actionLabel: tr('Show my pass'),
         onAction: () => showMemberPass(context, {...m, 'court_name': _court?['name'] ?? ''}),
       ),
     );
@@ -1197,7 +1215,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
   Future<void> _subscribeToPlan(Map<String, dynamic> plan) async {
     final auth = context.read<AuthProvider>();
     if (!auth.isLoggedIn) {
-      await _signInThen('Sign in to join ${plan['name'] ?? 'this plan'}.', () => _subscribeToPlan(plan));
+      await _signInThen(tr('Sign in to join {0}.', [plan['name'] ?? tr('Membership')]), () => _subscribeToPlan(plan));
       return;
     }
 
@@ -1218,8 +1236,8 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         type: 'subscription',
         payload: payload,
         summary: [
-          '${plan['name'] ?? 'Membership'} · ${_court?['name'] ?? ''}',
-          '${plan['duration_days'] ?? 30} days from today',
+          '${plan['name'] ?? tr('Membership')} · ${_court?['name'] ?? ''}',
+          tr('{0} days from today', [plan['duration_days'] ?? 30]),
         ],
       );
 
@@ -1228,35 +1246,19 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
       if (result.success) {
         HapticFeedback.heavyImpact();
         final extending = '${_membership?['plan_id']}' == '${plan['id']}';
-        context.toastSuccess(extending ? 'Membership extended.' : 'Membership active. Enjoy your games!');
+        context.toastSuccess(extending ? tr('Membership extended.') : tr('Membership active. Enjoy your games!'));
         await _loadMembership();
-        if (mounted) setState(() {});
+        if (mounted) setState(_applyBoard);
       } else {
-        context.toastError(result.error ?? 'Subscription failed');
+        context.toastError(result.error == null || result.error == 'Payment cancelled' ? tr('The membership was not bought.') : result.error!);
       }
     } catch (e) {
       if (mounted) {
-        context.toastError(Api.failureMessage(e, fallback: 'Payment did not go through. You were not charged.'));
+        context.toastError(Api.failureMessage(e, fallback: tr('Payment did not go through. You were not charged.')));
       }
     } finally {
       if (mounted) setState(() => _subscribing = false);
     }
-  }
-
-  void _suggestNextOpenSlot(int fromIndex) {
-    for (var i = fromIndex + 1; i < _slots.length; i++) {
-      final slot = _slots[i];
-      final hour = int.tryParse('${slot['start']}'.split(':').first) ?? 0;
-      final past = slotStartHasPassed(_selectedDate, hour, DateTime.now());
-      if (slot['booked'] == true || slot['blocked'] == true || past) continue;
-      final key = '${slot['key']}';
-      final label = '${slot['start'] ?? key}';
-      context.toastInfo('Next free slot is $label', actionLabel: 'Select', onAction: () {
-        if (mounted) setState(() => _selectedSlots.add(key));
-      });
-      return;
-    }
-    context.toastInfo('No later slot is free today. Try another date.');
   }
 
   Widget _buildPlans() {
@@ -1270,7 +1272,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
             children: [
               Icon(Icons.card_membership_rounded, size: 40, color: AppColors.textDisabled),
               const SizedBox(height: 12),
-              Text('No plans available', style: TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w600)),
+              Text(tr('No plans available'), style: TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w600)),
             ],
           ),
         ),
@@ -1284,7 +1286,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Text(
-            'A membership lets you book the hours kept for members and gives you a door pass. Each game you book is still paid for.',
+            tr('A membership lets you book the hours kept for members and gives you a door pass. Each game you book is still paid for.'),
             style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.textSecondary),
           ),
         ),
@@ -1304,18 +1306,18 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
           padding: const EdgeInsets.only(bottom: 12),
           child: KoCard(
             sport: _court?['type'],
-            kicker: 'Membership',
+            kicker: tr('Membership'),
             title: '${plan['name'] ?? 'Plan'}',
             meta: about.isEmpty ? null : about,
             badge: rupees(price),
             stats: [
-              KoStat('$days', 'days'),
-              KoStat(access, 'member hours'),
-              if (price > 0 && days > 0) KoStat(rupees((price / days).ceil()), 'per day'),
+              KoStat('$days', tr('days')),
+              KoStat(tr(access), tr('member hours')),
+              if (price > 0 && days > 0) KoStat(rupees((price / days).ceil()), tr('per day')),
             ],
             actionLabel: _subscribing
-                ? 'Processing…'
-                : '${'${_membership?['plan_id']}' == '${plan['id']}' ? 'Extend' : 'Join'} · ${rupees(price)}',
+                ? tr('Processing…')
+                : '${'${_membership?['plan_id']}' == '${plan['id']}' ? tr('Extend') : tr('Join')} · ${rupees(price)}',
             onAction: _subscribing ? null : () => _subscribeToPlan(plan),
           ),
         );
@@ -1371,7 +1373,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
           child: OutlinedButton.icon(
             onPressed: _writeReview,
             icon: const Icon(Icons.rate_review_outlined, size: 16),
-            label: Text(hasMine ? 'Edit your review' : 'Write a review'),
+            label: Text(hasMine ? tr('Edit your review') : tr('Write a review')),
           ),
         ),
         const SizedBox(height: 16),
@@ -1384,7 +1386,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
           Center(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 20),
-              child: const Text('No reviews yet', style: TextStyle(color: AppColors.textMuted)),
+              child: Text(tr('No reviews yet'), style: const TextStyle(color: AppColors.textMuted)),
             ),
           ),
         ..._buildReviewCards(),
@@ -1455,7 +1457,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                   width: double.infinity,
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(AppRadius.sm)),
-                  child: Text('Venue reply: ${plainText(r['owner_reply'])}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4)),
+                  child: Text(tr('Venue reply: {0}', [plainText(r['owner_reply'])]), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4)),
                 ),
               ],
             ],

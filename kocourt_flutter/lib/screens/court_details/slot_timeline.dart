@@ -5,13 +5,15 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 
 // ── Pure helpers (tested in test/slot_timeline_test.dart) ───────────────────
 
-/// Slot rows come from CourtDetailsScreen._loadSlots: start, end, key, booked, blocked, past.
+/// Hour cells come from CourtDetailsScreen._applyBoard: start, key, booked (every court is
+/// taken), blocked (kept for members), past, price (the lowest free one), band (the lowest
+/// of the hour, free or not) and note ("3 free").
 bool slotFree(Map<String, dynamic> slot) =>
     slot['booked'] != true && slot['blocked'] != true && slot['past'] != true;
 
 int slotHour(Map<String, dynamic> slot) => int.tryParse('${slot['start']}'.split(':').first) ?? 0;
 
-double hourPrice(Map<int, double> prices, int hour, double fallback) => prices[hour] ?? fallback;
+double slotPrice(Map<String, dynamic> slot, [String key = 'price']) => double.tryParse('${slot[key] ?? ''}') ?? 0;
 
 /// Consecutive hours that share one price, for the price band above the timeline.
 class PriceBand {
@@ -21,9 +23,9 @@ class PriceBand {
   final bool peak;
 }
 
-List<PriceBand> priceBands(List<Map<String, dynamic>> slots, Map<int, double> prices, double fallback) {
+List<PriceBand> priceBands(List<Map<String, dynamic>> slots) {
   if (slots.isEmpty) return const [];
-  final each = [for (final s in slots) hourPrice(prices, slotHour(s), fallback)];
+  final each = [for (final s in slots) slotPrice(s, 'band')];
   final lowest = each.reduce((a, b) => a < b ? a : b);
   final bands = <PriceBand>[];
   var run = 1;
@@ -60,25 +62,19 @@ Set<String>? extendFrom(List<Map<String, dynamic>> slots, int start, int hours) 
   return keys;
 }
 
-double selectionTotal(List<Map<String, dynamic>> slots, Set<String> selected, Map<int, double> prices, double fallback) {
-  var total = 0.0;
-  for (final s in slots) {
-    if (selected.contains(s['key'])) total += hourPrice(prices, slotHour(s), fallback);
-  }
-  return total;
-}
-
 String _clock(int hour) {
   final h = hour % 24;
   final h12 = h % 12 == 0 ? 12 : h % 12;
   return '$h12 ${h < 12 ? 'AM' : 'PM'}';
 }
 
+String _hrs(int n) => n == 1 ? tr('1 hr') : tr('{0} hrs', [n]);
+
 /// "6 – 8 PM · 2 hrs" for one run, otherwise "3 hrs".
 String selectionLabel(List<Map<String, dynamic>> slots, Set<String> selected) {
   final hours = [for (final s in slots) if (selected.contains(s['key'])) slotHour(s)];
   if (hours.isEmpty) return '';
-  final count = '${hours.length} hr${hours.length > 1 ? 's' : ''}';
+  final count = _hrs(hours.length);
   final contiguous = hours.last - hours.first + 1 == hours.length;
   if (!contiguous) return count;
   final start = _clock(hours.first);
@@ -95,19 +91,17 @@ String confirmationPath(Object id, int split) =>
 /// The line on the sign-in screen when a guest taps Continue to pay:
 /// "Sign in to book HAP Sports Trust, today 10–11 AM."
 String bookSignInReason(String venue, DateTime day, String selection, DateTime now) {
-  final name = venue.trim().isEmpty ? 'this court' : venue.trim();
+  final name = venue.trim().isEmpty ? tr('this court') : venue.trim();
   final today = DateTime(now.year, now.month, now.day);
   final diff = DateTime(day.year, day.month, day.day).difference(today).inDays;
-  const week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   final dayWord = diff == 0
-      ? 'today'
+      ? tr('today')
       : diff == 1
-          ? 'tomorrow'
-          : '${week[day.weekday - 1]} ${day.day} ${months[day.month - 1]}';
+          ? tr('tomorrow')
+          : trDay(day, now: now);
   final time = selection.split(' · ').first.replaceAll(' – ', '–');
   final when = selection.contains(' – ') ? '$dayWord $time' : dayWord;
-  return 'Sign in to book $name, $when.';
+  return tr('Sign in to book {0}, {1}.', [name, when]);
 }
 
 // ── Widget ──────────────────────────────────────────────────────────────────
@@ -119,16 +113,12 @@ class SlotTimeline extends StatefulWidget {
     super.key,
     required this.slots,
     required this.selected,
-    required this.prices,
-    required this.fallbackRate,
     required this.onChanged,
     required this.onTakenTap,
   });
 
   final List<Map<String, dynamic>> slots;
   final Set<String> selected;
-  final Map<int, double> prices;
-  final double fallbackRate;
   final ValueChanged<Set<String>> onChanged;
   final ValueChanged<int> onTakenTap;
 
@@ -177,7 +167,7 @@ class _SlotTimelineState extends State<SlotTimeline> {
   void _tap(int i) {
     final slot = widget.slots[i];
     if (!slotFree(slot)) {
-      if (slot['booked'] == true) widget.onTakenTap(i);
+      if (slot['past'] != true) widget.onTakenTap(i);
       return;
     }
     HapticFeedback.selectionClick();
@@ -208,7 +198,7 @@ class _SlotTimelineState extends State<SlotTimeline> {
     // A long run at one price is drawn in chunks of up to 4 hours, each labelled,
     // so the price stays readable wherever the timeline is scrolled.
     final bands = [
-      for (final band in priceBands(slots, widget.prices, widget.fallbackRate))
+      for (final band in priceBands(slots))
         for (var left = band.hours; left > 0; left -= 4)
           PriceBand(band.price, left > 4 ? 4 : left, peak: band.peak),
     ];
@@ -219,12 +209,7 @@ class _SlotTimelineState extends State<SlotTimeline> {
       children: [
         Row(
           children: [
-            const Expanded(
-              child: Text(
-                'PICK YOUR TIME',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.textMuted, letterSpacing: 1.5),
-              ),
-            ),
+            Expanded(child: Text(tr('Pick a time'), style: AppFonts.display(fontSize: 16))),
             if (widget.selected.isNotEmpty)
               Text(
                 selectionLabel(slots, widget.selected),
@@ -233,9 +218,9 @@ class _SlotTimelineState extends State<SlotTimeline> {
           ],
         ),
         const SizedBox(height: 4),
-        const Text(
-          'Tap a time to book it. Drag across to add more hours.',
-          style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        Text(
+          tr('Tap more than one hour to play longer.'),
+          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 12),
         Container(
@@ -271,7 +256,7 @@ class _SlotTimelineState extends State<SlotTimeline> {
                             if (band.peak) const Icon(Icons.bolt_rounded, size: 13, color: Color(0xFFB45309)),
                             Text(
                               band.hours > 1
-                                  ? '${band.peak ? 'Peak · ' : ''}${rupees(band.price)}/hr'
+                                  ? '${band.peak ? '${tr('Peak')} · ' : ''}${tr('{0}/hr', [rupees(band.price)])}'
                                   : rupees(band.price),
                               style: TextStyle(
                                 fontSize: 12,
@@ -332,7 +317,7 @@ class _SlotTimelineState extends State<SlotTimeline> {
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: ChoiceChip(
-                  label: Text('$hours hr${hours > 1 ? 's' : ''}'),
+                  label: Text(_hrs(hours)),
                   selected: widget.selected.length == hours && first != null && extendFrom(slots, first, hours) != null,
                   onSelected: first == null || extendFrom(slots, first, hours) == null
                       ? null
@@ -356,12 +341,13 @@ class _SlotTimelineState extends State<SlotTimeline> {
     final prevPicked = i > 0 && widget.selected.contains(widget.slots[i - 1]['key']);
     final nextPicked = i < widget.slots.length - 1 && widget.selected.contains(widget.slots[i + 1]['key']);
     final turf = slotHour(slot).isEven ? const Color(0xFFE7F8F0) : const Color(0xFFD6F2E4);
-    final label = slot['past'] == true ? 'Past' : slot['booked'] == true ? 'Booked' : 'Closed';
+    final label = slot['past'] == true ? tr('Past') : slot['booked'] == true ? tr('Full') : tr('Members');
+    final note = '${slot['note'] ?? ''}';
 
     return Semantics(
       button: free,
       selected: picked,
-      label: '${_clock(slotHour(slot))}, ${free ? (picked ? 'selected' : 'free') : label}',
+      label: '${_clock(slotHour(slot))}, ${free ? (picked ? tr('selected') : note.isEmpty ? tr('Free') : note) : label}',
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOutCubic,
@@ -385,13 +371,16 @@ class _SlotTimelineState extends State<SlotTimeline> {
             if (picked && !prevPicked && nextPicked) const Positioned(left: 4, child: _Handle()),
             if (picked && !nextPicked && prevPicked) const Positioned(right: 4, child: _Handle()),
             if (!free)
-              Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary))
+              _fit(label, const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary))
             else if (picked)
               const Icon(Icons.check_rounded, size: 20, color: Colors.white)
             else
-              Text(
-                rupees(hourPrice(widget.prices, slotHour(slot), widget.fallbackRate)),
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF065F46)),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _fit(rupees(slotPrice(slot)), const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF065F46))),
+                  if (note.isNotEmpty) _fit(note, const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF065F46))),
+                ],
               ),
           ],
         ),
@@ -399,6 +388,12 @@ class _SlotTimelineState extends State<SlotTimeline> {
     );
   }
 }
+
+/// One line inside a narrow cell: longer (Tamil) words shrink instead of wrapping.
+Widget _fit(String text, TextStyle style) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      child: FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1, style: style)),
+    );
 
 class _Handle extends StatelessWidget {
   const _Handle();
@@ -459,7 +454,7 @@ class _TickPainter extends CustomPainter {
 
 /// "You pay ₹300 now; split 4 ways, that's ₹75 each." Says plainly who pays what.
 String splitLine(double total, int players) =>
-    'You pay ${rupees(total)} now. Split $players ways, that\'s ${rupees((total / players).ceilToDouble())} each.';
+    tr("You pay {0} now. Split {1} ways, that's {2} each.", [rupees(total), players, rupees((total / players).ceilToDouble())]);
 
 /// Booking touch: what each player's share would be. The booker still pays the full amount.
 class SquadSplit extends StatelessWidget {
@@ -487,13 +482,13 @@ class SquadSplit extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Sharing the cost?', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                Text(tr('Sharing the cost?'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
                 Text(splitLine(total, players), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
               ],
             ),
           ),
           IconButton(
-            tooltip: 'Fewer players',
+            tooltip: tr('Fewer players'),
             onPressed: players > 2 ? () => onPlayers(players - 1) : null,
             icon: const Icon(Icons.remove_circle_outline_rounded),
           ),
@@ -502,7 +497,7 @@ class SquadSplit extends StatelessWidget {
             style: AppFonts.score(fontSize: 15, fontWeight: FontWeight.w900, color: brand),
           ),
           IconButton(
-            tooltip: 'More players',
+            tooltip: tr('More players'),
             onPressed: players < 22 ? () => onPlayers(players + 1) : null,
             icon: const Icon(Icons.add_circle_outline_rounded),
           ),

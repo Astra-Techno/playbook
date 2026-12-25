@@ -9,3 +9,13 @@ Map<String, dynamic> courtListParams({String query = '', String type = 'All'}) {
   if (type != 'All') params['type'] = type;
   return params;
 }
+
+/// Query for `GET /courts/available-at`: venues within 25 km with a court free for that hour.
+Map<String, dynamic> freeAtParams(String date, int hour, double lat, double lng) => {
+      'date': date,
+      'start': '${hour.toString().padLeft(2, '0')}:00',
+      'duration_minutes': 60,
+      'lat': lat,
+      'lng': lng,
+      'radius': 25,
+    };

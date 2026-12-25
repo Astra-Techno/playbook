@@ -21,7 +21,7 @@ class PlayTimeChips extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: ChoiceChip(
-                  label: Text(playTimeLabel(t)),
+                  label: Text(tr(playTimeLabel(t))),
                   selected: choice == t,
                   showCheckmark: false,
                   selectedColor: brand,

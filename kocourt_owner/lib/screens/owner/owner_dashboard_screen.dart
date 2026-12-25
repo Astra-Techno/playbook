@@ -442,8 +442,6 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   }
 
   Widget _ghostPlaceCard(Map<String, dynamic> place) {
-    final rawImg = place['image_url'];
-    final imageUrl = (rawImg is String && rawImg.isNotEmpty) ? rawImg : venueImages['other']!;
     final requestCount = place['request_count'] ?? 0;
 
     return Container(
@@ -464,7 +462,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 0.2, 0.2, 0.5, 0, 20,
                 0, 0, 0, 1, 0,
               ]),
-              child: Image.network(imageUrl, width: 100, height: 88, fit: BoxFit.cover),
+              child: SizedBox(width: 100, height: 88, child: VenuePhoto(url: place['image_url'], type: place['type'], iconSize: 36, label: '')),
             ),
           ),
           const SizedBox(width: 12),

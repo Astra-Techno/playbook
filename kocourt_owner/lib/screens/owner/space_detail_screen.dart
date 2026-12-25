@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'space_fields.dart';
@@ -110,7 +109,6 @@ class _SpaceDetailScreenState extends State<SpaceDetailScreen> {
       );
     }
 
-    final imageUrl = _space!['image_url'] ?? getVenueImage({});
     final mode = _space!['booking_mode'] ?? 'exclusive';
 
     return Scaffold(
@@ -130,7 +128,7 @@ class _SpaceDetailScreenState extends State<SpaceDetailScreen> {
               background: Stack(
                 fit: StackFit.expand,
                 children: [
-                  CachedNetworkImage(imageUrl: imageUrl, fit: BoxFit.cover),
+                  VenuePhoto(url: _space!['image_url'], label: ''),
                   const DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(

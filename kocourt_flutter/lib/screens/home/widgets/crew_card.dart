@@ -62,13 +62,13 @@ class _CrewCardState extends State<CrewCard> {
         summary: [
           if ('${r['court_name'] ?? ''}'.isNotEmpty) '${r['court_name']}',
           if (DateTime.tryParse('${r['start_time']}'.replaceFirst(' ', 'T')) != null)
-            '${friendlyDay(DateTime.parse('${r['start_time']}'.replaceFirst(' ', 'T')))} · ${clockRange(r['start_time'], r['end_time'])}',
+            '${trDay(DateTime.parse('${r['start_time']}'.replaceFirst(' ', 'T')))} · ${clockRange(r['start_time'], r['end_time'])}',
         ],
       );
       if (!mounted) return;
       if (!result.success) {
         // A closed review sheet needs no message; a taken slot or failed payment does.
-        if (result.error != 'Payment cancelled') context.toastError(result.error ?? 'This game was not booked.');
+        if (result.error != 'Payment cancelled') context.toastError(result.error ?? tr('This game was not booked.'));
         return;
       }
       final skipped = skippedSlotsNotice(result.verifyData);
@@ -82,7 +82,7 @@ class _CrewCardState extends State<CrewCard> {
       try {
         await Api().post('/booking-players', data: {'booking_id': bookingId, 'user_ids': r['player_ids']});
       } catch (_) {
-        if (mounted) context.toastInfo('Booked. Add your squad from the pass.');
+        if (mounted) context.toastInfo(tr('Booked. Add your squad from the pass.'));
       }
       if (mounted) context.go('/booking-confirmation/$bookingId');
     } finally {
@@ -100,12 +100,12 @@ class _CrewCardState extends State<CrewCard> {
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: KoCard(
-        kicker: 'Your crew',
-        title: r != null && start != null ? '${r['court_name']}' : '${_mates.length} people you play with',
-        meta: r != null && start != null ? 'Usually ${slotDayLabel(start)} · ${crewWith(names)}' : 'From your last 6 months of games',
+        kicker: tr('Your crew'),
+        title: r != null && start != null ? '${r['court_name']}' : tr('{0} people you play with', [_mates.length]),
+        meta: r != null && start != null ? '${tr('Usually {0}', [slotDayLabel(start)])} · ${crewWith(names)}' : tr('From your last 6 months of games'),
         badge: '×$games',
         middle: JerseyRow(names: [for (final m in _mates) '${m['name'] ?? ''}'], max: 6),
-        actionLabel: r != null && start != null ? (_busy ? 'Booking…' : 'Rebook ${slotDayLabel(start)} · same squad') : null,
+        actionLabel: r != null && start != null ? (_busy ? tr('Booking…') : tr('Rebook {0} · same squad', [slotDayLabel(start)])) : null,
         onAction: r != null && start != null && !_busy ? () => _doRebook(r, start) : null,
       ),
     );

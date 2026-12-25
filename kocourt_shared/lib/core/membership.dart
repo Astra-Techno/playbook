@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart' show DateUtils;
 
+import 'player_copy.dart' show tr;
+
 /// The last frozen day when a membership is paused today (frozen_from..frozen_until), else null.
 /// Both apps use this so the Owner desk and the player's card always agree.
 DateTime? frozenUntil(Object? from, Object? until, {DateTime? now}) {
@@ -20,10 +22,10 @@ bool membershipCovers(Object? slotType, String band) {
 /// [morning] and [evening] are the peak bands as labels, like "5–9 AM".
 String? peakAccessNote({required bool membersOnly, required String morning, required String evening, Object? memberSlotType}) {
   if (!membersOnly) return null;
-  if (memberSlotType == null) return 'Peak hours ($morning and $evening) are for members of this venue.';
+  if (memberSlotType == null) return tr('Peak hours ({0} and {1}) are for members of this venue.', [morning, evening]);
   final am = membershipCovers(memberSlotType, 'morning'), pm = membershipCovers(memberSlotType, 'evening');
-  if (am && pm) return 'Your membership covers peak hours ($morning and $evening).';
-  if (am) return 'Your membership covers the morning peak ($morning). The evening peak ($evening) needs an evening plan.';
-  if (pm) return 'Your membership covers the evening peak ($evening). The morning peak ($morning) needs a morning plan.';
-  return 'Peak hours ($morning and $evening) are for members of this venue.';
+  if (am && pm) return tr('Your membership covers peak hours ({0} and {1}).', [morning, evening]);
+  if (am) return tr('Your membership covers the morning peak ({0}). The evening peak ({1}) needs an evening plan.', [morning, evening]);
+  if (pm) return tr('Your membership covers the evening peak ({0}). The morning peak ({1}) needs a morning plan.', [evening, morning]);
+  return tr('Peak hours ({0} and {1}) are for members of this venue.', [morning, evening]);
 }

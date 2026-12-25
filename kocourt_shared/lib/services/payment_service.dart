@@ -10,6 +10,8 @@ import '../core/api.dart';
 import '../core/theme.dart';
 import '../core/fonts.dart';
 import '../core/format.dart';
+import '../core/player_copy.dart';
+import '../core/refund_terms.dart';
 
 class PaymentResult {
   final bool success;
@@ -38,17 +40,17 @@ class PaymentService {
   /// Clear cached demo mode (e.g. on logout)
   static void clearCache() => _isDemo = null;
 
-  /// Refund policy as short lines instead of one paragraph: shown at checkout and again before cancelling.
+  /// Refund policy as short lines, shown before cancelling. Checkout names clock times instead ([refundLines]).
   static List<String> refundTermLines(Map policy, {bool membership = false}) => [
-        if (membership) 'Membership cancellations are reviewed by support.'
+        if (membership) tr('Membership cancellations are reviewed by support')
         else if (policy['cancellation.enabled'] == true) ...[
-          'Full refund up to ${policy['cancellation.full_hours']} h before play',
-          '${policy['cancellation.partial_percent']}% refund up to ${policy['cancellation.partial_hours']} h before',
-          num.tryParse('${policy['cancellation.late_percent']}') == 0 ? 'No refund after that' : '${policy['cancellation.late_percent']}% refund after that',
+          tr('Full refund up to {0} h before play', [policy['cancellation.full_hours']]),
+          tr('{0}% refund up to {1} h before', [policy['cancellation.partial_percent'], policy['cancellation.partial_hours']]),
+          num.tryParse('${policy['cancellation.late_percent']}') == 0 ? tr('No refund after that') : tr('{0}% refund after that', [policy['cancellation.late_percent']]),
         ] else
-          'This venue does not allow cancellations by players',
-        'If the venue cancels, you get the full amount back',
-        'Refunds reach your payment method in about ${policy['refund.expected_days']} working days',
+          tr('This venue does not allow cancellations by players'),
+        tr('If the venue cancels, you get the full amount back'),
+        tr('Refunds reach your payment method in about {0} working days', [policy['refund.expected_days']]),
       ];
 
   /// Create order and process payment.
@@ -70,7 +72,8 @@ class PaymentService {
       int paise(dynamic v) => (v is num ? v : num.tryParse('$v') ?? 0).round();
       String money(dynamic v) => rupees(paise(v) / 100);
       final total = paise(price['total']);
-      final policyLines = refundTermLines(policy, membership: type == 'subscription');
+      final policyLines = refundLines(policy,
+          membership: type == 'subscription', starts: gameStarts(payload), feePaise: paise(price['fee']['total']));
       final accepted = await showModalBottomSheet<bool>(
         context: context,
         isScrollControlled: true,
@@ -99,7 +102,7 @@ class PaymentService {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Review and pay', style: AppFonts.display(fontSize: 20, color: brand.ink)),
+                  Text(tr('Review and pay'), style: AppFonts.display(fontSize: 20, color: brand.ink)),
                   const SizedBox(height: 8),
                   for (final (i, line) in summary.indexed)
                     Text(line,
@@ -114,16 +117,16 @@ class PaymentService {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          row(type == 'subscription' ? 'Membership' : 'Court booking', price['venue']['base']),
-                          if (quote['snapshot']['addons'] is Map) row('   incl. kit rental', quote['snapshot']['addons']['paise']),
-                          row('GST', price['venue']['tax']),
-                          row('KoCourt fee', price['fee']['base']),
-                          row('GST on fee', price['fee']['tax']),
+                          row(tr(type == 'subscription' ? 'Membership' : 'Court booking'), price['venue']['base']),
+                          if (quote['snapshot']['addons'] is Map) row('   ${tr('of this, kit rental')}', quote['snapshot']['addons']['paise']),
+                          row(tr('GST'), price['venue']['tax']),
+                          row(tr('KoCourt fee'), price['fee']['base']),
+                          row(tr('GST on the fee'), price['fee']['tax']),
                           const Divider(height: 20),
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              Expanded(child: Text('Total', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: brand.ink))),
+                              Expanded(child: Text(tr('Total'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: brand.ink))),
                               Text(money(total), style: AppFonts.score(fontSize: 30, color: brand.ink)),
                             ],
                           ),
@@ -150,10 +153,10 @@ class PaymentService {
                     child: FilledButton(
                       onPressed: () => Navigator.pop(sheet, true),
                       style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                      child: Text('Pay ${money(total)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                      child: Text(tr('Pay {0}', [money(total)]), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                     ),
                   ),
-                  TextButton(onPressed: () => Navigator.pop(sheet, false), child: const Text('Not now')),
+                  TextButton(onPressed: () => Navigator.pop(sheet, false), child: Text(tr('Not now'))),
                 ],
               ),
             ),
@@ -263,7 +266,7 @@ class PaymentService {
           continue;
         }
         final msg = e.response == null || isTemporaryVerifyFailure(e)
-            ? 'We could not confirm your payment. If you were charged, do not pay again: check My Bookings and Payments, or contact support with order $orderId.'
+            ? tr('We could not confirm your payment. If you were charged, do not pay again: check My Bookings and Payments, or contact support with order {0}.', [orderId])
             : _extractDioError(e);
         return PaymentResult(success: false, orderId: orderId, error: msg);
       } catch (e) {

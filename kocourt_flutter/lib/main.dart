@@ -25,6 +25,8 @@ void main() async {
     if (authProvider.isLoggedIn) await authProvider.logout(revoke: false);
   };
 
+  await loadPlayerLanguage();
+
   final showOnboarding = !((await SharedPreferences.getInstance()).getBool(onboardingSeenKey) ?? false);
 
   runApp(
@@ -66,7 +68,7 @@ class _KoCourtAppState extends State<KoCourtApp> {
       theme: AppTheme.player,
       routerConfig: _router,
       builder: (context, child) {
-        return ToastOverlay(child: child ?? const SizedBox.shrink());
+        return PlayerLanguageScope(child: ToastOverlay(child: child ?? const SizedBox.shrink()));
       },
     );
   }

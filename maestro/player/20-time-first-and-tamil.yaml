@@ -1,0 +1,73 @@
+appId: com.kocourt.player
+# PERSONA: Sivakasi player who reads Tamil
+# SCENARIO: Picks a time before the court, then switches the app to Tamil and back
+tags:
+  - discovery
+  - booking
+---
+- launchApp:
+    clearState: true
+# The first page asks for the language, each in its own words
+- waitForAnimationToEnd
+- assertVisible: "English"
+- assertVisible: "தமிழ்"
+- takeScreenshot: "tamil-01-first-open"
+- runFlow: subflows/skip-onboarding.yaml
+- assertVisible:
+    id: "nav_explore"
+- takeScreenshot: "tamil-02-home-english"
+
+- scrollUntilVisible:
+    element: "Book.*"
+    direction: DOWN
+    timeout: 10000
+    optional: true
+- tapOn:
+    text: "Book.*"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "tamil-03-venue-top"
+- swipe:
+    start: "50%, 75%"
+    end: "50%, 35%"
+    duration: 900
+- waitForAnimationToEnd
+- takeScreenshot: "tamil-04-venue-times"
+- swipe:
+    start: "50%, 75%"
+    end: "50%, 35%"
+    duration: 900
+- waitForAnimationToEnd
+- takeScreenshot: "tamil-05-venue-courts"
+- runFlow: subflows/back.yaml
+
+- tapOn:
+    id: "nav_profile"
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "தமிழ்"
+- waitForAnimationToEnd
+- assertVisible: "உள்நுழை / பதிவு செய்"
+- takeScreenshot: "tamil-06-profile"
+- tapOn:
+    id: "nav_explore"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: "tamil-07-home"
+- tapOn:
+    text: ".*முன்பதிவு"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- swipe:
+    start: "50%, 75%"
+    end: "50%, 35%"
+    duration: 900
+- waitForAnimationToEnd
+- takeScreenshot: "tamil-08-venue"
+- runFlow: subflows/back.yaml
+- tapOn:
+    id: "nav_profile"
+- tapOn: "English"
+- assertVisible: "Login to view your profile"

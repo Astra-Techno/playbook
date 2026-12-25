@@ -1,5 +1,6 @@
 // Pure helpers behind the Home "next game" card and open-now labels.
 import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:kocourt_shared/kocourt_shared.dart' show tr, trWeekday;
 import '../matches/match_roster.dart' show matchExpired, matchSpotsLeft;
 
 /// Earliest confirmed booking that has not started yet, or null.
@@ -74,7 +75,7 @@ int? freeHour(Map<String, dynamic> venue) {
 /// Badge text for a venue in the stack: "Free 7 PM" when known, else "Open now".
 String freeLabel(Map<String, dynamic> venue) {
   final from = '${venue['free_from'] ?? ''}';
-  return from.length >= 19 ? 'Free ${clockLabel(from.substring(11))}' : 'Open now';
+  return from.length >= 19 ? tr('Free {0}', [clockLabel(from.substring(11))]) : tr('Open now');
 }
 
 // ── Matchday phase 1: "When are you playing?" chips and the day strip ──
@@ -147,14 +148,14 @@ List<Map<String, dynamic>> withStrips(List<Map<String, dynamic>> venues, Map<Str
 String slotDayLabel(DateTime start) {
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   final time = start.minute == 0 ? hourLabel(start.hour) : '${start.hour % 12 == 0 ? 12 : start.hour % 12}:${start.minute.toString().padLeft(2, '0')} ${start.hour < 12 ? 'AM' : 'PM'}';
-  return '${days[start.weekday - 1]} $time';
+  return '${trWeekday(days[start.weekday - 1])} $time';
 }
 
 /// "with Arjun", "with Arjun and Ravi", "with Arjun +3".
 String crewWith(List<String> names) {
   if (names.isEmpty) return '';
   final first = names.first.trim().split(RegExp(r'\s+')).first;
-  if (names.length == 1) return 'with $first';
-  if (names.length == 2) return 'with $first and ${names[1].trim().split(RegExp(r'\s+')).first}';
-  return 'with $first +${names.length - 1}';
+  if (names.length == 1) return tr('with {0}', [first]);
+  if (names.length == 2) return tr('with {0} and {1}', [first, names[1].trim().split(RegExp(r'\s+')).first]);
+  return tr('with {0} +{1}', [first, names.length - 1]);
 }

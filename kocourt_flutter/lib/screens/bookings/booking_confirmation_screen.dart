@@ -73,7 +73,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     } catch (caught) {
       _error = caught is FormatException
           ? caught.message
-          : Api.failureMessage(caught, fallback: 'Could not load this booking.');
+          : Api.failureMessage(caught, fallback: tr('This booking could not be loaded.'));
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -378,9 +378,9 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(_error ?? 'Booking not found.', textAlign: TextAlign.center),
+                Text(_error ?? tr('Booking not found'), textAlign: TextAlign.center),
                 const SizedBox(height: 12),
-                TextButton(onPressed: () => context.go('/bookings'), child: const Text('My bookings')),
+                TextButton(onPressed: () => context.go('/bookings'), child: Text(tr('My bookings'))),
               ],
             ),
           ),
@@ -396,7 +396,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     final first = context.read<AuthProvider>().userName.split(' ').first;
     final cancelled = ticket.status == 'cancelled';
     final countdown = cancelled
-        ? 'Cancelled'
+        ? tr('Cancelled')
         : passCountdown(
             DateTime.tryParse('${booking['start_time'] ?? ''}'),
             DateTime.tryParse('${booking['end_time'] ?? ''}'),
@@ -408,9 +408,9 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
       backgroundColor: tint.bg,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        leading: IconButton(tooltip: 'Close', icon: const Icon(Icons.close_rounded), onPressed: () => context.go('/')),
+        leading: IconButton(tooltip: tr('Close'), icon: const Icon(Icons.close_rounded), onPressed: () => context.go('/')),
         actions: [
-          IconButton(tooltip: 'Share game', icon: const Icon(Icons.ios_share_rounded), onPressed: () => _shareGame(ticket)),
+          IconButton(tooltip: tr('Share game'), icon: const Icon(Icons.ios_share_rounded), onPressed: () => _shareGame(ticket)),
         ],
       ),
       body: DecoratedBox(
@@ -448,7 +448,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
             ),
             const SizedBox(height: 10),
             Text(
-              cancelled ? 'Booking cancelled' : (first.isEmpty ? "You're in" : "You're in, $first"),
+              cancelled ? tr('Booking cancelled') : (first.isEmpty ? tr("You're in") : tr("You're in, {0}", [first])),
               textAlign: TextAlign.center,
               style: AppFonts.display(fontSize: 26, fontWeight: FontWeight.w900),
             ),
@@ -482,7 +482,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
             const SizedBox(height: 16),
             _squadCard(ticket, brand),
             // Opt-in recap once the game is over: opens the post editor prefilled.
-            if (!cancelled && countdown == 'Finished') ...[
+            if (!cancelled && countdown == tr('Finished')) ...[
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: () async {
@@ -499,10 +499,10 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                     ),
                   );
                   if (!context.mounted || posted == null || posted == false) return;
-                  context.toastSuccess('Recap posted to the feed');
+                  context.toastSuccess(tr('Recap posted to the feed'));
                 },
                 icon: const Icon(Icons.campaign_outlined, size: 18),
-                label: const Text('Share a game recap'),
+                label: Text(tr('Share a recap')),
               ),
             ],
             const SizedBox(height: 16),
@@ -512,18 +512,18 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                   child: OutlinedButton.icon(
                     onPressed: () => _directions(ticket),
                     icon: const Icon(Icons.directions_rounded),
-                    label: const Text('Directions'),
+                    label: Text(tr('Directions')),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: ElevatedButton(onPressed: () => context.go('/'), child: const Text('Done')),
+                  child: ElevatedButton(onPressed: () => context.go('/'), child: Text(tr('Done'))),
                 ),
               ],
             ),
             TextButton(
               onPressed: () => context.go('/bookings'),
-              child: const Text('View my bookings', style: TextStyle(fontWeight: FontWeight.w700)),
+              child: Text(tr('View my bookings'), style: const TextStyle(fontWeight: FontWeight.w700)),
             ),
           ],
         ),
@@ -534,19 +534,19 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
 
   /// Same rule as [bookingPaymentLine]: only paid (or demo) bookings say "Paid".
   static String _amountLabel(Map<String, dynamic> booking) {
-    if (paysAtVenue(booking)) return 'To pay';
+    if (paysAtVenue(booking)) return tr('To pay');
     final status = '${booking['payment_status'] ?? 'paid'}';
-    return status == 'paid' || status == 'demo' ? 'Paid' : 'Amount';
+    return status == 'paid' || status == 'demo' ? tr('Paid') : tr('Amount');
   }
 
   Widget _pass(BookingTicket ticket, Map<String, dynamic> booking, Color brand, List<String> times) {
     final facts = <(String, String)>[
-      ('Date', ticket.date),
-      ('Starts', times.first),
-      ('Ends', times.length > 1 ? times.last : '—'),
+      (tr('Day'), ticket.date),
+      (tr('Starts'), times.first),
+      (tr('Ends'), times.length > 1 ? times.last : '—'),
       (_amountLabel(booking), ticket.amount.isEmpty ? '—' : ticket.amount),
-      ('Booking', ticket.id > 0 ? '#${ticket.id}' : '—'),
-      ('Status', ticket.status[0].toUpperCase() + ticket.status.substring(1)),
+      (tr('Booking ID'), ticket.id > 0 ? '#${ticket.id}' : '—'),
+      (tr('Status'), tr(ticket.status[0].toUpperCase() + ticket.status.substring(1))),
     ];
     return Container(
       clipBehavior: Clip.antiAlias,
@@ -571,7 +571,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Venue', style: TextStyle(color: Color(0xFFE5DAFF), fontSize: 12, fontWeight: FontWeight.w600)),
+                          Text(tr('Venue'), style: const TextStyle(color: Color(0xFFE5DAFF), fontSize: 12, fontWeight: FontWeight.w600)),
                           Text(ticket.venue,
                               style: AppFonts.display(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900),
                               maxLines: 2,
@@ -641,10 +641,10 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
             ),
           ),
           const SizedBox(width: 14),
-          const Expanded(
+          Expanded(
             child: Text(
-              'Show this booking number at the desk to check in.',
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.35),
+              tr('Show this booking number at the desk to check in.'),
+              style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.35),
             ),
           ),
         ],
@@ -653,7 +653,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     return Row(
       children: [
         Semantics(
-          label: 'Check-in QR code',
+          label: tr('Check-in QR code'),
           image: true,
           child: Container(
             padding: const EdgeInsets.all(6),
@@ -676,7 +676,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Check-in code', style: TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
+              Text(tr('Check-in code'), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
               const SizedBox(height: 2),
               Text(
                 '${code.substring(0, 4)} ${code.substring(4)}',
@@ -684,7 +684,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Booking #${ticket.id} · show the QR at the desk. Check-in opens 30 min before it starts.',
+                tr('Booking #{0} · show the QR at the desk. Check-in opens 30 min before it starts.', [ticket.id]),
                 style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.35),
               ),
             ],
@@ -699,22 +699,22 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     final live = ticket.status != 'cancelled';
     final canAdd = _isBooker && live;
     final me = context.read<AuthProvider>().userName;
-    final booker = _isBooker ? (me.isEmpty ? 'You' : me) : '${_booking?['user_name'] ?? 'Booker'}';
+    final booker = _isBooker ? (me.isEmpty ? tr('You') : me) : '${_booking?['user_name'] ?? 'Booker'}';
     final perHead = perHeadRupees(_booking?['total_price'], _splitWays);
     final planned = _splitWays > _players + _openSpots;
     final note = [
-      if (perHead != null) '\u20B9$perHead each',
-      if (_openSpots > 0) '$_openSpots spot${_openSpots == 1 ? '' : 's'} open',
+      if (perHead != null) tr('{0} each', ['\u20B9$perHead']),
+      if (_openSpots > 0) tr('{0} open', [_openSpots]),
     ].join(' · ');
     return KoCard(
       sport: _booking?['court_type'],
-      kicker: 'Players',
+      kicker: tr('Players'),
       title: planned
-          ? '$_players of $_splitWays players'
-          : '$_players player${_players == 1 ? '' : 's'}${_openSpots > 0 ? ' · need $_openSpots' : ''}',
+          ? tr('{0} of {1} players', [_players, _splitWays])
+          : '${_players == 1 ? tr('1 player') : tr('{0} players', [_players])}${_openSpots > 0 ? ' · ${tr('need {0}', [_openSpots])}' : ''}',
       meta: planned
-          ? 'Splitting $_splitWays ways. Add the others so they see their share.'
-          : (_isBooker ? 'You booked this game' : 'Booked by $booker'),
+          ? tr('Splitting {0} ways. Add the others so they see their share.', [_splitWays])
+          : (_isBooker ? tr('You booked this game') : tr('Booked by {0}', [booker])),
       badge: perHead == null ? null : '\u20B9$perHead',
       middle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -733,18 +733,18 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
             Wrap(
               spacing: 8,
               children: [
-                TextButton.icon(onPressed: _addPlayer, icon: const Icon(Icons.person_add_alt_1_rounded, size: 18), label: const Text('Add player')),
+                TextButton.icon(onPressed: _addPlayer, icon: const Icon(Icons.person_add_alt_1_rounded, size: 18), label: Text(tr('Add player'))),
                 TextButton.icon(
                   onPressed: _postOpenSpots,
                   icon: const Icon(Icons.campaign_outlined, size: 18),
-                  label: Text(_openMatch == null ? 'Need players' : 'Change open spots'),
+                  label: Text(_openMatch == null ? tr('Need players') : tr('Change open spots')),
                 ),
               ],
             ),
           ],
         ],
       ),
-      actionLabel: live ? 'Invite on WhatsApp' : null,
+      actionLabel: live ? tr('Invite on WhatsApp') : null,
       onAction: () => _inviteOnWhatsApp(ticket),
     );
   }
