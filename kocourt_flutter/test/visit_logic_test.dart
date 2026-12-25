@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kocourt/screens/home/sections_logic.dart';
 import 'package:kocourt/screens/places/visit_logic.dart';
+import 'package:kocourt/screens/places/visit_pin_screen.dart' show mapsOn;
 
 void main() {
   test('the bookable home services match the server; electricians wait', () {
@@ -128,5 +129,16 @@ void main() {
     final coming = upcomingCard({...item, 'attendance': 'on_the_way'}, now: DateTime(2026, 12, 28, 11, 10));
     expect(coming.top, 'On the way now');
     expect(coming.urgent, isTrue);
+  });
+
+  test('the confirm sheet says where the spot came from', () {
+    expect(spotWord('home', set: false), 'Where are you? Use your current location.');
+    expect(spotWord('home', set: true), 'The area you chose on Home');
+    expect(spotWord('gps', set: true), 'Your current location');
+    expect(spotWord('map', set: true), 'The spot you pinned on the map');
+  });
+
+  test('maps are off unless the build has a Maps key', () {
+    expect(mapsOn, isFalse);
   });
 }

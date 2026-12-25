@@ -21,6 +21,17 @@ List<Map<String, dynamic>> visitKindsOf(Object? reply) {
   ];
 }
 
+/// Where the visit's spot came from, in the confirm sheet: the area chosen on Home, the
+/// phone's location now, or a pin on the map.
+String spotWord(String source, {required bool set}) {
+  if (!set) return 'Where are you? Use your current location.';
+  return switch (source) {
+    'map' => 'The spot you pinned on the map',
+    'gps' => 'Your current location',
+    _ => 'The area you chose on Home',
+  };
+}
+
 /// A plain icon for a kind with no photo yet.
 IconData visitIcon(String kind) => switch (kind) {
   'ac_service' => Icons.ac_unit_rounded,

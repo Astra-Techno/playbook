@@ -32,6 +32,9 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Google Maps key for the visit map pin, from CI's GOOGLE_MAPS_API_KEY secret. Empty
+        // builds still run: the app shows the map only when built with --dart-define=MAPS_ON=true.
+        manifestPlaceholders["mapsApiKey"] = System.getenv("GOOGLE_MAPS_API_KEY") ?: ""
     }
 
     signingConfigs {

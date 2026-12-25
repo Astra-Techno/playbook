@@ -90,5 +90,7 @@
       <string>simplypayupi</string>
       <string>whatsapp</string>
     </array>
+    <key>GMSApiKey</key>
+    <string>$(GOOGLE_MAPS_API_KEY)</string>
   </dict>
 </plist>

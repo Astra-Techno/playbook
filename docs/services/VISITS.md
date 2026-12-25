@@ -95,7 +95,20 @@ Draft, 25 Dec 2026. The third booking method for local businesses, after quotes 
 - **Bookings and Upcoming:** a visit card with the business's icon. In Upcoming, "On the way now" leads once the business marks it.
 - **Fix found on the walk:** a business with no details sent `details` as `[]`, which broke its page in the app. It is now always an object, and the apps read anything else as no details.
 
+### Map pin (done)
+
+In the confirm sheet, **Set the spot on a map** opens Google Maps (`visit_pin_screen.dart`). The customer moves the map under a fixed pin, and a circle shows how far the business travels. **Use this spot** works only inside that circle. The business's Map button already opens the exact spot.
+
+The map shows only in Android and iOS builds made with a Maps key. Without one (local and web builds, or before the key exists), the sheet keeps "Use my current location".
+
+**Setting up the key (once):**
+
+1. In Google Cloud, in the same project as the Places key, enable **Maps SDK for Android** and **Maps SDK for iOS**. Map loads in the apps are free.
+2. Create an API key and restrict it to those two SDKs, to the Android app `com.kocourt.player` (with the SHA-1 of the release signing key), and to the iOS bundle `com.kocourt.player`.
+3. In GitHub, under Settings → Secrets and variables → Actions, add it as **`GOOGLE_MAPS_API_KEY`**.
+
+CI (`build.yml`, `android.yml`, `ios.yml`) then passes the key to Android's manifest and iOS's Info.plist, and builds with `--dart-define=MAPS_ON=true`.
+
 ### Later
 
-- A map pin to move the spot, for a customer booking for an address they aren't at.
 - Tamil in the customer app, for appointments and visits with the rest.

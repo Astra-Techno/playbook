@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../court_details/venue_contact.dart';
 import 'appointment_logic.dart' show durationWord;
 import 'visit_logic.dart';
+import 'visit_pin_screen.dart';
 
 /// The last look before booking a visit: the jobs, the day and window, the address and the
 /// spot (where the customer chose on Home, or their GPS now), and a note. The spot must be
@@ -47,7 +48,9 @@ class _VisitConfirmSheetState extends State<VisitConfirmSheet> {
   final _note = TextEditingController();
   double? _lat;
   double? _lng;
-  bool _gps = false;
+  /// 'home' (the area chosen on Home), 'gps' or 'map'.
+  String _source = 'home';
+  bool get _gps => _source == 'gps';
   bool _locating = false;
   bool _busy = false;
 
@@ -84,7 +87,7 @@ class _VisitConfirmSheetState extends State<VisitConfirmSheet> {
       setState(() {
         _lat = pos.latitude;
         _lng = pos.longitude;
-        _gps = true;
+        _source = 'gps';
         _locating = false;
       });
     } catch (e) {
@@ -94,6 +97,27 @@ class _VisitConfirmSheetState extends State<VisitConfirmSheet> {
     }
   }
 
+  Future<void> _pin() async {
+    final spot = await Navigator.of(context).push<({double lat, double lng})>(
+      MaterialPageRoute(
+        builder: (_) => VisitPinScreen(
+          lat: _lat,
+          lng: _lng,
+          placeLat: widget.placeLat,
+          placeLng: widget.placeLng,
+          areaKm: widget.areaKm,
+          placeName: '${widget.place['name'] ?? 'they'}',
+        ),
+      ),
+    );
+    if (spot == null || !mounted) return;
+    setState(() {
+      _lat = spot.lat;
+      _lng = spot.lng;
+      _source = 'map';
+    });
+  }
+
   Future<void> _send() async {
     final error = addressError(_address.text);
     if (error != null) {
@@ -101,7 +125,7 @@ class _VisitConfirmSheetState extends State<VisitConfirmSheet> {
       return;
     }
     if (_lat == null || _lng == null) {
-      context.toastError('Tap "Use my current location" so they can find you.');
+      context.toastError(mapsOn ? 'Pin your spot on the map so they can find you.' : 'Tap "Use my current location" so they can find you.');
       return;
     }
     setState(() => _busy = true);
@@ -157,17 +181,24 @@ class _VisitConfirmSheetState extends State<VisitConfirmSheet> {
             children: [
               Row(
                 children: [
-                  Icon(_gps ? Icons.my_location : Icons.place_outlined, size: 18, color: AppColors.textSecondary),
+                  Icon(_gps ? Icons.my_location : (_source == 'map' ? Icons.push_pin_outlined : Icons.place_outlined), size: 18, color: AppColors.textSecondary),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      _lat == null ? 'Where are you? Use your current location.' : (_gps ? 'Your current location' : 'The area you chose on Home'),
+                      spotWord(_source, set: _lat != null),
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ],
               ),
               if (line.isNotEmpty) Text(line, style: TextStyle(color: r.inArea ? AppColors.textSecondary : AppColors.error)),
+              // A pin on the map is the most exact; it is offered first when the app has maps.
+              if (mapsOn)
+                TextButton.icon(
+                  onPressed: _pin,
+                  icon: const Icon(Icons.map_outlined, size: 18),
+                  label: Text(_source == 'map' ? 'Move the pin' : 'Set the spot on a map'),
+                ),
               if (!_gps)
                 TextButton.icon(
                   onPressed: _locating ? null : _useGps,
