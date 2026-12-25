@@ -65,9 +65,18 @@ class BookingController {
         if ($b['status'] === 'cancelled') { http_response_code(400); echo json_encode(["message" => "Already cancelled"]); return; }
         if ((new DateTimeImmutable($b['start_time'], new DateTimeZone('Asia/Kolkata')))->getTimestamp() <= time()) { http_response_code(400); echo json_encode(["message" => "Cannot cancel past bookings"]); return; }
 
+        $venueCancelled = !$isBookingOwner && ($isCourtOwner || $isStaff || $isAdmin);
+        // A hall booking is cancelled as a whole: every session the order booked, one refund.
+        if (($b['type'] ?? '') === 'day' && !empty($b['payment_id'])) {
+            require_once __DIR__ . '/../DayBookingCancel.php';
+            $result = DayBookingCancel::run($booking->conn, $b, $user_id, $venueCancelled);
+            http_response_code($result['http']);
+            echo json_encode($result['json']);
+            if ($result['http'] === 200) $this->notifyCancelled($b, $authUser, $isBookingOwner, $isCourtOwner, $venueCancelled);
+            return;
+        }
         $snapshot = json_decode($b['commerce_snapshot'] ?? 'null', true);
         $policy = $snapshot['policy'] ?? CommerceSettings::load($booking->conn, (int)$b['court_id']);
-        $venueCancelled = !$isBookingOwner && ($isCourtOwner || $isStaff || $isAdmin);
         if ($snapshot && !$venueCancelled && !$policy['cancellation.enabled']) {
             http_response_code(422); echo json_encode(['message' => 'Customer cancellation is disabled for this booking']); return;
         }
@@ -112,6 +121,11 @@ class BookingController {
         $result['expected_business_days'] = $policy['refund.expected_days'];
         echo json_encode(['message'=>'Booking cancelled.' . ($refundId ? ' Refund status: ' . str_replace('_',' ',$result['status']) . '.' : ''), 'refund'=>$result]);
 
+        $this->notifyCancelled($b, $authUser, $isBookingOwner, $isCourtOwner, $venueCancelled);
+    }
+
+    /** Tell the venue when a player cancels, and the player when the venue does. */
+    private function notifyCancelled(array $b, array $authUser, bool $isBookingOwner, bool $isCourtOwner, bool $venueCancelled): void {
         // Notify venue owner when a player cancels
         if ($isBookingOwner && !$isCourtOwner && trim((string)($b['guest_name'] ?? '')) === '') {
             $db = Database::getConnection();
@@ -197,6 +211,11 @@ class BookingController {
         $row->execute([$id]);
         $booking = $row->fetch(PDO::FETCH_ASSOC);
         if (!$booking) { http_response_code(404); echo json_encode(['message' => 'Booking not found']); return; }
+        if (($booking['type'] ?? '') === 'day') {
+            http_response_code(422);
+            echo json_encode(['message' => 'A hall booking cannot be moved. Talk to the venue, or cancel it.']);
+            return;
+        }
 
         $isBookingOwner = (int)$booking['user_id'] === $userId;
         $isCourtOwner = (int)$booking['owner_id'] === $userId;

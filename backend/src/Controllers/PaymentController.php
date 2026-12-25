@@ -56,7 +56,7 @@ class PaymentController {
     public function quote(): void {
         try {
             $data = json_decode(file_get_contents('php://input'), true, 512, JSON_THROW_ON_ERROR);
-            $quote = CommerceCheckout::quote(Database::getConnection(), $data['type'] ?? '', $data['payload'] ?? []);
+            $quote = CommerceCheckout::quote(Database::getConnection(), $data['type'] ?? '', $data['payload'] ?? [], isset(Auth::user()['id']) ? (int)Auth::user()['id'] : null);
             unset($quote['payload']);
             echo json_encode($quote);
         } catch (InvalidArgumentException | JsonException $e) {
@@ -150,8 +150,11 @@ class PaymentController {
             return;
         }
         $amount   = round(floatval($data->amount ?? 0), 2);
-        $type     = in_array($data->type ?? '', ['booking', 'subscription'])
+        // A hall booked by the session ('day') is a booking order that pays the advance;
+        // 'balance' pays the rest of one later.
+        $quoteType = in_array($data->type ?? '', ['booking', 'subscription', 'day', 'balance'], true)
                     ? $data->type : 'booking';
+        $type     = $quoteType === 'day' ? 'booking' : $quoteType;
 
         if ($amount <= 0) {
             http_response_code(400);
@@ -161,7 +164,7 @@ class PaymentController {
 
         $db = Database::getConnection();
         try {
-            $quote = CommerceCheckout::quote($db, $type, json_decode(json_encode($data->payload ?? new stdClass()), true));
+            $quote = CommerceCheckout::quote($db, $quoteType, json_decode(json_encode($data->payload ?? new stdClass()), true), $user_id);
             if (!hash_equals($quote['quote_hash'], (string)($data->quote_hash ?? ''))) {
                 http_response_code(409); echo json_encode(['message' => 'Review the latest price and cancellation terms before paying. Update your app if needed.']); return;
             }
@@ -263,7 +266,7 @@ class PaymentController {
             if ($split) {
                 $orderBody['order_splits'] = [$split];
             }
-        } elseif ($courtId && $type === 'subscription') {
+        } elseif ($courtId && in_array($type, ['subscription', 'balance'], true)) {
             $split = $this->buildSplit($db, $courtId, $quote['snapshot']['price']['venue']['total'] / 100);
             if ($split) {
                 $orderBody['order_splits'] = [$split];
@@ -503,6 +506,10 @@ class PaymentController {
                     $takenSlots[] = 'add-ons (sold out, refunded)';
                 }
             }
+            if (($payload['type'] ?? '') === 'day' && $bookingIds) {
+                require_once __DIR__ . '/../DayBookingMoney.php';
+                $this->recordHallBooking($db, (int)$payment['id'], $payload, $commerce ?? [], $fulfilled, $bookingIds);
+            }
             PaymentHold::releasePayment($db, (int)$payment['id'], (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:i:s'));
 
             $unfulfilledRefund = null;
@@ -558,6 +565,8 @@ class PaymentController {
             return ['http' => 503, 'json' => ['message'=>'Subscription activation failed. Refund has been recorded.', 'refund'=>RefundService::publicStatus($refund)]];
         } elseif ($payment['type'] === 'tournament') {
             return $this->confirmTournamentEntry($db, $payment, $actorId, $refundQueue);
+        } elseif ($payment['type'] === 'balance') {
+            return $this->settleBalance($db, $payment, $payload, $actorId, $refundQueue);
         }
         return ['http' => 422, 'json' => ['message' => 'Unknown payment type']];
         } catch (Throwable $e) {
@@ -603,6 +612,60 @@ class PaymentController {
             }
         }
         return $response;
+    }
+
+    /**
+     * A hall order's bookings: the event details, and the advance (paid) and balance (due)
+     * for the sessions that were booked. Sessions taken meanwhile are refunded by settle().
+     */
+    private function recordHallBooking(PDO $db, int $paymentId, array $payload, array $commerce, array $fulfilled, array $bookingIds): void
+    {
+        $in = implode(',', array_fill(0, count($bookingIds), '?'));
+        $db->prepare("UPDATE bookings SET event_type = ?, guests = ? WHERE id IN ($in)")
+            ->execute(array_merge([(string)($payload['event_type'] ?? ''), $payload['guests'] ?? null], $bookingIds));
+        $paid = 0;
+        $full = 0;
+        foreach ($fulfilled as $i) {
+            $paid += (int)($commerce['slots'][$i]['price']['venue']['total'] ?? 0);
+            $full += (int)($commerce['slots'][$i]['day']['full_venue'] ?? 0);
+        }
+        $group = DayBookingMoney::group($paymentId);
+        $now = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:i:s');
+        $add = $db->prepare('INSERT INTO booking_installments (booking_group, kind, amount_paise, due_at, status, payment_id, collection_method, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+        $add->execute([$group, 'advance', $paid, null, 'paid', $paymentId, 'online', $now]);
+        if ($full > $paid) {
+            $add->execute([$group, 'balance', $full - $paid, $commerce['day']['balance_due_at'] ?? null, 'due', null, null, null]);
+        }
+    }
+
+    /**
+     * A paid balance marks the installment paid. If it was settled another way meanwhile
+     * (recorded at the venue, or the booking was cancelled), the payment is refunded in full.
+     */
+    private function settleBalance(PDO $db, array $payment, array $payload, int $actorId, array &$refundQueue): array
+    {
+        $stmt = $db->prepare("SELECT * FROM booking_installments WHERE id = ? AND kind = 'balance' FOR UPDATE");
+        $stmt->execute([(int)($payload['installment_id'] ?? 0)]);
+        $installment = $stmt->fetch(PDO::FETCH_ASSOC);
+        $live = 0;
+        if ($installment) {
+            require_once __DIR__ . '/../DayBookingMoney.php';
+            $count = $db->prepare("SELECT COUNT(*) FROM bookings WHERE payment_id = ? AND status = 'confirmed'");
+            $count->execute([(int)DayBookingMoney::paymentOf((string)$installment['booking_group'])]);
+            $live = (int)$count->fetchColumn();
+        }
+        if ($installment && $installment['status'] === 'due' && $live > 0) {
+            $now = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:i:s');
+            $db->prepare("UPDATE booking_installments SET status = 'paid', payment_id = ?, collection_method = 'online', paid_at = ? WHERE id = ?")
+                ->execute([(int)$payment['id'], $now, (int)$installment['id']]);
+            $db->prepare('UPDATE payments SET reference_id = ? WHERE id = ?')->execute([(int)$installment['id'], (int)$payment['id']]);
+            return ['http' => 200, 'json' => ['message' => 'Balance paid.', 'installment_id' => (int)$installment['id']]];
+        }
+        $terms = json_decode($payment['commerce_snapshot'] ?? 'null', true);
+        $refund = (new RefundService($db))->enqueue((int)$payment['id'], null, 'fulfilment:' . $payment['id'], 'balance_not_due', (int)($terms['price']['venue']['total'] ?? round((float)$payment['amount'] * 100)), 0, $actorId);
+        $refundQueue[] = (int)$refund['id'];
+        $db->prepare("UPDATE payments SET status = 'refund_pending' WHERE id = ?")->execute([(int)$payment['id']]);
+        return ['http' => 409, 'json' => ['message' => 'This balance was already settled, so the payment will be refunded.', 'refund' => RefundService::publicStatus($refund)]];
     }
 
     /** @return array{http:int, json:array<string,mixed>}|null */

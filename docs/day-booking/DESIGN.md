@@ -136,7 +136,7 @@ ALTER TABLE payments MODIFY type ENUM('booking','subscription','tournament','bal
 
 Notes
 - **Sessions in one venue may overlap** (Full day covers Morning + Evening). Availability falls out of the time overlap, so booking Morning automatically makes Full day unavailable.
-- **`booking_group`** reuses the order's hold key, so the advance and balance belong to every booking the order created. One cancellation then covers both days.
+- **`booking_group`** is `p<payment id>` of the advance order, so the advance and balance belong to every booking the order created. One cancellation then covers both days.
 - **No new state on `bookings.status`.** A day booking is `confirmed` once the advance is paid. "Balance due" and "fully paid" are read from `booking_installments`, so screens that list bookings keep working.
 
 ## 4. Availability and price (`DayBooking` service)
@@ -267,9 +267,21 @@ Auth: owner endpoints use `StaffAccess`, the same rule as courts. The user is al
 
 PRs 1–4 are server-side and can ship before any app change, because nothing is visible until a venue has `category = 'hall'`. The Vue web app follows after the Flutter apps, as agreed.
 
-## 12. Decisions needed before PR 3
+## 12. Decisions (agreed 25 Dec 2026)
 
-1. **Default advance %** (suggested 25%) and **balance due** (suggested 7 days before).
-2. **Hall cancellation defaults** (suggested above): the owner can change them, but we need sensible starting values.
-3. **The fixed platform fee per hall booking.** Pick the amount after the pilot, but it must be set before the first live hall.
-4. **GST:** most mahals are GST-registered and hall rent is taxable. The existing per-venue GST settings cover this, but the setup must ask for the GSTIN.
+1. **Advance and balance.** The default advance is 25%, with the balance due 7 days before the first session. Both are per-hall settings (`hall_profiles.advance_percent`, `balance_due_days`).
+   - If the booking is made inside those 7 days, everything is paid at once.
+2. **Hall cancellation defaults:**
+   - Full refund 60 or more days before (`full_hours` 1440).
+   - 50% between 60 and 30 days (`partial_hours` 720).
+   - Nothing after that.
+   - The platform fee is refunded only with a full refund.
+
+   These are built into `CommerceSettings::CATEGORY_DEFAULTS['hall']`. An admin can change them for every hall (`/admin/settings?category=hall`), and a venue can set its own.
+3. **The fixed platform fee per hall booking** is a setting: `fee.mode = fixed`, `fee.amount`. It starts at ₹0 for the pilot and is set for every hall from the admin settings, without changing the court fee.
+4. **GSTIN.** Hall setup (PR 5) asks whether the venue is GST registered and for its GSTIN. These are saved in the existing per-venue settings (`venue.gst_registered`, `venue.gstin`).
+
+### Changes from the plan made in PR 3
+- **`booking_group` is `p<payment id>`** of the advance order, not its hold key. Every booking the order made already carries `payment_id`, so no new column is needed.
+- **Cancelling one session of a hall booking cancels the whole order.** The notice is counted from the first session.
+- **Hall bookings cannot be moved.** The player talks to the venue, or cancels.
