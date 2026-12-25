@@ -833,8 +833,8 @@ if (isset($seg[0]) && $seg[0] === 'place-photo') {
             exit();
         }
     }
-    // Fallback: redirect to a generic sports image
-    header('Location: https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=800&q=80', true, 302);
+    // No photo: the app and website show a plain sport tile, never a stock picture of another place.
+    http_response_code(404);
     exit();
 }
 

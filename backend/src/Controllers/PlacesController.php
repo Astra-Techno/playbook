@@ -11,23 +11,6 @@ class PlacesController
     private const QUOTA_LIMIT = 6000;
     private const QUOTA_ALERT = 5500; // send alert email at 5,500 calls
 
-    private const FALLBACK_IMAGES = [
-        'shuttle'  => 'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=600&q=80',
-        'turf'     => 'https://images.unsplash.com/photo-1579952363873-27f3bade9f55?w=600&q=80',
-        'gym'      => 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&q=80',
-        'cricket'  => 'https://images.unsplash.com/photo-1540747913346-19212a4b8277?w=600&q=80',
-        'tennis'   => 'https://images.unsplash.com/photo-1554068865-24cecd4e34b8?w=600&q=80',
-        'basket'   => 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=600&q=80',
-        'swimming' => 'https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?w=600&q=80',
-        'boxing'   => 'https://images.unsplash.com/photo-1549719386-74dfcbf7dbed?w=600&q=80',
-        'dance'    => 'https://images.unsplash.com/photo-1547153760-18fc86324498?w=600&q=80',
-        'yoga'     => 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=600&q=80',
-        'martial'  => 'https://images.unsplash.com/photo-1555597673-b21d5c935865?w=600&q=80',
-        'golf'     => 'https://images.unsplash.com/photo-1587174486073-ae5e5cff23aa?w=600&q=80',
-        'bowling'  => 'https://images.unsplash.com/photo-1580542010967-f4e9b7a3b56f?w=600&q=80',
-        'other'    => 'https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=600&q=80',
-    ];
-
     public function __construct()
     {
         $this->db         = Database::getConnection();
@@ -69,7 +52,7 @@ class PlacesController
         foreach ($places as &$p) {
             $p['image_url']      = !empty($p['photo_reference'])
                 ? '/api/place-photo?ref=' . urlencode($p['photo_reference'])
-                : (self::FALLBACK_IMAGES[$p['type']] ?? self::FALLBACK_IMAGES['other']);
+                : null;
             $p['user_requested'] = in_array((int)$p['id'], $requestedIds, true);
             unset($p['photo_reference']);
         }
@@ -151,7 +134,7 @@ class PlacesController
             ], array_keys($names));
 
             unset($p['requester_names'], $p['requester_phones'], $p['requester_ids']);
-            $p['image_url'] = self::FALLBACK_IMAGES[$p['type']] ?? self::FALLBACK_IMAGES['other'];
+            $p['image_url'] = null;
         }
         unset($p);
 
