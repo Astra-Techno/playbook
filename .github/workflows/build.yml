@@ -62,8 +62,11 @@ jobs:
         working-directory: ${{ matrix.app }}
       - run: flutter test
         working-directory: ${{ matrix.app }}
-      - run: flutter build apk --release
+      # The visit map pin needs the GOOGLE_MAPS_API_KEY secret; without it the app keeps "Use my current location".
+      - run: flutter build apk --release --dart-define=MAPS_ON=${{ secrets.GOOGLE_MAPS_API_KEY != '' }}
         working-directory: ${{ matrix.app }}
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
       - name: Rename APK
         run: |
           src="${{ matrix.app }}/build/app/outputs/flutter-apk/app-release.apk"

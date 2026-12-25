@@ -72,7 +72,9 @@ jobs:
       - name: Build without signing
         if: ${{ !inputs.upload_testflight }}
         working-directory: ${{ matrix.app }}
-        run: flutter build ios --release --no-codesign --dart-define="API_BASE_URL=$API_BASE_URL"
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+        run: flutter build ios --release --no-codesign --dart-define="API_BASE_URL=$API_BASE_URL" --dart-define=MAPS_ON=${{ secrets.GOOGLE_MAPS_API_KEY != '' }}
       - name: Install signing credentials
         if: ${{ inputs.upload_testflight }}
         env:
@@ -89,10 +91,12 @@ jobs:
         working-directory: ${{ matrix.app }}
         env:
           IOS_BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
         run: |
           flutter build ipa --release --build-number="$IOS_BUILD_NUMBER" \
             --export-options-plist="$RUNNER_TEMP/ExportOptions.plist" \
-            --dart-define="API_BASE_URL=$API_BASE_URL"
+            --dart-define="API_BASE_URL=$API_BASE_URL" \
+            --dart-define=MAPS_ON=${{ secrets.GOOGLE_MAPS_API_KEY != '' }}
       - name: Upload to TestFlight
         if: ${{ inputs.upload_testflight }}
         env:
