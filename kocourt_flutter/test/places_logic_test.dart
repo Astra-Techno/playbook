@@ -218,8 +218,8 @@ void main() {
   test('balance and day-before notifications open the ticket', () {
     expect(notificationRoute({'type': 'balance', 'payment_id': '26'}), '/hall-booking/26');
     expect(notificationRoute({'type': 'balance'}), '/bookings');
-    expect(bookedPaymentId({'booking_group': 'p27'}), 27);
-    expect(bookedPaymentId({'booking_group': 'd5'}), isNull);
+    expect(bookedPaymentId({'payment_id': 27}), 27);
+    expect(bookedPaymentId({'payment_id': null}), isNull);
     expect(bookedPaymentId({}), isNull);
   });
 }

@@ -360,8 +360,8 @@ DateTime? orderFirstStart(Map order) {
   return best;
 }
 
-/// The app order a booked enquiry became ("p27" → 27), for its ticket.
+/// The app order a booked enquiry became, for its ticket (GET /enquiries/mine gives payment_id).
 int? bookedPaymentId(Map enquiry) {
-  final g = '${enquiry['booking_group'] ?? ''}';
-  return g.startsWith('p') ? int.tryParse(g.substring(1)) : null;
+  final id = int.tryParse('${enquiry['payment_id'] ?? ''}');
+  return id != null && id > 0 ? id : null;
 }
