@@ -377,7 +377,24 @@ The list works anywhere only if the engine assumes nothing about India or Tamil 
 
 None of these block the next categories in India, but each new piece of code should take them from the business's country rather than assume India.
 
-## 5. Suggested order
+## 5. Tamil Nadu first: in the registry now
+
+40 new kinds are in `BusinessCategory::ALL`, with Tamil names in `backend/lang/ta.php`, alongside sports, halls, farm houses and studios. Their booking methods are not built yet, so the apps do not show them and no business can pick them; sports lists already hide them.
+
+| Sector | Kinds | Method |
+|---|---|---|
+| Weddings and events | caterers, flower decoration, stage decoration, photo and video, nadaswaram and melam, pandal and shamiana, sound and lighting, invitation printing, priests and homams, bridal makeup, mehendi, return gifts, sweets in bulk | quote |
+| | astrology and horoscope matching | appointment |
+| Vehicles | bike and scooter service, car service, bike and car wash, tyres and puncture | appointment |
+| | vehicle battery | visit |
+| Home services | AC service, electrician, plumber, RO service, tank and sump cleaning, deep cleaning, pest control | visit |
+| Beauty | salon, beauty parlour, barber shop | appointment |
+| Health | doctor and clinic, dentist, lab tests, Siddha and Ayurveda, physiotherapy (registration checked) | appointment |
+| Classes | tuition, abacus, spoken English, Bharatanatyam, Carnatic music, silambam | class |
+
+The Tamil names are a first draft for a native speaker to review.
+
+## 6. Suggested order
 
 1. **The registry change:** move labels to translation files, add `where`, `price`, `regions` and the licence flag, keep keys stable. The hall categories move first.
 2. **appointment:** salons, barbers, clinics, car and bike service centres, mobile repair.
