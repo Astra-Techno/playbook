@@ -69,7 +69,7 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
                         style: TextStyle(color: AppColors.textSecondary),
                       ),
                     ),
-                  for (final e in open) _card(e),
+                  for (final g in enquiryGroups(open)) g.length == 1 ? _card(g.first) : _group(g),
                   if (closed.isNotEmpty) ...[
                     const Padding(
                       padding: EdgeInsets.fromLTRB(4, 16, 4, 8),
@@ -86,7 +86,40 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
     );
   }
 
-  Widget _card(Map<String, dynamic> e) {
+  /// Enquiries sent together: one heading, then each business, priced ones first, cheapest first.
+  Widget _group(List<Map<String, dynamic>> g) {
+    final quoted = g.where((e) => e['status'] == 'quoted').length;
+    final cheapest = cheapestQuote(g);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 2),
+      decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(22)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Compare ${g.length} prices', style: AppFonts.display(fontSize: 17, color: context.brand.ink)),
+                Text(
+                  [
+                    quoted == 0 ? 'Waiting for prices' : '$quoted of ${g.length} have replied',
+                    'Paying one withdraws the others',
+                  ].join(' · '),
+                  style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                ),
+              ],
+            ),
+          ),
+          for (final e in g) _card(e, cheapest: e['id'] == cheapest),
+        ],
+      ),
+    );
+  }
+
+  Widget _card(Map<String, dynamic> e, {bool cheapest = false}) {
     final brand = context.brand;
     final status = '${e['status']}';
     final quote = e['quote'] is Map ? e['quote'] as Map : null;
@@ -119,7 +152,7 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
                 ),
               ),
               Text(
-                enquiryWord(status),
+                enquiryWordAmong(e, _rows),
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: color),
               ),
             ],
@@ -132,7 +165,24 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
           if ('${e['venue'] ?? ''}'.trim().isNotEmpty) Text('At ${e['venue']}', style: const TextStyle(color: AppColors.textSecondary)),
           if (quote != null && status != 'withdrawn' && status != 'declined') ...[
             const SizedBox(height: 10),
-            Text('Price for everything: ${rupees(quote['price'])}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            Row(
+              children: [
+                Flexible(
+                  child: Text('Price for everything: ${rupees(quote['price'])}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                ),
+                if (cheapest) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(color: AppColors.secondary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(99)),
+                    child: const Text(
+                      'Lowest',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.secondary),
+                    ),
+                  ),
+                ],
+              ],
+            ),
             if ('${quote['note'] ?? ''}'.trim().isNotEmpty)
               Text(
                 '“${quote['note']}”',
@@ -189,7 +239,7 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
       amount: 0,
       type: 'day',
       payload: {'court_id': e['place_id'], 'enquiry_id': e['id']},
-      summary: ['${e['place']}', ...enquiryLines(e)],
+      summary: ['${e['place']}', ...enquiryLines(e), if (_siblings(e) > 0) 'Your ${_siblings(e) == 1 ? 'other enquiry is' : '${_siblings(e)} other enquiries are'} withdrawn when this is paid'],
       eventStart: firstStart(e),
     );
     if (!mounted) return;
@@ -202,6 +252,11 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
       context.toastError(result.error ?? 'Payment did not go through. Nothing was booked.');
     }
   }
+
+  /// Open enquiries sent together with this one.
+  int _siblings(Map e) => '${e['request_key'] ?? ''}'.isEmpty
+      ? 0
+      : _rows.where((o) => o['id'] != e['id'] && o['request_key'] == e['request_key'] && enquiryOpen(o)).length;
 
   Future<void> _withdraw(Map<String, dynamic> e) async {
     final ok = await showDialog<bool>(

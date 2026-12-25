@@ -486,3 +486,52 @@ List<({int placeId, String name, List<String> dates})> bookedHalls(List<Map<Stri
     error: null,
   );
 }
+
+// ── One enquiry to several businesses ──────────────────────────────────────
+
+/// How many businesses one enquiry can go to (Enquiry::MAX_SEVERAL on the server).
+const maxSeveral = 3;
+
+/// Others of the same kind the family could also ask, from GET /places for the first date:
+/// not this one, with room, nearest first, a few at most.
+List<Map<String, dynamic>> otherChoices(Object? reply, int selfId, {int limit = 6}) {
+  final list = reply is Map ? reply['places'] : null;
+  if (list is! List) return const [];
+  return [
+    for (final p in list)
+      if (p is Map && p['id'] != selfId && (int.tryParse('${p['free_sessions'] ?? 1}') ?? 1) > 0) Map<String, dynamic>.from(p),
+  ].take(limit).toList();
+}
+
+/// The open enquiries in groups: those sent together (one request_key) share a group, the
+/// rest are alone. Inside a group, priced quotes come first, cheapest first, then those
+/// still waiting. Groups keep the order of their first enquiry.
+List<List<Map<String, dynamic>>> enquiryGroups(List<Map<String, dynamic>> rows) {
+  final groups = <String, List<Map<String, dynamic>>>{};
+  for (final e in rows) {
+    final key = '${e['request_key'] ?? ''}';
+    (groups[key.isEmpty ? 'e${e['id']}' : key] ??= []).add(e);
+  }
+  num price(Map e) => e['status'] == 'quoted' && e['quote'] is Map ? (num.tryParse('${e['quote']['price']}') ?? double.infinity) : double.infinity;
+  return [for (final g in groups.values) g..sort((a, b) => price(a).compareTo(price(b)))];
+}
+
+/// The cheapest priced quote in a group, for the "lowest price" mark; null with fewer than two prices.
+int? cheapestQuote(List<Map> group) {
+  final quoted = [
+    for (final e in group)
+      if (e['status'] == 'quoted' && e['quote'] is Map && num.tryParse('${e['quote']['price']}') != null) e,
+  ];
+  if (quoted.length < 2) return null;
+  quoted.sort((a, b) => num.parse('${a['quote']['price']}').compareTo(num.parse('${b['quote']['price']}')));
+  return quoted.first['id'] as int?;
+}
+
+/// A withdrawn enquiry whose request was booked with another business reads "You chose another".
+String enquiryWordAmong(Map e, List<Map> all) {
+  final key = '${e['request_key'] ?? ''}';
+  if (e['status'] == 'withdrawn' && key.isNotEmpty && all.any((o) => o['id'] != e['id'] && o['request_key'] == key && o['status'] == 'booked')) {
+    return 'You chose another';
+  }
+  return enquiryWord('${e['status']}');
+}
