@@ -242,6 +242,9 @@ void main() {
     for (final (price, note, hours) in [('', '', 48), ('5', 'x' * 301, 48), ('5', '', 12)]) {
       keys.add(quoteBody(price: price, note: note, hours: hours).error!);
     }
+    for (final e in _jobErrors()) {
+      keys.add(e);
+    }
     keys.addAll(['Cash', 'UPI', 'the app']);
     // The labels of each service kind's own fields, as the server sends them.
     keys.addAll(['Guests served', 'Food', 'Smallest order (guests)', 'Banana leaf service', 'Candid photos', 'Drone shots', 'Saree draping']);
@@ -283,4 +286,56 @@ void main() {
     expect(dueTemplate(null, now).$1, 'No due date');
     expect(balanceRows({'balances': [{'amount': 5}]}).single['amount'], 5);
   });
+
+  test('a service job taken by phone: dates sorted, venue required, money checked', () {
+    ({Map<String, dynamic>? body, String? error}) job({List<JobDate>? dates, String venue = 'Lakshmi Mahal', String advance = '20000', String? method = 'cash'}) =>
+        serviceDiaryBody(
+          dates: dates ?? [(date: '2027-03-08', from: '06:00', to: '22:00'), (date: '2027-03-07', from: '06:00', to: '14:00')],
+          name: 'Murugan',
+          phone: '98765 43210',
+          event: 'Wedding',
+          guests: '800',
+          venue: venue,
+          total: '1,20,000',
+          advance: advance,
+          method: method,
+          notes: ' Veg ',
+        );
+    final ok = job().body!;
+    expect(ok['dates'], [
+      {'date': '2027-03-07', 'from': '06:00', 'to': '14:00'},
+      {'date': '2027-03-08', 'from': '06:00', 'to': '22:00'},
+    ]);
+    expect(ok['customer_phone'], '9876543210');
+    expect(ok['total'], 120000);
+    expect(ok['venue_text'], 'Lakshmi Mahal');
+    expect(ok['notes'], 'Veg');
+    expect(ok['method'], 'cash');
+    expect(job(venue: ' ').error, 'Say where the event is: the hall or the address');
+    expect(job(dates: []).error, 'Choose the dates');
+    expect(job(dates: [(date: '2027-03-07', from: '14:00', to: '10:00')]).error, 'Each date must end after it starts');
+    expect(job(dates: [(date: '2027-03-07', from: '18:00', to: '00:00')]).error, isNull);
+    expect(job(advance: '200000').error, 'The advance cannot be more than the total');
+    expect(job(method: null).error, 'Say how the advance was paid: cash or UPI');
+    expect(job(advance: '', method: null).body!.containsKey('method'), isFalse);
+  });
+}
+
+/// Every message serviceDiaryBody can give, for the Tamil check.
+List<String> _jobErrors() {
+  String? e({List<JobDate>? dates, String name = 'Murugan', String event = 'Wedding', String venue = 'Hall', String total = '10', String advance = '', String? method}) =>
+      serviceDiaryBody(dates: dates ?? [(date: '2027-03-07', from: '06:00', to: '22:00')], name: name, phone: '', event: event, guests: '', venue: venue,
+          total: total, advance: advance, method: method, notes: '').error;
+  return [
+    e(dates: [])!,
+    e(dates: List.generate(8, (i) => (date: '2027-03-0${i + 1}', from: '06:00', to: '22:00')))!,
+    e(dates: [(date: '2027-03-07', from: '10:00', to: '09:00')])!,
+    e(name: '')!,
+    e(event: '')!,
+    e(venue: '')!,
+    e(total: 'x')!,
+    e(advance: 'x')!,
+    e(advance: '20')!,
+    e(advance: '5')!,
+  ];
 }
