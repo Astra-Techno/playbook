@@ -446,6 +446,41 @@ final class PlaceSetup
         return ['group' => $group, 'booking_ids' => $bookingIds];
     }
 
+    /**
+     * GET /places/:id/balances?status=due|paid: balances of this place's bookings, from the app
+     * and from the diary, soonest first; 'overdue' once the due time has passed.
+     */
+    public static function balances(PDO $db, array $court, string $status): array
+    {
+        if (!in_array($status, ['due', 'paid'], true)) throw new InvalidArgumentException('Status: due or paid');
+        $now = DayBooking::now();
+        $stmt = $db->prepare("SELECT i.id, i.booking_group, i.amount_paise, i.due_at, i.status, i.collection_method, i.paid_at,
+                MIN(b.start_time) AS first_start, MAX(b.event_type) AS event_type, COUNT(b.id) AS sessions,
+                MAX(COALESCE(NULLIF(TRIM(b.guest_name), ''), u.name)) AS customer, MAX(COALESCE(NULLIF(TRIM(b.guest_phone), ''), u.phone)) AS phone,
+                SUM(b.total_price) AS total
+            FROM booking_installments i
+            JOIN bookings b ON b.booking_group = i.booking_group AND b.court_id = ? AND b.status = 'confirmed'
+            LEFT JOIN users u ON u.id = b.user_id
+            WHERE i.kind = 'balance' AND i.status = ?
+            GROUP BY i.id, i.booking_group, i.amount_paise, i.due_at, i.status, i.collection_method, i.paid_at
+            ORDER BY " . ($status === 'due' ? 'i.due_at ASC' : 'i.paid_at DESC') . ' LIMIT 200');
+        $stmt->execute([(int)$court['id'], $status]);
+        $rows = array_map(fn($r) => [
+            'installment_id' => (int)$r['id'], 'group' => $r['booking_group'], 'source' => str_starts_with((string)$r['booking_group'], 'd') ? 'diary' : 'app',
+            'amount' => (int)$r['amount_paise'] / 100, 'total' => (float)$r['total'], 'due_at' => $r['due_at'], 'status' => $r['status'],
+            'overdue' => $r['status'] === 'due' && $r['due_at'] !== null && (string)$r['due_at'] <= $now,
+            'method' => $r['collection_method'], 'paid_at' => $r['paid_at'],
+            'first_start' => $r['first_start'], 'sessions' => (int)$r['sessions'],
+            'event_type' => $r['event_type'], 'customer' => $r['customer'], 'phone' => $r['phone'],
+        ], $stmt->fetchAll(PDO::FETCH_ASSOC));
+        $due = array_filter($rows, fn($r) => $r['status'] === 'due');
+        return ['balances' => $rows, 'summary' => [
+            'count' => count($rows),
+            'amount' => array_sum(array_column($rows, 'amount')),
+            'overdue' => count(array_filter($due, fn($r) => $r['overdue'])),
+        ]];
+    }
+
     /** POST /places/:id/diary/:group/cancel: a diary entry is removed as a whole (no money moves in the app). */
     public static function cancelDiary(PDO $db, array $court, string $group): int
     {
