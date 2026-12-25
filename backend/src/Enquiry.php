@@ -154,7 +154,10 @@ final class Enquiry
         }
         foreach (self::statuses($db, $courtId, $picked['space'], $picked['slots'], $now) as $i => $status) {
             if (in_array($status, [DayBooking::BOOKED, DayBooking::BLOCKED, DayBooking::PAST], true)) {
-                throw new DomainException(date('D j M', strtotime($picked['slots'][$i]['start_time'])) . ($service ? ' is fully booked' : ', ' . $picked['slots'][$i]['name'] . ' is not available'), 409);
+                $day = date('D j M', strtotime($picked['slots'][$i]['start_time']));
+                // A service full of work is "fully booked"; one that is not working that day is "not available".
+                $why = $service && $status === DayBooking::BOOKED ? ' is fully booked' : ' is not available';
+                throw new DomainException($service ? $day . $why : "$day, {$picked['slots'][$i]['name']} is not available", 409);
             }
         }
         $stmt = $db->prepare("SELECT COUNT(*) FROM hall_enquiries WHERE court_id = ? AND user_id = ? AND status IN ('new', 'quoted')");

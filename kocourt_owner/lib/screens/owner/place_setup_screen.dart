@@ -24,6 +24,9 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
   final _advance = TextEditingController();
   final _dueDays = TextEditingController();
   final _gstin = TextEditingController();
+  final _eventsAtOnce = TextEditingController();
+  final _priceFrom = TextEditingController();
+  final _areaKm = TextEditingController();
   final Map<String, Object?> _details = {};
   final Map<String, TextEditingController> _numbers = {};
   bool _balanceOnline = false;
@@ -38,7 +41,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
 
   @override
   void dispose() {
-    for (final c in [_capacity, _advance, _dueDays, _gstin, ..._numbers.values]) {
+    for (final c in [_capacity, _advance, _dueDays, _gstin, _eventsAtOnce, _priceFrom, _areaKm, ..._numbers.values]) {
       c.dispose();
     }
     super.dispose();
@@ -60,7 +63,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
   void _fill(Map<String, dynamic> data) {
     _setup = data;
     final category = '${data['category']}';
-    _category = isSessionPlace(category) ? category : null;
+    _category = categoryOf(data, category) != null ? category : null;
     final p = data['profile'] is Map ? Map<String, dynamic>.from(data['profile']) : <String, dynamic>{};
     _capacity.text = p['capacity'] == null ? '' : '${p['capacity']}';
     _advance.text = '${(p['advance_percent'] ?? 25) is num ? (p['advance_percent'] as num).round() : 25}';
@@ -76,7 +79,15 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
     final gst = data['gst'] is Map ? data['gst'] as Map : const {};
     _gst = gst['registered'] == true;
     _gstin.text = '${gst['gstin'] ?? ''}';
+    final service = data['service'] is Map ? data['service'] as Map : const {};
+    String text(Object? v) => v == null ? '' : '${v is num && v % 1 == 0 ? v.toInt() : v}';
+    _eventsAtOnce.text = text(service['events_at_once'] ?? 1);
+    _priceFrom.text = text(service['price_from']);
+    _areaKm.text = text(service['area_km']);
   }
+
+  /// A business priced per job (caterer, photographer…) rather than a place by the session.
+  bool get _service => isServiceBusiness(_category) || categoryOf(_setup, _category)?['model'] == 'quote';
 
   TextEditingController _number(String key) => _numbers.putIfAbsent(key, () => TextEditingController());
 
@@ -104,6 +115,10 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
           instantBooking: _instant,
           gstRegistered: _gst,
           gstin: _gstin.text,
+          service: _service,
+          eventsAtOnce: _eventsAtOnce.text,
+          priceFrom: _priceFrom.text,
+          areaKm: _areaKm.text,
         ),
       );
       if (!mounted) return;
@@ -145,7 +160,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(ot('Place setup'))),
+      appBar: AppBar(title: Text(_service ? ot('Business setup') : ot('Place setup'))),
       body: _error != null
           ? LoadError(message: _error!, onRetry: _load)
           : _setup == null
@@ -156,18 +171,24 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                 children: [
                   _readiness(),
-                  _section(ot('What kind of place is it?')),
+                  _section(ot('What kind of business is it?')),
                   _kinds(),
                   if (_category != null) ...[
                     const SizedBox(height: 12),
                     _detailsForm(),
+                    if (_service) ...[_section(ot('How you work')), _serviceForm()],
                     _section(ot('Advance and balance')),
                     _terms(),
                     _section(ot('GST')),
                     _gstCard(),
                     const SizedBox(height: 16),
                     FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? ot('Saving…') : ot('Save details and terms'))),
-                    if (_setup!['profile'] != null) ...[_section(ot('Sessions and prices')), _sessions(), _section(ot('Special-date rates')), _rates()],
+                    if (_setup!['profile'] != null && !_service) ...[
+                      _section(ot('Sessions and prices')),
+                      _sessions(),
+                      _section(ot('Special-date rates')),
+                      _rates(),
+                    ],
                   ],
                   if (isSessionPlace(_setup!['category'])) ...[
                     const SizedBox(height: 24),
@@ -224,11 +245,11 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
   String _label(Map c) => ownerLanguage.value == 'ta' && (c['label_ta'] ?? '') != '' ? '${c['label_ta']}' : '${c['label']}';
 
   Widget _kinds() {
-    return Wrap(
+    Widget chips(List<Map<String, dynamic>> kinds) => Wrap(
       spacing: 8,
       runSpacing: 8,
       children: [
-        for (final c in sessionCategories(_setup))
+        for (final c in kinds)
           ChoiceChip(
             label: Text(_label(c)),
             selected: _category == c['key'],
@@ -237,6 +258,53 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
               _category = '${c['key']}';
             }),
           ),
+      ],
+    );
+    final services = serviceCategories(_setup);
+    const note = TextStyle(fontSize: 13, color: AppColors.textSecondary);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(ot('A place rented by the session'), style: note),
+        const SizedBox(height: 6),
+        chips(sessionCategories(_setup)),
+        if (services.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Text(ot('A wedding or event service, priced for each job'), style: note),
+          const SizedBox(height: 6),
+          chips(services),
+        ],
+      ],
+    );
+  }
+
+  Widget _serviceForm() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppTextField(
+          controller: _eventsAtOnce,
+          label: ot('Events you can cover at the same time'),
+          helperText: ot('With 2, you can take a lunch and a dinner, and one more at the same time as each.'),
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        ),
+        const SizedBox(height: 10),
+        AppTextField(
+          controller: _priceFrom,
+          label: ot('Prices from (₹)'),
+          helperText: ot('Shown as “from ₹250”. Leave blank to show no price.'),
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        ),
+        const SizedBox(height: 10),
+        AppTextField(
+          controller: _areaKm,
+          label: ot('How far you travel (km)'),
+          helperText: ot('Families further away do not see you. Leave blank to show to everyone.'),
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        ),
       ],
     );
   }
@@ -311,17 +379,18 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(ot('Customers can pay the balance in the app')),
-          subtitle: Text(ot('Off: they pay the balance at the venue, and you record it.')),
+          subtitle: Text(_service ? ot('Off: they pay you the balance in person, and you record it.') : ot('Off: they pay the balance at the venue, and you record it.')),
           value: _balanceOnline,
           onChanged: (v) => setState(() => _balanceOnline = v),
         ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(ot('Instant booking')),
-          subtitle: Text(ot('Off: customers send an enquiry and you quote a price. On: they can also pay the listed price.')),
-          value: _instant,
-          onChanged: (v) => setState(() => _instant = v),
-        ),
+        if (!_service)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(ot('Instant booking')),
+            subtitle: Text(ot('Off: customers send an enquiry and you quote a price. On: they can also pay the listed price.')),
+            value: _instant,
+            onChanged: (v) => setState(() => _instant = v),
+          ),
       ],
     );
   }

@@ -8,21 +8,38 @@ const sessionKinds = {'hall', 'farmhouse', 'studio'};
 
 bool isSessionPlace(Object? category) => sessionKinds.contains('$category');
 
+/// Businesses priced per job (caterers, decorators, photographers…): set up like a place,
+/// without sessions. Must match the quote kinds in backend/src/BusinessCategory.php.
+const serviceKinds = {
+  'caterer', 'flower_decoration', 'decorator', 'photographer', 'nadaswaram', 'pandal', 'sound_light', //
+  'invitation_print', 'priest', 'bridal_makeup', 'mehendi', 'return_gifts', 'sweets_bulk',
+};
+
+bool isServiceBusiness(Object? category) => serviceKinds.contains('$category');
+
+/// Booked through enquiries and quotes: a place by the session, or a service priced per job.
+bool isEnquiryBusiness(Object? category) => isSessionPlace(category) || isServiceBusiness(category);
+
 int? _int(Object? v) => v is int ? v : (v is num ? v.toInt() : int.tryParse('${v ?? ''}'));
 double? _num(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
 
-/// The kinds a place booked by the session can be, from the setup reply.
-List<Map<String, dynamic>> sessionCategories(Object? setup) {
+List<Map<String, dynamic>> _categories(Object? setup, String model) {
   final list = setup is Map ? setup['categories'] : null;
   if (list is! List) return const [];
   return [
     for (final c in list)
-      if (c is Map && c['model'] == 'session') Map<String, dynamic>.from(c),
+      if (c is Map && c['model'] == model) Map<String, dynamic>.from(c),
   ];
 }
 
+/// The kinds a place booked by the session can be, from the setup reply.
+List<Map<String, dynamic>> sessionCategories(Object? setup) => _categories(setup, 'session');
+
+/// The kinds of business priced per job, from the setup reply.
+List<Map<String, dynamic>> serviceCategories(Object? setup) => _categories(setup, 'quote');
+
 Map<String, dynamic>? categoryOf(Object? setup, String? key) {
-  for (final c in sessionCategories(setup)) {
+  for (final c in [...sessionCategories(setup), ...serviceCategories(setup)]) {
     if (c['key'] == key) return c;
   }
   return null;
@@ -42,7 +59,12 @@ List<Map<String, dynamic>> detailFields(Map<String, dynamic>? category) {
 List<String> missingSteps(Object? setup) {
   final ready = setup is Map ? setup['ready'] : null;
   if (ready is! List) return const [];
-  const words = {'kind': 'Choose what kind of place this is', 'profile': 'Save the details and terms', 'sessions': 'Add at least one session, with its price'};
+  const words = {
+    'kind': 'Choose what kind of place this is',
+    'profile': 'Save the details and terms',
+    'sessions': 'Add at least one session, with its price',
+    'events_at_once': 'Say how many events you can cover at the same time',
+  };
   return [
     for (final k in ready)
       if (words.containsKey(k)) words[k]!,
@@ -64,6 +86,10 @@ Map<String, dynamic> setupBody({
   required bool instantBooking,
   required bool gstRegistered,
   required String gstin,
+  bool service = false,
+  String eventsAtOnce = '',
+  String priceFrom = '',
+  String areaKm = '',
 }) {
   final clean = <String, Object?>{};
   for (final f in fields) {
@@ -86,9 +112,15 @@ Map<String, dynamic> setupBody({
     'advance_percent': num.tryParse(advancePercent.trim()),
     'balance_due_days': int.tryParse(balanceDueDays.trim()),
     'balance_online': balanceOnline,
-    'instant_booking': instantBooking,
+    // A service always quotes first, so it never takes instant bookings.
+    'instant_booking': service ? false : instantBooking,
     'gst_registered': gstRegistered,
     'gstin': gstin.trim().toUpperCase(),
+    if (service) ...{
+      'events_at_once': int.tryParse(eventsAtOnce.trim()),
+      'price_from': num.tryParse(priceFrom.replaceAll(',', '').trim()),
+      'area_km': int.tryParse(areaKm.trim()),
+    },
   };
 }
 
@@ -195,6 +227,29 @@ String dayState(Map<String, dynamic>? day) {
   return 'some';
 }
 
+/// One word for a service's day in the grid: 'free' (nothing on), 'some' (events, room left),
+/// 'full' (booked or held to the limit), 'blocked' or 'past'.
+String serviceDayState(Map<String, dynamic>? day) {
+  if (day == null) return 'none';
+  final status = '${day['status']}';
+  if (status == 'past' || status == 'blocked') return status;
+  if (status == 'booked' || status == 'held') return 'full';
+  final busy = (day['events'] as List? ?? const []).isNotEmpty || (day['quotes'] as List? ?? const []).isNotEmpty;
+  return busy ? 'some' : 'free';
+}
+
+String serviceDayWord(String state) =>
+    const {'free': 'Nothing booked', 'some': 'Room for more', 'full': 'Fully booked', 'blocked': 'Not taking work', 'past': 'Past'}[state] ?? '';
+
+/// "6 AM – 2 PM" from two 'YYYY-MM-DD HH:MM:SS' times, with "(next day)" past midnight.
+String eventHours(Object? start, Object? end, {String nextDay = 'next day'}) {
+  final a = '${start ?? ''}';
+  final b = '${end ?? ''}';
+  if (a.length < 16 || b.length < 16) return '';
+  final next = b.substring(0, 10).compareTo(a.substring(0, 10)) > 0;
+  return sessionHours({'start_time': a.substring(11, 16), 'end_time': b.substring(11, 16), 'ends_next_day': next}, nextDay: nextDay);
+}
+
 /// The body for POST /places/:id/diary, or the reason it can't be sent yet.
 ({Map<String, dynamic>? body, String? error}) diaryBody({
   required String date,
@@ -252,6 +307,9 @@ String optionWord(String option) =>
       'allowed': 'Allowed',
       'in_house': 'Only the hall’s own',
       'not_allowed': 'Not allowed',
+      'veg': 'Veg',
+      'non_veg': 'Non-veg',
+      'both': 'Veg and non-veg',
     }[option] ??
     option;
 

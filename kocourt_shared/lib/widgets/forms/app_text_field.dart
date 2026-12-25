@@ -75,6 +75,7 @@ class AppTextField extends StatelessWidget {
         labelText: label,
         hintText: hint,
         helperText: errorText == null ? helperText : null,
+        helperMaxLines: 3,
         errorText: errorText,
         prefixIcon: prefix,
         suffixIcon: suffix,

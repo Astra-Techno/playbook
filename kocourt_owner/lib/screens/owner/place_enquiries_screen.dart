@@ -138,6 +138,8 @@ class _PlaceEnquiriesScreenState extends State<PlaceEnquiriesScreen> {
             for (final (date, names) in enquiryDates(e))
               Text('${otDay(DateTime.parse(date), relative: false)} · ${names.join(', ')}', style: const TextStyle(fontWeight: FontWeight.w600)),
             if (e['guests'] != null) Text(otf('{0} guests', [e['guests']]), style: const TextStyle(color: AppColors.textSecondary)),
+            // A service goes to the family's event: where it is.
+            if ('${e['venue'] ?? ''}'.trim().isNotEmpty) Text(otf('At {0}', [e['venue']]), style: const TextStyle(color: AppColors.textSecondary)),
             if ('${e['message'] ?? ''}'.trim().isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(
