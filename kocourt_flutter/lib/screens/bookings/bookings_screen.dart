@@ -424,7 +424,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
   }
 
   Widget _buildReviewPrompt(Map<String, dynamic> booking) {
-    final courtName = booking['court_name'] ?? 'your venue';
+    final courtName = booking['court_name'] ?? tr('Venue');
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
@@ -446,7 +446,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'How was $courtName?',
+                  tr('How was {0}?', [courtName]),
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -458,9 +458,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Your review helps other players find great venues',
-            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+          Text(
+            tr('Your review helps other players find great venues'),
+            style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 12),
           SizedBox(
@@ -492,7 +492,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(horizontal: 20),
               ),
-              child: const Text('Write a Review', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+              child: Text(tr('Write a review'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
             ),
           ),
         ],

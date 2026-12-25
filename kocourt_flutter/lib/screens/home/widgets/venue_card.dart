@@ -144,8 +144,8 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                         ),
                       ),
 
-                      // Bottom gradient overlay
-                      Positioned.fill(
+                      // Bottom gradient overlay, for white-on-photo contrast only.
+                      if ('${widget.venue['image_url'] ?? ''}'.isNotEmpty) Positioned.fill(
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(

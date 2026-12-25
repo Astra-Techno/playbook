@@ -935,7 +935,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                           : FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
-                                chosen != null ? tr('Continue to pay') : tr('Pick a court'),
+                                chosen != null ? tr('Continue to pay') : tr('Choose a court'),
                                 maxLines: 1,
                                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary),
                               ),
