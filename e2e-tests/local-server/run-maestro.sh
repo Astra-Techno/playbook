@@ -36,8 +36,18 @@ screen_dump() {
 }
 
 summary=()
+prev=""
 for app in player owner; do
   device_ready
+  # Close the app tested before this one. If it froze, Android's
+  # "isn't responding" box would stay on top of the next app and fail its
+  # first flows too; removing the app takes the box away with it.
+  if [ -n "$prev" ]; then
+    adb shell am force-stop "com.kocourt.$prev" >/dev/null 2>&1 || true
+    adb uninstall "com.kocourt.$prev" >/dev/null 2>&1 || true
+    adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+  fi
+  prev=$app
   adb install -r "kocourt-$app.apk" || { echo "::error::could not install kocourt-$app.apk"; status=1; continue; }
   pass=0; fail=0; failed=()
   for flow in maestro/$app/[0-9]*.yaml; do
