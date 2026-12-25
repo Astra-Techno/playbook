@@ -1,0 +1,123 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kocourt/screens/home/sections_logic.dart';
+
+void main() {
+  final now = DateTime(2027, 2, 10, 9);
+
+  test('sections: sports is always there and first when the server leaves it out', () {
+    expect(sectionRows(null).map((s) => s['key']), ['sports']);
+    final rows = sectionRows({
+      'sections': [
+        {
+          'key': 'venues',
+          'count': 3,
+          'kinds': [
+            {'key': 'hall'},
+            {'key': 'farmhouse'},
+          ],
+        },
+        {
+          'key': 'events',
+          'count': 1,
+          'kinds': [
+            {'key': 'caterer'},
+          ],
+        },
+        {'nope': 1},
+      ],
+    });
+    expect(rows.map((s) => s['key']), ['sports', 'venues', 'events']);
+    expect(sectionKinds(rows[1]), ['hall', 'farmhouse']);
+    expect(sectionKinds(null), isEmpty);
+    expect(sectionTab('events'), 'Wedding services');
+  });
+
+  test('sections: the saved one opens while it is still near, else the first', () {
+    final rows = sectionRows({
+      'sections': [
+        {'key': 'sports'},
+        {'key': 'venues'},
+      ],
+    });
+    expect(pickSection('venues', rows), 'venues');
+    expect(pickSection('events', rows), 'sports');
+    expect(pickSection(null, rows), 'sports');
+  });
+
+  test('upcoming: a quote asks to pay, with the price and how long it is held', () {
+    final c = upcomingCard({'kind': 'quote', 'enquiry_id': 9, 'venue': 'Sri Murugan Mahal', 'price': 82000, 'expires_at': '2027-02-12 11:00:00'}, now: now);
+    expect(c.top, 'Price ready · pay to book');
+    expect(c.line, contains('held until Fri 12 Feb'));
+    expect(c.urgent, isTrue);
+    expect(c.route, '/enquiries');
+  });
+
+  test('upcoming: a hall order shows its balance, urgent only within a week', () {
+    final order = {
+      'kind': 'day',
+      'payment_id': 26,
+      'venue': 'Sri Murugan Mahal',
+      'model': 'session',
+      'sessions': 2,
+      'event_type': 'Wedding',
+      'start': '2027-03-20 06:00:00',
+      'end': '2027-03-21 01:00:00',
+      'balance': {'installment_id': 22, 'amount': 52500, 'due_at': '2027-02-13 06:00:00'},
+    };
+    final soon = upcomingCard(order, now: now);
+    expect(soon.top, 'Balance due Sat 13 Feb');
+    expect(soon.line, startsWith('Wedding · 2 sessions · '));
+    expect(soon.line, contains('balance'));
+    expect(soon.urgent, isTrue);
+    expect(soon.route, '/hall-booking/26');
+
+    final later = upcomingCard({
+      ...order,
+      'balance': {'amount': 52500, 'due_at': '2027-03-13 06:00:00'},
+    }, now: now);
+    expect(later.top, 'Sat 20 Mar');
+    expect(later.urgent, isFalse);
+
+    final late = upcomingCard({
+      ...order,
+      'balance': {'amount': 52500, 'due_at': '2027-02-01 06:00:00'},
+    }, now: now);
+    expect(late.top, 'Balance overdue');
+  });
+
+  test('upcoming: a service counts dates; one entered at the desk opens bookings', () {
+    final c = upcomingCard({
+      'kind': 'day',
+      'payment_id': null,
+      'venue': 'Sri Lakshmi Caterers',
+      'model': 'quote',
+      'sessions': 2,
+      'start': '2027-02-14 06:00:00',
+      'end': '2027-02-15 22:00:00',
+    }, now: now);
+    expect(c.line, '2 dates');
+    expect(c.route, '/bookings');
+  });
+
+  test('upcoming: a court booking says the day and the hours', () {
+    final c = upcomingCard({
+      'kind': 'booking',
+      'booking_id': 5,
+      'venue': 'Smash Arena',
+      'start': '2027-02-11 18:00:00',
+      'end': '2027-02-11 19:00:00',
+    }, now: now);
+    expect(c.top, 'Tomorrow');
+    expect(c.line, isNotEmpty);
+    expect(c.route, '/booking-confirmation/5');
+    expect(
+      upcomingRows({
+        'items': [
+          {'kind': 'booking'},
+          {'x': 1},
+        ],
+      }).length,
+      1,
+    );
+  });
+}

@@ -1,0 +1,106 @@
+// Home's main menu (sections near the customer) and the Upcoming strip. Plain logic, no
+// widgets, so it is unit-tested. Replies come from GET /explore/sections and
+// GET /explore/upcoming (backend/src/Controllers/ExploreController.php).
+
+import 'package:kocourt_shared/kocourt_shared.dart' show rupees, friendlyDay, clockRange;
+
+/// The sections the menu shows before the server answers, or when it can't: sports always.
+const fallbackSections = [
+  {'key': 'sports', 'label': 'Sports and fitness', 'count': 0, 'kinds': []},
+];
+
+/// Short menu words for the sections (the server's labels are longer, for headings).
+String sectionTab(String key) =>
+    const {
+      'sports': 'Sports',
+      'venues': 'Halls',
+      'events': 'Wedding services',
+      'vehicles': 'Vehicles',
+      'home': 'Home services',
+      'beauty': 'Beauty',
+      'health': 'Health',
+      'learning': 'Classes',
+    }[key] ??
+    key;
+
+/// The sections of a reply, sports always first so the app is never empty.
+List<Map<String, dynamic>> sectionRows(Object? reply) {
+  final list = reply is Map ? reply['sections'] : null;
+  final rows = <Map<String, dynamic>>[
+    for (final s in (list is List ? list : const []))
+      if (s is Map && s['key'] != null) Map<String, dynamic>.from(s),
+  ];
+  if (!rows.any((s) => s['key'] == 'sports')) rows.insert(0, Map<String, dynamic>.from(fallbackSections.first));
+  return rows;
+}
+
+/// The kinds of business a section has nearby ('caterer', 'photographer'…), in the server's order.
+List<String> sectionKinds(Map? section) => [
+  for (final k in (section?['kinds'] as List? ?? const []))
+    if (k is Map && k['key'] != null) '${k['key']}',
+];
+
+/// The section to open: the saved one while it is still in the menu, else the first.
+String pickSection(String? saved, List<Map<String, dynamic>> sections) {
+  if (saved != null && sections.any((s) => s['key'] == saved)) return saved;
+  return sections.isEmpty ? 'sports' : '${sections.first['key']}';
+}
+
+/// The items of GET /explore/upcoming.
+List<Map<String, dynamic>> upcomingRows(Object? reply) {
+  final list = reply is Map ? reply['items'] : null;
+  return [
+    for (final i in (list is List ? list : const []))
+      if (i is Map && i['kind'] != null) Map<String, dynamic>.from(i),
+  ];
+}
+
+DateTime? _at(Object? v) => DateTime.tryParse('${v ?? ''}'.replaceFirst(' ', 'T'));
+
+/// What an Upcoming card says: a top line (what to do, or when), the venue, a detail line,
+/// whether it needs the customer now, and where tapping goes.
+({String top, String title, String line, bool urgent, String? route}) upcomingCard(Map item, {DateTime? now}) {
+  final n = now ?? DateTime.now();
+  final start = _at(item['start']);
+  final end = _at(item['end']);
+  final venue = '${item['venue'] ?? ''}';
+  String when() => start == null ? '' : friendlyDay(start, now: n);
+  switch ('${item['kind']}') {
+    case 'quote':
+      final until = _at(item['expires_at']);
+      return (
+        top: 'Price ready · pay to book',
+        title: venue,
+        line: [if (item['price'] != null) rupees(item['price']), if (until != null) 'held until ${friendlyDay(until, now: n)}'].join(' · '),
+        urgent: true,
+        route: '/enquiries',
+      );
+    case 'day':
+      final balance = item['balance'] is Map ? item['balance'] as Map : null;
+      final due = _at(balance?['due_at']);
+      final dueSoon = due != null && due.difference(n).inDays < 7;
+      final event = '${item['event_type'] ?? ''}'.trim();
+      final sessions = int.tryParse('${item['sessions'] ?? 1}') ?? 1;
+      final service = item['model'] == 'quote';
+      final unit = service ? (sessions == 1 ? 'date' : 'dates') : (sessions == 1 ? 'session' : 'sessions');
+      return (
+        top: balance != null && dueSoon ? (due.isBefore(n) ? 'Balance overdue' : 'Balance due ${friendlyDay(due, now: n)}') : when(),
+        title: venue,
+        line: [
+          if (event.isNotEmpty) event,
+          if (sessions > 1) '$sessions $unit' else if (start != null && end != null) clockRange(start, end),
+          if (balance != null) '${rupees(balance['amount'])} balance',
+        ].join(' · '),
+        urgent: balance != null && dueSoon,
+        route: item['payment_id'] != null ? '/hall-booking/${item['payment_id']}' : '/bookings',
+      );
+    default:
+      return (
+        top: when(),
+        title: venue,
+        line: start != null && end != null ? clockRange(start, end) : '',
+        urgent: false,
+        route: item['booking_id'] != null ? '/booking-confirmation/${item['booking_id']}' : '/bookings',
+      );
+  }
+}

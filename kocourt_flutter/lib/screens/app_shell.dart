@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'home/home_screen.dart';
-import 'play/play_screen.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import 'bookings/bookings_screen.dart';
+import 'chat/messages_screen.dart';
 import 'profile/profile_screen.dart';
 
 class AppShell extends StatefulWidget {
@@ -20,9 +22,10 @@ class _AppShellState extends State<AppShell> {
   Timer? _navTimer;
 
   static const _navItems = [
-    AppNavItem(icon: AppIcons.compass, label: 'Explore'),
-    AppNavItem(icon: AppIcons.users, label: 'Play'),
+    // Home keeps the id 'explore' so tests that tap nav_explore still find it.
+    AppNavItem(icon: AppIcons.compass, label: 'Home', id: 'explore'),
     AppNavItem(icon: AppIcons.calendarDays, label: 'Bookings'),
+    AppNavItem(icon: AppIcons.messageCircle, label: 'Chats'),
     AppNavItem(icon: AppIcons.user, label: 'Profile'),
   ];
 
@@ -75,11 +78,11 @@ class _AppShellState extends State<AppShell> {
           ),
           child: KeyedSubtree(
             key: ValueKey(_currentIndex),
-            child: const [
-              HomeScreen(),
-              PlayScreen(),
-              BookingsScreen(),
-              ProfileScreen(),
+            child: [
+              const HomeScreen(),
+              const BookingsScreen(),
+              context.watch<AuthProvider>().isLoggedIn ? const MessagesScreen() : const _SignInToChat(),
+              const ProfileScreen(),
             ][_currentIndex],
           ),
         ),
@@ -96,6 +99,38 @@ class _AppShellState extends State<AppShell> {
             _currentIndex = index;
             _navVisible = true;
           }),
+        ),
+      ),
+    );
+  }
+}
+
+/// The Chats tab before signing in.
+class _SignInToChat extends StatelessWidget {
+  const _SignInToChat();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.surface,
+      appBar: AppBar(title: const Text('Chats'), centerTitle: false),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(AppIcons.messageCircle, size: 40, color: AppColors.textDisabled),
+              const SizedBox(height: 12),
+              const Text(
+                'Sign in to chat with your game groups and the places you book',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(height: 48, child: ElevatedButton(onPressed: () => context.push('/login'), child: const Text('Sign in'))),
+            ],
+          ),
         ),
       ),
     );

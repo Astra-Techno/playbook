@@ -1,86 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
-import 'package:provider/provider.dart';
 
 import '../../matches/matches_screen.dart';
-import '../../bookings/booking_ticket.dart' show bookingPriceLabel;
 import '../home_logic.dart';
 
-
-/// Matchday card: your next booking with a live countdown; hidden when nothing is booked.
-class NextGameCard extends StatefulWidget {
-  const NextGameCard({super.key});
-
-  @override
-  State<NextGameCard> createState() => _NextGameCardState();
-}
-
-class _NextGameCardState extends State<NextGameCard> {
-  Map<String, dynamic>? _next;
-  Timer? _tick;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _tick?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _load() async {
-    final auth = context.read<AuthProvider>();
-    if (!auth.isLoggedIn || auth.userId == null) return;
-    try {
-      final res = await Api().get('/bookings', params: {'user_id': auth.userId});
-      final rows = List<Map<String, dynamic>>.from(
-        (res.data['records'] ?? []).map((e) => Map<String, dynamic>.from(e)),
-      );
-      if (mounted) setState(() => _next = nextUpcomingBooking(rows, DateTime.now()));
-    } catch (_) {
-      // Optional tile; Home still works without it.
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final next = _next;
-    final start = next == null ? null : DateTime.tryParse('${next['start_time']}');
-    final end = next == null ? null : DateTime.tryParse('${next['end_time']}');
-    final left = start?.difference(DateTime.now());
-    if (next == null || start == null || left == null || left.isNegative) return const SizedBox.shrink();
-    final minutes = end?.difference(start).inMinutes;
-    final price = num.tryParse('${next['total_price'] ?? ''}');
-    void open() => context.push('/booking-confirmation/${next['id']}');
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: KoCard(
-        sport: next['court_type'],
-        kicker: 'Your next game',
-        title: '${next['court_name'] ?? 'Your game'}',
-        meta: friendlyDay(start),
-        badge: clockLabel('${start.hour}:${start.minute}'),
-        stats: [
-          KoStat(kickoffIn(left), 'to start'),
-          if (minutes != null && minutes > 0) KoStat('$minutes', 'minutes'),
-          if (price != null && price > 0) KoStat('₹${price.round()}', bookingPriceLabel(next)),
-        ],
-        actionLabel: 'Open pass',
-        onAction: open,
-        onTap: open,
-      ),
-    );
-  }
-}
 
 /// Matchday card: open games that still need players; hidden when there are none.
 class PlayersWantedTile extends StatefulWidget {

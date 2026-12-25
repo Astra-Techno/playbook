@@ -57,12 +57,12 @@ tags:
 - runFlow: subflows/back.yaml
 
 # 5. Browse match requests
-- tapOn:
-    id: "nav_play"
+- runFlow: subflows/open_play.yaml
 - tapOn: "Games.*"
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "journey-05-matches"
+- runFlow: subflows/back.yaml
 
 # 6. Check bookings
 - tapOn:

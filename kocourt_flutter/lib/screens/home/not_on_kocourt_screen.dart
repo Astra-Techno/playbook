@@ -3,16 +3,47 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
 
 import 'ghost_places.dart';
+import 'home_sections.dart' show fetchSectionPlaces;
 import 'widgets/ghost_card.dart';
 
-/// Every nearby place that isn't on KoCourt yet, most asked-for first.
-class NotOnKoCourtScreen extends StatelessWidget {
-  const NotOnKoCourtScreen({super.key});
+/// Every nearby place that isn't on KoCourt yet, most asked-for first. [section]: one section
+/// of Home ('events', 'vehicles'…); without it, sports venues.
+class NotOnKoCourtScreen extends StatefulWidget {
+  const NotOnKoCourtScreen({super.key, this.section});
+  final String? section;
+
+  @override
+  State<NotOnKoCourtScreen> createState() => _NotOnKoCourtScreenState();
+}
+
+class _NotOnKoCourtScreenState extends State<NotOnKoCourtScreen> {
+  List<Map<String, dynamic>>? _found;
+
+  bool get _sports => widget.section == null || widget.section == 'sports';
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_sports) _load();
+  }
+
+  Future<void> _load() async {
+    List<Map<String, dynamic>> found = const [];
+    try {
+      found = await fetchSectionPlaces(context, widget.section!);
+    } catch (_) {
+      // Shown as "No other places nearby."
+    }
+    if (mounted) setState(() => _found = found);
+  }
 
   @override
   Widget build(BuildContext context) {
     final venues = context.watch<VenueProvider>();
-    final places = placesToShow(venues.ghostPlaces, venues.userLat, venues.userLng);
+    if (!_sports && _found == null) {
+      return Scaffold(appBar: AppBar(title: const Text('Not on KoCourt yet')), body: const Center(child: CircularProgressIndicator()));
+    }
+    final places = placesToShow(_sports ? venues.ghostPlaces : _found!, venues.userLat, venues.userLng);
     return Scaffold(
       backgroundColor: AppColors.surfaceDim,
       appBar: AppBar(title: const Text('Not on KoCourt yet')),
@@ -32,11 +63,13 @@ class NotOnKoCourtScreen extends StatelessWidget {
               itemCount: places.length + 1,
               separatorBuilder: (_, _) => const SizedBox(height: 10),
               itemBuilder: (context, i) => i == 0
-                  ? const Padding(
-                      padding: EdgeInsets.fromLTRB(4, 0, 4, 4),
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
                       child: Text(
-                        "You can't book these on KoCourt yet. When enough players ask, we bring the venue on board.",
-                        style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                        _sports
+                            ? "You can't book these on KoCourt yet. When enough players ask, we bring the venue on board."
+                            : "You can't book these on KoCourt yet. When enough people ask, we bring the business on board.",
+                        style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
                       ),
                     )
                   : GhostRow(place: places[i - 1]),
