@@ -635,8 +635,8 @@ class PaymentController {
     private function recordHallBooking(PDO $db, int $paymentId, array $payload, array $commerce, array $fulfilled, array $bookingIds): void
     {
         $in = implode(',', array_fill(0, count($bookingIds), '?'));
-        $db->prepare("UPDATE bookings SET event_type = ?, guests = ? WHERE id IN ($in)")
-            ->execute(array_merge([(string)($payload['event_type'] ?? ''), $payload['guests'] ?? null], $bookingIds));
+        $db->prepare("UPDATE bookings SET event_type = ?, guests = ?, booking_group = ? WHERE id IN ($in)")
+            ->execute(array_merge([(string)($payload['event_type'] ?? ''), $payload['guests'] ?? null, DayBookingMoney::group($paymentId)], $bookingIds));
         $paid = 0;
         $full = 0;
         foreach ($fulfilled as $i) {

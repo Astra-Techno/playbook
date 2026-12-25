@@ -207,9 +207,8 @@ class PlaceController
             $stmt = $db->prepare("SELECT * FROM booking_installments WHERE id = ? AND kind = 'balance' FOR UPDATE");
             $stmt->execute([$installmentId]);
             $installment = $stmt->fetch(PDO::FETCH_ASSOC);
-            $paymentId = $installment ? DayBookingMoney::paymentOf((string)$installment['booking_group']) : null;
-            $stmt = $db->prepare("SELECT court_id FROM bookings WHERE payment_id = ? AND status = 'confirmed' LIMIT 1");
-            $stmt->execute([(int)$paymentId]);
+            $stmt = $db->prepare("SELECT court_id FROM bookings WHERE booking_group = ? AND status = 'confirmed' LIMIT 1");
+            $stmt->execute([(string)($installment['booking_group'] ?? '')]);
             $courtId = $stmt->fetchColumn();
             if (!$installment || ($courtId === false && $installment['status'] === 'due')) {
                 $db->rollBack();

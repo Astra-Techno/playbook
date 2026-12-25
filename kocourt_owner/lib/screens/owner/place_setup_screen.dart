@@ -1,0 +1,677 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:kocourt_shared/kocourt_shared.dart';
+import 'owner_copy.dart';
+import 'place_fields.dart';
+
+/// Setting up a hall, farm house or studio: what it is, its details and terms, its sessions
+/// and their prices, and special-date rates (muhurtham days, seasons).
+class PlaceSetupScreen extends StatefulWidget {
+  final int courtId;
+  const PlaceSetupScreen({super.key, required this.courtId});
+
+  @override
+  State<PlaceSetupScreen> createState() => _PlaceSetupScreenState();
+}
+
+class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
+  Map<String, dynamic>? _setup;
+  String? _error;
+  bool _saving = false;
+
+  String? _category;
+  final _capacity = TextEditingController();
+  final _advance = TextEditingController();
+  final _dueDays = TextEditingController();
+  final _gstin = TextEditingController();
+  final Map<String, Object?> _details = {};
+  final Map<String, TextEditingController> _numbers = {};
+  bool _balanceOnline = false;
+  bool _instant = false;
+  bool _gst = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_capacity, _advance, _dueDays, _gstin, ..._numbers.values]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final res = await Api().get('/places/${widget.courtId}/setup');
+      if (!mounted) return;
+      setState(() {
+        _fill(Map<String, dynamic>.from(res.data as Map));
+        _error = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = Api.failureMessage(e, fallback: ot('Could not load the setup.')));
+    }
+  }
+
+  void _fill(Map<String, dynamic> data) {
+    _setup = data;
+    final category = '${data['category']}';
+    _category = isSessionPlace(category) ? category : null;
+    final p = data['profile'] is Map ? Map<String, dynamic>.from(data['profile']) : <String, dynamic>{};
+    _capacity.text = p['capacity'] == null ? '' : '${p['capacity']}';
+    _advance.text = '${(p['advance_percent'] ?? 25) is num ? (p['advance_percent'] as num).round() : 25}';
+    _dueDays.text = '${p['balance_due_days'] ?? 7}';
+    _balanceOnline = p['balance_online'] == true;
+    _instant = p['instant_booking'] == true;
+    _details
+      ..clear()
+      ..addAll(p['details'] is Map ? Map<String, Object?>.from(p['details']) : {});
+    for (final entry in _details.entries) {
+      if (entry.value is num) _number(entry.key).text = '${entry.value}';
+    }
+    final gst = data['gst'] is Map ? data['gst'] as Map : const {};
+    _gst = gst['registered'] == true;
+    _gstin.text = '${gst['gstin'] ?? ''}';
+  }
+
+  TextEditingController _number(String key) => _numbers.putIfAbsent(key, () => TextEditingController());
+
+  Future<void> _save() async {
+    if (_category == null) {
+      context.toastError(ot('Choose what kind of place this is'));
+      return;
+    }
+    final fields = detailFields(categoryOf(_setup, _category));
+    for (final f in fields) {
+      if (f['type'] == 'number') _details['${f['key']}'] = _number('${f['key']}').text.trim();
+    }
+    setState(() => _saving = true);
+    try {
+      final res = await Api().put(
+        '/places/${widget.courtId}/setup',
+        data: setupBody(
+          category: _category!,
+          capacity: _capacity.text,
+          details: _details,
+          fields: fields,
+          advancePercent: _advance.text,
+          balanceDueDays: _dueDays.text,
+          balanceOnline: _balanceOnline,
+          instantBooking: _instant,
+          gstRegistered: _gst,
+          gstin: _gstin.text,
+        ),
+      );
+      if (!mounted) return;
+      setState(() => _fill(Map<String, dynamic>.from(res.data as Map)));
+      context.toastSuccess(ot('Saved.'));
+    } catch (e) {
+      if (mounted) context.toastError(Api.failureMessage(e, fallback: ot('Could not save.')));
+    }
+    if (mounted) setState(() => _saving = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(ot('Place setup'))),
+      body: _error != null
+          ? LoadError(message: _error!, onRetry: _load)
+          : _setup == null
+          ? const AppLoader()
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                children: [
+                  _readiness(),
+                  _section(ot('What kind of place is it?')),
+                  _kinds(),
+                  if (_category != null) ...[
+                    const SizedBox(height: 12),
+                    _detailsForm(),
+                    _section(ot('Advance and balance')),
+                    _terms(),
+                    _section(ot('GST')),
+                    _gstCard(),
+                    const SizedBox(height: 16),
+                    FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? ot('Saving…') : ot('Save details and terms'))),
+                    if (_setup!['profile'] != null) ...[_section(ot('Sessions and prices')), _sessions(), _section(ot('Special-date rates')), _rates()],
+                  ],
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _readiness() {
+    final missing = missingSteps(_setup);
+    final ready = missing.isEmpty;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: ready ? AppColors.secondary.withValues(alpha: 0.08) : AppColors.accent.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(ready ? Icons.check_circle_outline : Icons.info_outline, color: ready ? AppColors.secondary : AppColors.accentDark),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(ready ? ot('Customers can send enquiries') : ot('Before customers can book'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                if (ready)
+                  Text(
+                    _instant
+                        ? ot('Instant booking is on: customers can also pay the listed price straight away.')
+                        : ot('You agree the price with each customer, then send a quote.'),
+                    style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  )
+                else
+                  for (final step in missing) Text('• ${ot(step)}', style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _section(String label) => Padding(
+    padding: const EdgeInsets.only(top: 24, bottom: 8),
+    child: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+  );
+
+  String _label(Map c) => ownerLanguage.value == 'ta' && (c['label_ta'] ?? '') != '' ? '${c['label_ta']}' : '${c['label']}';
+
+  Widget _kinds() {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final c in sessionCategories(_setup))
+          ChoiceChip(
+            label: Text(_label(c)),
+            selected: _category == c['key'],
+            onSelected: (_) => setState(() {
+              if (_category != c['key']) _details.clear();
+              _category = '${c['key']}';
+            }),
+          ),
+      ],
+    );
+  }
+
+  Widget _detailsForm() {
+    final category = categoryOf(_setup, _category);
+    final fields = detailFields(category);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppTextField(
+          controller: _capacity,
+          label: ot('${category?['capacity_label'] ?? 'Capacity'}'),
+          hint: ot('How many people'),
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        ),
+        for (final f in fields) ...[
+          const SizedBox(height: 10),
+          if (f['type'] == 'bool')
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(ot('${f['label']}')),
+              value: _details['${f['key']}'] == true,
+              onChanged: (v) => setState(() => _details['${f['key']}'] = v),
+            )
+          else if (f['type'] == 'number')
+            AppTextField(
+              controller: _number('${f['key']}'),
+              label: ot('${f['label']}'),
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            )
+          else ...[
+            Text(ot('${f['label']}'), style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final o in (f['options'] as List? ?? const []))
+                  ChoiceChip(
+                    label: Text(ot(optionWord('$o'))),
+                    selected: _details['${f['key']}'] == o,
+                    onSelected: (_) => setState(() => _details['${f['key']}'] = '$o'),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ],
+    );
+  }
+
+  Widget _terms() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppTextField(
+          controller: _advance,
+          label: ot('Advance (%)'),
+          helperText: ot('Paid when booking'),
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        ),
+        const SizedBox(height: 10),
+        AppTextField(
+          controller: _dueDays,
+          label: ot('Balance due (days before)'),
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(ot('Customers can pay the balance in the app')),
+          subtitle: Text(ot('Off: they pay the balance at the venue, and you record it.')),
+          value: _balanceOnline,
+          onChanged: (v) => setState(() => _balanceOnline = v),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(ot('Instant booking')),
+          subtitle: Text(ot('Off: customers send an enquiry and you quote a price. On: they can also pay the listed price.')),
+          value: _instant,
+          onChanged: (v) => setState(() => _instant = v),
+        ),
+      ],
+    );
+  }
+
+  Widget _gstCard() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(ot('Registered for GST')),
+          subtitle: Text(ot('Customers’ receipts show your GSTIN and the GST.')),
+          value: _gst,
+          onChanged: (v) => setState(() => _gst = v),
+        ),
+        if (_gst)
+          AppTextField(
+            controller: _gstin,
+            label: ot('GSTIN'),
+            hint: '33AAAAA0000A1Z5',
+            maxLength: 15,
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9A-Za-z]')), _Upper()],
+          ),
+      ],
+    );
+  }
+
+  // ── Sessions ─────────────────────────────────────────────────────────────
+
+  List<Map<String, dynamic>> get _sessionRows => [
+    for (final s in (_setup?['sessions'] as List? ?? const []))
+      if (s is Map) Map<String, dynamic>.from(s),
+  ];
+
+  Widget _sessions() {
+    final rows = _sessionRows.where((s) => s['active'] == true).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (rows.isEmpty)
+          Text(ot('Add the sessions you rent, such as Morning 6 AM – 3 PM and Evening 4 PM – 1 AM.'), style: const TextStyle(color: AppColors.textSecondary)),
+        for (final s in rows)
+          Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ListTile(
+              title: Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(sessionHours(s, nextDay: ot('next day'))),
+              trailing: Text(inr(s['price']), style: const TextStyle(fontWeight: FontWeight.w700)),
+              onTap: () => _editSession(s),
+            ),
+          ),
+        OutlinedButton.icon(onPressed: () => _editSession(null), icon: const Icon(Icons.add), label: Text(ot('Add a session'))),
+      ],
+    );
+  }
+
+  Future<void> _editSession(Map<String, dynamic>? s) async {
+    final changed = await showAppSheet<bool>(
+      context: context,
+      builder: (_) => _SessionSheet(
+        courtId: widget.courtId,
+        session: s,
+        spaces: [
+          for (final x in (_setup?['spaces'] as List? ?? const []))
+            if (x is Map) Map<String, dynamic>.from(x),
+        ],
+      ),
+    );
+    if (changed == true) _load();
+  }
+
+  // ── Rates ────────────────────────────────────────────────────────────────
+
+  Widget _rates() {
+    final rows = [
+      for (final r in (_setup?['rates'] as List? ?? const []))
+        if (r is Map) Map<String, dynamic>.from(r),
+    ];
+    final names = {for (final s in _sessionRows) s['id']: '${s['name']}'};
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          ot('Charge more on muhurtham days, or less in a quiet season. Dates without a rate use the session price.'),
+          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: 8),
+        for (final r in rows)
+          Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ListTile(
+              title: Text(
+                r['label'] ?? (r['date_from'] == r['date_to'] ? '${r['date_from']}' : '${r['date_from']} – ${r['date_to']}'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(
+                [
+                  if (r['label'] != null) r['date_from'] == r['date_to'] ? '${r['date_from']}' : '${r['date_from']} – ${r['date_to']}',
+                  r['session_id'] == null ? ot('All sessions') : (names[r['session_id']] ?? ''),
+                ].join(' · '),
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(otf(rateTemplate(r).$1, rateTemplate(r).$2), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  IconButton(tooltip: ot('Remove'), icon: const Icon(Icons.delete_outline), onPressed: () => _removeRate(r)),
+                ],
+              ),
+            ),
+          ),
+        OutlinedButton.icon(onPressed: _addRate, icon: const Icon(Icons.add), label: Text(ot('Add a special-date rate'))),
+      ],
+    );
+  }
+
+  Future<void> _addRate() async {
+    final changed = await showAppSheet<bool>(
+      context: context,
+      builder: (_) => _RateSheet(courtId: widget.courtId, sessions: _sessionRows.where((s) => s['active'] == true).toList()),
+    );
+    if (changed == true) _load();
+  }
+
+  Future<void> _removeRate(Map<String, dynamic> r) async {
+    try {
+      await Api().delete('/places/${widget.courtId}/rates/${r['id']}');
+      if (mounted) context.toastSuccess(ot('Rate removed.'));
+      _load();
+    } catch (e) {
+      if (mounted) context.toastError(Api.failureMessage(e, fallback: ot('Could not remove the rate.')));
+    }
+  }
+}
+
+class _Upper extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) => newValue.copyWith(text: newValue.text.toUpperCase());
+}
+
+class _SessionSheet extends StatefulWidget {
+  final int courtId;
+  final Map<String, dynamic>? session;
+  final List<Map<String, dynamic>> spaces;
+  const _SessionSheet({required this.courtId, required this.session, required this.spaces});
+
+  @override
+  State<_SessionSheet> createState() => _SessionSheetState();
+}
+
+class _SessionSheetState extends State<_SessionSheet> {
+  late final _name = TextEditingController(text: widget.session?['name'] ?? '');
+  late final _start = TextEditingController(text: widget.session?['start_time'] ?? '');
+  late final _end = TextEditingController(text: widget.session?['end_time'] ?? '');
+  late final _price = TextEditingController(text: widget.session == null ? '' : '${(widget.session!['price'] as num).round()}');
+  late int? _space = widget.session?['sub_court_id'] as int?;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    for (final c in [_name, _start, _end, _price]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final start = cleanClock(_start.text);
+    final end = cleanClock(_end.text);
+    if (start == null || end == null) {
+      context.toastError(ot('Enter the times as 06:00 or 16:30'));
+      return;
+    }
+    setState(() => _busy = true);
+    final body = {
+      'name': _name.text.trim(),
+      'start_time': start,
+      'end_time': end,
+      'ends_next_day': endsNextDay(start, end),
+      'price': num.tryParse(_price.text.trim()),
+      'sub_court_id': _space,
+    };
+    try {
+      if (widget.session == null) {
+        await Api().post('/places/${widget.courtId}/sessions', data: body);
+      } else {
+        await Api().put('/places/${widget.courtId}/sessions/${widget.session!['id']}', data: body);
+      }
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        context.toastError(Api.failureMessage(e, fallback: ot('Could not save the session.')));
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  Future<void> _remove() async {
+    setState(() => _busy = true);
+    try {
+      await Api().delete('/places/${widget.courtId}/sessions/${widget.session!['id']}');
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        context.toastError(Api.failureMessage(e, fallback: ot('Could not remove the session.')));
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final start = cleanClock(_start.text);
+    final end = cleanClock(_end.text);
+    return FormSheet(
+      title: widget.session == null ? ot('Add a session') : ot('Edit session'),
+      subtitle: ot('A session ending at or before its start time runs past midnight.'),
+      submitLabel: ot('Save'),
+      cancelLabel: ot('Cancel'),
+      onSubmit: _busy ? null : _save,
+      children: [
+        AppTextField(controller: _name, label: ot('Name'), hint: ot('Morning, Evening, Full day')),
+        Row(
+          children: [
+            Expanded(
+              child: AppTextField(
+                controller: _start,
+                label: ot('Starts'),
+                hint: '06:00',
+                keyboardType: TextInputType.datetime,
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: AppTextField(controller: _end, label: ot('Ends'), hint: '15:00', keyboardType: TextInputType.datetime, onChanged: (_) => setState(() {})),
+            ),
+          ],
+        ),
+        if (start != null && end != null && endsNextDay(start, end))
+          Text(ot('Ends the next day'), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        AppTextField(controller: _price, label: ot('Price (₹)'), keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly]),
+        if (widget.spaces.length > 1)
+          DropdownButtonFormField<int?>(
+            initialValue: _space,
+            decoration: InputDecoration(labelText: ot('Space')),
+            items: [
+              DropdownMenuItem(value: null, child: Text(ot('Every space'))),
+              for (final s in widget.spaces) DropdownMenuItem(value: s['id'] as int, child: Text('${s['name']}')),
+            ],
+            onChanged: (v) => setState(() => _space = v),
+          ),
+        if (widget.session != null)
+          TextButton.icon(
+            onPressed: _busy ? null : _remove,
+            icon: const Icon(Icons.delete_outline, color: AppColors.error),
+            label: Text(ot('Stop offering this session'), style: const TextStyle(color: AppColors.error)),
+          ),
+      ],
+    );
+  }
+}
+
+class _RateSheet extends StatefulWidget {
+  final int courtId;
+  final List<Map<String, dynamic>> sessions;
+  const _RateSheet({required this.courtId, required this.sessions});
+
+  @override
+  State<_RateSheet> createState() => _RateSheetState();
+}
+
+class _RateSheetState extends State<_RateSheet> {
+  final _label = TextEditingController();
+  final _value = TextEditingController();
+  DateTime? _from;
+  DateTime? _to;
+  int? _session;
+  bool _percent = false;
+  bool _cheaper = false;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _label.dispose();
+    _value.dispose();
+    super.dispose();
+  }
+
+  String _ymd(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  Future<void> _pick(bool from) async {
+    final now = DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(now.year + 3),
+      initialDate: (from ? _from : _to) ?? _from ?? now,
+    );
+    if (d != null) setState(() => from ? _from = d : _to = d);
+  }
+
+  Future<void> _save() async {
+    final v = num.tryParse(_value.text.trim());
+    if (_from == null || v == null || v <= 0) {
+      context.toastError(ot('Choose the date and enter the price'));
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await Api().post(
+        '/places/${widget.courtId}/rates',
+        data: {
+          'date_from': _ymd(_from!),
+          'date_to': _ymd(_to ?? _from!),
+          'session_id': _session,
+          if (_percent) 'percent': _cheaper ? -v : v else 'price': v,
+          'label': _label.text.trim(),
+        },
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        context.toastError(Api.failureMessage(e, fallback: ot('Could not add the rate.')));
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FormSheet(
+      title: ot('Add a special-date rate'),
+      submitLabel: ot('Save'),
+      cancelLabel: ot('Cancel'),
+      onSubmit: _busy ? null : _save,
+      children: [
+        AppTextField(controller: _label, label: ot('Name (optional)'), hint: ot('Muhurtham, Aadi month')),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(onPressed: () => _pick(true), child: Text(_from == null ? ot('From date') : otShortDate(_from!))),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: OutlinedButton(onPressed: () => _pick(false), child: Text(_to == null ? ot('To date (optional)') : otShortDate(_to!))),
+            ),
+          ],
+        ),
+        DropdownButtonFormField<int?>(
+          initialValue: _session,
+          decoration: InputDecoration(labelText: ot('Sessions')),
+          items: [
+            DropdownMenuItem(value: null, child: Text(ot('All sessions'))),
+            for (final s in widget.sessions) DropdownMenuItem(value: s['id'] as int, child: Text('${s['name']}')),
+          ],
+          onChanged: (v) => setState(() => _session = v),
+        ),
+        SegmentedButton<bool>(
+          segments: [
+            ButtonSegment(value: false, label: Text(ot('Fixed price'))),
+            ButtonSegment(value: true, label: Text(ot('Percentage'))),
+          ],
+          selected: {_percent},
+          onSelectionChanged: (s) => setState(() => _percent = s.first),
+        ),
+        if (_percent)
+          SegmentedButton<bool>(
+            segments: [
+              ButtonSegment(value: false, label: Text(ot('More'))),
+              ButtonSegment(value: true, label: Text(ot('Less'))),
+            ],
+            selected: {_cheaper},
+            onSelectionChanged: (s) => setState(() => _cheaper = s.first),
+          ),
+        AppTextField(
+          controller: _value,
+          label: _percent ? ot('Percentage') : ot('Price (₹)'),
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        ),
+      ],
+    );
+  }
+}

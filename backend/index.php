@@ -134,6 +134,11 @@ if (($seg[0] ?? '') === 'places' && isset($seg[1]) && ctype_digit((string)$seg[1
     require_once __DIR__ . '/src/Controllers/EnquiryController.php';
     (new EnquiryController())->forPlace((int)$seg[1]); exit();
 }
+// The owner's side of a place booked by the session: setup, sessions, rates, diary
+if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && in_array($seg[2], ['setup', 'sessions', 'rates', 'diary'], true)) {
+    require_once __DIR__ . '/src/Controllers/PlaceSetupController.php';
+    (new PlaceSetupController())->handle((int)$seg[1], $seg); exit();
+}
 // Places booked by the session (halls, farm houses, studios): one API for every kind of business
 if (($seg[0] ?? '') === 'places') {
     require_once __DIR__ . '/src/Controllers/PlaceController.php';

@@ -66,6 +66,15 @@ class BookingController {
         if ((new DateTimeImmutable($b['start_time'], new DateTimeZone('Asia/Kolkata')))->getTimestamp() <= time()) { http_response_code(400); echo json_encode(["message" => "Cannot cancel past bookings"]); return; }
 
         $venueCancelled = !$isBookingOwner && ($isCourtOwner || $isStaff || $isAdmin);
+        // A booking the venue entered from its diary is removed as a whole; no money moved in the app.
+        if (($b['type'] ?? '') === 'day' && str_starts_with((string)($b['booking_group'] ?? ''), 'd')) {
+            if (!$isCourtOwner && !$isStaff && !$isAdmin) { http_response_code(403); echo json_encode(['message' => 'Not authorised to cancel this booking']); return; }
+            require_once __DIR__ . '/../PlaceSetup.php';
+            $n = PlaceSetup::cancelDiary($booking->conn, ['id' => (int)$b['court_id']], (string)$b['booking_group']);
+            http_response_code(200);
+            echo json_encode(['message' => $n === 1 ? 'Booking removed.' : "Booking removed ($n sessions).", 'cancelled' => $n]);
+            return;
+        }
         // A hall booking is cancelled as a whole: every session the order booked, one refund.
         if (($b['type'] ?? '') === 'day' && !empty($b['payment_id'])) {
             require_once __DIR__ . '/../DayBookingCancel.php';
