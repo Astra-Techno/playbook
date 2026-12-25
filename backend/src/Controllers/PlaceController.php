@@ -171,7 +171,7 @@ class PlaceController
     /** The order's sessions and money, for the person who booked or the venue's team. */
     private function order(PDO $db, array $user, int $paymentId): void
     {
-        $stmt = $db->prepare("SELECT b.id, b.user_id, b.court_id, b.sub_court_id, b.start_time, b.end_time, b.status, b.total_price, b.event_type, b.guests, c.name AS venue
+        $stmt = $db->prepare("SELECT b.id, b.user_id, b.court_id, b.sub_court_id, b.start_time, b.end_time, b.status, b.total_price, b.event_type, b.guests, b.commerce_snapshot, c.name AS venue, c.contact_phone, c.location
             FROM bookings b JOIN courts c ON c.id = b.court_id WHERE b.payment_id = ? AND b.type = 'day' ORDER BY b.start_time");
         $stmt->execute([$paymentId]);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -187,13 +187,27 @@ class PlaceController
         $stmt->execute([(int)$rows[0]['court_id']]);
         $this->json([
             'payment_id' => $paymentId, 'venue' => $rows[0]['venue'], 'court_id' => (int)$rows[0]['court_id'],
+            'location' => $rows[0]['location'], 'contact_phone' => $rows[0]['contact_phone'],
             'event_type' => $rows[0]['event_type'], 'guests' => $rows[0]['guests'] !== null ? (int)$rows[0]['guests'] : null,
             'status' => count(array_filter($rows, fn($r) => $r['status'] === 'confirmed')) ? 'confirmed' : 'cancelled',
             'total' => array_sum(array_map(fn($r) => (float)$r['total_price'], $rows)),
             'balance_online' => (int)$stmt->fetchColumn() === 1,
             'sessions' => array_map(fn($r) => ['booking_id' => (int)$r['id'], 'start' => $r['start_time'], 'end' => $r['end_time'], 'status' => $r['status'], 'price' => (float)$r['total_price']], $rows),
             'installments' => $parts,
+            // The booking's own cancellation terms, so the ticket can show them as dates.
+            'cancellation' => self::terms($rows[0]['commerce_snapshot'] ?? null),
         ]);
+    }
+
+    /** The cancellation part of a booking's stored terms, or null when it has none. */
+    private static function terms(?string $snapshot): ?array
+    {
+        $policy = json_decode((string)$snapshot, true)['policy'] ?? null;
+        if (!is_array($policy)) return null;
+        return array_intersect_key($policy, array_flip([
+            'cancellation.enabled', 'cancellation.full_hours', 'cancellation.partial_hours',
+            'cancellation.partial_percent', 'cancellation.late_percent', 'refund.expected_days',
+        ]));
     }
 
     /** The venue took the balance in cash or by UPI at the venue. */

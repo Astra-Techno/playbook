@@ -262,3 +262,106 @@ String termsLine(Map? profile) {
   final due = days == null ? '' : (days == 0 ? ' · balance on the day' : ' · balance $days ${days == 1 ? 'day' : 'days'} before');
   return '${pct.round()}% advance to book$due';
 }
+
+// ── Hall bookings in the player's list and ticket (PR 6b) ─────────────────
+
+/// Folds the sessions of one hall booking (same booking_group) into a single row for the
+/// bookings list: earliest start, latest end, the summed price, and `hall_sessions` count.
+/// Other bookings pass through unchanged, in their order.
+List<Map<String, dynamic>> foldHallBookings(List<Map<String, dynamic>> rows) {
+  final out = <Map<String, dynamic>>[];
+  final byGroup = <String, Map<String, dynamic>>{};
+  for (final r in rows) {
+    if (r['type'] != 'day') {
+      out.add(r);
+      continue;
+    }
+    // A hall row without a group (none should exist) still gets the hall card, on its own.
+    final group = '${r['booking_group'] ?? ''}'.isEmpty ? 'b${r['id']}' : '${r['booking_group']}';
+    final seen = byGroup[group];
+    if (seen == null) {
+      final first = Map<String, dynamic>.from(r)
+        ..['hall_sessions'] = 1
+        ..['total_price'] = num.tryParse('${r['total_price'] ?? ''}') ?? 0;
+      byGroup[group] = first;
+      out.add(first);
+      continue;
+    }
+    seen['hall_sessions'] = (seen['hall_sessions'] as int) + 1;
+    seen['total_price'] = (seen['total_price'] as num) + (num.tryParse('${r['total_price'] ?? ''}') ?? 0);
+    if ('${r['start_time']}'.compareTo('${seen['start_time']}') < 0) seen['start_time'] = r['start_time'];
+    if ('${r['end_time']}'.compareTo('${seen['end_time']}') > 0) seen['end_time'] = r['end_time'];
+    // One cancelled session does not cancel the booking; any confirmed one keeps it confirmed.
+    if (r['status'] == 'confirmed') seen['status'] = 'confirmed';
+  }
+  return out;
+}
+
+bool isHallRow(Map b) => b['type'] == 'day' && b['hall_sessions'] != null;
+
+/// The advance and balance parts of GET /places/orders/:id.
+Map? installment(Map order, String kind) {
+  for (final i in (order['installments'] as List? ?? const [])) {
+    if (i is Map && i['kind'] == kind) return i;
+  }
+  return null;
+}
+
+/// What has been paid so far, online and at the venue.
+num paidSoFar(Map order) => [
+  for (final i in (order['installments'] as List? ?? const []))
+    if (i is Map && i['status'] == 'paid') num.tryParse('${i['amount'] ?? ''}') ?? 0,
+].fold<num>(0, (a, b) => a + b);
+
+/// The balance line on the ticket: ('₹52,500 due by Sat 8 May', overdue?) or null when nothing is owed.
+(String, bool)? balanceLine(Map order, DateTime now) {
+  final b = installment(order, 'balance');
+  if (b == null || b['status'] != 'due') return null;
+  final due = DateTime.tryParse('${b['due_at'] ?? ''}'.replaceFirst(' ', 'T'));
+  final amount = rupees(b['amount']);
+  if (due == null) return ('$amount balance due', false);
+  final late = DateTime(due.year, due.month, due.day).isBefore(DateTime(now.year, now.month, now.day));
+  return (late ? '$amount balance was due ${friendlyDay(due, now: now)}' : '$amount due by ${friendlyDay(due, now: now)}', late);
+}
+
+/// The player can pay the balance in the app when the place allows it and it is still due.
+bool canPayBalance(Map order) => order['status'] == 'confirmed' && order['balance_online'] == true && installment(order, 'balance')?['status'] == 'due';
+
+/// The share of the advance a cancellation now would return, by the booking's own terms
+/// (0–100), or null when the player can't cancel in the app.
+num? refundPercentNow(Map? terms, DateTime firstStart, DateTime now) {
+  if (terms == null || terms['cancellation.enabled'] != true) return null;
+  final hours = firstStart.difference(now).inMinutes / 60;
+  final full = num.tryParse('${terms['cancellation.full_hours']}') ?? 0;
+  final partial = num.tryParse('${terms['cancellation.partial_hours']}') ?? 0;
+  if (hours >= full) return 100;
+  if (partial > 0 && hours >= partial) return num.tryParse('${terms['cancellation.partial_percent']}') ?? 0;
+  return num.tryParse('${terms['cancellation.late_percent']}') ?? 0;
+}
+
+/// Sessions of an order as lines: "Sat 15 May 2027 · 6 AM–3 PM", with "(ends next day)".
+List<String> orderSessionLines(Map order, {DateTime? now}) => [
+  for (final s in (order['sessions'] as List? ?? const []))
+    if (s is Map && s['status'] == 'confirmed')
+      () {
+        final a = DateTime.parse('${s['start']}'.replaceFirst(' ', 'T'));
+        final b = DateTime.parse('${s['end']}'.replaceFirst(' ', 'T'));
+        final next = b.day != a.day || b.month != a.month ? ' (ends next day)' : '';
+        return '${friendlyDay(a, now: now)} · ${clockRange(a, b)}$next';
+      }(),
+];
+
+DateTime? orderFirstStart(Map order) {
+  DateTime? best;
+  for (final s in (order['sessions'] as List? ?? const [])) {
+    final d = s is Map ? DateTime.tryParse('${s['start']}'.replaceFirst(' ', 'T')) : null;
+    if (d != null && (best == null || d.isBefore(best))) best = d;
+  }
+  return best;
+}
+
+/// The app order a booked enquiry became ("p27" → 27), for its ticket.
+int? bookedPaymentId(Map enquiry) {
+  final g = '${enquiry['booking_group'] ?? ''}';
+  return g.startsWith('p') ? int.tryParse(g.substring(1)) : null;
+}

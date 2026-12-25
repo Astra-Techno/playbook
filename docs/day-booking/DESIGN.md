@@ -385,6 +385,16 @@ PRs 1–4 are server-side and can ship before any app change, because nothing is
   - Cancellation terms as dates counted back from the first session ("Cancel by Tue 19 Jan 2027: full refund").
 - **Still to come (PR 6b):** the ticket for a hall booking (sessions, advance paid, "₹X due by [date]"), paying the balance in the app, and reminders.
 
+### Player app, second part (PR 6b)
+
+- **Bookings list:** the sessions of one hall booking (same `booking_group`) show as one card: place, event, first day, number of sessions. It opens the ticket.
+- **Hall ticket** (`/hall-booking/:paymentId`, from `GET /places/orders/:id`): the sessions, directions and call, what was paid (advance, balance, in the app or at the place), the balance and its due date (red once late), and the booking's own cancellation terms as dates, with deadlines already passed left out.
+- **Pay the balance in the app** when the place turned it on: a `balance` quote for the installment, shown as "Balance" with the hall terms. Otherwise the ticket says to pay at the place, which marks it paid.
+- **Cancel:** the dialog says every session is cancelled and what share of the advance comes back now (about ₹X); the server cancels the whole order with one refund, as in PR 3.
+- **Reminders** (`scripts/day_booking_reminders.php`, hourly): besides the balance reminders (3 days before, on the day, and the venue's "not received" the day after), the player now gets "Your booking is tomorrow" the day before the first session, with any balance still due. Tapping a balance or day-before reminder opens the ticket.
+- `Notify::once` now stores its data on the in-app row as well as the push, so a tap in the notifications list goes where the push goes (this also fixes the older reminders).
+- `GET /places/orders/:id` also returns the place's location and phone, and the booking's cancellation terms.
+
 ### Changes from the plan made in PR 3
 - **`booking_group` is `p<payment id>`** of the advance order, not its hold key. Every booking the order made already carries `payment_id`, so no new column is needed.
 - **Cancelling one session of a hall booking cancels the whole order.** The notice is counted from the first session.

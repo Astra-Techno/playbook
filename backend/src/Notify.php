@@ -8,8 +8,9 @@ final class Notify
     /** @return bool false when this event key was already sent to the user */
     public static function once(PDO $db, int $userId, string $type, string $title, string $body, ?int $courtId, string $eventKey, array $data = []): bool
     {
-        $ins = $db->prepare('INSERT IGNORE INTO user_notifications (user_id, type, title, body, court_id, event_key) VALUES (?,?,?,?,?,?)');
-        $ins->execute([$userId, $type, $title, $body, $courtId, $eventKey]);
+        // The data rides on the in-app row too, so tapping it in the list opens the same place as the push.
+        $ins = $db->prepare('INSERT IGNORE INTO user_notifications (user_id, type, title, body, court_id, event_key, data_json) VALUES (?,?,?,?,?,?,?)');
+        $ins->execute([$userId, $type, $title, $body, $courtId, $eventKey, $data ? json_encode($data) : null]);
         if (!$ins->rowCount()) {
             return false;
         }

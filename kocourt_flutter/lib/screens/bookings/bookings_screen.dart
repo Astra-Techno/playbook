@@ -11,6 +11,8 @@ import '../court_details/slot_block.dart';
 import '../chat/chat_screen.dart';
 import '../chat/slot_chat_screen.dart';
 import '../chat/slot_groups_screen.dart';
+import '../places/hall_booking_screen.dart' show HallBookingCard;
+import '../places/places_logic.dart' show foldHallBookings, isHallRow;
 
 class BookingsScreen extends StatefulWidget {
   final bool standalone;
@@ -80,9 +82,10 @@ class _BookingsScreenState extends State<BookingsScreen> {
       final res = await Api().get('/bookings', params: {'user_id': userId});
       if (mounted) {
         setState(() {
-          _bookings = List<Map<String, dynamic>>.from(
+          // A hall booking's sessions show as one card.
+          _bookings = foldHallBookings(List<Map<String, dynamic>>.from(
             (res.data['records'] ?? []).map((e) => Map<String, dynamic>.from(e)),
-          );
+          ));
           _error = null;
           _loading = false;
         });
@@ -230,6 +233,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                                     i -= 1;
                                   }
                                   // v5: the soonest game gets the "Next up" card.
+                                  if (isHallRow(shown[i])) return HallBookingCard(booking: shown[i]);
                                   if (!_showPast && i == 0) return _buildNextUp(shown.first);
                                   return _buildBookingCard(shown[i]);
                                 },

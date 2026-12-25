@@ -149,10 +149,77 @@ void main() {
     };
     final lines = PaymentService.dayTermLines(policy, DateTime(2027, 3, 20, 6));
     expect(lines.take(3), ['Cancel by Tue 19 Jan 2027: full refund', 'Cancel by Thu 18 Feb 2027: 50% refund', 'After that: no refund']);
+    // On the ticket, later: deadlines already passed drop out.
+    final start = DateTime(2027, 3, 20, 6);
+    expect(PaymentService.dayTermLines(policy, start, now: DateTime(2027, 2, 1)).take(2), ['Cancel by Thu 18 Feb 2027: 50% refund', 'After that: no refund']);
+    expect(PaymentService.dayTermLines(policy, start, now: DateTime(2027, 3, 1)).first, 'Cancel now: no refund');
     expect(PaymentService.dayTermLines({'cancellation.enabled': false}, DateTime(2027, 3, 20)).first, 'This place does not take cancellations in the app');
   });
 
   test('an enquiry notification opens My enquiries', () {
     expect(notificationRoute({'type': 'enquiry', 'court_id': 7}), '/enquiries');
+  });
+
+  test('a hall booking folds into one row', () {
+    final rows = foldHallBookings([
+      {'id': 30, 'type': 'day', 'booking_group': 'p26', 'start_time': '2027-05-15 06:00:00', 'end_time': '2027-05-15 15:00:00', 'total_price': '32941.17', 'status': 'confirmed'},
+      {'id': 9, 'type': 'booking', 'start_time': '2027-01-02 07:00:00', 'end_time': '2027-01-02 08:00:00', 'total_price': '300', 'status': 'confirmed'},
+      {'id': 31, 'type': 'day', 'booking_group': 'p26', 'start_time': '2027-05-15 16:00:00', 'end_time': '2027-05-16 01:00:00', 'total_price': '37058.83', 'status': 'confirmed'},
+    ]);
+    expect(rows.length, 2);
+    final hall = rows.first;
+    expect(isHallRow(hall), isTrue);
+    expect(isHallRow(rows[1]), isFalse);
+    expect(hall['hall_sessions'], 2);
+    expect((hall['total_price'] as num).round(), 70000);
+    expect(hall['start_time'], '2027-05-15 06:00:00');
+    expect(hall['end_time'], '2027-05-16 01:00:00');
+    final lone = foldHallBookings([
+      {'id': 16, 'type': 'day', 'start_time': '2027-02-14 06:00:00', 'end_time': '2027-02-14 15:00:00', 'total_price': '60000', 'status': 'confirmed'},
+    ]);
+    expect(isHallRow(lone.single), isTrue);
+  });
+
+  test('ticket money, balance line and refund now', () {
+    final now = DateTime(2027, 5, 1, 10);
+    final order = {
+      'status': 'confirmed',
+      'balance_online': true,
+      'sessions': [
+        {'booking_id': 30, 'start': '2027-05-15 06:00:00', 'end': '2027-05-15 15:00:00', 'status': 'confirmed'},
+        {'booking_id': 31, 'start': '2027-05-15 16:00:00', 'end': '2027-05-16 01:00:00', 'status': 'confirmed'},
+      ],
+      'installments': [
+        {'id': 21, 'kind': 'advance', 'amount': 17500, 'status': 'paid'},
+        {'id': 22, 'kind': 'balance', 'amount': 52500, 'due_at': '2027-05-08 06:00:00', 'status': 'due'},
+      ],
+    };
+    expect(paidSoFar(order), 17500);
+    expect(balanceLine(order, now), ('₹52,500 due by Sat 8 May', false));
+    expect(balanceLine(order, DateTime(2027, 5, 10)), ('₹52,500 balance was due Sat 8 May', true));
+    expect(canPayBalance(order), isTrue);
+    expect(canPayBalance({...order, 'balance_online': false}), isFalse);
+    expect(orderSessionLines(order, now: now), ['Sat 15 May · 6 AM–3 PM', 'Sat 15 May · 4 PM–1 AM (ends next day)']);
+    expect(orderFirstStart(order), DateTime(2027, 5, 15, 6));
+    final paid = {...order, 'installments': [
+      {'kind': 'advance', 'amount': 17500, 'status': 'paid'},
+      {'kind': 'balance', 'amount': 52500, 'status': 'paid'},
+    ]};
+    expect(balanceLine(paid, now), isNull);
+    expect(paidSoFar(paid), 70000);
+    final terms = {'cancellation.enabled': true, 'cancellation.full_hours': 1440, 'cancellation.partial_hours': 720, 'cancellation.partial_percent': 50, 'cancellation.late_percent': 0};
+    final start = DateTime(2027, 5, 15, 6);
+    expect(refundPercentNow(terms, start, DateTime(2027, 3, 1)), 100);
+    expect(refundPercentNow(terms, start, DateTime(2027, 4, 1)), 50);
+    expect(refundPercentNow(terms, start, now), 0);
+    expect(refundPercentNow({'cancellation.enabled': false}, start, now), isNull);
+  });
+
+  test('balance and day-before notifications open the ticket', () {
+    expect(notificationRoute({'type': 'balance', 'payment_id': '26'}), '/hall-booking/26');
+    expect(notificationRoute({'type': 'balance'}), '/bookings');
+    expect(bookedPaymentId({'booking_group': 'p27'}), 27);
+    expect(bookedPaymentId({'booking_group': 'd5'}), isNull);
+    expect(bookedPaymentId({}), isNull);
   });
 }

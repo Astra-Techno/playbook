@@ -64,6 +64,9 @@ String? notificationRoute(Map<String, dynamic> n) {
       return '/games';
     case 'enquiry':
       return '/enquiries';
+    case 'balance':
+      // A hall booking's balance or the day before it: its ticket.
+      return id('payment_id') != null ? '/hall-booking/${id('payment_id')}' : '/bookings';
     case 'chat':
     case 'chat_group':
     case 'chat_message':
