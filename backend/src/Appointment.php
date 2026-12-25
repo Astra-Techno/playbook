@@ -1,0 +1,503 @@
+<?php
+
+require_once __DIR__ . '/BusinessCategory.php';
+require_once __DIR__ . '/ServiceBooking.php';
+require_once __DIR__ . '/DayBooking.php';
+require_once __DIR__ . '/SlotLock.php';
+require_once __DIR__ . '/StaffAccess.php';
+require_once __DIR__ . '/VenuePublicationPolicy.php';
+require_once __DIR__ . '/Notify.php';
+
+/**
+ * Appointments (docs/services/APPOINTMENTS.md): salons, garages and the like sell fixed-price
+ * services of a known length. A customer picks services, a day and a start time; it is booked at
+ * once and paid at the shop. The business serves a number of customers at once (chairs, bays):
+ * its team space's capacity, counted by overlap as services count events.
+ *
+ * Each appointment is one bookings row of type 'appointment', with the services as sold in items.
+ */
+final class Appointment
+{
+    public const TYPE = 'appointment';
+    public const STEP_MINUTES = 15;
+    public const LEAD_MINUTES = 30;
+    public const AHEAD_DAYS = 30;
+    public const TEAM_AHEAD_DAYS = 90;
+    public const MAX_ITEMS = 5;
+    public const MAX_AT_BUSINESS = 2;
+    public const MAX_UPCOMING = 6;
+    public const MAX_AT_ONCE = 20;
+    public const MAX_MENU = 60;
+    public const MIN_MINUTES = 5;
+    public const MAX_MINUTES = 480;
+    public const MAX_PRICE = 100000;
+    public const OPEN = '09:00';
+    public const CLOSE = '20:00';
+    public const MARKS = ['arrived', 'done', 'no_show'];
+
+    public static function isAppointment(?string $category): bool
+    {
+        return BusinessCategory::model($category) === BusinessCategory::APPOINTMENT;
+    }
+
+    /** Appointment kinds customers can book now: not those that must show a registration first. */
+    public static function bookable(?string $category): bool
+    {
+        return self::isAppointment($category) && empty(BusinessCategory::ALL[(string)$category]['licence']);
+    }
+
+    /** @return list<string> */
+    public static function kinds(): array
+    {
+        return array_values(array_filter(BusinessCategory::withModel(BusinessCategory::APPOINTMENT), [self::class, 'bookable']));
+    }
+
+    // ── Rules (no database) ────────────────────────────────────────────────
+
+    /** "09:00:00" or "9:00" as "09:00"; closing at "00:00" means midnight, the end of the day. */
+    public static function hhmm(?string $t, string $default): string
+    {
+        $t = trim((string)$t);
+        if ($t === '') return $default;
+        if (!preg_match('/^([01]?\d|2[0-3]):([0-5]\d)(:\d\d)?$/', $t, $m)) throw new InvalidArgumentException('Times are HH:MM, like 09:30');
+        return sprintf('%02d:%s', (int)$m[1], $m[2]);
+    }
+
+    /** Minutes since midnight; a closing time of 00:00 is 24:00. */
+    public static function minutesOf(string $hhmm, bool $closing = false): int
+    {
+        [$h, $m] = array_map('intval', explode(':', $hhmm));
+        $n = $h * 60 + $m;
+        return $closing && $n === 0 ? 1440 : $n;
+    }
+
+    /** "0,2" (Sunday and Tuesday) from a list of weekday numbers, 0 = Sunday. */
+    public static function cleanClosedDays(mixed $days): string
+    {
+        if ($days === null || $days === '') return '';
+        if (is_string($days)) $days = explode(',', $days);
+        if (!is_array($days)) throw new InvalidArgumentException('Closed days are weekday numbers, 0 for Sunday to 6 for Saturday');
+        $out = [];
+        foreach ($days as $d) {
+            if (!is_numeric($d) || (int)$d < 0 || (int)$d > 6) throw new InvalidArgumentException('Closed days are weekday numbers, 0 for Sunday to 6 for Saturday');
+            $out[(int)$d] = (int)$d;
+        }
+        if (count($out) === 7) throw new InvalidArgumentException('Keep at least one day open');
+        ksort($out);
+        return implode(',', $out);
+    }
+
+    /** @return list<int> */
+    public static function closedList(?string $stored): array
+    {
+        return $stored === null || $stored === '' ? [] : array_map('intval', explode(',', $stored));
+    }
+
+    /** The appointment part of the setup: customers at once, opening hours, closed weekdays. */
+    public static function cleanSetup(array $b, array $current): array
+    {
+        $atOnce = $b['at_once'] ?? $current['at_once'] ?? null;
+        if (!is_numeric($atOnce) || (int)$atOnce < 1 || (int)$atOnce > self::MAX_AT_ONCE) {
+            throw new InvalidArgumentException('Say how many customers you serve at once (1 to ' . self::MAX_AT_ONCE . ')');
+        }
+        $open = self::hhmm($b['open_time'] ?? $current['open_time'] ?? null, self::OPEN);
+        $close = self::hhmm($b['close_time'] ?? $current['close_time'] ?? null, self::CLOSE);
+        if (self::minutesOf($close, true) - self::minutesOf($open) < 60) throw new InvalidArgumentException('Close at least an hour after you open');
+        $closed = array_key_exists('closed_days', $b) ? self::cleanClosedDays($b['closed_days']) : (string)($current['closed_days'] ?? '');
+        return ['at_once' => (int)$atOnce, 'open_time' => $open, 'close_time' => $close, 'closed_days' => $closed];
+    }
+
+    /** One service on the menu: name, minutes and price (rupees), shown or hidden. */
+    public static function cleanMenuItem(array $b): array
+    {
+        $name = trim(preg_replace('/\s+/', ' ', (string)($b['name'] ?? '')));
+        if (mb_strlen($name) < 2 || mb_strlen($name) > 60) throw new InvalidArgumentException('Name the service (2 to 60 letters)');
+        $minutes = $b['minutes'] ?? null;
+        if (!is_numeric($minutes) || (int)$minutes != $minutes || (int)$minutes < self::MIN_MINUTES || (int)$minutes > self::MAX_MINUTES || (int)$minutes % 5 !== 0) {
+            throw new InvalidArgumentException('Say how long it takes: 5 minutes to 8 hours, in steps of 5');
+        }
+        $price = $b['price'] ?? null;
+        if (!is_numeric($price) || (float)$price < 0 || (float)$price > self::MAX_PRICE) throw new InvalidArgumentException('Enter the price in rupees (0 for free)');
+        if (array_key_exists('active', $b) && !is_bool($b['active'])) throw new InvalidArgumentException('Shown: yes or no');
+        return ['name' => $name, 'minutes' => (int)$minutes, 'price_paise' => (int)round((float)$price * 100), 'active' => array_key_exists('active', $b) ? $b['active'] : true];
+    }
+
+    /**
+     * The services a customer picked, from the business's shown menu, in the order picked:
+     * their rows, the total minutes and the total price in paise.
+     */
+    public static function pickItems(array $menu, mixed $ids): array
+    {
+        if (!is_array($ids) || !$ids) throw new InvalidArgumentException('Choose a service');
+        if (count($ids) > self::MAX_ITEMS) throw new InvalidArgumentException('Up to ' . self::MAX_ITEMS . ' services in one visit');
+        $byId = [];
+        foreach ($menu as $m) if (!empty($m['active'])) $byId[(int)$m['id']] = $m;
+        $items = [];
+        $seen = [];
+        foreach ($ids as $id) {
+            if (!is_numeric($id) || !isset($byId[(int)$id])) throw new InvalidArgumentException('That service is not on the menu now');
+            if (isset($seen[(int)$id])) throw new InvalidArgumentException('Each service once');
+            $seen[(int)$id] = true;
+            $m = $byId[(int)$id];
+            $items[] = ['id' => (int)$m['id'], 'name' => $m['name'], 'minutes' => (int)$m['minutes'], 'price' => (int)$m['price_paise'] / 100];
+        }
+        return ['items' => $items, 'minutes' => array_sum(array_column($items, 'minutes')), 'paise' => (int)round(array_sum(array_column($items, 'price')) * 100)];
+    }
+
+    /**
+     * Start times on $date for a visit of $minutes: every STEP_MINUTES from opening while the visit
+     * ends by closing, from LEAD_MINUTES after $now. Each is free while fewer than $atOnce
+     * appointments ($intervals) go on at every moment of it. None on a closed weekday.
+     * @return list<array{time:string, free:bool}>
+     */
+    public static function startTimes(string $date, string $open, string $close, int $minutes, array $closedDays, array $intervals, int $atOnce, string $now, int $lead = self::LEAD_MINUTES): array
+    {
+        if (in_array((int)date('w', strtotime($date)), $closedDays, true)) return [];
+        $from = self::minutesOf($open);
+        $to = self::minutesOf($close, true);
+        $earliest = date('Y-m-d H:i:s', strtotime($now) + $lead * 60);
+        $out = [];
+        for ($t = $from; $t + $minutes <= $to; $t += self::STEP_MINUTES) {
+            [$start, $end] = self::window($date, $t, $minutes);
+            if ($start < $earliest) continue;
+            $out[] = ['time' => substr($start, 11, 5), 'free' => ServiceBooking::peak($intervals, $start, $end) < max(1, $atOnce)];
+        }
+        return $out;
+    }
+
+    /** [start, end] of a visit starting $startMinutes after midnight on $date. */
+    public static function window(string $date, int $startMinutes, int $minutes): array
+    {
+        $base = strtotime("$date 00:00:00");
+        return [date('Y-m-d H:i:s', $base + $startMinutes * 60), date('Y-m-d H:i:s', $base + ($startMinutes + $minutes) * 60)];
+    }
+
+    /** "Haircut, Shave" for one line. */
+    public static function itemsLine(array $items): string
+    {
+        return implode(', ', array_column($items, 'name'));
+    }
+
+    // ── Database ───────────────────────────────────────────────────────────
+
+    /** The menu, in order; only the shown services unless $all. */
+    public static function menu(PDO $db, int $courtId, bool $all = false): array
+    {
+        $stmt = $db->prepare('SELECT id, name, minutes, price_paise, active, sort_order FROM appointment_services WHERE court_id = ?' . ($all ? '' : ' AND active = 1') . ' ORDER BY sort_order, id');
+        $stmt->execute([$courtId]);
+        return array_map(fn($m) => ['id' => (int)$m['id'], 'name' => $m['name'], 'minutes' => (int)$m['minutes'], 'price_paise' => (int)$m['price_paise'],
+            'price' => (int)$m['price_paise'] / 100, 'active' => (bool)$m['active'], 'sort_order' => (int)$m['sort_order']], $stmt->fetchAll(PDO::FETCH_ASSOC));
+    }
+
+    public static function saveMenuItem(PDO $db, array $court, array $b, ?int $itemId): array
+    {
+        $item = self::cleanMenuItem($b);
+        $id = (int)$court['id'];
+        if ($itemId === null) {
+            $stmt = $db->prepare('SELECT COUNT(*), COALESCE(MAX(sort_order), 0) FROM appointment_services WHERE court_id = ?');
+            $stmt->execute([$id]);
+            [$count, $last] = $stmt->fetch(PDO::FETCH_NUM);
+            if ((int)$count >= self::MAX_MENU) throw new InvalidArgumentException('Up to ' . self::MAX_MENU . ' services on the menu');
+            $db->prepare('INSERT INTO appointment_services (court_id, name, minutes, price_paise, active, sort_order) VALUES (?, ?, ?, ?, ?, ?)')
+                ->execute([$id, $item['name'], $item['minutes'], $item['price_paise'], (int)$item['active'], (int)$last + 1]);
+        } else {
+            $sort = array_key_exists('sort_order', $b) && is_numeric($b['sort_order']) ? (int)$b['sort_order'] : null;
+            $upd = $db->prepare('UPDATE appointment_services SET name = ?, minutes = ?, price_paise = ?, active = ?' . ($sort !== null ? ', sort_order = ?' : '') . ' WHERE id = ? AND court_id = ?');
+            $args = [$item['name'], $item['minutes'], $item['price_paise'], (int)$item['active']];
+            if ($sort !== null) $args[] = $sort;
+            $upd->execute(array_merge($args, [$itemId, $id]));
+            self::itemOf($db, $id, $itemId);
+        }
+        return self::menu($db, $id, true);
+    }
+
+    /** Remove a service. Appointments already booked keep it as it was sold. */
+    public static function removeMenuItem(PDO $db, array $court, int $itemId): array
+    {
+        self::itemOf($db, (int)$court['id'], $itemId);
+        $db->prepare('DELETE FROM appointment_services WHERE id = ? AND court_id = ?')->execute([$itemId, (int)$court['id']]);
+        return self::menu($db, (int)$court['id'], true);
+    }
+
+    private static function itemOf(PDO $db, int $courtId, int $itemId): void
+    {
+        $stmt = $db->prepare('SELECT id FROM appointment_services WHERE id = ? AND court_id = ?');
+        $stmt->execute([$itemId, $courtId]);
+        if (!$stmt->fetchColumn()) throw new DomainException('Service not found', 404);
+    }
+
+    /** What a place page and the setup show: customers at once, hours, closed weekdays, the menu. */
+    public static function setup(PDO $db, array $court, bool $all = false): array
+    {
+        $stmt = $db->prepare('SELECT closed_days FROM booking_profiles WHERE court_id = ?');
+        $stmt->execute([(int)$court['id']]);
+        $team = ServiceBooking::team($db, (int)$court['id']);
+        return [
+            'at_once' => $team ? (int)$team['capacity'] : null,
+            'open_time' => self::hhmm($court['open_time'] ?? null, self::OPEN),
+            'close_time' => self::hhmm($court['close_time'] ?? null, self::CLOSE),
+            'closed_days' => self::closedList($stmt->fetchColumn() ?: null),
+            'menu' => array_map(fn($m) => array_diff_key($m, ['price_paise' => 1]), self::menu($db, (int)$court['id'], $all)),
+        ];
+    }
+
+    /** Store the appointment part of the setup (inside the caller's transaction). */
+    public static function saveSetup(PDO $db, int $courtId, array $clean): void
+    {
+        ServiceBooking::saveTeam($db, $courtId, $clean['at_once']);
+        $db->prepare('UPDATE courts SET open_time = ?, close_time = ? WHERE id = ?')->execute([$clean['open_time'] . ':00', $clean['close_time'] . ':00', $courtId]);
+        $db->prepare('UPDATE booking_profiles SET closed_days = ?, instant_booking = 1 WHERE court_id = ?')->execute([$clean['closed_days'] !== '' ? $clean['closed_days'] : null, $courtId]);
+    }
+
+    /** Appointments going on over [from, to): [start, end] pairs. */
+    private static function intervals(PDO $db, int $courtId, string $from, string $to, ?int $except = null): array
+    {
+        $stmt = $db->prepare("SELECT start_time, end_time FROM bookings WHERE court_id = ? AND status = 'confirmed' AND start_time < ? AND end_time > ?" . ($except ? ' AND id <> ?' : ''));
+        $stmt->execute(array_merge([$courtId, $to, $from], $except ? [$except] : []));
+        return array_map(fn($r) => [$r['start_time'], $r['end_time']], $stmt->fetchAll(PDO::FETCH_ASSOC));
+    }
+
+    /** A business customers can book appointments with, with its hours; null when not. */
+    public static function place(PDO $db, int $courtId): ?array
+    {
+        $stmt = $db->prepare('SELECT c.*, p.closed_days FROM courts c JOIN booking_profiles p ON p.court_id = c.id WHERE c.id = ?');
+        $stmt->execute([$courtId]);
+        $court = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $court && self::isAppointment($court['category']) ? $court : null;
+    }
+
+    /** GET /places/:id/slots: start times on a date for the picked services. */
+    public static function slots(PDO $db, array $court, string $date, mixed $serviceIds, string $now, bool $team = false): array
+    {
+        self::checkDate($date, $now, $team);
+        $picked = self::pickItems(self::menu($db, (int)$court['id']), $serviceIds);
+        $open = self::hhmm($court['open_time'] ?? null, self::OPEN);
+        $close = self::hhmm($court['close_time'] ?? null, self::CLOSE);
+        $dayStart = "$date 00:00:00";
+        $dayEnd = date('Y-m-d', strtotime("$date +1 day")) . ' 00:00:00';
+        $closed = self::closedList($court['closed_days'] ?? null);
+        $why = null;
+        if (in_array((int)date('w', strtotime($date)), $closed, true)) $why = 'closed';
+        elseif (ServiceBooking::blocked($db, (int)$court['id'], $dayStart, $dayEnd)) $why = 'not_taking';
+        $space = ServiceBooking::team($db, (int)$court['id']);
+        // The business can fit a walk-in in now; a customer books from LEAD_MINUTES ahead.
+        $times = $why ? [] : self::startTimes($date, $open, $close, $picked['minutes'], $closed, self::intervals($db, (int)$court['id'], $dayStart, $dayEnd),
+            (int)($space['capacity'] ?? 1), $now, $team ? -self::STEP_MINUTES : self::LEAD_MINUTES);
+        if (!$why && !$times) $why = substr($now, 0, 10) === $date ? 'too_late' : 'too_long';
+        return ['date' => $date, 'minutes' => $picked['minutes'], 'total' => $picked['paise'] / 100, 'items' => $picked['items'],
+            'open_time' => $open, 'close_time' => $close, 'times' => $times, 'closed' => $why];
+    }
+
+    private static function checkDate(string $date, string $now, bool $team): void
+    {
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !checkdate((int)substr($date, 5, 2), (int)substr($date, 8, 2), (int)substr($date, 0, 4))) {
+            throw new InvalidArgumentException('Choose a date');
+        }
+        $today = substr($now, 0, 10);
+        if ($date < $today) throw new InvalidArgumentException('That date has passed');
+        $ahead = $team ? self::TEAM_AHEAD_DAYS : self::AHEAD_DAYS;
+        if ($date > date('Y-m-d', strtotime("$today +$ahead days"))) throw new InvalidArgumentException("Book up to $ahead days ahead");
+    }
+
+    /**
+     * POST /places/:id/appointments. A customer books for themselves; the business's team books a
+     * phone call or a walk-in with customer_name (and customer_phone). Either takes room the same way.
+     */
+    public static function book(PDO $db, array $court, array $user, array $b, bool $asTeam): array
+    {
+        $now = DayBooking::now();
+        $courtId = (int)$court['id'];
+        if (!$asTeam) {
+            if (!VenuePublicationPolicy::visible($court) || !self::bookable($court['category'])) throw new DomainException('Place not found', 404);
+            if (!VenuePublicationPolicy::bookable($court)) throw new InvalidArgumentException(VenuePublicationPolicy::closedMessage($court));
+            if ((int)$court['owner_id'] === (int)$user['id']) throw new InvalidArgumentException('This is your own business');
+        }
+        $date = (string)($b['date'] ?? '');
+        self::checkDate($date, $now, $asTeam);
+        $time = self::hhmm($b['time'] ?? null, '');
+        if ($time === '') throw new InvalidArgumentException('Choose a time');
+        $picked = self::pickItems(self::menu($db, $courtId), $b['service_ids'] ?? null);
+        $note = trim((string)($b['note'] ?? ''));
+        if (mb_strlen($note) > 300) throw new InvalidArgumentException('Keep the note under 300 characters');
+        $name = $phone = null;
+        if ($asTeam) {
+            $name = trim((string)($b['customer_name'] ?? ''));
+            if (mb_strlen($name) < 2 || mb_strlen($name) > 60) throw new InvalidArgumentException("Enter the customer's name");
+            $phone = preg_replace('/\D/', '', (string)($b['customer_phone'] ?? ''));
+            if ($phone !== '' && strlen($phone) !== 10) throw new InvalidArgumentException('The mobile number has 10 digits');
+        }
+        $startMin = self::minutesOf($time);
+        if (!$asTeam && $startMin % self::STEP_MINUTES !== 0) throw new InvalidArgumentException('Choose one of the times shown');
+        [$start, $end] = self::window($date, $startMin, $picked['minutes']);
+        $open = self::minutesOf(self::hhmm($court['open_time'] ?? null, self::OPEN));
+        $close = self::minutesOf(self::hhmm($court['close_time'] ?? null, self::CLOSE), true);
+        if ($startMin < $open || $startMin + $picked['minutes'] > $close) throw new InvalidArgumentException('That time is outside opening hours');
+        if (in_array((int)date('w', strtotime($date)), self::closedList($court['closed_days'] ?? null), true)) throw new InvalidArgumentException('Closed on ' . date('l', strtotime($date)) . 's');
+        // A walk-in can start now; a customer books from LEAD_MINUTES ahead.
+        $earliest = date('Y-m-d H:i:s', strtotime($now) + ($asTeam ? -self::STEP_MINUTES : self::LEAD_MINUTES) * 60);
+        if ($start < $earliest) throw new InvalidArgumentException($asTeam ? 'That time has passed' : 'Choose a time at least ' . self::LEAD_MINUTES . ' minutes from now');
+        if (!SlotLock::hold($db, $courtId)) throw new DomainException('The calendar is busy. Try again.', 409);
+        try {
+            if (ServiceBooking::blocked($db, $courtId, "$date 00:00:00", date('Y-m-d', strtotime("$date +1 day")) . ' 00:00:00')) {
+                throw new DomainException($asTeam ? 'You stopped taking bookings on this date' : 'Not taking bookings on this date', 409);
+            }
+            if (!$asTeam) {
+                $stmt = $db->prepare("SELECT SUM(court_id = ?), COUNT(*) FROM bookings WHERE user_id = ? AND type = 'appointment' AND status = 'confirmed' AND end_time > ?");
+                $stmt->execute([$courtId, (int)$user['id'], $now]);
+                [$here, $all] = array_map('intval', $stmt->fetch(PDO::FETCH_NUM));
+                if ($here >= self::MAX_AT_BUSINESS) throw new DomainException('You already have ' . self::MAX_AT_BUSINESS . ' appointments coming up here', 409);
+                if ($all >= self::MAX_UPCOMING) throw new DomainException('You have ' . self::MAX_UPCOMING . ' appointments coming up. Finish or cancel one first.', 409);
+            }
+            $team = ServiceBooking::team($db, $courtId);
+            if (!$team) throw new DomainException('This business is not set up for appointments yet', 409);
+            if (ServiceBooking::peak(self::intervals($db, $courtId, $start, $end), $start, $end) >= max(1, (int)$team['capacity'])) {
+                throw new DomainException($asTeam ? 'Every chair is taken at that time' : 'That time was just taken. Choose another.', 409);
+            }
+            $db->prepare("INSERT INTO bookings (user_id, court_id, sub_court_id, start_time, end_time, type, total_price, status, payment_status, collection_method,
+                    guest_name, guest_phone, notes, event_type, items) VALUES (?, ?, ?, ?, ?, 'appointment', ?, 'confirmed', 'pending', 'pay_at_venue', ?, ?, ?, ?, ?)")
+                ->execute([(int)$user['id'], $courtId, (int)$team['id'], $start, $end, $picked['paise'] / 100, $name, $phone !== '' ? $phone : null,
+                    $note !== '' ? $note : null, mb_substr(self::itemsLine($picked['items']), 0, 100), json_encode($picked['items'])]);
+            $id = (int)$db->lastInsertId();
+        } finally {
+            SlotLock::release($db, $courtId);
+        }
+        if (!$asTeam) {
+            self::tell($db, (int)$court['owner_id'], 'New appointment: ' . self::itemsLine($picked['items']),
+                ($user['name'] ?? 'A customer') . ', ' . date('D j M, g:i A', strtotime($start)), $courtId, $id);
+        }
+        return self::view($db, self::find($db, $id), $asTeam ? 'team' : 'customer');
+    }
+
+    public static function find(PDO $db, int $id): ?array
+    {
+        $stmt = $db->prepare("SELECT b.*, c.name AS place, c.owner_id, c.category, c.location, c.lat, c.lng, c.contact_phone, u.name AS user_name, u.phone AS user_phone
+            FROM bookings b JOIN courts c ON c.id = b.court_id LEFT JOIN users u ON u.id = b.user_id WHERE b.id = ? AND b.type = 'appointment'");
+        $stmt->execute([$id]);
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /** 'customer' for whoever booked in the app, 'team' for the business's team, else null. */
+    public static function role(PDO $db, array $a, array $user): ?string
+    {
+        if (StaffAccess::canAtVenue($db, (int)$a['court_id'], $user, 'booking_changes')) return 'team';
+        if ((int)$a['user_id'] === (int)$user['id'] && ($a['guest_name'] ?? null) === null) return 'customer';
+        return null;
+    }
+
+    /** Cancel: the customer free until the start, the business with a reason the customer is told. */
+    public static function cancel(PDO $db, int $id, array $user, string $reason = ''): array
+    {
+        $a = self::find($db, $id);
+        $role = $a ? self::role($db, $a, $user) : null;
+        if (!$a || $role === null) throw new DomainException('Appointment not found', 404);
+        if ($a['status'] === 'cancelled') throw new DomainException('This appointment is already cancelled', 409);
+        $now = DayBooking::now();
+        if ($a['start_time'] <= $now) throw new DomainException('This appointment has started. It cannot be cancelled now.', 409);
+        $reason = mb_substr(trim($reason), 0, 200);
+        $upd = $db->prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ? AND status = 'confirmed'");
+        $upd->execute([$id]);
+        if ($upd->rowCount() !== 1) throw new DomainException('This appointment just changed. Reload it.', 409);
+        $when = date('D j M, g:i A', strtotime($a['start_time']));
+        if ($role === 'customer') {
+            self::tell($db, (int)$a['owner_id'], 'Appointment cancelled', ($a['user_name'] ?? 'A customer') . " cancelled $when ({$a['event_type']}). The time is free again.", (int)$a['court_id'], $id);
+        } elseif (($a['guest_name'] ?? null) === null) {
+            self::tell($db, (int)$a['user_id'], $a['place'] . ' cancelled your appointment', "$when, {$a['event_type']}" . ($reason !== '' ? ": $reason" : '. Book another time.'), (int)$a['court_id'], $id);
+        }
+        return self::view($db, self::find($db, $id), $role);
+    }
+
+    /** The business marks a visit: arrived and done from an hour before it starts, no-show once it has started. */
+    public static function mark(PDO $db, int $id, array $user, string $as): array
+    {
+        $a = self::find($db, $id);
+        if (!$a || self::role($db, $a, $user) !== 'team') throw new DomainException('Appointment not found', 404);
+        if (!in_array($as, self::MARKS, true)) throw new InvalidArgumentException('Mark it arrived, done or no-show');
+        if ($a['status'] !== 'confirmed') throw new DomainException('This appointment is cancelled', 409);
+        $now = DayBooking::now();
+        if ($as === 'no_show' && $a['start_time'] > $now) throw new DomainException('Mark a no-show once the time has started', 409);
+        if ($as !== 'no_show' && strtotime($a['start_time']) - 3600 > strtotime($now)) throw new DomainException('Mark it on the day, from an hour before', 409);
+        $db->prepare('UPDATE bookings SET attendance = ?, collected_at = ? WHERE id = ?')->execute([$as, $as === 'done' ? $now : null, $id]);
+        return self::view($db, self::find($db, $id), 'team');
+    }
+
+    /** GET /places/:id/appointments?date: the business's day, in time order, with counts. */
+    public static function day(PDO $db, array $court, string $date): array
+    {
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) throw new InvalidArgumentException('Choose a date');
+        $stmt = $db->prepare("SELECT b.*, c.name AS place, c.owner_id, c.category, c.location, c.lat, c.lng, c.contact_phone, u.name AS user_name, u.phone AS user_phone
+            FROM bookings b JOIN courts c ON c.id = b.court_id LEFT JOIN users u ON u.id = b.user_id
+            WHERE b.court_id = ? AND b.type = 'appointment' AND b.start_time >= ? AND b.start_time < ? ORDER BY b.start_time, b.id");
+        $stmt->execute([(int)$court['id'], "$date 00:00:00", date('Y-m-d', strtotime("$date +1 day")) . ' 00:00:00']);
+        $rows = array_map(fn($a) => self::view($db, $a, 'team'), $stmt->fetchAll(PDO::FETCH_ASSOC));
+        $live = array_filter($rows, fn($r) => $r['status'] === 'confirmed');
+        $closed = in_array((int)date('w', strtotime($date)), self::closedList($court['closed_days'] ?? null), true);
+        return [
+            'date' => $date, 'appointments' => $rows,
+            'count' => count($live), 'total' => array_sum(array_column($live, 'total')),
+            'done' => count(array_filter($live, fn($r) => $r['attendance'] === 'done')),
+            'closed' => $closed,
+            'blocked' => ServiceBooking::blocked($db, (int)$court['id'], "$date 00:00:00", date('Y-m-d', strtotime("$date +1 day")) . ' 00:00:00'),
+        ];
+    }
+
+    /** GET /appointments/mine: the customer's appointments, coming up first. */
+    public static function mine(PDO $db, array $user): array
+    {
+        $now = DayBooking::now();
+        $stmt = $db->prepare("SELECT b.*, c.name AS place, c.owner_id, c.category, c.location, c.lat, c.lng, c.contact_phone, NULL AS user_name, NULL AS user_phone
+            FROM bookings b JOIN courts c ON c.id = b.court_id
+            WHERE b.user_id = ? AND b.type = 'appointment' AND b.guest_name IS NULL ORDER BY b.start_time DESC LIMIT 100");
+        $stmt->execute([(int)$user['id']]);
+        $rows = array_map(fn($a) => self::view($db, $a, 'customer'), $stmt->fetchAll(PDO::FETCH_ASSOC));
+        $upcoming = array_values(array_filter($rows, fn($r) => $r['status'] === 'confirmed' && $r['end'] > $now));
+        usort($upcoming, fn($x, $y) => strcmp($x['start'], $y['start']));
+        return ['upcoming' => $upcoming, 'past' => array_values(array_filter($rows, fn($r) => !($r['status'] === 'confirmed' && $r['end'] > $now)))];
+    }
+
+    /** What the apps show for one appointment. The team also sees who booked and their number. */
+    public static function view(PDO $db, array $a, string $role): array
+    {
+        $now = DayBooking::now();
+        $items = json_decode((string)($a['items'] ?? ''), true) ?: [];
+        $out = [
+            'id' => (int)$a['id'], 'place_id' => (int)$a['court_id'], 'place' => $a['place'], 'category' => $a['category'],
+            'start' => $a['start_time'], 'end' => $a['end_time'], 'minutes' => (int)round((strtotime($a['end_time']) - strtotime($a['start_time'])) / 60),
+            'items' => $items, 'services' => (string)$a['event_type'], 'total' => (float)$a['total_price'],
+            'status' => $a['status'], 'attendance' => $a['attendance'], 'note' => $a['notes'], 'pay' => 'at_place',
+            'can_cancel' => $a['status'] === 'confirmed' && $a['start_time'] > $now,
+            'location' => $a['location'], 'lat' => $a['lat'], 'lng' => $a['lng'], 'contact_phone' => $a['contact_phone'],
+            'created_at' => $a['created_at'],
+        ];
+        if ($role === 'team') {
+            $walkIn = ($a['guest_name'] ?? null) !== null;
+            $out['source'] = $walkIn ? 'business' : 'app';
+            $out['customer'] = ['name' => $walkIn ? $a['guest_name'] : $a['user_name'], 'phone' => $walkIn ? $a['guest_phone'] : $a['user_phone']];
+        }
+        return $out;
+    }
+
+    /** One reminder, about two hours before: run hourly; each appointment is reminded once. */
+    public static function reminders(PDO $db, string $now): int
+    {
+        $stmt = $db->prepare("SELECT b.id, b.user_id, b.court_id, b.start_time, b.event_type, c.name AS place FROM bookings b JOIN courts c ON c.id = b.court_id
+            WHERE b.type = 'appointment' AND b.status = 'confirmed' AND b.guest_name IS NULL AND b.start_time > ? AND b.start_time <= ?");
+        $stmt->execute([date('Y-m-d H:i:s', strtotime($now) + 3600), date('Y-m-d H:i:s', strtotime($now) + 7200)]);
+        $n = 0;
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $a) {
+            $sent = Notify::once($db, (int)$a['user_id'], 'appointment', 'Appointment at ' . date('g:i A', strtotime($a['start_time'])),
+                "{$a['place']}: {$a['event_type']}. Pay at the shop.", (int)$a['court_id'], "appointment-reminder:{$a['id']}", ['appointment_id' => (string)$a['id']]);
+            if ($sent) $n++;
+        }
+        return $n;
+    }
+
+    private static function tell(PDO $db, int $userId, string $title, string $body, int $courtId, int $id): void
+    {
+        try {
+            Notify::row($db, $userId, 'appointment', $title, $body, $courtId, ['appointment_id' => (string)$id]);
+            Push::sendToUser($userId, $title, $body, ['type' => 'appointment', 'court_id' => (string)$courtId, 'appointment_id' => (string)$id]);
+        } catch (Throwable $e) {
+            error_log('appointment notification failed: ' . $e->getMessage());
+        }
+    }
+}

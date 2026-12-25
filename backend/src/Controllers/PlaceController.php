@@ -6,6 +6,7 @@ require_once __DIR__ . '/../DayBookingMoney.php';
 require_once __DIR__ . '/../StaffAccess.php';
 require_once __DIR__ . '/../BusinessCategory.php';
 require_once __DIR__ . '/../ServiceBooking.php';
+require_once __DIR__ . '/../Appointment.php';
 
 /**
  * Places booked by the session (halls, farm houses, studios…) and businesses priced per job
@@ -49,13 +50,13 @@ class PlaceController
     /** Every kind served here: places by the session, then services priced per job. */
     private static function kinds(): array
     {
-        return array_merge(BusinessCategory::withModel(BusinessCategory::SESSION), BusinessCategory::withModel(BusinessCategory::QUOTE));
+        return array_merge(BusinessCategory::withModel(BusinessCategory::SESSION), BusinessCategory::withModel(BusinessCategory::QUOTE), Appointment::kinds());
     }
 
     private function place(PDO $db, int $id): ?array
     {
         $in = implode(',', array_fill(0, count(self::kinds()), '?'));
-        $stmt = $db->prepare("SELECT c.*, p.capacity, p.details, p.advance_percent, p.balance_due_days, p.balance_online, p.instant_booking, p.price_from_paise, p.service_area_km
+        $stmt = $db->prepare("SELECT c.*, p.capacity, p.details, p.advance_percent, p.balance_due_days, p.balance_online, p.instant_booking, p.price_from_paise, p.service_area_km, p.closed_days
             FROM courts c JOIN booking_profiles p ON p.court_id = c.id
             WHERE c.id = ? AND c.category IN ($in)");
         $stmt->execute(array_merge([$id], self::kinds()));
@@ -86,7 +87,10 @@ class PlaceController
         $sql = "SELECT c.id, c.name, c.category, c.location, c.landmark, c.lat, c.lng, c.image_url, c.accepting_bookings,
                        p.capacity, p.details, p.instant_booking,
                        p.service_area_km,
-                       COALESCE((SELECT MIN(s.price) FROM hall_sessions s WHERE s.court_id = c.id AND s.active = 1), p.price_from_paise / 100) AS from_price
+                       COALESCE((SELECT MIN(s.price) FROM hall_sessions s WHERE s.court_id = c.id AND s.active = 1),
+                                (SELECT MIN(a.price_paise) / 100 FROM appointment_services a WHERE a.court_id = c.id AND a.active = 1),
+                                p.price_from_paise / 100) AS from_price,
+                       p.closed_days, c.open_time, c.close_time
                 FROM courts c JOIN booking_profiles p ON p.court_id = c.id
                 WHERE " . implode(' AND ', $where);
         $stmt = $db->prepare($sql);
@@ -107,14 +111,22 @@ class PlaceController
                 ? round(self::km($lat, $lng, (float)$r['lat'], (float)$r['lng']), 1) : null;
             $r['from_price'] = $r['from_price'] !== null ? (float)$r['from_price'] : null;
             $r['area_km'] = $r['service_area_km'] !== null ? (int)$r['service_area_km'] : null;
-            unset($r['service_area_km']);
+            if (Appointment::isAppointment($r['category'])) {
+                $r['hours'] = ['open_time' => Appointment::hhmm($r['open_time'], Appointment::OPEN), 'close_time' => Appointment::hhmm($r['close_time'], Appointment::CLOSE),
+                    'closed_days' => Appointment::closedList($r['closed_days'])];
+            }
+            unset($r['service_area_km'], $r['closed_days'], $r['open_time'], $r['close_time']);
             // A service lists only near enough to come, when it says how far it travels.
             if ($r['area_km'] !== null && $r['distance_km'] !== null && $r['distance_km'] > $r['area_km']) continue;
             if ($date !== null) {
                 // Free on that date in any space of the place.
-                $r['free_sessions'] = ServiceBooking::isService($r['category'])
-                    ? (ServiceBooking::days($db, (int)$r['id'], $date, $date, $now)[0]['left'] ?? 0)
-                    : $this->freeOn($db, (int)$r['id'], $date, $now);
+                // An appointment business counts as free on a day it is open.
+                $r['free_sessions'] = Appointment::isAppointment($r['category'])
+                    ? (in_array((int)date('w', strtotime($date)), Appointment::closedList($r['closed_days']), true)
+                        || ServiceBooking::blocked($db, (int)$r['id'], "$date 00:00:00", date('Y-m-d', strtotime("$date +1 day")) . ' 00:00:00') ? 0 : 1)
+                    : (ServiceBooking::isService($r['category'])
+                        ? (ServiceBooking::days($db, (int)$r['id'], $date, $date, $now)[0]['left'] ?? 0)
+                        : $this->freeOn($db, (int)$r['id'], $date, $now));
                 if ($r['free_sessions'] === 0) continue;
             }
             $out[] = $r;
@@ -168,7 +180,8 @@ class PlaceController
                 'price_from' => $c['price_from_paise'] !== null ? (int)$c['price_from_paise'] / 100 : null,
                 'area_km' => $c['service_area_km'] !== null ? (int)$c['service_area_km'] : null,
             ] : null,
-            'spaces' => ServiceBooking::isService($c['category']) ? [] : $spaces,
+            'appointment' => Appointment::isAppointment($c['category']) ? Appointment::setup($db, $c) : null,
+            'spaces' => ServiceBooking::isService($c['category']) || Appointment::isAppointment($c['category']) ? [] : $spaces,
             'sessions' => array_map(fn($s) => [
                 'id' => (int)$s['id'], 'sub_court_id' => $s['sub_court_id'] !== null ? (int)$s['sub_court_id'] : null,
                 'name' => $s['name'], 'start_time' => $s['start_time'], 'end_time' => $s['end_time'],
@@ -185,6 +198,20 @@ class PlaceController
         if (!$range) { $this->fail(400, 'month must be YYYY-MM'); return; }
         if (ServiceBooking::isService($c['category'])) {
             $this->json(['month' => $month, 'days' => ServiceBooking::days($db, (int)$c['id'], $range[0], $range[1], $now)]);
+            return;
+        }
+        if (Appointment::isAppointment($c['category'])) {
+            // Open, closed or past by date; the times come from /places/:id/slots.
+            $closed = Appointment::closedList($c['closed_days'] ?? null);
+            $today = substr($now, 0, 10);
+            $last = date('Y-m-d', strtotime("$today +" . Appointment::AHEAD_DAYS . ' days'));
+            $days = [];
+            for ($d = $range[0]; $d <= $range[1]; $d = date('Y-m-d', strtotime("$d +1 day"))) {
+                $status = $d < $today || $d > $last ? DayBooking::PAST
+                    : (in_array((int)date('w', strtotime($d)), $closed, true) || ServiceBooking::blocked($db, (int)$c['id'], "$d 00:00:00", date('Y-m-d', strtotime("$d +1 day")) . ' 00:00:00') ? DayBooking::BLOCKED : DayBooking::FREE);
+                $days[] = ['date' => $d, 'status' => $status];
+            }
+            $this->json(['month' => $month, 'days' => $days]);
             return;
         }
         $requested = isset($q['sub_court_id']) && ctype_digit((string)$q['sub_court_id']) ? (int)$q['sub_court_id'] : null;

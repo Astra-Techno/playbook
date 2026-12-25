@@ -8,6 +8,7 @@
  *   (a quote's hold already stops blocking at its end; this releases it and tells the player).
  * - A quote ending within 6 hours: one reminder to the player.
  * - Balances: the player is reminded 3 days before and on the due day; the venue the day after.
+ * - Appointments (salons, garages): one reminder about two hours before.
  * Safe to run more than once: every message has an event key and is sent once.
  */
 if (PHP_SAPI !== 'cli') {
@@ -20,6 +21,7 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../src/Enquiry.php';
 require_once __DIR__ . '/../src/DayBookingMoney.php';
 require_once __DIR__ . '/../src/ServiceBooking.php';
+require_once __DIR__ . '/../src/Appointment.php';
 
 $db = Database::getConnection();
 $now = DayBooking::now();
@@ -98,5 +100,7 @@ foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $b) {
         "day-tomorrow:{$b['booking_group']}", ['payment_id' => (string)$b['payment_id']]);
     if ($sent) $counts['tomorrow']++;
 }
+
+$counts['appointment'] = Appointment::reminders($db, $now);
 
 echo date('c') . ' day booking: ' . json_encode($counts) . "\n";

@@ -9,7 +9,7 @@
  *
  *   slot         by the hour: courts, turfs, pools (courts, sub_courts, bookings)
  *   session      by the session or day: halls, farm houses, studios (DayBooking, /places)
- *   appointment  a person's time: salons, clinics (planned)
+ *   appointment  a person's or a bay's time: salons, garages (clinics after a registration check)
  *   visit        at the customer's home: electrician, cleaning (planned)
  *   quote        priced per job: caterers, decorators (planned)
  *   rental       items by the day: chairs, cars, cameras (planned)
@@ -31,7 +31,7 @@ final class BusinessCategory
     public const MODELS = [
         self::SLOT => true,
         self::SESSION => true,
-        self::APPOINTMENT => false,
+        self::APPOINTMENT => true, // those needing a licence wait for the registration check: see bookable()
         self::VISIT => false,
         self::QUOTE => true,
         self::RENTAL => false,
@@ -299,6 +299,14 @@ final class BusinessCategory
         ],
     ];
 
+    /** Whether customers can book a kind now. Appointment kinds that must show a licence wait for the registration check. */
+    public static function bookable(string $key): bool
+    {
+        $c = self::ALL[$key] ?? null;
+        if (!$c || !self::MODELS[$c['model']]) return false;
+        return !($c['model'] === self::APPOINTMENT && !empty($c['licence']));
+    }
+
     public static function exists(?string $category): bool
     {
         return $category !== null && isset(self::ALL[$category]);
@@ -355,7 +363,7 @@ final class BusinessCategory
         foreach (self::ALL as $key => $c) {
             if ($country !== null && !self::inCountry($key, $country)) continue;
             $out[] = ['key' => $key, 'label' => $c['label'], 'label_ta' => self::label($key, 'ta'), 'model' => $c['model'],
-                'bookable' => self::MODELS[$c['model']], 'icon' => $c['icon'], 'capacity_label' => $c['capacity_label'],
+                'bookable' => self::bookable($key), 'icon' => $c['icon'], 'capacity_label' => $c['capacity_label'],
                 'sector' => $c['sector'], 'sector_label' => self::SECTORS[$c['sector']], 'sector_label_ta' => self::label($c['sector'], 'ta', 'sector'),
                 'where' => $c['where'], 'price' => $c['price'], 'regions' => $c['regions'], 'licence' => !empty($c['licence']),
                 'details' => array_map(fn($k, $f) => ['key' => $k] + $f + ['filter' => false], array_keys($c['details']), $c['details'])];
