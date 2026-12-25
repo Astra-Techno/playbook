@@ -84,7 +84,11 @@ final class DayBookingCancel
         $status['percent'] = $refund['percent'] ?? null;
         $status['expected_business_days'] = $policy['refund.expected_days'];
         $count = count($rows);
-        $message = $count > 1 ? "Booking cancelled ($count sessions)." : 'Booking cancelled.';
+        require_once __DIR__ . '/ServiceBooking.php';
+        $stmt = $db->prepare('SELECT category FROM courts WHERE id = ?');
+        $stmt->execute([(int)$booking['court_id']]);
+        $unit = ServiceBooking::isService($stmt->fetchColumn() ?: null) ? 'dates' : 'sessions';
+        $message = $count > 1 ? "Booking cancelled ($count $unit)." : 'Booking cancelled.';
         if ($refundId) $message .= ' Refund status: ' . str_replace('_', ' ', $status['status']) . '.';
         if ($paidAtVenue > 0) $message .= ' A balance paid at the venue is returned by the venue.';
         return ['http' => 200, 'json' => ['message' => $message, 'refund' => $status, 'cancelled' => $count], 'cancelled' => $count];

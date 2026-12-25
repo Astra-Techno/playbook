@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/ServiceBooking.php';
 require_once __DIR__ . '/DayBooking.php';
 require_once __DIR__ . '/CommerceSettings.php';
 require_once __DIR__ . '/VenuePublicationPolicy.php';
@@ -95,7 +96,7 @@ final class Enquiry
 
     public static function find(PDO $db, int $id, bool $lock = false): ?array
     {
-        $stmt = $db->prepare('SELECT e.*, c.name AS place, c.owner_id FROM hall_enquiries e JOIN courts c ON c.id = e.court_id WHERE e.id = ?' . ($lock ? ' FOR UPDATE' : ''));
+        $stmt = $db->prepare('SELECT e.*, c.name AS place, c.owner_id, c.category FROM hall_enquiries e JOIN courts c ON c.id = e.court_id WHERE e.id = ?' . ($lock ? ' FOR UPDATE' : ''));
         $stmt->execute([$id]);
         return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
     }
@@ -111,7 +112,7 @@ final class Enquiry
     private static function slots(PDO $db, array $court, array $enquiry, string $now): array
     {
         $policy = CommerceSettings::load($db, (int)$court['id']);
-        return DayBooking::pick($db, $court, $policy, [
+        return self::picker($court)($db, $court, $policy, [
             'sub_court_id' => $enquiry['sub_court_id'], 'sessions' => json_decode((string)$enquiry['ranges'], true),
             'event_type' => $enquiry['event_type'], 'guests' => $enquiry['guests'],
         ], $now);
@@ -120,9 +121,18 @@ final class Enquiry
     /** Statuses of the chosen windows; $ignoreHold is this enquiry's own hold. */
     private static function statuses(PDO $db, int $courtId, ?int $space, array $slots, string $now): array
     {
+        $stmt = $db->prepare('SELECT category FROM courts WHERE id = ?');
+        $stmt->execute([$courtId]);
+        if (ServiceBooking::isService($stmt->fetchColumn() ?: null)) return ServiceBooking::statuses($db, $courtId, $slots, $now);
         $dates = array_map(fn($s) => substr($s['start_time'], 0, 10), $slots);
         $data = DayBooking::load($db, $courtId, $space, min($dates), max($dates), $now);
         return array_map(fn($s) => DayBooking::status($s['start_time'], $s['end_time'], $data['busy'], $data['annual'], $now), $slots);
+    }
+
+    /** How what was asked for is checked: by session for places, by date and time for services. */
+    private static function picker(array $court): callable
+    {
+        return ServiceBooking::isService($court['category'] ?? null) ? [ServiceBooking::class, 'pick'] : [DayBooking::class, 'pick'];
     }
 
     public static function create(PDO $db, int $courtId, array $user, array $body): array
@@ -134,10 +144,17 @@ final class Enquiry
         if (!VenuePublicationPolicy::bookable($court)) throw new InvalidArgumentException(VenuePublicationPolicy::closedMessage($court));
         if ((int)$court['owner_id'] === (int)$user['id']) throw new InvalidArgumentException('This is your own place');
         $now = DayBooking::now();
-        $picked = DayBooking::pick($db, $court, CommerceSettings::load($db, $courtId), $body, $now);
+        $service = ServiceBooking::isService($court['category'] ?? null);
+        $picked = self::picker($court)($db, $court, CommerceSettings::load($db, $courtId), $body, $now);
+        $venue = $service ? ServiceBooking::cleanVenue($body) : ['venue_court_id' => null, 'venue_text' => null];
+        if ($venue['venue_court_id'] !== null) {
+            $stmt = $db->prepare('SELECT id FROM courts WHERE id = ?');
+            $stmt->execute([$venue['venue_court_id']]);
+            if (!$stmt->fetchColumn()) throw new InvalidArgumentException('That venue is not known');
+        }
         foreach (self::statuses($db, $courtId, $picked['space'], $picked['slots'], $now) as $i => $status) {
             if (in_array($status, [DayBooking::BOOKED, DayBooking::BLOCKED, DayBooking::PAST], true)) {
-                throw new DomainException(date('D j M', strtotime($picked['slots'][$i]['start_time'])) . ', ' . $picked['slots'][$i]['name'] . ' is not available', 409);
+                throw new DomainException(date('D j M', strtotime($picked['slots'][$i]['start_time'])) . ($service ? ' is fully booked' : ', ' . $picked['slots'][$i]['name'] . ' is not available'), 409);
             }
         }
         $stmt = $db->prepare("SELECT COUNT(*) FROM hall_enquiries WHERE court_id = ? AND user_id = ? AND status IN ('new', 'quoted')");
@@ -145,13 +162,15 @@ final class Enquiry
         if ((int)$stmt->fetchColumn() >= self::MAX_OPEN_PER_PLACE) throw new DomainException('You already have an open enquiry here. Withdraw it to send a new one.', 409);
         $message = trim((string)($body['message'] ?? ''));
         if (mb_strlen($message) > 500) throw new InvalidArgumentException('Keep the message under 500 characters');
-        $ranges = array_map(fn($s) => ['date' => $s['date'], 'session_id' => $s['session_id']], $picked['slots']);
-        $db->prepare('INSERT INTO hall_enquiries (court_id, user_id, sub_court_id, ranges, event_type, guests, message, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-            ->execute([$courtId, (int)$user['id'], $picked['space'], json_encode($ranges), $picked['event_type'], $picked['guests'], $message !== '' ? $message : null, self::NEW]);
+        $ranges = array_map(fn($s) => $service ? ['date' => $s['date'], 'from' => $s['from'], 'to' => $s['to']] : ['date' => $s['date'], 'session_id' => $s['session_id']], $picked['slots']);
+        $db->prepare('INSERT INTO hall_enquiries (court_id, user_id, sub_court_id, ranges, event_type, guests, message, status, venue_court_id, venue_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$courtId, (int)$user['id'], $picked['space'], json_encode($ranges), $picked['event_type'], $picked['guests'], $message !== '' ? $message : null, self::NEW,
+                $venue['venue_court_id'], $venue['venue_text']]);
         $id = (int)$db->lastInsertId();
         $first = $picked['slots'][0];
         self::tell($db, (int)$court['owner_id'], 'enquiry', 'New enquiry: ' . $picked['event_type'],
-            ($user['name'] ?? 'A customer') . ' asked about ' . date('D j M', strtotime($first['start_time'])) . (count($ranges) > 1 ? ' (' . count($ranges) . ' sessions)' : ', ' . $first['name']) . ' at ' . $court['name'],
+            ($user['name'] ?? 'A customer') . ' asked about ' . date('D j M', strtotime($first['start_time']))
+                . (count($ranges) > 1 ? ' (' . count($ranges) . ($service ? ' dates)' : ' sessions)') : ($service ? '' : ', ' . $first['name'])) . ($service ? '' : ' at ' . $court['name']),
             $courtId, ['enquiry_id' => $id]);
         return self::find($db, $id);
     }
@@ -182,7 +201,8 @@ final class Enquiry
             foreach (self::statuses($db, $courtId, $picked['space'], $picked['slots'], $now) as $i => $status) {
                 if ($status !== DayBooking::FREE) {
                     $why = $status === DayBooking::HELD ? 'is held for another quote' : 'is not free';
-                    throw new DomainException(date('D j M', strtotime($picked['slots'][$i]['start_time'])) . ', ' . $picked['slots'][$i]['name'] . " $why", 409);
+                    $what = ServiceBooking::isService($enquiry['category'] ?? null) ? '' : ', ' . $picked['slots'][$i]['name'];
+                    throw new DomainException(date('D j M', strtotime($picked['slots'][$i]['start_time'])) . "$what $why", 409);
                 }
             }
             $expires = self::expiresAt($now, $hours);
@@ -269,12 +289,20 @@ final class Enquiry
             'id' => (int)$e['id'], 'place_id' => (int)$e['court_id'], 'place' => $e['place'], 'sub_court_id' => $e['sub_court_id'] !== null ? (int)$e['sub_court_id'] : null,
             'status' => $e['status'], 'event_type' => $e['event_type'], 'guests' => $e['guests'] !== null ? (int)$e['guests'] : null, 'message' => $e['message'],
             'sessions' => array_map(function ($r) use ($names) {
+                if (array_key_exists('from', $r)) {
+                    // A service: the date's own times.
+                    [$a, $b] = ServiceBooking::window($r['date'], $r['from'], $r['to']);
+                    return ['date' => $r['date'], 'session_id' => null, 'name' => date('g:i A', strtotime($a)) . ' – ' . date('g:i A', strtotime($b)), 'start' => $a, 'end' => $b];
+                }
                 $s = $names[(int)$r['session_id']] ?? null;
                 $w = $s ? DayBooking::window($s, $r['date']) : [null, null];
                 return ['date' => $r['date'], 'session_id' => (int)$r['session_id'], 'name' => $s['name'] ?? null, 'start' => $w[0], 'end' => $w[1]];
             }, $ranges),
             'quote' => $e['quote_paise'] !== null ? ['price' => (int)$e['quote_paise'] / 100, 'note' => $e['quote_note'], 'expires_at' => $e['quote_expires_at']] : null,
             'payment_id' => ($e['booking_group'] ?? null) ? (int)substr((string)$e['booking_group'], 1) : null,
+            'model' => BusinessCategory::model($e['category'] ?? null),
+            'venue' => ServiceBooking::venueLine($db, $e),
+            'venue_court_id' => isset($e['venue_court_id']) && $e['venue_court_id'] !== null ? (int)$e['venue_court_id'] : null,
             'created_at' => $e['created_at'], 'updated_at' => $e['updated_at'],
         ];
         if ($role === 'venue') {

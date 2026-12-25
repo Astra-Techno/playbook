@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/ServiceBooking.php';
 require_once __DIR__ . '/BusinessCategory.php';
 require_once __DIR__ . '/DayBooking.php';
 require_once __DIR__ . '/DayBookingMoney.php';
@@ -156,6 +157,15 @@ final class PlaceSetup
         $stmt = $db->prepare('SELECT id, name FROM sub_courts WHERE court_id = ? ORDER BY sort_order, id');
         $stmt->execute([$id]);
         $policy = CommerceSettings::load($db, $id);
+        $service = null;
+        if (ServiceBooking::isService($category)) {
+            $team = ServiceBooking::team($db, $id);
+            $service = [
+                'events_at_once' => $team ? (int)$team['capacity'] : null,
+                'price_from' => $p && $p['price_from_paise'] !== null ? (int)$p['price_from_paise'] / 100 : null,
+                'area_km' => $p && $p['service_area_km'] !== null ? (int)$p['service_area_km'] : null,
+            ];
+        }
         return [
             'place' => ['id' => $id, 'name' => $court['name']],
             'category' => $category,
@@ -170,19 +180,29 @@ final class PlaceSetup
             'spaces' => array_map(fn($s) => ['id' => (int)$s['id'], 'name' => $s['name']], $stmt->fetchAll(PDO::FETCH_ASSOC)),
             'sessions' => $sessions,
             'rates' => $rates,
-            'ready' => self::missing($category, $p, $sessions),
+            'service' => $service,
+            'ready' => self::missing($category, $p, $sessions, $service),
         ];
     }
 
     /** What still stops players booking: an empty list means the place is ready. */
-    public static function missing(string $category, $profile, array $sessions): array
+    public static function missing(string $category, $profile, array $sessions, ?array $service = null): array
     {
         $out = [];
-        if (BusinessCategory::model($category) !== BusinessCategory::SESSION) $out[] = 'kind';
+        $model = BusinessCategory::model($category);
+        if (!in_array($model, self::MODELS, true)) $out[] = 'kind';
         if (!$profile) $out[] = 'profile';
-        if (!array_filter($sessions, fn($s) => $s['active'])) $out[] = 'sessions';
+        if ($model === BusinessCategory::QUOTE) {
+            // A business priced per job needs no sessions, only how many events it covers at once.
+            if (empty($service['events_at_once'])) $out[] = 'events_at_once';
+        } elseif (!array_filter($sessions, fn($s) => $s['active'])) {
+            $out[] = 'sessions';
+        }
         return $out;
     }
+
+    /** Booking models this setup serves: places by the session, and businesses priced per job. */
+    public const MODELS = [BusinessCategory::SESSION, BusinessCategory::QUOTE];
 
     /** PUT /places/:id/setup: kind of place, capacity, details, terms, GST. */
     public static function save(PDO $db, array $court, array $user, array $b): array
@@ -190,9 +210,10 @@ final class PlaceSetup
         $id = (int)$court['id'];
         $category = (string)($b['category'] ?? $court['category'] ?? '');
         if (BusinessCategory::exists($category) && BusinessCategory::model($category) === BusinessCategory::SLOT) return self::backToHourly($db, $court, $category);
-        if (!BusinessCategory::exists($category) || BusinessCategory::model($category) !== BusinessCategory::SESSION) throw new InvalidArgumentException('Choose a kind of place booked by the session');
+        if (!BusinessCategory::exists($category) || !in_array(BusinessCategory::model($category), self::MODELS, true)) throw new InvalidArgumentException('Choose a kind of place or service');
+        $model = BusinessCategory::model($category);
         $was = (string)($court['category'] ?? 'sports');
-        if ($was !== $category && BusinessCategory::model($was) !== BusinessCategory::SESSION) {
+        if ($was !== $category && BusinessCategory::model($was) !== BusinessCategory::SESSION && $model === BusinessCategory::SESSION) {
             $stmt = $db->prepare("SELECT COUNT(*) FROM bookings WHERE court_id = ? AND status = 'confirmed' AND type <> 'day' AND end_time > ?");
             $stmt->execute([$id, DayBooking::now()]);
             if ((int)$stmt->fetchColumn() > 0) throw new DomainException('This venue has hourly bookings still to come. Finish or cancel them before it is booked by the session.', 409);
@@ -202,10 +223,30 @@ final class PlaceSetup
             $members = (int)$stmt->fetchColumn();
             if ($members > 0) throw new DomainException('This venue has ' . ($members === 1 ? '1 active member' : "$members active members") . '. Memberships must end before it is booked by the session.', 409);
         }
+        // Moving between a place and a service (or from courts) mixes two kinds of calendar: only with nothing ahead.
+        if (BusinessCategory::model($was) !== $model && ($model === BusinessCategory::QUOTE || BusinessCategory::model($was) === BusinessCategory::QUOTE)) {
+            $stmt = $db->prepare("SELECT COUNT(*) FROM bookings WHERE court_id = ? AND status = 'confirmed' AND end_time > ?");
+            $stmt->execute([$id, DayBooking::now()]);
+            if ((int)$stmt->fetchColumn() > 0) throw new DomainException('This business has bookings still to come. Finish or cancel them before changing what it is.', 409);
+            if ($model === BusinessCategory::QUOTE) {
+                $stmt = $db->prepare('SELECT COUNT(*) FROM sub_courts WHERE court_id = ?');
+                $stmt->execute([$id]);
+                if ((int)$stmt->fetchColumn() > 0) throw new DomainException('This venue has courts or halls set up. Use a new listing for a service business.', 409);
+            }
+        }
         $stmt = $db->prepare('SELECT * FROM booking_profiles WHERE court_id = ?');
         $stmt->execute([$id]);
-        $current = $stmt->fetch(PDO::FETCH_ASSOC) ?: ['capacity' => null, 'advance_percent' => 25, 'balance_due_days' => 7, 'balance_online' => 0, 'instant_booking' => 0, 'details' => null];
+        $current = $stmt->fetch(PDO::FETCH_ASSOC) ?: ['capacity' => null, 'advance_percent' => 25, 'balance_due_days' => 7, 'balance_online' => 0, 'instant_booking' => 0, 'details' => null,
+            'price_from_paise' => null, 'service_area_km' => null];
         $terms = self::cleanTerms($b, $current);
+        $service = null;
+        if ($model === BusinessCategory::QUOTE) {
+            // A job is priced by quote: never booked straight away.
+            $terms['instant_booking'] = 0;
+            $team = ServiceBooking::team($db, $id);
+            $service = ServiceBooking::cleanSetup($b, ['events_at_once' => $team ? (int)$team['capacity'] : 1,
+                'price_from_paise' => $current['price_from_paise'] ?? null, 'service_area_km' => $current['service_area_km'] ?? null]);
+        }
         $details = array_key_exists('details', $b)
             ? BusinessCategory::cleanDetails($category, is_array($b['details']) ? $b['details'] : [])
             : ($was === $category ? (json_decode((string)($current['details'] ?? ''), true) ?: []) : []);
@@ -226,6 +267,11 @@ final class PlaceSetup
                 VALUES (?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE capacity = VALUES(capacity), details = VALUES(details), advance_percent = VALUES(advance_percent),
                 balance_due_days = VALUES(balance_due_days), balance_online = VALUES(balance_online), instant_booking = VALUES(instant_booking)')
                 ->execute([$id, $terms['capacity'], $details ? json_encode($details) : null, $terms['advance_percent'], $terms['balance_due_days'], (int)$terms['balance_online'], (int)$terms['instant_booking']]);
+            if ($service !== null) {
+                $db->prepare('UPDATE booking_profiles SET price_from_paise = ?, service_area_km = ? WHERE court_id = ?')
+                    ->execute([$service['price_from_paise'], $service['service_area_km'], $id]);
+                ServiceBooking::saveTeam($db, $id, $service['events_at_once']);
+            }
             if ($gst !== null) {
                 $key = CommerceSettings::KEY . '.venue.' . $id;
                 $stmt = $db->prepare('SELECT `value` FROM config WHERE `key` = ?');
@@ -273,8 +319,15 @@ final class PlaceSetup
         return self::get($db, $court);
     }
 
+    /** Sessions and date rates belong to places booked by the session; a service prices each job. */
+    private static function sessionsOnly(array $court): void
+    {
+        if (BusinessCategory::model((string)($court['category'] ?? '')) !== BusinessCategory::SESSION) throw new InvalidArgumentException('Sessions and date prices are for halls, farm houses and studios. A service sends a price for each enquiry.');
+    }
+
     public static function saveSession(PDO $db, array $court, array $b, ?int $sessionId): array
     {
+        self::sessionsOnly($court);
         $id = (int)$court['id'];
         $s = self::cleanSession($b);
         $space = isset($b['sub_court_id']) && $b['sub_court_id'] !== null && $b['sub_court_id'] !== '' ? (int)$b['sub_court_id'] : null;
@@ -312,6 +365,7 @@ final class PlaceSetup
 
     public static function addRate(PDO $db, array $court, array $b): array
     {
+        self::sessionsOnly($court);
         $r = self::cleanRate($b);
         if ($r['session_id'] !== null) {
             $stmt = $db->prepare('SELECT 1 FROM hall_sessions WHERE id = ? AND court_id = ?');
@@ -334,6 +388,45 @@ final class PlaceSetup
      * GET /places/:id/diary?month=YYYY-MM: the owner's month, every session's status, and
      * who has it (bookings from the app and from the diary, quotes holding dates).
      */
+    /** A service business's month: each date's status and room left, its events, open quotes and blocks. */
+    private static function serviceMonth(PDO $db, int $id, string $month, string $from, string $to, string $now): array
+    {
+        $days = ServiceBooking::days($db, $id, $from, $to, $now);
+        $end = date('Y-m-d', strtotime($to . ' +1 day')) . ' 00:00:00';
+        $stmt = $db->prepare("SELECT b.id, b.start_time, b.end_time, b.booking_group, b.payment_id, b.event_type, b.guests, b.enquiry_id, e.venue_court_id, e.venue_text,
+                COALESCE(NULLIF(TRIM(b.guest_name), ''), u.name) AS customer, COALESCE(NULLIF(TRIM(b.guest_phone), ''), u.phone) AS phone
+            FROM bookings b LEFT JOIN users u ON u.id = b.user_id LEFT JOIN hall_enquiries e ON e.id = b.enquiry_id
+            WHERE b.court_id = ? AND b.status = 'confirmed' AND b.start_time < ? AND b.end_time > ? ORDER BY b.start_time");
+        $stmt->execute([$id, $end, "$from 00:00:00"]);
+        $bookings = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $stmt = $db->prepare("SELECT DISTINCT h.start_time, h.end_time, e.id AS enquiry_id, e.event_type, e.quote_expires_at, u.name AS customer
+            FROM booking_holds h JOIN hall_enquiries e ON e.hold_key = h.hold_key JOIN users u ON u.id = e.user_id
+            WHERE h.court_id = ? AND h.released_at IS NULL AND h.expires_at > ? AND h.start_time < ? AND h.end_time > ?");
+        $stmt->execute([$id, $now, $end, "$from 00:00:00"]);
+        $holds = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $stmt = $db->prepare('SELECT id, start_time, end_time, reason FROM blocked_slots WHERE court_id = ? AND COALESCE(repeat_annually, 0) = 0 AND start_time < ? AND end_time > ?');
+        $stmt->execute([$id, $end, "$from 00:00:00"]);
+        $blocks = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($days as &$day) {
+            $a = $day['date'] . ' 00:00:00';
+            $b = date('Y-m-d', strtotime($day['date'] . ' +1 day')) . ' 00:00:00';
+            $on = fn($r) => $r['start_time'] < $b && $r['end_time'] > $a;
+            $day['events'] = array_values(array_map(fn($r) => [
+                'id' => (int)$r['id'], 'start' => $r['start_time'], 'end' => $r['end_time'],
+                'group' => $r['booking_group'] ?: ($r['payment_id'] ? DayBookingMoney::group((int)$r['payment_id']) : null),
+                'source' => str_starts_with((string)$r['booking_group'], 'd') ? 'diary' : 'app', 'customer' => $r['customer'], 'phone' => $r['phone'],
+                'event_type' => $r['event_type'], 'guests' => $r['guests'] !== null ? (int)$r['guests'] : null,
+                'enquiry_id' => $r['enquiry_id'] !== null ? (int)$r['enquiry_id'] : null, 'venue' => ServiceBooking::venueLine($db, $r),
+            ], array_filter($bookings, $on)));
+            $day['quotes'] = array_values(array_map(fn($h) => ['enquiry_id' => (int)$h['enquiry_id'], 'customer' => $h['customer'], 'event_type' => $h['event_type'],
+                'start' => $h['start_time'], 'end' => $h['end_time'], 'expires_at' => $h['quote_expires_at']], array_filter($holds, $on)));
+            $block = array_values(array_filter($blocks, $on))[0] ?? null;
+            $day['block'] = $block ? ['id' => (int)$block['id'], 'reason' => $block['reason']] : null;
+        }
+        unset($day);
+        return ['month' => $month, 'days' => $days];
+    }
+
     public static function month(PDO $db, array $court, string $month, ?int $space): array
     {
         $range = DayBooking::monthRange($month);
@@ -341,6 +434,7 @@ final class PlaceSetup
         [$from, $to] = $range;
         $id = (int)$court['id'];
         $now = DayBooking::now();
+        if (ServiceBooking::isService($court['category'] ?? null)) return self::serviceMonth($db, $id, $month, $from, $to, $now);
         $data = DayBooking::load($db, $id, $space, $from, $to, $now);
         $days = DayBooking::days($from, $to, $data, $now);
         $end = date('Y-m-d', strtotime($to . ' +2 days'));

@@ -28,7 +28,7 @@ class EnquiryController
             $status = (string)($_GET['status'] ?? 'open');
             $where = $status === 'open' ? "e.status IN ('new', 'quoted')" : ($status === 'all' ? '1 = 1' : 'e.status = ?');
             $args = $status === 'open' || $status === 'all' ? [$placeId] : [$placeId, $status];
-            $stmt = $db->prepare("SELECT e.*, c.name AS place, c.owner_id FROM hall_enquiries e JOIN courts c ON c.id = e.court_id
+            $stmt = $db->prepare("SELECT e.*, c.name AS place, c.owner_id, c.category FROM hall_enquiries e JOIN courts c ON c.id = e.court_id
                 WHERE e.court_id = ? AND $where ORDER BY FIELD(e.status, 'new', 'quoted') DESC, e.updated_at DESC LIMIT 100");
             $stmt->execute($args);
             return ['enquiries' => array_map(fn($e) => Enquiry::view($db, $e, 'venue'), $stmt->fetchAll(PDO::FETCH_ASSOC))];
@@ -40,7 +40,7 @@ class EnquiryController
         $this->run(function (PDO $db, array $user) use ($seg) {
             $method = $_SERVER['REQUEST_METHOD'];
             if (($seg[1] ?? '') === 'mine' && $method === 'GET') {
-                $stmt = $db->prepare('SELECT e.*, c.name AS place, c.owner_id FROM hall_enquiries e JOIN courts c ON c.id = e.court_id WHERE e.user_id = ? ORDER BY e.updated_at DESC LIMIT 100');
+                $stmt = $db->prepare('SELECT e.*, c.name AS place, c.owner_id, c.category FROM hall_enquiries e JOIN courts c ON c.id = e.court_id WHERE e.user_id = ? ORDER BY e.updated_at DESC LIMIT 100');
                 $stmt->execute([(int)$user['id']]);
                 return ['enquiries' => array_map(fn($e) => Enquiry::view($db, $e, 'player'), $stmt->fetchAll(PDO::FETCH_ASSOC))];
             }

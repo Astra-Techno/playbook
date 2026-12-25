@@ -33,7 +33,7 @@ final class BusinessCategory
         self::SESSION => true,
         self::APPOINTMENT => false,
         self::VISIT => false,
-        self::QUOTE => false,
+        self::QUOTE => true,
         self::RENTAL => false,
         self::CLASSES => false,
     ];
@@ -314,6 +314,12 @@ final class BusinessCategory
     public static function bySession(?string $category): bool
     {
         return self::model($category) === self::SESSION;
+    }
+
+    /** Booked through an enquiry and a quote, never by the hour: places by the session and services priced per job. */
+    public static function byEnquiry(?string $category): bool
+    {
+        return in_array(self::model($category), [self::SESSION, self::QUOTE], true);
     }
 
     /** @return list<string> categories booked with $model */

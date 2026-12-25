@@ -1,0 +1,52 @@
+# Wedding and event services: the quote engine
+
+Draft, 25 Dec 2026. The first booking method after halls: businesses that price each job, such as caterers, flower decoration, stage decoration, photo and video, nadaswaram and melam, pandal and shamiana, sound and lighting, invitation printing, priests, bridal makeup, mehendi, return gifts and sweets in bulk. These are the `quote` kinds in `BusinessCategory` (see `CATEGORIES.md`).
+
+## 1. How it works for a family
+
+1. They find caterers (or any kind) near the event. A business lists only within the distance it travels.
+2. They open a business: its details (veg or non-veg, banana leaf, candid photos, drone…), "from ₹250", and a month calendar showing which dates still have room.
+3. They send one enquiry:
+   - the date or dates (up to 7), each with a start and end time (6 AM to 10 PM unless they say)
+   - the event (Wedding, Engagement…) and the number of guests
+   - where it is: a hall in the app, or an address
+   - a note
+4. The business sends one price for everything, valid for 24, 48 or 72 hours. While the quote is open, it holds those times.
+5. The family pays the advance; the balance is due before the event, in the app if the business allows it, or in person.
+6. They see it in My bookings as one card, with a ticket that says where the business will come, as for a hall.
+
+## 2. How it works for the business
+
+- **Setup:** what it is (caterer, photographer…), its details, a starting price, how far it travels, **how many events it can cover at the same time**, and its advance and balance terms. It needs no sessions or date prices; it prices each enquiry.
+- **Enquiries and balances:** the same inbox and balance list the halls use.
+- **Month view:** each date with its events (customer, times, venue) and open quotes.
+
+## 3. Decisions
+
+| Question | Decision |
+|---|---|
+| Terms | Same as halls: 25% advance, balance 7 days before; full refund 60+ days out, 50% from 60 to 30 days, then none; ₹0 platform fee per booking to start |
+| Booking without a quote | Not possible: every job is quoted |
+| How busy a business is | A count of events at the same time. A caterer covering 2 at once can take a lunch and a dinner on the same day, plus one more overlapping each |
+| A date's "room left" | The business's number minus the most events going on at any moment that day |
+| Where the event is | A hall in the app or an address, one of them required |
+| Cancelling | The whole order, one refund, the same as halls |
+
+## 4. How it is built (server, PR 8a)
+
+Services ride the hall booking path, so payment, the ticket, balances, refunds and reminders are shared:
+
+- **One shared space per business** (`sub_courts`, mode `shared`), whose capacity is the number of events at once. The existing payment check counts bookings and holds against it, so two families cannot pay for the last place at the same moment.
+- `ServiceBooking` (`backend/src/ServiceBooking.php`): the date-and-time checks (`pick`, which returns the same shape as the halls' `DayBooking::pick`), statuses by overlap (`peak`), the month (`days`), setup and venue checks.
+- `PlaceSetup::save` takes the service kinds and their fields (`events_at_once`, `price_from`, `area_km`); sessions and date prices are refused for them; the owner's month (`GET /places/:id/diary`) shows events and quotes by date.
+- `/places?category=caterer`, `/places/:id` (with `service: {price_from, area_km}`) and `/places/:id/calendar` (`days: [{date, status, left}]`) serve services. `/places` without a category still lists only halls, farm houses and studios.
+- Enquiries take `dates: [{date, from, to}]` and `venue_court_id` or `venue_text` for a service; replies carry `model` and `venue`.
+- Checkout (`type: day` with `enquiry_id`) and `GET /places/orders/:id` (adds `model` and `event_venue`) work for both.
+- The day-before reminder names the venue: "Sri Lakshmi Caterers for your Wedding, 6:00 AM tomorrow at Sri Murugan Mahal."
+- Migration 057 (schema v50) adds the starting price and distance to `booking_profiles`, and the venue to `hall_enquiries`.
+
+## 5. Next
+
+- **8b, owner app:** setting up a service (the kind, details, events at once, starting price, distance, terms), its month view, and the existing enquiries and balances screens.
+- **8c, player app:** a "Wedding services" part next to halls, the business page and its calendar, the enquiry sheet with times and venue (offering the family's own hall bookings first), and the ticket showing where the business comes.
+- **Later:** diary entries for jobs taken by phone; quotes for several businesses from one enquiry ("send to 3 caterers").

@@ -42,7 +42,7 @@ check(BusinessCategory::model('sports') === 'slot' && BusinessCategory::model(nu
 check(BusinessCategory::withModel('session') === ['hall', 'farmhouse', 'studio'], 'the session API serves every session category');
 $cat = BusinessCategory::catalogue();
 check(count($cat) === count(BusinessCategory::ALL) && $cat[1]['key'] === 'hall' && $cat[1]['bookable'] === true && $cat[1]['details'][1]['key'] === 'ac' && $cat[1]['details'][1]['filter'] === true, 'the catalogue lists each kind with its model, details and filters');
-check(BusinessCategory::MODELS['appointment'] === false && BusinessCategory::MODELS['visit'] === false && BusinessCategory::MODELS['quote'] === false, 'appointments, home visits and quotes are planned, not bookable yet');
+check(BusinessCategory::MODELS['quote'] === true && BusinessCategory::MODELS['appointment'] === false && BusinessCategory::MODELS['visit'] === false, 'jobs priced by quote can be booked; appointments and home visits are planned');
 check($cat[1]['label_ta'] === 'திருமண மண்டபம்' && $cat[1]['sector'] === 'venues' && $cat[1]['sector_label_ta'] !== '' && $cat[1]['where'] === ['place'], 'the catalogue gives Tamil names, sector and where');
 check(BusinessCategory::label('caterer', 'ta') === 'கேட்டரிங் சேவை' && BusinessCategory::label('caterer', 'hi') === 'Caterers' && BusinessCategory::label('caterer', '../x') === 'Caterers', 'a missing language or a bad code falls back to English');
 $keys = fn($list) => array_column($list, 'key');
