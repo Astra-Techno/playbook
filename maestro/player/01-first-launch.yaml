@@ -21,11 +21,9 @@ tags:
 - takeScreenshot: "first-launch-scrolled"
 
 # Try each tab as guest — some should prompt login
-- tapOn:
-    id: "nav_play"
-- waitForAnimationToEnd:
-    timeout: 5000
+- runFlow: subflows/open_play.yaml
 - takeScreenshot: "guest-feed"
+- runFlow: subflows/back.yaml
 
 - tapOn:
     id: "nav_bookings"

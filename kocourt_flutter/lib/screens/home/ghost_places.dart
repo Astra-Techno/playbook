@@ -49,7 +49,9 @@ String askedLabel(Map<String, dynamic> place) {
     return 'You and $others ${others == 1 ? 'other' : 'others'} asked';
   }
   if (n == 0) return 'No one has asked yet';
-  return '$n ${n == 1 ? 'player' : 'players'} asked for it';
+  // Places from the other sections of Home (caterers, salons…) are asked for by customers, not players.
+  final people = place['kind_label'] != null;
+  return '$n ${n == 1 ? (people ? 'person' : 'player') : (people ? 'people' : 'players')} asked for it';
 }
 
 /// Places worth showing: no gyms, the most asked-for first, then the nearest.
@@ -95,16 +97,19 @@ Uri? placeCallUri(Object? phone) {
 
 const ownerSignUpLink = 'https://www.kocourt.com/download';
 
-String inviteMessage(String placeName) =>
-    'Hi, players nearby want to book $placeName on KoCourt. '
-    'Put your courts on KoCourt and take bookings and payments on your phone: $ownerSignUpLink';
+/// [business]: a caterer, salon or other business rather than a sports venue.
+String inviteMessage(String placeName, {bool business = false}) => business
+    ? 'Hi, people nearby want to book $placeName on KoCourt. '
+          'Put your business on KoCourt Partner and take bookings and payments on your phone: $ownerSignUpLink'
+    : 'Hi, players nearby want to book $placeName on KoCourt. '
+          'Put your courts on KoCourt and take bookings and payments on your phone: $ownerSignUpLink';
 
 /// WhatsApp to the venue when its number is a mobile (starts with 6–9);
 /// otherwise WhatsApp's own "choose a chat" so the player can send it to
 /// someone who knows the owner.
-Uri inviteUri(Object? phone, String placeName) {
+Uri inviteUri(Object? phone, String placeName, {bool business = false}) {
   final d = indianDigits(phone);
-  final text = Uri.encodeComponent(inviteMessage(placeName));
+  final text = Uri.encodeComponent(inviteMessage(placeName, business: business));
   final mobile = d != null && RegExp(r'^[6-9]').hasMatch(d);
   return Uri.parse(mobile ? 'https://wa.me/91$d?text=$text' : 'https://wa.me/?text=$text');
 }

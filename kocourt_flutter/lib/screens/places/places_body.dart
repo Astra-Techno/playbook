@@ -3,14 +3,17 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'places_logic.dart';
 import 'service_view.dart' show serviceIcon;
 
 /// Halls, farm houses and studios near the player, for Home's "Halls" side: the kind of
 /// place, a date it must be free on, guests, quick filters, then the places.
 class PlacesBody extends StatefulWidget {
-  const PlacesBody({super.key});
+  /// [services]: wedding and event services instead of places; [kinds]: only these kinds
+  /// (those with businesses near the customer), in this order.
+  const PlacesBody({super.key, this.services = false, this.kinds});
+  final bool services;
+  final List<String>? kinds;
 
   @override
   State<PlacesBody> createState() => _PlacesBodyState();
@@ -21,8 +24,7 @@ class _PlacesBodyState extends State<PlacesBody> {
   List<Map<String, dynamic>> _serviceKinds = const [];
   String _kind = 'hall';
 
-  /// Places rented by the session, or wedding and event services priced per job.
-  bool _services = false;
+  bool get _services => widget.services;
   DateTime? _date;
   int? _guests;
   final Map<String, String> _filters = {};
@@ -34,6 +36,7 @@ class _PlacesBodyState extends State<PlacesBody> {
   @override
   void initState() {
     super.initState();
+    _kind = widget.kinds?.firstOrNull ?? (_services ? serviceKinds.first : 'hall');
     _loadKinds();
     _load();
   }
@@ -55,16 +58,6 @@ class _PlacesBodyState extends State<PlacesBody> {
   Map<String, dynamic>? get _kindInfo => [..._kinds, ..._serviceKinds].where((k) => k['key'] == _kind).firstOrNull;
 
   String _tab(String key) => _services ? '${_serviceKinds.where((k) => k['key'] == key).firstOrNull?['label'] ?? key}' : kindTab(key);
-
-  void _chooseGroup(bool services) {
-    if (services == _services) return;
-    setState(() {
-      _services = services;
-      _kind = services ? (_serviceKinds.isNotEmpty ? '${_serviceKinds.first['key']}' : serviceKinds.first) : 'hall';
-      _filters.clear();
-    });
-    _load();
-  }
 
   Future<void> _load() async {
     final request = ++_request;
@@ -140,9 +133,11 @@ class _PlacesBodyState extends State<PlacesBody> {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
-    final kinds = _services
-        ? (_serviceKinds.isNotEmpty ? [for (final k in _serviceKinds) '${k['key']}'] : serviceKinds)
-        : (_kinds.isNotEmpty ? [for (final k in _kinds) '${k['key']}'] : sessionKinds);
+    final kinds =
+        widget.kinds ??
+        (_services
+            ? (_serviceKinds.isNotEmpty ? [for (final k in _serviceKinds) '${k['key']}'] : serviceKinds)
+            : (_kinds.isNotEmpty ? [for (final k in _kinds) '${k['key']}'] : sessionKinds));
     final loggedIn = context.watch<AuthProvider>().isLoggedIn;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -161,18 +156,6 @@ class _PlacesBodyState extends State<PlacesBody> {
                   label: const Text('My enquiries'),
                 ),
             ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-          child: SegmentedButton<bool>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: false, label: Text('Halls & places'), icon: Icon(Icons.celebration_outlined, size: 18)),
-              ButtonSegment(value: true, label: Text('Wedding services'), icon: Icon(Icons.room_service_outlined, size: 18)),
-            ],
-            selected: {_services},
-            onSelectionChanged: (v) => _chooseGroup(v.first),
           ),
         ),
         SingleChildScrollView(
@@ -402,83 +385,6 @@ class _PlaceArt extends StatelessWidget {
         gradient: LinearGradient(colors: [brand.withValues(alpha: 0.16), brand.withValues(alpha: 0.05)], begin: Alignment.topLeft, end: Alignment.bottomRight),
       ),
       child: Center(child: Icon(icon, size: 44, color: brand.withValues(alpha: 0.6))),
-    );
-  }
-}
-
-/// Which side of Home the player last chose: false for Play, true for Halls. Saved on the
-/// device so Home opens where they left it.
-final homeHalls = ValueNotifier<bool>(false);
-const _homeSideKey = 'home_side';
-
-Future<void> loadHomeSide() async {
-  final prefs = await SharedPreferences.getInstance();
-  homeHalls.value = prefs.getString(_homeSideKey) == 'halls';
-}
-
-Future<void> chooseHomeSide(bool halls) async {
-  homeHalls.value = halls;
-  final prefs = await SharedPreferences.getInstance();
-  await prefs.setString(_homeSideKey, halls ? 'halls' : 'play');
-}
-
-/// "Play | Halls & more" at the top of Home.
-class HomeSideSwitch extends StatelessWidget {
-  const HomeSideSwitch({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final brand = context.brand;
-    return ValueListenableBuilder<bool>(
-      valueListenable: homeHalls,
-      builder: (context, halls, _) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-        child: Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Row(
-            children: [
-              for (final (side, label, icon) in [(false, 'Play', Icons.sports_tennis_rounded), (true, 'Halls & more', Icons.celebration_outlined)])
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: halls == side,
-                    label: side ? 'Halls, farm houses and studios' : 'Play sports',
-                    excludeSemantics: true,
-                    child: GestureDetector(
-                      onTap: () {
-                        if (halls != side) {
-                          HapticFeedback.selectionClick();
-                          chooseHomeSide(side);
-                        }
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 160),
-                        height: 40,
-                        decoration: BoxDecoration(color: halls == side ? brand.primary : Colors.transparent, borderRadius: BorderRadius.circular(10)),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(icon, size: 18, color: halls == side ? Colors.white : AppColors.textSecondary),
-                            const SizedBox(width: 6),
-                            Text(
-                              label,
-                              style: TextStyle(fontWeight: FontWeight.w800, color: halls == side ? Colors.white : AppColors.textSecondary),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

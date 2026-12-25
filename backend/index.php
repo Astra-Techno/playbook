@@ -125,6 +125,11 @@ if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'refund-requests') {
     require_once __DIR__ . '/src/Controllers/RefundController.php';
     (new RefundController())->admin($seg); exit();
 }
+// The customer app's Home: sections near the customer, and what is coming up for them
+if (($seg[0] ?? '') === 'explore') {
+    require_once __DIR__ . '/src/Controllers/ExploreController.php';
+    (new ExploreController())->handle($seg); exit();
+}
 // Enquiries and quotes for places booked by the session
 if (($seg[0] ?? '') === 'enquiries') {
     require_once __DIR__ . '/src/Controllers/EnquiryController.php';

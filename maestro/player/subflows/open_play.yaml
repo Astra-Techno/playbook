@@ -1,0 +1,18 @@
+# Open games, events and classes: from Home's Sports section (Play is no longer a bottom tab).
+appId: com.kocourt.player
+tags:
+  - subflow
+---
+- tapOn:
+    id: "nav_explore"
+- tapOn:
+    id: "section_sports"
+- scrollUntilVisible:
+    element:
+      id: "play_entry"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "play_entry"
+- waitForAnimationToEnd:
+    timeout: 5000

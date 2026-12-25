@@ -66,7 +66,7 @@ class GhostRow extends StatelessWidget {
                     Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppFonts.display(fontSize: 16, height: 1.2)),
                     const SizedBox(height: 4),
                     Text(
-                      [if (distance.isNotEmpty) distance, 'Not bookable here yet'].join(' · '),
+                      [if (place['kind_label'] != null) '${place['kind_label']}', if (distance.isNotEmpty) distance, 'Not bookable here yet'].join(' · '),
                       style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
                     ),
                     if (asked > 0 || mine) ...[
@@ -148,7 +148,7 @@ Future<void> askToJoin(BuildContext context, Map<String, dynamic> place) async {
     return;
   }
   if (place['user_requested'] != true) await venues.sendInterest(place, auth.userId!);
-  final opened = await launchUrl(inviteUri(place['phone'], name), mode: LaunchMode.externalApplication);
+  final opened = await launchUrl(inviteUri(place['phone'], name, business: place['kind_label'] != null), mode: LaunchMode.externalApplication);
   if (!opened) toast.success("Noted. We'll let you know when $name joins.");
 }
 

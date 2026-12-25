@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../BusinessCategory.php';
+
 class PlacesController
 {
     private PDO    $db;
@@ -10,6 +12,70 @@ class PlacesController
     // We make 2 calls per location. Hard stop at 6,000 calls/month to stay within free $200 credit.
     private const QUOTA_LIMIT = 6000;
     private const QUOTA_ALERT = 5500; // send alert email at 5,500 calls
+
+    /**
+     * Google searches for each section of Home other than sports, one per kind of business
+     * (keys of BusinessCategory::ALL). A place found by a search is stored with that kind.
+     * Each area (a 0.1 degree cell, about 11 km) is searched once per section in FETCH_DAYS.
+     */
+    public const SECTION_SEARCHES = [
+        'venues' => [
+            'hall' => 'marriage hall kalyana mandapam party hall',
+            'farmhouse' => 'farm house resort for rent party',
+            'studio' => 'photo studio',
+        ],
+        'events' => [
+            'caterer' => 'catering service wedding caterers',
+            'photographer' => 'wedding photographer videography',
+            'flower_decoration' => 'flower decoration wedding florist',
+            'decorator' => 'stage decoration event decorators',
+            'bridal_makeup' => 'bridal makeup artist',
+            'mehendi' => 'mehendi artist',
+            'nadaswaram' => 'nadaswaram melam',
+            'pandal' => 'pandal shamiana tent house',
+            'sound_light' => 'sound service light music system rental',
+            'invitation_print' => 'wedding invitation card printing',
+            'priest' => 'priest purohit homam',
+            'sweets_bulk' => 'sweet shop bulk sweets order',
+            'return_gifts' => 'return gifts shop',
+        ],
+        'vehicles' => [
+            'car_service' => 'car service center',
+            'bike_service' => 'bike service center two wheeler',
+            'vehicle_wash' => 'car wash bike wash',
+            'tyres' => 'tyre shop puncture',
+            'vehicle_battery' => 'vehicle battery shop',
+        ],
+        'home' => [
+            'ac_service' => 'AC service repair',
+            'electrician' => 'electrician',
+            'plumber' => 'plumber',
+            'pest_control' => 'pest control service',
+            'deep_cleaning' => 'home cleaning service',
+            'ro_service' => 'water purifier RO service',
+        ],
+        'beauty' => [
+            'salon' => 'unisex salon',
+            'beauty_parlour' => 'beauty parlour ladies',
+            'barber' => 'barber shop men saloon',
+        ],
+        'health' => [
+            'clinic' => 'clinic doctor',
+            'dentist' => 'dental clinic',
+            'lab_test' => 'diagnostic lab blood test',
+            'physiotherapy' => 'physiotherapy clinic',
+            'siddha' => 'siddha ayurveda clinic',
+        ],
+        'learning' => [
+            'tuition' => 'tuition centre',
+            'spoken_english' => 'spoken english class',
+            'abacus' => 'abacus class',
+            'bharatanatyam' => 'bharatanatyam dance class',
+            'carnatic_music' => 'carnatic music class',
+            'silambam' => 'silambam class',
+        ],
+    ];
+    private const FETCH_DAYS = 60;
 
     private const FALLBACK_IMAGES = [
         'shuttle'  => 'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=600&q=80',
@@ -46,6 +112,12 @@ class PlacesController
         $lat    = isset($_GET['lat'])     ? (float)$_GET['lat']   : null;
         $lng    = isset($_GET['lng'])     ? (float)$_GET['lng']   : null;
         $userId = isset($_GET['user_id']) ? (int)$_GET['user_id'] : null;
+        $section = (string)($_GET['section'] ?? 'sports');
+        if ($section !== 'sports' && !isset(self::SECTION_SEARCHES[$section])) {
+            http_response_code(400);
+            echo json_encode(['error' => 'Unknown section']);
+            return;
+        }
 
         if ($lat === null || $lng === null) {
             http_response_code(400);
@@ -53,15 +125,24 @@ class PlacesController
             return;
         }
 
-        $places = $this->getFromCache($lat, $lng);
-
-        // Re-fetch only when cache is empty (getFromCache already excludes entries older than 30 days)
-        if (count($places) === 0 && $this->hasApiKey() && !$this->isQuotaExceeded()) {
-            $raw = $this->fetchFromGoogle($lat, $lng);
-            if (!empty($raw)) {
-                $this->storePlaces($raw);
-                $places = $this->getFromCache($lat, $lng);
+        if ($section === 'sports') {
+            $places = self::inSection($this->getFromCache($lat, $lng), 'sports');
+            // Re-fetch only when cache is empty (getFromCache already excludes entries older than 60 days)
+            if (count($places) === 0 && $this->hasApiKey() && !$this->isQuotaExceeded()) {
+                $raw = $this->fetchFromGoogle($lat, $lng);
+                if (!empty($raw)) {
+                    $this->storePlaces($raw);
+                    $places = self::inSection($this->getFromCache($lat, $lng), 'sports');
+                }
             }
+        } else {
+            if ($this->hasApiKey() && !$this->isQuotaExceeded() && !$this->searchedRecently($lat, $lng, $section)) {
+                $this->storePlaces($this->fetchSection($lat, $lng, $section), true);
+                $this->markSearched($lat, $lng, $section);
+            }
+            $places = self::inSection($this->getFromCache($lat, $lng), $section);
+            foreach ($places as &$p) $p['kind_label'] = BusinessCategory::label((string)$p['type']);
+            unset($p);
         }
 
         $requestedIds = $userId ? $this->getUserRequestedIds($userId) : [];
@@ -512,6 +593,76 @@ class PlacesController
      * Order matters — check most-specific first before falling through to gym/other.
      * Indian-specific terms are marked with (IN).
      */
+    /** The places of one section: a section's own kinds, or for sports everything else (as before). */
+    public static function inSection(array $places, string $section): array
+    {
+        $other = [];
+        foreach (self::SECTION_SEARCHES as $kinds) foreach ($kinds as $k => $_) $other[$k] = true;
+        return array_values(array_filter($places, fn($p) => $section === 'sports'
+            ? !isset($other[(string)($p['type'] ?? '')])
+            : isset(self::SECTION_SEARCHES[$section][(string)($p['type'] ?? '')])));
+    }
+
+    /** Places nearby per section, from what is already stored (no Google call): ['venues' => 12, …]. */
+    public static function countsNear(PDO $db, float $lat, float $lng): array
+    {
+        $delta = 0.15;
+        try {
+            $stmt = $db->prepare("SELECT type, COUNT(*) FROM places WHERE status IN ('unregistered','contacted') AND court_id IS NULL
+                AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ? AND cached_at > DATE_SUB(NOW(), INTERVAL " . self::FETCH_DAYS . " DAY) GROUP BY type");
+            $stmt->execute([$lat - $delta, $lat + $delta, $lng - $delta, $lng + $delta]);
+            $rows = $stmt->fetchAll(PDO::FETCH_NUM);
+        } catch (PDOException $e) {
+            return []; // no Google places stored yet
+        }
+        $out = [];
+        foreach ($rows as [$type, $n]) {
+            $section = 'sports';
+            foreach (self::SECTION_SEARCHES as $key => $kinds) if (isset($kinds[$type])) $section = $key;
+            if ($section === 'sports' && $type === 'gym') continue; // the app leaves gyms out
+            $out[$section] = ($out[$section] ?? 0) + (int)$n;
+        }
+        return $out;
+    }
+
+    private static function cell(float $lat, float $lng): string
+    {
+        return sprintf('%.1f,%.1f', $lat, $lng);
+    }
+
+    private function searchedRecently(float $lat, float $lng, string $section): bool
+    {
+        $stmt = $this->db->prepare('SELECT 1 FROM place_searches WHERE cell = ? AND section = ? AND searched_at > DATE_SUB(NOW(), INTERVAL ' . self::FETCH_DAYS . ' DAY)');
+        $stmt->execute([self::cell($lat, $lng), $section]);
+        return (bool)$stmt->fetchColumn();
+    }
+
+    private function markSearched(float $lat, float $lng, string $section): void
+    {
+        $this->db->prepare('INSERT INTO place_searches (cell, section, searched_at) VALUES (?, ?, NOW()) ON DUPLICATE KEY UPDATE searched_at = NOW()')
+            ->execute([self::cell($lat, $lng), $section]);
+    }
+
+    /** One section's Google searches; each place gets the kind of the search that found it. */
+    private function fetchSection(float $lat, float $lng, string $section): array
+    {
+        $seen = [];
+        $out = [];
+        foreach (self::SECTION_SEARCHES[$section] as $kind => $query) {
+            if ($this->isQuotaExceeded()) break;
+            $found = [];
+            $this->runTextSearch($lat, $lng, $query, $seen, $found);
+            foreach ($found as $p) {
+                // Text search is loose: keep what is within reach, as that kind.
+                if ($p['_dist'] > 25) continue;
+                $p['type'] = $kind;
+                $out[] = $p;
+            }
+        }
+        usort($out, fn($a, $b) => $a['_dist'] <=> $b['_dist']);
+        return array_map(function ($p) { unset($p['_dist']); return $p; }, $out);
+    }
+
     public static function inferType(string $name, array $types = []): string
     {
         $n = strtolower($name . ' ' . implode(' ', $types));
@@ -616,15 +767,17 @@ class PlacesController
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    private function storePlaces(array $places): void
+    /** [$keepType]: a place already stored keeps its kind (a sports search found it first). */
+    private function storePlaces(array $places, bool $keepType = false): void
     {
+        $type = $keepType ? "IF(type IS NULL OR type = 'other', VALUES(type), type)" : 'VALUES(type)';
         $stmt = $this->db->prepare(
             "INSERT INTO places
                 (google_place_id, name, type, address, lat, lng, phone, website, rating, photo_reference, cached_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
              ON DUPLICATE KEY UPDATE
                 name            = VALUES(name),
-                type            = VALUES(type),
+                type            = $type,
                 address         = VALUES(address),
                 phone           = COALESCE(VALUES(phone), phone),
                 website         = COALESCE(VALUES(website), website),
@@ -687,6 +840,15 @@ class PlacesController
                 user_id    INT  NOT NULL,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 UNIQUE KEY uq_place_user (place_id, user_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        ");
+
+        $this->db->exec("
+            CREATE TABLE IF NOT EXISTS place_searches (
+                cell        VARCHAR(24) NOT NULL,
+                section     VARCHAR(20) NOT NULL,
+                searched_at DATETIME    NOT NULL,
+                PRIMARY KEY (cell, section)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         ");
 

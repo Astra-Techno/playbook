@@ -15,14 +15,14 @@ import 'widgets/venue_card.dart';
 import 'ghost_places.dart';
 import 'widgets/ghost_card.dart';
 import 'widgets/sport_chips.dart';
-import 'widgets/next_game_card.dart';
+import 'widgets/next_game_card.dart' show PlayersWantedTile;
 import 'widgets/free_now_stack.dart';
 import 'widgets/play_time_chips.dart';
 import 'widgets/crew_card.dart';
 import 'widgets/day_strip.dart' show DayStripLegend;
 import 'home_logic.dart';
 import '../events/events_screen.dart';
-import '../places/places_body.dart';
+import 'home_sections.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -42,6 +42,8 @@ class _HomeScreenState extends State<HomeScreen> {
   final Set<String> _stripsAsked = {};
   // Hour each strip starts at, per date then venue id (5 AM for a venue that opens at 5).
   final Map<String, Map<String, int>> _stripFirst = {};
+  // The sections with businesses near the customer: the main menu.
+  final _sections = HomeSections();
 
   @override
   void initState() {
@@ -49,8 +51,10 @@ class _HomeScreenState extends State<HomeScreen> {
     _detectLocation();
     _loadNotificationCount();
     playTimeChoice.addListener(_onPlayTime);
-    homeHalls.addListener(_onPlayTime);
-    loadHomeSide();
+    homeSection.addListener(_onPlayTime);
+    loadHomeSection();
+    final venues = context.read<VenueProvider>();
+    _sections.load(venues.userLat, venues.userLng);
   }
 
   void _onPlayTime() {
@@ -60,7 +64,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     playTimeChoice.removeListener(_onPlayTime);
-    homeHalls.removeListener(_onPlayTime);
+    homeSection.removeListener(_onPlayTime);
+    _sections.dispose();
     _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
@@ -121,6 +126,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       final venues = context.read<VenueProvider>();
       venues.setLocation(pos.latitude, pos.longitude);
+      _sections.load(pos.latitude, pos.longitude);
       // Reverse geocode to get city name
       try {
         final placemarks = await geocoding.Geocoding().placemarkFromCoordinates(pos.latitude, pos.longitude);
@@ -209,6 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
               final venues = context.read<VenueProvider>();
               venues.setSearchText('');
               venues.setLocation(lat, lng);
+              _sections.load(lat, lng);
               venues.fetchVenues();
               venues.fetchGhostPlaces(userId: context.read<AuthProvider>().userId);
               setState(() => _locationLabel = _formatPlaceName(place));
@@ -568,9 +575,21 @@ class _HomeScreenState extends State<HomeScreen> {
           cacheExtent: 500,
           slivers: [
             _buildHeader(),
-            const SliverToBoxAdapter(child: HomeSideSwitch()),
-            if (homeHalls.value) ...[
-              const SliverToBoxAdapter(child: PlacesBody()),
+            SliverToBoxAdapter(child: SectionMenu(sections: _sections)),
+            // What's coming up, across every kind of booking, before anything to browse.
+            const SliverToBoxAdapter(child: UpcomingStrip()),
+            if (homeSection.value != 'sports') ...[
+              SliverToBoxAdapter(
+                child: ListenableBuilder(
+                  listenable: _sections,
+                  builder: (_, _) => !_sections.loaded
+                      ? const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
+                      : SectionLanding(
+                    key: ValueKey('section_${homeSection.value}'),
+                    section: _sections.find(homeSection.value) ?? {'key': homeSection.value, 'kinds': const []},
+                  ),
+                ),
+              ),
               const SliverToBoxAdapter(child: SizedBox(height: 100)),
             ] else ...[
             SliverToBoxAdapter(child: _buildSearchBar()),
@@ -581,13 +600,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 // Matchday cards: next game first, then open games needing players.
                 child: Column(
                   children: [
-                    NextGameCard(),
                     PlayersWantedTile(),
                     CrewCard(),
                   ],
                 ),
               ),
             ),
+            const SliverToBoxAdapter(child: PlayEntryTile()),
             const SliverToBoxAdapter(child: EventsStrip()),
             SliverToBoxAdapter(child: SportChips()),
             SliverToBoxAdapter(child: _buildDiscovery()),

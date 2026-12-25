@@ -12,8 +12,7 @@ tags:
 - runFlow: subflows/login.yaml
 
 # Go to Matches tab
-- tapOn:
-    id: "nav_play"
+- runFlow: subflows/open_play.yaml
 - tapOn: "Games.*"
 - waitForAnimationToEnd:
     timeout: 5000

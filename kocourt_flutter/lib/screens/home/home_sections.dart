@@ -1,0 +1,506 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:kocourt_shared/kocourt_shared.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'sections_logic.dart';
+import 'ghost_places.dart' show placesToShow;
+import 'widgets/ghost_card.dart';
+import '../places/places_body.dart';
+
+/// The section of Home the customer last opened ('sports', 'venues', 'events'…), saved on
+/// the device so Home opens where they left it.
+final homeSection = ValueNotifier<String>('sports');
+const _sectionKey = 'home_section';
+
+Future<void> loadHomeSection() async {
+  final prefs = await SharedPreferences.getInstance();
+  // The earlier "Play | Halls & more" switch saved 'halls'.
+  homeSection.value = prefs.getString(_sectionKey) ?? (prefs.getString('home_side') == 'halls' ? 'venues' : 'sports');
+}
+
+Future<void> chooseHomeSection(String key) async {
+  homeSection.value = key;
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setString(_sectionKey, key);
+}
+
+IconData sectionIcon(String key) => switch (key) {
+  'sports' => Icons.sports_tennis_rounded,
+  'venues' => Icons.celebration_outlined,
+  'events' => Icons.room_service_outlined,
+  'vehicles' => Icons.two_wheeler_rounded,
+  'home' => Icons.home_repair_service_outlined,
+  'beauty' => Icons.face_retouching_natural_outlined,
+  'health' => Icons.local_hospital_outlined,
+  'learning' => Icons.school_outlined,
+  _ => Icons.storefront_outlined,
+};
+
+/// The sections with businesses near the customer, for the menu and the landings.
+class HomeSections extends ChangeNotifier {
+  List<Map<String, dynamic>> sections = sectionRows(null);
+  bool loaded = false;
+  String? _asked;
+
+  Future<void> load(double? lat, double? lng) async {
+    final key = '$lat,$lng';
+    if (_asked == key) return;
+    _asked = key;
+    try {
+      final res = await Api().get(
+        '/explore/sections',
+        params: {
+          if (lat != null && lng != null) ...{'lat': lat, 'lng': lng},
+        },
+      );
+      sections = sectionRows(res.data);
+    } catch (_) {
+      // Keep what we have: at least Sports.
+    }
+    loaded = true;
+    homeSection.value = pickSection(homeSection.value, sections);
+    notifyListeners();
+  }
+
+  Map<String, dynamic>? find(String key) => sections.where((s) => s['key'] == key).firstOrNull;
+}
+
+/// The main menu: one tile per section near the customer. Tapping opens that section's landing.
+class SectionMenu extends StatefulWidget {
+  const SectionMenu({super.key, required this.sections});
+  final HomeSections sections;
+
+  @override
+  State<SectionMenu> createState() => _SectionMenuState();
+}
+
+class _SectionMenuState extends State<SectionMenu> {
+  static const _tile = 92.0; // width 84 + 8 padding
+  final _scroll = ScrollController();
+  String? _shown;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Brings the chosen section into view, e.g. Classes saved from last time, off to the right.
+  void _reveal(List<Map<String, dynamic>> rows) {
+    final key = homeSection.value;
+    if (_shown == key) return;
+    final i = rows.indexWhere((s) => s['key'] == key);
+    if (i < 0) return; // not in the menu yet: try again once the sections arrive
+    _shown = key;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scroll.hasClients) return;
+      final p = _scroll.position;
+      final left = 16 + i * _tile, right = left + _tile;
+      if (left >= p.pixels && right <= p.pixels + p.viewportDimension) return;
+      final target = (left - (p.viewportDimension - _tile) / 2).clamp(0.0, p.maxScrollExtent);
+      _scroll.animateTo(target, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sections = widget.sections;
+    final brand = context.brand;
+    return ListenableBuilder(
+      listenable: Listenable.merge([sections, homeSection]),
+      builder: (context, _) {
+        final rows = sections.sections;
+        _reveal(rows);
+        return SizedBox(
+          height: 86,
+          child: ListView(
+            controller: _scroll,
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+            children: [
+              for (final s in rows)
+                Builder(
+                  builder: (context) {
+                    final key = '${s['key']}';
+                    final on = homeSection.value == key;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Semantics(
+                        button: true,
+                        selected: on,
+                        identifier: 'section_$key',
+                        label: sectionTab(key),
+                        excludeSemantics: true,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () {
+                            if (on) return;
+                            HapticFeedback.selectionClick();
+                            chooseHomeSection(key);
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            width: 84,
+                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                            decoration: BoxDecoration(
+                              color: on ? brand.primary : Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: on ? brand.primary : AppColors.border),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(sectionIcon(key), size: 24, color: on ? Colors.white : brand.primary),
+                                const SizedBox(height: 4),
+                                Text(
+                                  sectionTab(key),
+                                  textAlign: TextAlign.center,
+                                  maxLines: 2,
+                                  style: TextStyle(fontSize: 11.5, height: 1.15, fontWeight: FontWeight.w800, color: on ? Colors.white : AppColors.textPrimary),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// What is coming up for the customer, across every kind of booking: things to act on
+/// (a price to pay, a balance due) first, then the next bookings. Hidden when there is none.
+class UpcomingStrip extends StatefulWidget {
+  const UpcomingStrip({super.key});
+
+  @override
+  State<UpcomingStrip> createState() => _UpcomingStripState();
+}
+
+class _UpcomingStripState extends State<UpcomingStrip> {
+  List<Map<String, dynamic>> _items = const [];
+  bool _signedIn = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final signedIn = context.watch<AuthProvider>().isLoggedIn;
+    if (signedIn != _signedIn) {
+      _signedIn = signedIn;
+      if (signedIn) {
+        _load();
+      } else {
+        _items = const [];
+      }
+    }
+  }
+
+  Future<void> _load() async {
+    try {
+      final res = await Api().get('/explore/upcoming');
+      if (mounted) setState(() => _items = upcomingRows(res.data));
+    } catch (_) {
+      // Nothing to show: Home goes on without the strip.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_signedIn || _items.isEmpty) return const SizedBox.shrink();
+    final brand = context.brand;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 6, 12, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text('Upcoming', style: AppFonts.display(fontSize: 18, color: brand.ink)),
+              ),
+              TextButton(onPressed: () => context.push('/bookings'), child: const Text('All bookings')),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: 112,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+            itemCount: _items.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (context, i) {
+              final c = upcomingCard(_items[i]);
+              final accent = c.urgent ? AppColors.accentDark : brand.primary;
+              return Semantics(
+                button: true,
+                label: '${c.top}, ${c.title}, ${c.line}',
+                excludeSemantics: true,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: c.route == null ? null : () => context.push(c.route!).then((_) => _load()),
+                  child: Container(
+                    width: 236,
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                    decoration: BoxDecoration(
+                      color: c.urgent ? AppColors.accent.withValues(alpha: 0.14) : Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: c.urgent ? AppColors.accentDark.withValues(alpha: 0.5) : AppColors.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          c.top,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: accent),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          c.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                        ),
+                        if (c.line.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            c.line,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// On the Sports landing: games, events and classes, which used to be the Play tab.
+class PlayEntryTile extends StatelessWidget {
+  const PlayEntryTile({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      child: Semantics(
+        button: true,
+        identifier: 'play_entry',
+        label: 'Games, events and classes',
+        excludeSemantics: true,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => context.push('/play'),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(color: brand.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
+                  child: Icon(AppIcons.users, color: brand.primary),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Games, events and classes', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                      Text('Join a game, find a tournament or a coach', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Google Maps places of one section near the customer that are not on KoCourt yet
+/// (GET /nearby-places?section=…). The server searches Google the first time an area's
+/// section is opened, then keeps the results.
+Future<List<Map<String, dynamic>>> fetchSectionPlaces(BuildContext context, String section) async {
+  final venues = context.read<VenueProvider>();
+  final auth = context.read<AuthProvider>();
+  if (venues.userLat == null || venues.userLng == null) return const [];
+  final res = await Api().get(
+    '/nearby-places',
+    params: {'lat': venues.userLat, 'lng': venues.userLng, 'section': section, if (auth.isLoggedIn) 'user_id': auth.userId},
+  );
+  final list = res.data is Map ? res.data['places'] : null;
+  return [
+    for (final p in (list is List ? list : const []))
+      if (p is Map) Map<String, dynamic>.from(p),
+  ];
+}
+
+/// A section's landing below the menu. Businesses on KoCourt near the customer first (to book
+/// or send an enquiry), then the ones on Google Maps that are not on KoCourt yet.
+class SectionLanding extends StatelessWidget {
+  const SectionLanding({super.key, required this.section});
+  final Map<String, dynamic> section;
+
+  @override
+  Widget build(BuildContext context) {
+    final key = '${section['key']}';
+    final kinds = sectionKinds(section);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (kinds.isNotEmpty)
+          PlacesBody(key: ValueKey('places_${key}_${kinds.join(',')}'), services: key != 'venues', kinds: kinds)
+        else
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${section['label'] ?? sectionTab(key)}', style: AppFonts.display(fontSize: 22)),
+                const SizedBox(height: 4),
+                const Text('Nothing here takes bookings on KoCourt near you yet.', style: TextStyle(fontSize: 14, color: AppColors.textSecondary)),
+              ],
+            ),
+          ),
+        SectionGhostList(key: ValueKey('ghost_$key'), section: key, heading: kinds.isNotEmpty),
+      ],
+    );
+  }
+}
+
+/// Up to five places of [section] that are not on KoCourt, with a filter by kind and a link to all.
+class SectionGhostList extends StatefulWidget {
+  const SectionGhostList({super.key, required this.section, this.heading = true});
+  final String section;
+
+  /// With its own "Not on KoCourt yet" heading (when KoCourt businesses are listed above it).
+  final bool heading;
+
+  @override
+  State<SectionGhostList> createState() => _SectionGhostListState();
+}
+
+class _SectionGhostListState extends State<SectionGhostList> {
+  List<Map<String, dynamic>>? _places;
+  String? _kind;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    List<Map<String, dynamic>> found = const [];
+    try {
+      found = await fetchSectionPlaces(context, widget.section);
+    } catch (_) {
+      // Shown as "nothing found" below.
+    }
+    if (mounted) setState(() => _places = found);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final venues = context.watch<VenueProvider>();
+    final all = _places;
+    if (all == null) {
+      return const Padding(
+        padding: EdgeInsets.all(32),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    final kinds = <String, String>{for (final p in all) '${p['type']}': '${p['kind_label'] ?? p['type']}'};
+    final places = placesToShow(
+      [
+        for (final p in all)
+          if (_kind == null || p['type'] == _kind) p,
+      ],
+      venues.userLat,
+      venues.userLng,
+    );
+    final shown = places.take(5).toList();
+    return Container(
+      margin: EdgeInsets.only(top: widget.heading ? 24 : 12),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+      color: widget.heading ? AppColors.surfaceDim : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (widget.heading) ...[
+            Text('Not on KoCourt yet', style: AppFonts.display(fontSize: 18)),
+            const SizedBox(height: 2),
+            const Text(
+              "You can't book these here. Call them, or ask them to join so you can book next time.",
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 10),
+          ] else if (all.isNotEmpty) ...[
+            const Text(
+              'On Google Maps near you. Call them, or ask them to join so you can book next time.',
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (kinds.length > 1)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final (k, label) in [(null, 'All'), ...kinds.entries.map((e) => (e.key, e.value))])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8, bottom: 10),
+                      child: ChoiceChip(label: Text(label), selected: _kind == k, onSelected: (_) => setState(() => _kind = k)),
+                    ),
+                ],
+              ),
+            ),
+          if (shown.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Text(
+                venues.userLat == null ? 'Set your location to see places near you.' : 'Nothing found near you yet.',
+                style: const TextStyle(color: AppColors.textSecondary),
+              ),
+            ),
+          for (final p in shown) ...[GhostRow(place: p), const SizedBox(height: 10)],
+          if (places.length > shown.length)
+            TextButton(
+              onPressed: () => context.push('/not-on-kocourt?section=${widget.section}'),
+              style: TextButton.styleFrom(minimumSize: const Size(0, 44), padding: EdgeInsets.zero),
+              child: Text('See all ${places.length} places', style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
+        ],
+      ),
+    );
+  }
+}

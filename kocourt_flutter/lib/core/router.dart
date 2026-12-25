@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../screens/play/play_screen.dart';
 import '../screens/feed/feed_screen.dart';
 import '../screens/home/not_on_kocourt_screen.dart';
 import '../screens/events/event_detail_screen.dart';
@@ -75,6 +76,7 @@ GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
           state.matchedLocation == '/refund-policy' ||
           state.matchedLocation == '/contact' ||
           state.matchedLocation == '/find-courts' ||
+          state.matchedLocation == '/play' ||
           state.matchedLocation == '/not-on-kocourt' ||
           state.matchedLocation.startsWith('/courts/') ||
           state.matchedLocation.startsWith('/places/') ||
@@ -179,11 +181,13 @@ GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
       GoRoute(path: '/payment-history', pageBuilder: (_, state) => _slideFadePage(const PaymentHistoryScreen(), state)),
       GoRoute(path: '/notifications', pageBuilder: (_, state) => _slideFadePage(const NotificationsScreen(), state)),
       GoRoute(path: '/find-courts', pageBuilder: (_, state) => _slideFadePage(const FindCourtsScreen(), state)),
-      GoRoute(path: '/not-on-kocourt', pageBuilder: (_, state) => _slideFadePage(const NotOnKoCourtScreen(), state)),
+      GoRoute(path: '/not-on-kocourt', pageBuilder: (_, state) => _slideFadePage(NotOnKoCourtScreen(section: state.uri.queryParameters['section']), state)),
       GoRoute(path: '/reviews', pageBuilder: (_, state) => _slideFadePage(const ReviewsScreen(), state)),
 
       // Map
       GoRoute(path: '/games', pageBuilder: (_, state) => _slideFadePage(const MatchesScreen(), state)),
+      // Games, events and classes: opened from the Sports part of Home.
+      GoRoute(path: '/play', pageBuilder: (_, state) => _slideFadePage(const PlayScreen(), state)),
 
       // Chat (new system)
       // One inbox: People and Venues tabs. /messages opens it on Venues.
