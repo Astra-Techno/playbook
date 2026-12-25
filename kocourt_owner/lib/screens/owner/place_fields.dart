@@ -49,6 +49,9 @@ List<String> missingSteps(Object? setup) {
   ];
 }
 
+/// The setup change that makes a place an hourly sports venue again.
+const Map<String, dynamic> hourlyAgainBody = {'category': 'sports'};
+
 /// The body for PUT /places/:id/setup. Details keep only filled-in values of this kind.
 Map<String, dynamic> setupBody({
   required String category,

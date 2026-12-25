@@ -79,6 +79,8 @@ class CommerceCheckout {
             if (!$stmt->fetchColumn()) throw new InvalidArgumentException('Space does not belong to this venue');
         }
         if ($type === 'day') return self::quoteDay($db, $court, $policy, $payload, $userId);
+        // A hall, farm house or studio has no hourly slots or memberships to sell, whatever an old app or link asks for.
+        if (BusinessCategory::bySession($court['category'] ?? null)) throw new InvalidArgumentException('This place is booked by the session, not by the hour. Update your app to send an enquiry.');
         $amount = 0;
         $slotAmounts = [];
         $addons = ['lines' => [], 'paise' => 0];

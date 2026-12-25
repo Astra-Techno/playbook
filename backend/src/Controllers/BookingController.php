@@ -387,11 +387,15 @@ class BookingController {
             http_response_code(422); echo json_encode(['message' => 'method must be cash or external_upi']); return;
         }
         $db = Database::getConnection();
-        $stmt = $db->prepare('SELECT id, court_id, collection_method FROM bookings WHERE id = ?');
+        $stmt = $db->prepare('SELECT id, court_id, collection_method, type FROM bookings WHERE id = ?');
         $stmt->execute([$id]);
         $booking = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$booking || !StaffAccess::canAtVenue($db, (int)$booking['court_id'], $authUser, 'walk_in')) {
             http_response_code(404); echo json_encode(['message' => 'Booking not found']); return;
+        }
+        // Its money is kept as an advance and a balance, so it is recorded there and counted once.
+        if ($booking['type'] === 'day') {
+            http_response_code(422); echo json_encode(['message' => 'Record this payment from the Balances list of the place.']); return;
         }
         $upd = $db->prepare("UPDATE bookings SET collection_method = ?, collected_at = NOW() WHERE id = ? AND collection_method = 'pay_at_venue' AND status <> 'cancelled'");
         $upd->execute([$method, $id]);
@@ -735,6 +739,7 @@ class BookingController {
                     return;
                 }
             }
+            if ($this->refusedByTheHour($court, $isWalkIn)) return;
 
             $collectionMethod = null;
             // A player may skip online checkout only where the venue has switched pay-at-venue on.
@@ -882,6 +887,17 @@ class BookingController {
         }
     }
 
+    /** Halls, farm houses and studios are booked by the session: no hourly booking, by a player or at the desk. */
+    private function refusedByTheHour(array $court, bool $isWalkIn): bool
+    {
+        if (!BusinessCategory::bySession($court['category'] ?? null)) return false;
+        http_response_code(422);
+        echo json_encode(['message' => $isWalkIn
+            ? 'This place is booked by the session. Add the booking from its month calendar.'
+            : 'This place is booked by the session, not by the hour. Update your app to send an enquiry.']);
+        return true;
+    }
+
     /**
      * Calculate booking price using pricing rules (30-min slots × hourly rate / 2).
      * Falls back to court/space base hourly_rate if no rules match.
@@ -960,6 +976,7 @@ class BookingController {
                 http_response_code(400); echo json_encode(['message' => 'collection_method must be pay_at_venue, cash, or external_upi']); return;
             }
         }
+        if ($this->refusedByTheHour($court, $isWalkIn)) return;
         $subCourt = null;
         if ($sub_court_id) {
             $scStmt = $dbPeak->prepare('SELECT * FROM sub_courts WHERE id = ? AND court_id = ?');

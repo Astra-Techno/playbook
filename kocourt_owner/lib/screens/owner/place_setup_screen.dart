@@ -115,6 +115,33 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
     if (mounted) setState(() => _saving = false);
   }
 
+  /// For a sports venue set up as a hall, farm house or studio by mistake.
+  Future<void> _backToHourly() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ot('Go back to hourly bookings?')),
+        content: Text(ot('Players will book this venue by the hour again. Your sessions and prices are kept.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ot('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ot('Go back'))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _saving = true);
+    try {
+      await Api().put('/places/${widget.courtId}/setup', data: hourlyAgainBody);
+      if (!mounted) return;
+      context.toastSuccess(ot('Saved.'));
+      Navigator.pop(context);
+      return;
+    } catch (e) {
+      if (mounted) context.toastError(Api.failureMessage(e, fallback: ot('Could not save.')));
+    }
+    if (mounted) setState(() => _saving = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -141,6 +168,10 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
                     const SizedBox(height: 16),
                     FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? ot('Saving…') : ot('Save details and terms'))),
                     if (_setup!['profile'] != null) ...[_section(ot('Sessions and prices')), _sessions(), _section(ot('Special-date rates')), _rates()],
+                  ],
+                  if (isSessionPlace(_setup!['category'])) ...[
+                    const SizedBox(height: 24),
+                    TextButton(onPressed: _saving ? null : _backToHourly, child: Text(ot('Go back to hourly bookings'))),
                   ],
                 ],
               ),
