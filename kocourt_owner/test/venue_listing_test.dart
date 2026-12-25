@@ -10,8 +10,8 @@ void main() {
   });
 
   test('listing follows the customer search rule', () {
-    expect(venueListingLabel(null), 'Listed for players.');
-    expect(venueListingLabel('approved'), 'Listed for players.');
+    expect(venueListingLabel(null), 'Listed for customers.');
+    expect(venueListingLabel('approved'), 'Listed for customers.');
     expect(venueListingLabel('pending'), contains('waiting for review'));
     expect(venueListingLabel('rejected'), contains('rejected'));
     expect(venueIsVerified(1), isTrue);

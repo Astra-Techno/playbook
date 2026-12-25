@@ -1,7 +1,7 @@
 # iPhone builds from Windows
 
 The Player app uses `com.kocourt.player` (display name **KoCourt**). The Owner
-app uses `com.kocourt.owner` (**KoCourt Owner**). Both target iOS 13 or later;
+app uses `com.kocourt.owner` (**KoCourt Partner**). Both target iOS 13 or later;
 dependencies may raise that minimum in future. The two apps use the existing
 KoCourt logo, with opaque white backgrounds for App Store icons.
 

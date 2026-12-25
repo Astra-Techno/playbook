@@ -126,7 +126,7 @@ class _VenueGoLiveCardState extends State<VenueGoLiveCard> {
                     : () => _post(
                           'publish',
                           confirmTitle: ot('Start taking bookings?'),
-                          confirmBody: ot('Players will be able to find this venue and book it. You can pause new bookings any time.'),
+                          confirmBody: ot('Customers will be able to find this venue and book it. You can pause new bookings any time.'),
                           confirmLabel: ot('Start'),
                         ),
                 child: Text(ot('Start taking bookings'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),

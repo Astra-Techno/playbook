@@ -33,7 +33,7 @@ const helpTopics = <HelpTopic>[
     ),
     sections: [
       HelpSection(HelpLine('Before you go', 'செல்வதற்கு முன்'), [
-        HelpLine('Sign in to KoCourt Owner once, and ask the KoCourt admin to add you as an executive.', 'KoCourt Owner-இல் ஒருமுறை உள்நுழையுங்கள்; உங்களை அலுவலராகச் சேர்க்க KoCourt நிர்வாகியிடம் கேளுங்கள்.'),
+        HelpLine('Sign in to KoCourt Partner once, and ask the KoCourt admin to add you as an executive.', 'KoCourt Partner-இல் ஒருமுறை உள்நுழையுங்கள்; உங்களை அலுவலராகச் சேர்க்க KoCourt நிர்வாகியிடம் கேளுங்கள்.'),
         HelpLine('Ask the owner if you may photograph the member pages of their ledger.', 'பதிவேட்டின் உறுப்பினர் பக்கங்களைப் புகைப்படம் எடுக்க உரிமையாளரிடம் அனுமதி கேளுங்கள்.'),
         HelpLine('Note the owner’s own mobile number. They sign in with it on their own phone.', 'உரிமையாளரின் சொந்த மொபைல் எண்ணைக் குறித்துக்கொள்ளுங்கள். அவர் அதைக் கொண்டு தனது போனில் உள்நுழைவார்.'),
       ]),
@@ -67,7 +67,7 @@ const helpTopics = <HelpTopic>[
         HelpLine('Terms that ended more than 30 days ago stay in the ledger.', '30 நாட்களுக்கு முன்பே முடிந்த காலங்கள் பதிவேட்டிலேயே இருக்கும்.'),
       ]),
       HelpSection(HelpLine('6. Hand over to the owner (2 to 3 minutes)', '6. உரிமையாளரிடம் ஒப்படைத்தல் (2–3 நிமிடம்)'), [
-        HelpLine('When nothing is missing, ask the owner to sign in to KoCourt Owner on their own phone with the number you entered.', 'எதுவும் குறையாதபோது, நீங்கள் உள்ளிட்ட எண்ணுடன் தனது போனில் KoCourt Owner-இல் உள்நுழையும்படி உரிமையாளரிடம் சொல்லுங்கள்.'),
+        HelpLine('When nothing is missing, ask the owner to sign in to KoCourt Partner on their own phone with the number you entered.', 'எதுவும் குறையாதபோது, நீங்கள் உள்ளிட்ட எண்ணுடன் தனது போனில் KoCourt Partner-இல் உள்நுழையும்படி உரிமையாளரிடம் சொல்லுங்கள்.'),
         HelpLine('They open “Your venue setup is ready to check”, read the one summary and tap This is correct.', '“உங்கள் அரங்க அமைப்பு சரிபார்க்கத் தயார்” திறந்து, சுருக்கத்தைப் படித்து, இது சரி தட்டுவார்.'),
         HelpLine('If anything is wrong, fix it on your phone while they wait.', 'ஏதாவது தவறாக இருந்தால், அவர் காத்திருக்கும்போதே உங்கள் போனில் சரிசெய்யுங்கள்.'),
         HelpLine('No message goes to any member at this point.', 'இப்போது எந்த உறுப்பினருக்கும் செய்தி போகாது.'),
@@ -88,13 +88,13 @@ const helpTopics = <HelpTopic>[
     ),
     sections: [
       HelpSection(HelpLine('While it is private', 'தனிப்பட்டதாக இருக்கும்போது'), [
-        HelpLine('Walk-ins, members, the court register and Today’s ledger all work. Players cannot find the venue yet.', 'நேரில் வருபவர்கள், உறுப்பினர்கள், கோர்ட் பதிவேடு, இன்றைய பதிவேடு அனைத்தும் இயங்கும். வீரர்கள் இன்னும் அரங்கத்தைக் காண முடியாது.'),
+        HelpLine('Walk-ins, members, the court register and Today’s ledger all work. Customers cannot find the venue yet.', 'நேரில் வருபவர்கள், உறுப்பினர்கள், கோர்ட் பதிவேடு, இன்றைய பதிவேடு அனைத்தும் இயங்கும். வாடிக்கையாளர்கள் இன்னும் அரங்கத்தைக் காண முடியாது.'),
         HelpLine('KoCourt checks your venue in the background. The venue screen shows what is still needed.', 'KoCourt உங்கள் அரங்கத்தைப் பின்னணியில் சரிபார்க்கிறது. இன்னும் தேவையானவற்றை அரங்கத் திரை காட்டும்.'),
         HelpLine('If you keep the paper ledger, send one photo of the day’s page each evening.', 'காகிதப் பதிவேட்டைத் தொடர்ந்தால், தினமும் மாலை அன்றைய பக்கத்தின் ஒரு புகைப்படம் அனுப்புங்கள்.'),
       ]),
       HelpSection(HelpLine('Going public', 'பொதுவில் திறத்தல்'), [
         HelpLine('After KoCourt’s check, the venue screen shows Start taking bookings.', 'KoCourt சரிபார்த்த பிறகு, அரங்கத் திரையில் முன்பதிவு ஏற்கத் தொடங்கு தெரியும்.'),
-        HelpLine('Tap it when the app has matched your ledger for a week. Players can then find and book the venue.', 'ஒரு வாரம் ஆப் உங்கள் பதிவேட்டுடன் பொருந்தியதும் தட்டுங்கள். பிறகு வீரர்கள் அரங்கத்தைக் கண்டு முன்பதிவு செய்யலாம்.'),
+        HelpLine('Tap it when the app has matched your ledger for a week. Customers can then find and book the venue.', 'ஒரு வாரம் ஆப் உங்கள் பதிவேட்டுடன் பொருந்தியதும் தட்டுங்கள். பிறகு வாடிக்கையாளர்கள் அரங்கத்தைக் கண்டு முன்பதிவு செய்யலாம்.'),
         HelpLine('You can pause new bookings any time with the switch on the venue screen.', 'அரங்கத் திரையில் உள்ள சுவிட்சால் எப்போது வேண்டுமானாலும் புதிய முன்பதிவுகளை நிறுத்தலாம்.'),
         HelpLine('If the name, address, map pin or courts change after the check, Start sends the venue for a quick check again.', 'சரிபார்ப்புக்குப் பிறகு பெயர், முகவரி, வரைபடக் குறி அல்லது கோர்ட்டுகள் மாறினால், தொடங்கு மீண்டும் ஒரு விரைவான சரிபார்ப்புக்கு அனுப்பும்.'),
       ]),

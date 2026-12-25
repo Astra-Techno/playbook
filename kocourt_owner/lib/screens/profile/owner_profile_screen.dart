@@ -189,7 +189,7 @@ class _OwnerProfileScreenState extends State<OwnerProfileScreen> {
               final confirm = await AppConfirmDialog.show(
                 context,
                 title: ot('Log out?'),
-                body: 'Are you sure you want to log out of KoCourt Owner?',
+                body: 'Are you sure you want to log out of KoCourt Partner?',
                 confirmLabel: ot('Log out'),
                 destructive: true,
                 icon: Icons.logout_rounded,

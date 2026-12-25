@@ -267,7 +267,7 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                       const SizedBox(height: 16),
                     ],
                     _sectionLabel(ot('Players')),
-                    _menuItem(AppIcons.users, ot('Customers'), ot('Players who booked this venue'), () {
+                    _menuItem(AppIcons.users, ot('Customers'), ot('Customers who booked this venue'), () {
                       Navigator.push(context, MaterialPageRoute(builder: (_) => VenueCustomersScreen(courtId: widget.courtId)));
                     }),
                     if (!byTheSession)
@@ -460,7 +460,7 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                 Text(ot('Taking bookings'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 2),
                 Text(
-                  on ? ot('Players can find and book this venue.') : ot('Hidden from players. Turn on to take bookings again.'),
+                  on ? ot('Customers can find and book this venue.') : ot('Hidden from customers. Turn on to take bookings again.'),
                   style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.3),
                 ),
                 const SizedBox(height: 2),

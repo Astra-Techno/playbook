@@ -112,7 +112,7 @@ const menuGroups = computed(() => {
                     <p class="text-xs font-bold text-due">Claim rejected · please contact support</p>
                 </div>
                 <div v-else-if="court.is_public === false || (court.publication_state && court.publication_state !== 'live')" class="mb-3 flex items-center gap-2 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
-                    <p class="text-xs font-bold text-ending">Private · players can't find it yet. Start taking bookings from the KoCourt Owner app.</p>
+                    <p class="text-xs font-bold text-ending">Private · customers can't find it yet. Start taking bookings from the KoCourt Partner app.</p>
                 </div>
 
                 <div class="flex items-start justify-between mb-1">

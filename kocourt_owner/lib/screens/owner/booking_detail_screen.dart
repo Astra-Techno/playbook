@@ -249,7 +249,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
             FilledButton.icon(
               onPressed: _busy ? null : _messagePlayer,
               icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-              label: Text(ot('Message player')),
+              label: Text(ot('Message customer')),
             ),
             const SizedBox(height: 8),
           ],
