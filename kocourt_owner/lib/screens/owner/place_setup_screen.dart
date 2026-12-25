@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'appointment_fields.dart';
 import 'appointment_screens.dart';
+import 'visit_fields.dart';
 import 'owner_copy.dart';
 import 'place_fields.dart';
 
@@ -99,10 +100,28 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
       ..clear()
       ..addAll([for (final d in (appointment['closed_days'] as List? ?? const [])) if (d is num) d.toInt()]);
     _menuCount = (appointment['menu'] as List? ?? const []).where((m) => m is Map && m['active'] == true).length;
+    // A home service: the same hours and menu, with visits per window and how far it travels.
+    final visit = data['visit'];
+    if (visit is Map) {
+      _atOnce.text = text(visit['per_window'] ?? 1);
+      _open = '${visit['open_time'] ?? '09:00'}';
+      _close = '${visit['close_time'] ?? '20:00'}';
+      _closedDays
+        ..clear()
+        ..addAll([for (final d in (visit['closed_days'] as List? ?? const [])) if (d is num) d.toInt()]);
+      _areaKm.text = text(visit['area_km'] ?? 10);
+      _menuCount = (visit['menu'] as List? ?? const []).where((m) => m is Map && m['active'] == true).length;
+    }
   }
 
   /// A salon, garage or similar, booked by time and paid at the shop.
   bool get _appointment => isAppointmentBusiness(_category) || categoryOf(_setup, _category)?['model'] == 'appointment';
+
+  /// A home service (AC, plumbing, cleaning…), booked by arrival window and paid after the work.
+  bool get _visit => isVisitBusiness(_category) || categoryOf(_setup, _category)?['model'] == 'visit';
+
+  /// Booked by time from a menu: appointments and visits.
+  bool get _byTime => _appointment || _visit;
 
   /// A business priced per job (caterer, photographer…) rather than a place by the session.
   bool get _service => isServiceBusiness(_category) || categoryOf(_setup, _category)?['model'] == 'quote';
@@ -138,6 +157,9 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
           priceFrom: _priceFrom.text,
           areaKm: _areaKm.text,
           appointment: _appointment ? appointmentSetupFields(atOnce: _atOnce.text, openTime: _open, closeTime: _close, closedDays: _closedDays) : null,
+          visit: _visit
+              ? visitSetupFields(perWindow: _atOnce.text, openTime: _open, closeTime: _close, closedDays: _closedDays, areaKm: _areaKm.text)
+              : null,
         ),
       );
       if (!mounted) return;
@@ -179,7 +201,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_service || _appointment ? ot('Business setup') : ot('Place setup'))),
+      appBar: AppBar(title: Text(_service || _byTime ? ot('Business setup') : ot('Place setup'))),
       body: _error != null
           ? LoadError(message: _error!, onRetry: _load)
           : _setup == null
@@ -196,9 +218,9 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
                     const SizedBox(height: 12),
                     _detailsForm(),
                     if (_service) ...[_section(ot('How you work')), _serviceForm()],
-                    if (_appointment) ...[_section(ot('How you work')), _appointmentForm()],
-                    // Appointments are paid at the shop: no advance, balance or GST here.
-                    if (!_appointment) ...[
+                    if (_byTime) ...[_section(ot('How you work')), _appointmentForm()],
+                    // Appointments are paid at the shop and visits after the work: no advance, balance or GST here.
+                    if (!_byTime) ...[
                       _section(ot('Advance and balance')),
                       _terms(),
                       _section(ot('GST')),
@@ -207,10 +229,13 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
                     const SizedBox(height: 16),
                     FilledButton(
                       onPressed: _saving ? null : _save,
-                      child: Text(_saving ? ot('Saving…') : (_appointment ? ot('Save details and hours') : ot('Save details and terms'))),
+                      child: Text(_saving ? ot('Saving…') : (_byTime ? ot('Save details and hours') : ot('Save details and terms'))),
                     ),
-                    if (_appointment && _setup!['appointment'] != null) ...[_section(ot('Menu of services')), _menuCard()],
-                    if (_setup!['profile'] != null && !_service && !_appointment) ...[
+                    if ((_appointment && _setup!['appointment'] != null) || (_visit && _setup!['visit'] != null)) ...[
+                      _section(_visit ? ot('Menu of jobs') : ot('Menu of services')),
+                      _menuCard(),
+                    ],
+                    if (_setup!['profile'] != null && !_service && !_byTime) ...[
                       _section(ot('Sessions and prices')),
                       _sessions(),
                       _section(ot('Special-date rates')),
@@ -246,11 +271,18 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  ready ? (_appointment ? ot('Customers can book appointments') : ot('Customers can send enquiries')) : ot('Before customers can book'),
+                  ready
+                      ? (_visit ? ot('Customers can book visits') : (_appointment ? ot('Customers can book appointments') : ot('Customers can send enquiries')))
+                      : ot('Before customers can book'),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 4),
-                if (ready && _appointment)
+                if (ready && _visit)
+                  Text(
+                    ot('They pick a job, a day and an arrival window, give their address, and pay after the work.'),
+                    style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  )
+                else if (ready && _appointment)
                   Text(
                     ot('They pick a service and a time, and pay you at the shop.'),
                     style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
@@ -297,6 +329,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
     );
     final services = serviceCategories(_setup);
     final appointments = appointmentCategories(_setup);
+    final visits = visitCategories(_setup);
     const note = TextStyle(fontSize: 13, color: AppColors.textSecondary);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -315,6 +348,12 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
           Text(ot('A salon, garage or similar, booked by time'), style: note),
           const SizedBox(height: 6),
           chips(appointments),
+        ],
+        if (visits.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Text(ot("A home service that goes to the customer's address"), style: note),
+          const SizedBox(height: 6),
+          chips(visits),
         ],
       ],
     );
@@ -343,13 +382,25 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
       children: [
         AppTextField(
           controller: _atOnce,
-          label: ot('Customers you serve at once'),
-          helperText: ot('Chairs, bays or people working. With 2, two customers can be booked at the same time.'),
+          label: _visit ? ot('Visits you can make in each window') : ot('Customers you serve at once'),
+          helperText: _visit
+              ? ot('Customers pick a two-hour arrival window. With 2 people or teams working, two visits can be booked in each.')
+              : ot('Chairs, bays or people working. With 2, two customers can be booked at the same time.'),
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         ),
+        if (_visit) ...[
+          const SizedBox(height: 10),
+          AppTextField(
+            controller: _areaKm,
+            label: ot('How far you travel (km)'),
+            helperText: ot('From your location on the map. Customers further away cannot book. 1 to 50 km.'),
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          ),
+        ],
         const SizedBox(height: 12),
-        Text(ot('Opening hours'), style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+        Text(_visit ? ot('Working hours') : ot('Opening hours'), style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
         const SizedBox(height: 6),
         Row(
           children: [
@@ -386,7 +437,9 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
       margin: EdgeInsets.zero,
       child: ListTile(
         leading: const Icon(Icons.list_alt_rounded),
-        title: Text(_menuCount == 0 ? ot('No services yet') : otf('{0} services shown', ['$_menuCount'])),
+        title: Text(
+          _menuCount == 0 ? (_visit ? ot('No jobs yet') : ot('No services yet')) : otf(_visit ? '{0} jobs shown' : '{0} services shown', ['$_menuCount']),
+        ),
         subtitle: Text(ot('Each with its time and price. Customers pick from these.')),
         trailing: const Icon(Icons.chevron_right),
         onTap: () async {
@@ -434,7 +487,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!_appointment)
+        if (!_byTime)
         AppTextField(
           controller: _capacity,
           label: ot('${category?['capacity_label'] ?? 'Capacity'}'),

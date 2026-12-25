@@ -270,7 +270,7 @@ final class Visit
                     guest_name, guest_phone, notes, event_type, items, venue_text, visit_lat, visit_lng)
                     VALUES (?, ?, ?, ?, ?, 'visit', ?, 'confirmed', 'pending', 'pay_at_venue', ?, ?, ?, ?, ?, ?, ?, ?)")
                 ->execute([(int)$user['id'], $courtId, (int)$team['id'], $start, $end, $picked['paise'] / 100, $name, $phone !== '' ? $phone : null,
-                    $note !== '' ? $note : null, mb_substr(Appointment::itemsLine($picked['items']), 0, 100), json_encode($picked['items']),
+                    $note !== '' ? $note : null, mb_substr(Appointment::itemsLine($picked['items']), 0, 120), json_encode($picked['items']),
                     $where['address'], $where['lat'], $where['lng']]);
             $id = (int)$db->lastInsertId();
         } finally {

@@ -4,9 +4,11 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'appointment_fields.dart';
 import 'owner_copy.dart';
+import 'visit_fields.dart';
 
-/// The menu of a salon, garage or similar: each service with its time and price. Customers
-/// pick from the shown ones. With none yet, common services for the kind are one tap away.
+/// The menu of a salon, garage or similar, or of a home service: each service or job with
+/// its time and price. Customers pick from the shown ones. With none yet, common ones for
+/// the kind are one tap away.
 class AppointmentMenuScreen extends StatefulWidget {
   final int courtId;
   final String? kind;
@@ -47,10 +49,12 @@ class _AppointmentMenuScreenState extends State<AppointmentMenuScreen> {
     ];
   }
 
+  bool get _visit => isVisitBusiness(widget.kind);
+
   Future<void> _edit(Map<String, dynamic>? item, {(String, int, int)? suggestion}) async {
     final changed = await showAppSheet<List<Map<String, dynamic>>>(
       context: context,
-      builder: (_) => _ServiceSheet(courtId: widget.courtId, item: item, suggestion: suggestion),
+      builder: (_) => _ServiceSheet(courtId: widget.courtId, item: item, suggestion: suggestion, visit: _visit),
     );
     if (changed != null && mounted) setState(() => _menu = changed);
   }
@@ -60,14 +64,14 @@ class _AppointmentMenuScreenState extends State<AppointmentMenuScreen> {
     final menu = _menu;
     final taken = {for (final m in menu ?? const <Map<String, dynamic>>[]) '${m['name']}'.toLowerCase()};
     final suggestions = [
-      for (final s in menuSuggestions(widget.kind))
+      for (final s in [...menuSuggestions(widget.kind), ...visitMenuSuggestions(widget.kind)])
         if (!taken.contains(s.$1.toLowerCase())) s,
     ];
     return Scaffold(
-      appBar: AppBar(title: Text(ot('Menu of services'))),
+      appBar: AppBar(title: Text(_visit ? ot('Menu of jobs') : ot('Menu of services'))),
       floatingActionButton: menu == null
           ? null
-          : FloatingActionButton.extended(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: Text(ot('Add a service'))),
+          : FloatingActionButton.extended(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: Text(_visit ? ot('Add a job') : ot('Add a service'))),
       body: _error != null
           ? LoadError(message: _error!, onRetry: _load)
           : menu == null
@@ -78,7 +82,9 @@ class _AppointmentMenuScreenState extends State<AppointmentMenuScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
                 children: [
                   Text(
-                    ot('Customers pick one or more of these, then a time. They pay you at the shop.'),
+                    _visit
+                        ? ot('Customers pick one or more of these, then a day and an arrival window. They pay you after the work; agree any extra parts with them first.')
+                        : ot('Customers pick one or more of these, then a time. They pay you at the shop.'),
                     style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
                   ),
                   const SizedBox(height: 12),
@@ -127,7 +133,8 @@ class _ServiceSheet extends StatefulWidget {
   final int courtId;
   final Map<String, dynamic>? item;
   final (String, int, int)? suggestion;
-  const _ServiceSheet({required this.courtId, this.item, this.suggestion});
+  final bool visit;
+  const _ServiceSheet({required this.courtId, this.item, this.suggestion, this.visit = false});
 
   @override
   State<_ServiceSheet> createState() => _ServiceSheetState();
@@ -192,13 +199,24 @@ class _ServiceSheetState extends State<_ServiceSheet> {
   Widget build(BuildContext context) {
     final digits = [FilteringTextInputFormatter.digitsOnly];
     return FormSheet(
-      title: widget.item == null ? ot('Add a service') : ot('Change the service'),
+      title: widget.item == null ? (widget.visit ? ot('Add a job') : ot('Add a service')) : (widget.visit ? ot('Change the job') : ot('Change the service')),
       submitLabel: _busy ? ot('Saving…') : ot('Save'),
       onSubmit: _busy ? null : _save,
       cancelLabel: ot('Cancel'),
       children: [
-        AppTextField(controller: _name, label: ot('Service'), hint: ot('Haircut, general service…'), maxLength: 60),
-        AppTextField(controller: _minutes, label: ot('Minutes it takes'), keyboardType: TextInputType.number, inputFormatters: digits),
+        AppTextField(
+          controller: _name,
+          label: widget.visit ? ot('Job') : ot('Service'),
+          hint: widget.visit ? ot('AC service, tap repair…') : ot('Haircut, general service…'),
+          maxLength: 60,
+        ),
+        AppTextField(
+          controller: _minutes,
+          label: ot('Minutes it takes'),
+          helperText: widget.visit ? ot('Shown to customers; it does not change the arrival windows.') : null,
+          keyboardType: TextInputType.number,
+          inputFormatters: digits,
+        ),
         Wrap(
           spacing: 6,
           children: [
@@ -398,7 +416,7 @@ class _AppointmentDayScreenState extends State<AppointmentDayScreen> {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
               child: Text(
                 [
-                  otf('{0} appointments', ['${data['count'] ?? 0}']),
+                  data['count'] == 1 ? ot('1 appointment') : otf('{0} appointments', ['${data['count'] ?? 0}']),
                   if ((data['total'] ?? 0) != 0) rupees(data['total']),
                   if ((data['done'] ?? 0) != 0) otf('{0} done', ['${data['done']}']),
                 ].join(' · '),

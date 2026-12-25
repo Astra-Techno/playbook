@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kocourt_owner/screens/owner/owner_tamil.dart';
 import 'package:kocourt_owner/screens/owner/place_fields.dart';
 import 'package:kocourt_owner/screens/owner/appointment_fields.dart';
+import 'package:kocourt_owner/screens/owner/visit_fields.dart';
 
 void main() {
   final setup = {
@@ -215,6 +216,7 @@ void main() {
       'lib/screens/owner/place_balances_screen.dart',
       'lib/screens/owner/service_month_screen.dart',
       'lib/screens/owner/appointment_screens.dart',
+      'lib/screens/owner/visit_screens.dart',
       'lib/screens/owner/venue_detail_screen.dart',
     ]) {
       final src = File(f).readAsStringSync();
@@ -231,10 +233,11 @@ void main() {
     for (final o in ['none', 'partial', 'full', 'optional', 'mandatory', 'allowed', 'in_house', 'not_allowed', 'veg', 'non_veg', 'both']) {
       keys.add(optionWord(o));
     }
-    keys.addAll(missingSteps({'ready': ['kind', 'profile', 'sessions', 'events_at_once', 'at_once', 'menu']}));
+    keys.addAll(missingSteps({'ready': ['kind', 'profile', 'sessions', 'events_at_once', 'at_once', 'menu', 'per_window', 'location']}));
     for (final e in _appointmentMessages()) {
       keys.add(e);
     }
+    keys.addAll(_visitMessages());
     for (final s in ['free', 'some', 'full', 'blocked', 'past']) {
       keys.add(serviceDayWord(s));
     }
@@ -339,6 +342,25 @@ List<String> _appointmentMessages() => [
     for (final s in menuSuggestions(k)) s.$1,
   'Marked arrived.', 'Marked done.', 'Marked as a no-show.',
   for (final g in timeGroups(['09:00', '13:00', '18:00'])) g.$1,
+];
+
+/// Every visit message the business app can show, for the Tamil check.
+List<String> _visitMessages() => [
+  for (final (ids, w, a, n, ph) in [
+    (<int>[], '09:00', '4, Market Road', 'A', ''),
+    ([1], null, '4, Market Road', 'A', ''),
+    ([1], '09:00', 'Home', 'A', ''),
+    ([1], '09:00', 'x' * 201, 'A', ''),
+    ([1], '09:00', '4, Market Road', '', ''),
+    ([1], '09:00', '4, Market Road', 'Ravi', '1'),
+  ])
+    phoneVisitBody(date: '2027-01-04', window: w, serviceIds: ids, address: a, name: n, phone: ph, note: '').error!,
+  for (final m in ['on_the_way', 'done', 'no_access']) visitMarkWord(m),
+  for (final c in ['closed', 'not_taking', 'too_late']) noWindowsReason({'closed': c})!,
+  for (final k in visitKinds)
+    for (final s in visitMenuSuggestions(k)) s.$1,
+  // The server's replies to a mark and a phone visit.
+  'The customer is told you are on the way.', 'Marked: no one home.', 'Visit added.',
 ];
 
 /// Every message serviceDiaryBody can give, for the Tamil check.

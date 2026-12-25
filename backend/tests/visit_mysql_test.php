@@ -112,7 +112,11 @@ check(refusal(fn() => $book($priya, '10:00', [$svc])) === 'Choose one of the win
 check(str_contains((string)refusal(fn() => $book($priya, '13:00', [$svc], ['lat' => 9.60, 'lng' => 77.80])), 'They travel up to 8 km'), 'too far away');
 check(refusal(fn() => $book($priya, '13:00', [$svc], ['lat' => null, 'lng' => null])) === 'Mark the spot on the map', 'the spot is needed');
 check(refusal(fn() => $book($owner, '13:00', [$svc])) === 'This is your own business', 'the owner does not book their own business');
-$v2 = $book($ravi, '13:00', [$svc]);
+// Three or more jobs make a long summary: it must fit (it once broke at 30 characters).
+$long = Appointment::saveMenuItem($db, $court(), ['name' => 'Not cooling: check and report', 'minutes' => 30, 'price' => 299], null);
+$check = end($long)['id'];
+$v2 = $book($ravi, '13:00', [$svc, $gas, $check]);
+check($v2['services'] === 'AC service, Gas refill, Not cooling: check and report', 'a long list of jobs is kept whole');
 check(str_contains((string)refusal(fn() => $book($ravi, '15:00', [$svc])), 'coming up from them'), 'two coming up from one business at most');
 $db->prepare('UPDATE courts SET lat = NULL, lng = NULL WHERE id = ?')->execute([$id]);
 check(refusal(fn() => $book($priya, '15:00', [$svc])) === 'This business has not set its location yet', 'no visits without a base');
@@ -125,7 +129,7 @@ check(str_contains((string)refusal(fn() => Visit::book($db, $court(), $owner, ['
 
 // ── Lists ──────────────────────────────────────────────────────────────────
 $day = Visit::day($db, $court(), $date);
-check($day['count'] === 3 && $day['total'] == 4297 && $day['visits'][0]['customer']['name'] === 'Ravi' && $day['visits'][0]['note'] === '2nd floor', 'the day list, by window, with who and where');
+check($day['count'] === 3 && $day['total'] == 7096 && $day['visits'][0]['customer']['name'] === 'Ravi' && $day['visits'][0]['note'] === '2nd floor', 'the day list, by window, with who and where');
 check(Visit::role($db, Visit::find($db, $v1['id']), $priya) === null && Visit::role($db, Visit::find($db, $v1['id']), $owner) === 'team', 'only the booker and the team see a visit');
 $mine = Visit::mine($db, $ravi);
 check(count($mine['upcoming']) === 2 && $mine['upcoming'][0]['id'] === $v1['id'] && !isset($mine['upcoming'][0]['customer']), "the customer's own, soonest first");

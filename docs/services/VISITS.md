@@ -77,9 +77,17 @@ Draft, 25 Dec 2026. The third booking method for local businesses, after quotes 
   - `POST /visits/:id/cancel` `{reason}`: the customer or the business
   - `POST /visits/:id/mark` `{as: on_the_way|done|no_access}`: the business
 
+### Business app (PR V2, done)
+
+- **Business setup:** a fourth group of kinds, "A home service that goes to the customer's address". Visits per window, how far you travel, working hours and closed weekdays. No advance or GST. The readiness card names a missing map location.
+- **Menu of jobs:** the appointments' menu screen in a home service's words, with common jobs for each kind one tap away.
+- **Visits** (`visit_screens.dart`): the day by arrival window. Each visit shows who booked, the jobs, the total, the address and a map link, Call, and the marks On the way, Done and No one home. The business can cancel with a reason, and stop taking bookings on a date.
+- **Add a visit:** a visit taken by phone, with the jobs, a window with room, the address, the name and the number.
+- **Venue page:** quick actions Visits, Menu and Business setup.
+- Tamil for all of it.
+
 ### Next
 
-Until V2 and V3, the apps don't yet know the visit kinds. A business choosing one is asked for visits per window, and a customer opening one sees the plain place page.
+Until V3, the customer app doesn't know the visit kinds: a customer opening one sees the plain place page.
 
-- **V2, business app:** the setup fields, the Visits day list with the address and map, the marks, Add a visit.
 - **V3, customer app:** the menu, the windows, the address and map spot, booking and cancelling, Upcoming and Bookings.
