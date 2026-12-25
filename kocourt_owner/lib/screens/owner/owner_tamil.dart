@@ -837,4 +837,8 @@ const ownerTamil = <String, String>{
   'Keep the note under 300 characters': 'குறிப்பை 300 எழுத்துகளுக்குள் வைக்கவும்',
   'A quote is valid for 24, 48 or 72 hours': 'விலைப்புள்ளி 24, 48 அல்லது 72 மணி நேரம் செல்லுபடியாகும்',
   'the app': 'ஆப்',
+  'Go back to hourly bookings?': 'மணிநேர முன்பதிவுக்குத் திரும்பவா?',
+  'Go back to hourly bookings': 'மணிநேர முன்பதிவுக்குத் திரும்பு',
+  'Players will book this venue by the hour again. Your sessions and prices are kept.': 'வீரர்கள் மீண்டும் மணிநேர அடிப்படையில் முன்பதிவு செய்வார்கள். உங்கள் நேரப்பிரிவுகளும் விலைகளும் அப்படியே இருக்கும்.',
+  'Go back': 'திரும்பு',
 };
