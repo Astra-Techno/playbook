@@ -333,6 +333,47 @@ class CourtController {
         echo json_encode($out);
     }
 
+    // GET /courts/day-board?court_id=2&date=YYYY-MM-DD
+    // Every bookable hour of every space with its price, for "pick the time, then the court".
+    // Past hours are left in; the client greys them by the player's own clock.
+    public function dayBoard() {
+        require_once __DIR__ . '/../DayBoard.php';
+        $courtId = (int)($_GET['court_id'] ?? 0);
+        $date = (string)($_GET['date'] ?? '');
+        $day = DateTime::createFromFormat('!Y-m-d', $date);
+        if ($courtId <= 0 || !$day || $day->format('Y-m-d') !== $date) {
+            http_response_code(400);
+            echo json_encode(['message' => 'court_id and date (YYYY-MM-DD) are required']);
+            return;
+        }
+        $booking = new Booking();
+        $db = $booking->conn;
+        $stmt = $db->prepare('SELECT * FROM courts WHERE id = ?');
+        $stmt->execute([$courtId]);
+        $court = $stmt->fetch(PDO::FETCH_ASSOC);
+        // Same people who can open the venue page: anyone for a public venue, its team for a private one.
+        if (!$court || (!VenuePublicationPolicy::visible($court) && !VenuePublicationPolicy::canPreview($db, $courtId, Auth::user()))) {
+            http_response_code(404);
+            echo json_encode(['message' => 'Venue not found']);
+            return;
+        }
+        $stmt = $db->prepare('SELECT * FROM sub_courts WHERE court_id = ? ORDER BY sort_order, id');
+        $stmt->execute([$courtId]);
+        $spaces = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $stmt = $db->prepare('SELECT * FROM pricing_rules WHERE court_id = ?');
+        $stmt->execute([$courtId]);
+        $rules = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        // shortcut: ~4 queries per space-hour, like day-strip. Load the day once if a venue has many spaces.
+        $booked = $db->prepare("SELECT COUNT(*) FROM bookings WHERE court_id = ? AND (sub_court_id = ? OR sub_court_id IS NULL) AND start_time < ? AND end_time > ? AND status = 'confirmed'");
+        $board = DayBoard::build($court, $spaces, $rules, $date,
+            fn(string $start, string $end, ?int $space) => $booking->isSlotAvailable($courtId, $start, $end, $space),
+            function (string $start, string $end, int $space) use ($booked, $courtId): int {
+                $booked->execute([$courtId, $space, $end, $start]);
+                return (int)$booked->fetchColumn();
+            });
+        echo json_encode(['date' => $date] + $board);
+    }
+
     private function courtOpenForWindow(array $court, string $start_dt, string $end_dt): bool {
         return ScheduleRules::windowInsideHours(
             substr($court['open_time'] ?? '06:00:00', 0, 8),

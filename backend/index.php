@@ -435,6 +435,11 @@ if (isset($seg[0]) && $seg[0] === 'courts') {
         $courtController->dayStrip();
         exit();
     }
+    // GET /courts/day-board — one venue's free hours and prices for every space
+    if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($seg[1]) && $seg[1] === 'day-board') {
+        $courtController->dayBoard();
+        exit();
+    }
     // GET /courts/free-soon — first free hour per venue for the player home
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($seg[1]) && $seg[1] === 'free-soon') {
         $courtController->freeSoon();
