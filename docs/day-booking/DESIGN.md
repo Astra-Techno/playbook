@@ -277,6 +277,7 @@ One API for every kind of business that is booked by the session (§0). The cate
 | GET | `/places/:id/diary?month=&sub_court_id=` | owner, staff | The owner's month: who has each session (app, diary, quote, block) |
 | POST | `/places/:id/diary` | owner, manager | A booking from the venue's own diary, with any advance received in cash or UPI |
 | POST | `/places/:id/diary/:group/cancel` | owner, manager | Remove a diary booking, every session of it |
+| GET | `/places/:id/balances?status=due\|paid` | owner, staff | Balances still to collect (soonest first, late ones marked), or collected |
 
 Auth: owner endpoints use `StaffAccess`, the same rule as courts. The user is always taken from the token, never from the request body.
 
@@ -347,6 +348,15 @@ PRs 1–4 are server-side and can ship before any app change, because nothing is
   - **Month calendar:** a dot per session (free, booked, held for a quote, blocked), and a star for a special-date rate.
   - **Tapping a date** shows who has each session, and offers Call, Add booking, Block, Unblock and Remove.
   - Every new line has Tamil (first pass, to be checked by a native speaker).
+
+### Enquiries and balances in the owner app (PR 5b)
+- **Enquiries:**
+  - Waiting enquiries come first, with the customer, the dates and sessions, guests and their message.
+  - The owner can call, send or change a quote (a price for everything, a note, valid 24, 48 or 72 hours), or decline with a reason.
+  - Staff without booking rights see the list and can call, but can't reply.
+- **Balances:**
+  - What is still to collect, soonest first, from app bookings and from the diary, with the total and how many are late.
+  - "Mark as paid" records cash or UPI at the venue. Collected balances are on their own tab.
 
 ### Changes from the plan made in PR 3
 - **`booking_group` is `p<payment id>`** of the advance order, not its hold key. Every booking the order made already carries `payment_id`, so no new column is needed.

@@ -234,24 +234,13 @@ String dayState(Map<String, dynamic>? day) {
 }
 
 /// English words for what the server sends; the screens pass them through ot().
-String statusWord(String status) => const {
-      'free': 'Free',
-      'booked': 'Booked',
-      'held': 'Held for a quote',
-      'blocked': 'Blocked',
-      'past': 'Past',
-    }[status] ??
-    status;
+String statusWord(String status) =>
+    const {'free': 'Free', 'booked': 'Booked', 'held': 'Held for a quote', 'blocked': 'Blocked', 'past': 'Past'}[status] ?? status;
 
-String dayWord(String state) => const {
-      'free': 'All sessions free',
-      'some': 'Some sessions free',
-      'full': 'Fully booked',
-      'past': 'Past',
-    }[state] ??
-    '';
+String dayWord(String state) => const {'free': 'All sessions free', 'some': 'Some sessions free', 'full': 'Fully booked', 'past': 'Past'}[state] ?? '';
 
-String optionWord(String option) => const {
+String optionWord(String option) =>
+    const {
       'none': 'None',
       'partial': 'Partly',
       'full': 'Fully',
@@ -274,3 +263,66 @@ String optionWord(String option) => const {
 
 /// Monday-first weekday letters from Sunday-first ones.
 List<String> mondayFirst(List<String> sundayFirst) => [...sundayFirst.skip(1), sundayFirst.first];
+
+// ── Enquiries and balances (PR 5b) ─────────────────────────────────────────
+
+/// Enquiries from GET /places/:id/enquiries.
+List<Map<String, dynamic>> enquiryRows(Object? reply) {
+  final list = reply is Map ? reply['enquiries'] : null;
+  if (list is! List) return const [];
+  return [
+    for (final e in list)
+      if (e is Map) Map<String, dynamic>.from(e),
+  ];
+}
+
+String enquiryStatusWord(String status) =>
+    const {'new': 'New', 'quoted': 'Quote sent', 'booked': 'Booked', 'declined': 'Declined', 'expired': 'Expired', 'withdrawn': 'Withdrawn'}[status] ?? status;
+
+/// Open enquiries need the owner; 'new' ones first, as the server sends them.
+bool enquiryOpen(Map e) => e['status'] == 'new' || e['status'] == 'quoted';
+
+/// The sessions asked for, grouped by date: [('2027-02-14', ['Morning', 'Evening'])].
+List<(String, List<String>)> enquiryDates(Map e) {
+  final out = <String, List<String>>{};
+  for (final s in (e['sessions'] as List? ?? const [])) {
+    if (s is Map) (out['${s['date']}'] ??= []).add('${s['name'] ?? ''}');
+  }
+  return [for (final k in out.keys) (k, out[k]!)];
+}
+
+/// The body for POST /enquiries/:id/quote, or why it can't be sent yet.
+({Map<String, dynamic>? body, String? error}) quoteBody({required String price, required String note, required int hours}) {
+  final p = num.tryParse(price.replaceAll(',', '').trim());
+  if (p == null || p <= 0) return (body: null, error: 'Enter the price for all the sessions');
+  if (note.trim().length > 300) return (body: null, error: 'Keep the note under 300 characters');
+  if (![24, 48, 72].contains(hours)) return (body: null, error: 'A quote is valid for 24, 48 or 72 hours');
+  return (body: {'price': p, 'note': note.trim(), 'valid_hours': hours}, error: null);
+}
+
+/// Balances from GET /places/:id/balances.
+List<Map<String, dynamic>> balanceRows(Object? reply) {
+  final list = reply is Map ? reply['balances'] : null;
+  if (list is! List) return const [];
+  return [
+    for (final b in list)
+      if (b is Map) Map<String, dynamic>.from(b),
+  ];
+}
+
+/// Days until a balance is due, by calendar day: 0 today, negative when late.
+int daysUntil(String dueAt, DateTime now) {
+  final d = DateTime.parse(dueAt.substring(0, 10));
+  return DateTime(d.year, d.month, d.day).difference(DateTime(now.year, now.month, now.day)).inDays;
+}
+
+/// A balance's due line as a template for otf(): ('Due today', []), ('Due in {0} days', [3]), ('{0} days late', [2]).
+(String, List<Object>) dueTemplate(String? dueAt, DateTime now) {
+  if (dueAt == null || dueAt.length < 10) return ('No due date', const []);
+  final n = daysUntil(dueAt, now);
+  if (n == 0) return ('Due today', const []);
+  if (n == 1) return ('Due tomorrow', const []);
+  if (n == -1) return ('1 day late', const []);
+  if (n < 0) return ('{0} days late', [-n]);
+  return ('Due in {0} days', [n]);
+}

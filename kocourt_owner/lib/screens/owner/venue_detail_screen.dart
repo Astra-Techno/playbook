@@ -26,6 +26,8 @@ import 'manage_plans_screen.dart';
 import 'cancellation_terms_screen.dart';
 import 'daily_ledger_screen.dart';
 import 'place_fields.dart';
+import 'place_balances_screen.dart';
+import 'place_enquiries_screen.dart';
 import 'place_month_screen.dart';
 import 'place_setup_screen.dart';
 import '../onboarding/venue_go_live_card.dart';
@@ -224,6 +226,26 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                     _menuItem(AppIcons.calendarDays, ot('Booking calendar'), ot('Day view'), () {
                       Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarScreen(courtId: widget.courtId, canAdd: false)));
                     }),
+                  if (byTheSession) ...[
+                    _sectionLabel(ot('Bookings')),
+                    _menuItem(Icons.forum_outlined, ot('Enquiries'), ot('Reply with a quote, or decline'), () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => PlaceEnquiriesScreen(courtId: widget.courtId, canReply: can.desk),
+                        ),
+                      );
+                    }),
+                    _menuItem(Icons.account_balance_wallet_outlined, ot('Balances'), ot('What customers still owe, and what was paid at the venue'), () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => PlaceBalancesScreen(courtId: widget.courtId, canCollect: can.desk),
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: 16),
+                  ],
                   if (can.desk) ...[
                     if (!byTheSession) ...[
                       _sectionLabel(ot('Bookings')),

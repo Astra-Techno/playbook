@@ -135,7 +135,7 @@ if (($seg[0] ?? '') === 'places' && isset($seg[1]) && ctype_digit((string)$seg[1
     (new EnquiryController())->forPlace((int)$seg[1]); exit();
 }
 // The owner's side of a place booked by the session: setup, sessions, rates, diary
-if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && in_array($seg[2], ['setup', 'sessions', 'rates', 'diary'], true)) {
+if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && in_array($seg[2], ['setup', 'sessions', 'rates', 'diary', 'balances'], true)) {
     require_once __DIR__ . '/src/Controllers/PlaceSetupController.php';
     (new PlaceSetupController())->handle((int)$seg[1], $seg); exit();
 }

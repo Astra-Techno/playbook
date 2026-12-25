@@ -1,0 +1,323 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:kocourt_shared/kocourt_shared.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'owner_copy.dart';
+import 'place_fields.dart';
+
+/// Enquiries at a hall, farm house or studio: who asked for which dates, and the owner's
+/// reply: a quote (which holds the dates for that customer) or a decline.
+class PlaceEnquiriesScreen extends StatefulWidget {
+  final int courtId;
+  final bool canReply;
+  const PlaceEnquiriesScreen({super.key, required this.courtId, this.canReply = true});
+
+  @override
+  State<PlaceEnquiriesScreen> createState() => _PlaceEnquiriesScreenState();
+}
+
+class _PlaceEnquiriesScreenState extends State<PlaceEnquiriesScreen> {
+  bool _open = true;
+  List<Map<String, dynamic>> _rows = const [];
+  String? _error;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final res = await Api().get('/places/${widget.courtId}/enquiries', params: {'status': _open ? 'open' : 'all'});
+      if (!mounted) return;
+      final rows = enquiryRows(res.data);
+      setState(() {
+        _rows = _open ? rows : rows.where((e) => !enquiryOpen(e)).toList();
+        _error = null;
+        _loading = false;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = Api.failureMessage(e, fallback: ot('Could not load enquiries.'));
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(ot('Enquiries'))),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: Wrap(
+              spacing: 8,
+              children: [
+                for (final (v, label) in [(true, ot('Waiting for you')), (false, ot('Closed'))])
+                  ChoiceChip(
+                    label: Text(label),
+                    selected: _open == v,
+                    onSelected: (_) {
+                      setState(() => _open = v);
+                      _load();
+                    },
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _error != null
+                ? LoadError(message: _error!, onRetry: _load)
+                : _loading && _rows.isEmpty
+                ? const AppLoader()
+                : RefreshIndicator(
+                    onRefresh: _load,
+                    child: _rows.isEmpty
+                        ? ListView(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.all(32),
+                                child: Text(
+                                  _open ? ot('No enquiries waiting. Customers’ enquiries appear here.') : ot('No closed enquiries yet.'),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(color: AppColors.textSecondary),
+                                ),
+                              ),
+                            ],
+                          )
+                        : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [for (final e in _rows) _card(e)]),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Color _statusColor(String s) => switch (s) {
+    'new' => AppColors.ownerPrimary,
+    'quoted' => AppColors.accentDark,
+    'booked' => AppColors.secondary,
+    _ => AppColors.textMuted,
+  };
+
+  Widget _card(Map<String, dynamic> e) {
+    final status = '${e['status']}';
+    final customer = e['customer'] is Map ? e['customer'] as Map : const {};
+    final phone = '${customer['phone'] ?? ''}';
+    final quote = e['quote'] is Map ? e['quote'] as Map : null;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text('${customer['name'] ?? ot('Customer')} · ${e['event_type']}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(color: _statusColor(status).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+                  child: Text(
+                    ot(enquiryStatusWord(status)),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _statusColor(status)),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            for (final (date, names) in enquiryDates(e))
+              Text('${otDay(DateTime.parse(date), relative: false)} · ${names.join(', ')}', style: const TextStyle(fontWeight: FontWeight.w600)),
+            if (e['guests'] != null) Text(otf('{0} guests', [e['guests']]), style: const TextStyle(color: AppColors.textSecondary)),
+            if ('${e['message'] ?? ''}'.trim().isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                '“${e['message']}”',
+                style: const TextStyle(fontStyle: FontStyle.italic, color: AppColors.textSecondary),
+              ),
+            ],
+            if (quote != null) ...[
+              const SizedBox(height: 8),
+              Text(otf('Your quote: {0}', [inr(quote['price'])]), style: const TextStyle(fontWeight: FontWeight.w700)),
+              if (status == 'quoted')
+                Text(
+                  otf('Dates held for them until {0}', [_when('${quote['expires_at']}')]),
+                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                ),
+            ],
+            Wrap(
+              spacing: 4,
+              children: [
+                if (phone.isNotEmpty)
+                  TextButton.icon(
+                    onPressed: () => launchUrl(Uri.parse('tel:$phone')),
+                    icon: const Icon(Icons.call_outlined, size: 18),
+                    label: Text(ot('Call')),
+                  ),
+                if (widget.canReply && enquiryOpen(e)) ...[
+                  TextButton.icon(
+                    onPressed: () => _quote(e),
+                    icon: const Icon(Icons.request_quote_outlined, size: 18),
+                    label: Text(status == 'quoted' ? ot('New quote') : ot('Send quote')),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _decline(e),
+                    icon: const Icon(Icons.close, size: 18, color: AppColors.error),
+                    label: Text(ot('Decline'), style: const TextStyle(color: AppColors.error)),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _when(String at) {
+    final d = DateTime.tryParse(at.replaceFirst(' ', 'T'));
+    if (d == null) return at;
+    return '${otDay(d)}, ${clock(d)}';
+  }
+
+  Future<void> _quote(Map<String, dynamic> e) async {
+    final sent = await showAppSheet<bool>(
+      context: context,
+      builder: (_) => _QuoteSheet(enquiry: e),
+    );
+    if (sent == true) _load();
+  }
+
+  Future<void> _decline(Map<String, dynamic> e) async {
+    final sent = await showAppSheet<bool>(
+      context: context,
+      builder: (_) => _DeclineSheet(enquiry: e),
+    );
+    if (sent == true) _load();
+  }
+}
+
+class _QuoteSheet extends StatefulWidget {
+  final Map<String, dynamic> enquiry;
+  const _QuoteSheet({required this.enquiry});
+
+  @override
+  State<_QuoteSheet> createState() => _QuoteSheetState();
+}
+
+class _QuoteSheetState extends State<_QuoteSheet> {
+  late final _price = TextEditingController(text: widget.enquiry['quote'] is Map ? '${(widget.enquiry['quote']['price'] as num).round()}' : '');
+  final _note = TextEditingController();
+  int _hours = 48;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _price.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final r = quoteBody(price: _price.text, note: _note.text, hours: _hours);
+    if (r.error != null) {
+      context.toastError(ot(r.error!));
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await Api().post('/enquiries/${widget.enquiry['id']}/quote', data: r.body);
+      if (!mounted) return;
+      context.toastSuccess(ot('Quote sent. The dates are held for the customer until it runs out.'));
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        context.toastError(Api.failureMessage(e, fallback: ot('Could not send the quote.')));
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FormSheet(
+      title: ot('Send a quote'),
+      subtitle: ot('The price for everything they asked. The dates are held for them while the quote is open.'),
+      submitLabel: _busy ? ot('Sending…') : ot('Send'),
+      cancelLabel: ot('Cancel'),
+      onSubmit: _busy ? null : _send,
+      children: [
+        AppTextField(
+          controller: _price,
+          label: ot('Total price (₹)'),
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        ),
+        AppTextField(controller: _note, label: ot('Note (optional)'), hint: ot('What the price includes'), maxLines: 2, maxLength: 300),
+        Text(ot('Valid for'), style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final h in [24, 48, 72]) ChoiceChip(label: Text(otf('{0} hours', [h])), selected: _hours == h, onSelected: (_) => setState(() => _hours = h)),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _DeclineSheet extends StatefulWidget {
+  final Map<String, dynamic> enquiry;
+  const _DeclineSheet({required this.enquiry});
+
+  @override
+  State<_DeclineSheet> createState() => _DeclineSheetState();
+}
+
+class _DeclineSheetState extends State<_DeclineSheet> {
+  final _reason = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    setState(() => _busy = true);
+    try {
+      await Api().post('/enquiries/${widget.enquiry['id']}/decline', data: {'reason': _reason.text.trim()});
+      if (!mounted) return;
+      context.toastSuccess(ot('Enquiry declined.'));
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        context.toastError(Api.failureMessage(e, fallback: ot('Could not decline the enquiry.')));
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FormSheet(
+      title: ot('Decline this enquiry?'),
+      subtitle: ot('The customer is told, and any dates held for them are free again.'),
+      submitLabel: ot('Decline'),
+      cancelLabel: ot('Keep'),
+      destructive: true,
+      onSubmit: _busy ? null : _send,
+      children: [AppTextField(controller: _reason, label: ot('Reason (optional)'), hint: ot('Those dates are booked'), maxLength: 200)],
+    );
+  }
+}

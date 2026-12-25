@@ -16,6 +16,7 @@ require_once __DIR__ . '/../PlaceSetup.php';
  *   GET    /places/:id/diary?month=&sub_court_id=  owner, staff: the month with who has each session
  *   POST   /places/:id/diary                    owner, manager: a booking from the venue's own diary
  *   POST   /places/:id/diary/:group/cancel      owner, manager
+ *   GET    /places/:id/balances?status=due|paid owner, staff: balances still to collect, or collected
  */
 class PlaceSetupController
 {
@@ -47,6 +48,10 @@ class PlaceSetupController
                 $court = PlaceSetup::owned($db, $placeId, $user);
                 if ($ref === null && $method === 'POST') { http_response_code(201); return $this->out(['message' => 'Rate added.'] + PlaceSetup::addRate($db, $court, $body)); }
                 if ($ref !== null && ctype_digit($ref) && $method === 'DELETE') { PlaceSetup::removeRate($db, $court, (int)$ref); return $this->out(['message' => 'Rate removed.']); }
+            }
+            if ($section === 'balances' && $ref === null && $method === 'GET') {
+                $court = PlaceSetup::team($db, $placeId, $user, 'bookings');
+                return $this->out(PlaceSetup::balances($db, $court, (string)($_GET['status'] ?? 'due')));
             }
             if ($section === 'diary') {
                 if ($ref === null && $method === 'GET') {

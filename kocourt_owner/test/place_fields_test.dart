@@ -140,7 +140,12 @@ void main() {
 
   test('every line on the hall, farm house and studio screens has Tamil', () {
     final keys = <String>{};
-    for (final f in ['lib/screens/owner/place_setup_screen.dart', 'lib/screens/owner/place_month_screen.dart']) {
+    for (final f in [
+      'lib/screens/owner/place_setup_screen.dart',
+      'lib/screens/owner/place_month_screen.dart',
+      'lib/screens/owner/place_enquiries_screen.dart',
+      'lib/screens/owner/place_balances_screen.dart',
+    ]) {
       final src = File(f).readAsStringSync();
       for (final m in RegExp(r"\bot[f]?\(\s*'((?:[^'\\]|\\.)*)'").allMatches(src)) {
         if (!m.group(1)!.contains(r'$')) keys.add(m.group(1)!);
@@ -156,7 +161,53 @@ void main() {
       keys.add(optionWord(o));
     }
     keys.addAll(missingSteps({'ready': ['kind', 'profile', 'sessions']}));
+    for (final s in ['new', 'quoted', 'booked', 'declined', 'expired', 'withdrawn']) {
+      keys.add(enquiryStatusWord(s));
+    }
+    final now = DateTime(2027, 2, 10);
+    for (final d in [null, '2027-02-10', '2027-02-11', '2027-02-09', '2027-02-05', '2027-02-20']) {
+      keys.add(dueTemplate(d, now).$1);
+    }
+    for (final (price, note, hours) in [('', '', 48), ('5', 'x' * 301, 48), ('5', '', 12)]) {
+      keys.add(quoteBody(price: price, note: note, hours: hours).error!);
+    }
+    keys.addAll(['Cash', 'UPI', 'the app']);
     final missing = [for (final k in keys) if (!ownerTamil.containsKey(k)) k];
     expect(missing, isEmpty);
+  });
+
+  test('enquiries: dates grouped, open states, quote body', () {
+    final e = {
+      'status': 'quoted',
+      'sessions': [
+        {'date': '2027-02-14', 'name': 'Morning'},
+        {'date': '2027-02-14', 'name': 'Evening'},
+        {'date': '2027-02-15', 'name': 'Morning'},
+      ],
+    };
+    expect([for (final (d, n) in enquiryDates(e)) '$d ${n.join('+')}'], ['2027-02-14 Morning+Evening', '2027-02-15 Morning']);
+    expect(enquiryOpen(e), isTrue);
+    expect(enquiryOpen({'status': 'booked'}), isFalse);
+    expect(enquiryRows({'enquiries': [e, 'x']}).length, 1);
+    expect(enquiryRows(null), isEmpty);
+    expect(quoteBody(price: '70,000', note: ' Food extra ', hours: 72).body, {'price': 70000, 'note': 'Food extra', 'valid_hours': 72});
+    expect(quoteBody(price: '0', note: '', hours: 48).error, isNotNull);
+    expect(enquiryStatusWord('quoted'), 'Quote sent');
+  });
+
+  test('balances: due lines by calendar day', () {
+    final now = DateTime(2027, 2, 10, 23, 30);
+    String due(String d) {
+      final (t, v) = dueTemplate(d, now);
+      return '$t $v';
+    }
+
+    expect(due('2027-02-10 06:00:00'), 'Due today []');
+    expect(due('2027-02-11 00:00:00'), 'Due tomorrow []');
+    expect(due('2027-02-13 00:00:00'), 'Due in {0} days [3]');
+    expect(due('2027-02-09 00:00:00'), '1 day late []');
+    expect(due('2027-02-06 00:00:00'), '{0} days late [4]');
+    expect(dueTemplate(null, now).$1, 'No due date');
+    expect(balanceRows({'balances': [{'amount': 5}]}).single['amount'], 5);
   });
 }
