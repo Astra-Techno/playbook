@@ -7,6 +7,7 @@ import 'addons_sheet.dart';
 import 'venue_contact.dart';
 import '../places/appointment_logic.dart' show isAppointmentBusiness;
 import '../places/visit_logic.dart' show isVisitBusiness;
+import '../places/class_logic.dart' show isClassBusiness;
 import '../places/places_logic.dart' show isSessionPlace;
 import '../subscriptions/subscriptions_screen.dart' show showMemberPass;
 import '../bookings/booking_ticket.dart';
@@ -139,7 +140,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
       final res = await Api().get('/courts/${widget.courtId}');
       final court = Map<String, dynamic>.from(res.data['court'] ?? res.data);
       // A hall, farm house or studio is booked by the session on its own page.
-      if (isSessionPlace(court['category']) || isAppointmentBusiness(court['category']) || isVisitBusiness(court['category'])) {
+      if (isSessionPlace(court['category']) || isAppointmentBusiness(court['category']) || isVisitBusiness(court['category']) || isClassBusiness(court['category'])) {
         if (mounted) context.replace('/places/${widget.courtId}');
         return;
       }

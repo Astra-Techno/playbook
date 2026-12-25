@@ -16,6 +16,8 @@ import '../places/appointment_logic.dart' show isAppointmentRow;
 import '../places/appointment_view.dart' show AppointmentCard;
 import '../places/visit_logic.dart' show isVisitRow;
 import '../places/visit_view.dart' show VisitCard;
+import '../places/class_logic.dart' show classRows, isClassRow;
+import '../places/class_view.dart' show ClassCard;
 import '../places/places_logic.dart' show foldHallBookings, isHallRow;
 
 class BookingsScreen extends StatefulWidget {
@@ -84,12 +86,22 @@ class _BookingsScreenState extends State<BookingsScreen> {
     }
     try {
       final res = await Api().get('/bookings', params: {'user_id': userId});
+      // Classes the customer's students are in: a card each, with the next class.
+      var classes = const <Map<String, dynamic>>[];
+      try {
+        classes = classRows((await Api().get('/classes/mine')).data);
+      } catch (_) {
+        // Bookings still show without them.
+      }
       if (mounted) {
         setState(() {
           // A hall booking's sessions show as one card.
-          _bookings = foldHallBookings(List<Map<String, dynamic>>.from(
-            (res.data['records'] ?? []).map((e) => Map<String, dynamic>.from(e)),
-          ));
+          _bookings = [
+            ...foldHallBookings(List<Map<String, dynamic>>.from(
+              (res.data['records'] ?? []).map((e) => Map<String, dynamic>.from(e)),
+            )),
+            ...classes,
+          ];
           _error = null;
           _loading = false;
         });
@@ -240,6 +252,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                                   if (isHallRow(shown[i])) return HallBookingCard(booking: shown[i]);
                                   if (isAppointmentRow(shown[i])) return AppointmentCard(booking: shown[i]);
                                   if (isVisitRow(shown[i])) return VisitCard(booking: shown[i]);
+                                  if (isClassRow(shown[i])) return ClassCard(student: Map<String, dynamic>.from(shown[i]['class'] as Map));
                                   if (!_showPast && i == 0) return _buildNextUp(shown.first);
                                   return _buildBookingCard(shown[i]);
                                 },

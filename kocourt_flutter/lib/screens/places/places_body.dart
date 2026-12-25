@@ -5,6 +5,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
 import 'appointment_logic.dart';
 import 'visit_logic.dart';
+import 'class_logic.dart';
 import 'places_logic.dart';
 import 'service_view.dart' show serviceIcon;
 
@@ -26,6 +27,7 @@ class _PlacesBodyState extends State<PlacesBody> {
   List<Map<String, dynamic>> _serviceKinds = const [];
   List<Map<String, dynamic>> _appointmentKinds = const [];
   List<Map<String, dynamic>> _visitKinds = const [];
+  List<Map<String, dynamic>> _classKinds = const [];
   String _kind = 'hall';
 
   bool get _services => widget.services;
@@ -54,6 +56,7 @@ class _PlacesBodyState extends State<PlacesBody> {
           _serviceKinds = serviceKindsOf(res.data);
           _appointmentKinds = appointmentKindsOf(res.data);
           _visitKinds = visitKindsOf(res.data);
+          _classKinds = classKindsOf(res.data);
         });
       }
     } catch (_) {
@@ -61,15 +64,18 @@ class _PlacesBodyState extends State<PlacesBody> {
     }
   }
 
-  Map<String, dynamic>? get _kindInfo => [..._kinds, ..._serviceKinds, ..._appointmentKinds, ..._visitKinds].where((k) => k['key'] == _kind).firstOrNull;
+  Map<String, dynamic>? get _kindInfo => [..._kinds, ..._serviceKinds, ..._appointmentKinds, ..._visitKinds, ..._classKinds].where((k) => k['key'] == _kind).firstOrNull;
 
   /// Salons, garages and the like, booked by time: a list of businesses open on a day. Home
   /// services too, booked by arrival window: only those that travel to the customer are listed.
   bool get _appointments => isAppointmentBusiness(_kind) || isVisitBusiness(_kind);
   bool get _visits => isVisitBusiness(_kind);
 
+  /// Tuition, music, dance: batches meeting on set days. The day filter finds batches meeting that weekday.
+  bool get _classes => isClassBusiness(_kind);
+
   String _tab(String key) =>
-      _services ? '${[..._serviceKinds, ..._appointmentKinds, ..._visitKinds].where((k) => k['key'] == key).firstOrNull?['label'] ?? appointmentTab(key)}' : kindTab(key);
+      _services ? '${[..._serviceKinds, ..._appointmentKinds, ..._visitKinds, ..._classKinds].where((k) => k['key'] == key).firstOrNull?['label'] ?? appointmentTab(key)}' : kindTab(key);
 
   Future<void> _load() async {
     final request = ++_request;
@@ -107,8 +113,8 @@ class _PlacesBodyState extends State<PlacesBody> {
       context: context,
       initialDate: _date ?? now,
       firstDate: DateTime(now.year, now.month, now.day),
-      lastDate: now.add(Duration(days: _appointments ? daysAhead : 540)),
-      helpText: _appointments ? 'Open on which day?' : 'Free on which date?',
+      lastDate: now.add(Duration(days: _appointments || _classes ? daysAhead : 540)),
+      helpText: _classes ? 'Classes on which day?' : (_appointments ? 'Open on which day?' : 'Free on which date?'),
     );
     if (picked == null || !mounted) return;
     setState(() => _date = picked);
@@ -160,11 +166,11 @@ class _PlacesBodyState extends State<PlacesBody> {
             children: [
               Expanded(
                 child: Text(
-                  _visits ? 'They come to you' : (_appointments ? 'Book a time' : (_services ? 'Services for your event' : 'Book a place for your event')),
+                  _classes ? 'Classes near you' : _visits ? 'They come to you' : (_appointments ? 'Book a time' : (_services ? 'Services for your event' : 'Book a place for your event')),
                   style: AppFonts.display(fontSize: 18, color: brand.ink),
                 ),
               ),
-              if (loggedIn && _appointments)
+              if (loggedIn && (_appointments || _classes))
                 TextButton.icon(
                   onPressed: () => context.push('/bookings'),
                   icon: const Icon(Icons.event_note_outlined, size: 18),
@@ -209,7 +215,7 @@ class _PlacesBodyState extends State<PlacesBody> {
             children: [
               InputChip(
                 avatar: const Icon(Icons.event_rounded, size: 18),
-                label: Text(_date == null ? (_appointments ? 'Any day' : 'Any date') : '${_appointments ? 'Open' : 'Free on'} ${friendlyDay(_date!)}'),
+                label: Text(_date == null ? (_appointments || _classes ? 'Any day' : 'Any date') : '${_classes ? 'Classes on' : (_appointments ? 'Open' : 'Free on')} ${friendlyDay(_date!)}'),
                 selected: _date != null,
                 onPressed: _pickDate,
                 onDeleted: _date == null
@@ -258,7 +264,9 @@ class _PlacesBodyState extends State<PlacesBody> {
                 const SizedBox(height: 12),
                 Text(
                   _date != null || _guests != null || _filters.isNotEmpty
-                      ? (_appointments
+                      ? (_classes
+                            ? 'No batches with seats meet on that day. Try another day.'
+                            : _appointments
                             ? (_visits ? 'None of these work on that day. Try another day.' : 'None of these open on that day. Try another day.')
                             : 'No ${_tab(_kind).toLowerCase()} match. Try another date or fewer filters.')
                       : 'No ${_tab(_kind).toLowerCase()} on KoCourt near you yet.',
@@ -293,8 +301,11 @@ class PlaceCard extends StatelessWidget {
     final facts = placeFacts(place, capacityLabel: capacityLabel);
     final service = isServiceBusiness(place['category']);
     final visit = isVisitBusiness(place['category']);
+    final classes = isClassBusiness(place['category']);
     final appointment = isAppointmentBusiness(place['category']) || visit;
-    final price = appointment
+    final price = classes
+        ? classFromPrice(place['from_price'])
+        : appointment
         ? appointmentFromPrice(place['from_price'])
         : (service ? serviceFromPrice(place['from_price']) : fromPrice(place['from_price']));
     final today = appointment && !visit ? hoursToday(place['hours']) : '';
@@ -346,8 +357,8 @@ class PlaceCard extends StatelessWidget {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(color: AppColors.secondary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
-                              child: const Text(
-                                'Book now',
+                              child: Text(
+                                classes ? 'Join now' : 'Book now',
                                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.secondary),
                               ),
                             ),
@@ -384,7 +395,16 @@ class PlaceCard extends StatelessWidget {
                                 color: today.startsWith('Open now') ? AppColors.secondary : AppColors.textSecondary,
                               ),
                             ),
-                          if (date != null && free != null && !appointment)
+                          if (classes && classSeatsLine(place).isNotEmpty)
+                            Text(
+                              classSeatsLine(place),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: place['with_seats'] == 0 ? AppColors.textSecondary : AppColors.secondary,
+                              ),
+                            ),
+                          if (date != null && free != null && !appointment && !classes)
                             Text(
                               service ? (free > 0 ? 'Free that day' : 'Booked that day') : (free == 1 ? '1 session free' : '$free sessions free'),
                               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.secondary),
@@ -416,6 +436,7 @@ class _PlaceArt extends StatelessWidget {
       _ when isServiceBusiness(category) => serviceIcon(category),
       _ when isAppointmentBusiness(category) => appointmentIcon(category),
       _ when isVisitBusiness(category) => visitIcon(category),
+      _ when isClassBusiness(category) => classIcon(category),
       _ => Icons.celebration_outlined,
     };
     final brand = context.brand.primary;

@@ -65,8 +65,16 @@ class VenueContact extends StatelessWidget {
                   child: OutlinedButton.icon(
                     onPressed: () => launchUrl(uri, mode: LaunchMode.externalApplication),
                     icon: Icon(icon, size: 18, color: color),
-                    label: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
-                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46), side: BorderSide(color: color.withValues(alpha: 0.35))),
+                    // One line each: three buttons share a phone's width, so a long word shrinks a little instead of breaking.
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(label, maxLines: 1, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(46),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      side: BorderSide(color: color.withValues(alpha: 0.35)),
+                    ),
                   ),
                 ),
               ),

@@ -34,7 +34,7 @@ Seven methods cover everything below. Each method's booking code is written once
 | **visit** | a job at the customer's place | staff, service area and a time window | server (AC, plumbing, cleaning: `VISITS.md`) |
 | **quote** | a job priced by the business | an enquiry, then a quote, then the advance | partly (halls' enquiry and quote) |
 | **rental** | a number of items for some days | stock per item, per day | no |
-| **class** | a seat in a class or a batch | the batch's seats; often paid monthly | server and business app built (CLASSES.md); customer app next |
+| **class** | a seat in a class or a batch | the batch's seats; often paid monthly | built: server and both apps (CLASSES.md) |
 
 **Monthly plans** (a maid every day, a tiffin service, a gym membership) are a way of paying over any method, not a method of their own. Memberships already exist.
 
