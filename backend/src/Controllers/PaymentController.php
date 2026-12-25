@@ -208,9 +208,19 @@ class PaymentController {
                 }
                 try {
                     require_once __DIR__ . '/../Models/Booking.php';
+                    // Paying a quote: the quote's own hold must not block its payer. It is set aside for
+                    // the check, then moved onto this payment's hold, which keeps the quote's end time.
+                    $enquiryHold = null;
+                    if (!empty($quotedPayload['enquiry_id'])) {
+                        require_once __DIR__ . '/../Enquiry.php';
+                        $enquiryRow = Enquiry::find($db, (int)$quotedPayload['enquiry_id']);
+                        $enquiryHold = $enquiryRow['hold_key'] ?? null;
+                        Enquiry::release($db, $enquiryHold, $holdNow);
+                    }
                     $slotCheck = new Booking();
                     foreach ($holdSlots as $slot) {
                         if (!$slotCheck->isSlotAvailable($holdCourtId, $slot['start'], $slot['end'], $slot['sub_court_id'])) {
+                            if ($enquiryHold) $db->prepare('UPDATE booking_holds SET released_at = NULL WHERE hold_key = ? AND released_at = ?')->execute([$enquiryHold, $holdNow]);
                             http_response_code(409);
                             $when = date('D j M, g A', strtotime($slot['start']));
                             echo json_encode(['message' => "Time slot not available: $when. Nothing was charged.", 'taken' => $slot['start']]);
@@ -219,6 +229,10 @@ class PaymentController {
                     }
                     $holdKey = bin2hex(random_bytes(16));
                     PaymentHold::place($db, $holdKey, $user_id, $holdCourtId, $holdSlots, $holdNow);
+                    if (!empty($quotedPayload['enquiry_id'])) {
+                        $db->prepare('UPDATE booking_holds SET expires_at = GREATEST(expires_at, ?) WHERE hold_key = ?')->execute([(string)($enquiryRow['quote_expires_at'] ?? $holdNow), $holdKey]);
+                        $db->prepare('UPDATE hall_enquiries SET hold_key = ? WHERE id = ?')->execute([$holdKey, (int)$quotedPayload['enquiry_id']]);
+                    }
                 } finally {
                     SlotLock::release($db, $holdCourtId);
                 }
@@ -630,6 +644,10 @@ class PaymentController {
             $full += (int)($commerce['slots'][$i]['day']['full_venue'] ?? 0);
         }
         $group = DayBookingMoney::group($paymentId);
+        if (!empty($payload['enquiry_id'])) {
+            require_once __DIR__ . '/../Enquiry.php';
+            Enquiry::booked($db, (int)$payload['enquiry_id'], $group, $bookingIds);
+        }
         $now = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:i:s');
         $add = $db->prepare('INSERT INTO booking_installments (booking_group, kind, amount_paise, due_at, status, payment_id, collection_method, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
         $add->execute([$group, 'advance', $paid, null, 'paid', $paymentId, 'online', $now]);

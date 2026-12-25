@@ -1,0 +1,288 @@
+<?php
+
+require_once __DIR__ . '/DayBooking.php';
+require_once __DIR__ . '/CommerceSettings.php';
+require_once __DIR__ . '/VenuePublicationPolicy.php';
+require_once __DIR__ . '/StaffAccess.php';
+require_once __DIR__ . '/Notify.php';
+
+/**
+ * Enquiries and quotes for places booked by the session (docs/day-booking/DESIGN.md §6, PR 4).
+ *
+ *   player: dates + sessions, event, guests, message → enquiry 'new' (dates not held)
+ *   venue:  quote (price for everything, note, valid 24/48/72 h) → 'quoted', dates held
+ *           for that player until the quote expires; a new quote replaces the old one
+ *   player: pays the advance at the quoted price → 'booked'
+ *   either: decline (venue) or withdraw (player) → the hold is released
+ *   cron:   quotes past their time and enquiries unanswered for 14 days → 'expired'
+ *
+ * Places with instant booking on can also be booked at the listed price without one.
+ */
+final class Enquiry
+{
+    public const NEW = 'new';
+    public const QUOTED = 'quoted';
+    public const BOOKED = 'booked';
+    public const DECLINED = 'declined';
+    public const EXPIRED = 'expired';
+    public const WITHDRAWN = 'withdrawn';
+
+    public const VALID_HOURS = [24, 48, 72];
+    public const UNANSWERED_DAYS = 14;
+    public const EXPIRING_HOURS = 6;
+    public const MAX_OPEN_PER_PLACE = 1;
+
+    private const ALLOWED = [
+        'quote' => [self::NEW, self::QUOTED],
+        'decline' => [self::NEW, self::QUOTED],
+        'withdraw' => [self::NEW, self::QUOTED],
+        'pay' => [self::QUOTED],
+        'expire' => [self::NEW, self::QUOTED],
+    ];
+
+    public static function can(string $status, string $action): bool
+    {
+        return in_array($status, self::ALLOWED[$action] ?? [], true);
+    }
+
+    public static function open(string $status): bool
+    {
+        return in_array($status, [self::NEW, self::QUOTED], true);
+    }
+
+    /** Why the cron should close an enquiry now: 'quote' (quote ran out), 'unanswered', or null. */
+    public static function expiry(array $row, string $now): ?string
+    {
+        if ($row['status'] === self::QUOTED && (string)$row['quote_expires_at'] <= $now) return 'quote';
+        if ($row['status'] === self::NEW && (string)$row['created_at'] <= date('Y-m-d H:i:s', strtotime($now . ' -' . self::UNANSWERED_DAYS . ' days'))) return 'unanswered';
+        return null;
+    }
+
+    /** A quote that runs out within EXPIRING_HOURS gets one reminder to the player. */
+    public static function expiringSoon(array $row, string $now): bool
+    {
+        return $row['status'] === self::QUOTED && (string)$row['quote_expires_at'] > $now
+            && (string)$row['quote_expires_at'] <= date('Y-m-d H:i:s', strtotime($now . ' +' . self::EXPIRING_HOURS . ' hours'));
+    }
+
+    /**
+     * Which balance reminder is due today, by calendar day: 'due-3' and 'due-0' to the player,
+     * 'overdue' to the venue the day after. Null on other days.
+     */
+    public static function balanceReminder(string $dueAt, string $now): ?string
+    {
+        $days = (int)round((strtotime(substr($dueAt, 0, 10)) - strtotime(substr($now, 0, 10))) / 86400);
+        return [3 => 'due-3', 0 => 'due-0', -1 => 'overdue'][$days] ?? null;
+    }
+
+    /** The quote's end, from now and the hours the venue chose. */
+    public static function expiresAt(string $now, int $hours): string
+    {
+        return date('Y-m-d H:i:s', strtotime($now . " +$hours hours"));
+    }
+
+    // ── Database ───────────────────────────────────────────────────────────
+
+    public static function find(PDO $db, int $id, bool $lock = false): ?array
+    {
+        $stmt = $db->prepare('SELECT e.*, c.name AS place, c.owner_id FROM hall_enquiries e JOIN courts c ON c.id = e.court_id WHERE e.id = ?' . ($lock ? ' FOR UPDATE' : ''));
+        $stmt->execute([$id]);
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /** Player or the venue's team (with $action); anyone else reads as not found. */
+    public static function role(PDO $db, array $enquiry, array $user, string $action = 'bookings'): ?string
+    {
+        if ((int)$enquiry['user_id'] === (int)$user['id']) return 'player';
+        return StaffAccess::canAtVenue($db, (int)$enquiry['court_id'], $user, $action) ? 'venue' : null;
+    }
+
+    /** The sessions an enquiry asks for, checked again now (still offered, still ahead). */
+    private static function slots(PDO $db, array $court, array $enquiry, string $now): array
+    {
+        $policy = CommerceSettings::load($db, (int)$court['id']);
+        return DayBooking::pick($db, $court, $policy, [
+            'sub_court_id' => $enquiry['sub_court_id'], 'sessions' => json_decode((string)$enquiry['ranges'], true),
+            'event_type' => $enquiry['event_type'], 'guests' => $enquiry['guests'],
+        ], $now);
+    }
+
+    /** Statuses of the chosen windows; $ignoreHold is this enquiry's own hold. */
+    private static function statuses(PDO $db, int $courtId, ?int $space, array $slots, string $now): array
+    {
+        $dates = array_map(fn($s) => substr($s['start_time'], 0, 10), $slots);
+        $data = DayBooking::load($db, $courtId, $space, min($dates), max($dates), $now);
+        return array_map(fn($s) => DayBooking::status($s['start_time'], $s['end_time'], $data['busy'], $data['annual'], $now), $slots);
+    }
+
+    public static function create(PDO $db, int $courtId, array $user, array $body): array
+    {
+        $stmt = $db->prepare('SELECT * FROM courts WHERE id = ?');
+        $stmt->execute([$courtId]);
+        $court = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$court || !VenuePublicationPolicy::visible($court)) throw new DomainException('Place not found', 404);
+        if (!VenuePublicationPolicy::bookable($court)) throw new InvalidArgumentException(VenuePublicationPolicy::closedMessage($court));
+        if ((int)$court['owner_id'] === (int)$user['id']) throw new InvalidArgumentException('This is your own place');
+        $now = DayBooking::now();
+        $picked = DayBooking::pick($db, $court, CommerceSettings::load($db, $courtId), $body, $now);
+        foreach (self::statuses($db, $courtId, $picked['space'], $picked['slots'], $now) as $i => $status) {
+            if (in_array($status, [DayBooking::BOOKED, DayBooking::BLOCKED, DayBooking::PAST], true)) {
+                throw new DomainException(date('D j M', strtotime($picked['slots'][$i]['start_time'])) . ', ' . $picked['slots'][$i]['name'] . ' is not available', 409);
+            }
+        }
+        $stmt = $db->prepare("SELECT COUNT(*) FROM hall_enquiries WHERE court_id = ? AND user_id = ? AND status IN ('new', 'quoted')");
+        $stmt->execute([$courtId, (int)$user['id']]);
+        if ((int)$stmt->fetchColumn() >= self::MAX_OPEN_PER_PLACE) throw new DomainException('You already have an open enquiry here. Withdraw it to send a new one.', 409);
+        $message = trim((string)($body['message'] ?? ''));
+        if (mb_strlen($message) > 500) throw new InvalidArgumentException('Keep the message under 500 characters');
+        $ranges = array_map(fn($s) => ['date' => $s['date'], 'session_id' => $s['session_id']], $picked['slots']);
+        $db->prepare('INSERT INTO hall_enquiries (court_id, user_id, sub_court_id, ranges, event_type, guests, message, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$courtId, (int)$user['id'], $picked['space'], json_encode($ranges), $picked['event_type'], $picked['guests'], $message !== '' ? $message : null, self::NEW]);
+        $id = (int)$db->lastInsertId();
+        $first = $picked['slots'][0];
+        self::tell($db, (int)$court['owner_id'], 'enquiry', 'New enquiry: ' . $picked['event_type'],
+            ($user['name'] ?? 'A customer') . ' asked about ' . date('D j M', strtotime($first['start_time'])) . (count($ranges) > 1 ? ' (' . count($ranges) . ' sessions)' : ', ' . $first['name']) . ' at ' . $court['name'],
+            $courtId, ['enquiry_id' => $id]);
+        return self::find($db, $id);
+    }
+
+    /** The venue's price for everything asked, held for the player until it runs out. */
+    public static function quote(PDO $db, int $id, array $user, array $body): array
+    {
+        $price = $body['price'] ?? null;
+        if (!is_numeric($price) || (float)$price <= 0 || (float)$price > 10000000) throw new InvalidArgumentException('Enter the price for all the sessions');
+        $hours = (int)($body['valid_hours'] ?? 48);
+        if (!in_array($hours, self::VALID_HOURS, true)) throw new InvalidArgumentException('A quote is valid for 24, 48 or 72 hours');
+        $note = trim((string)($body['note'] ?? ''));
+        if (mb_strlen($note) > 300) throw new InvalidArgumentException('Keep the note under 300 characters');
+        require_once __DIR__ . '/SlotLock.php';
+        $enquiry = self::find($db, $id);
+        if (!$enquiry || self::role($db, $enquiry, $user, 'booking_changes') !== 'venue') throw new DomainException('Enquiry not found', 404);
+        $courtId = (int)$enquiry['court_id'];
+        if (!SlotLock::hold($db, $courtId)) throw new DomainException('The calendar is busy. Try again.', 409);
+        try {
+            $db->beginTransaction();
+            $enquiry = self::find($db, $id, true);
+            if (!self::can($enquiry['status'], 'quote')) throw new DomainException('This enquiry is ' . $enquiry['status'], 409);
+            $now = DayBooking::now();
+            self::release($db, $enquiry['hold_key'], $now);
+            $stmt = $db->prepare('SELECT * FROM courts WHERE id = ?');
+            $stmt->execute([$courtId]);
+            $picked = self::slots($db, $stmt->fetch(PDO::FETCH_ASSOC), $enquiry, $now);
+            foreach (self::statuses($db, $courtId, $picked['space'], $picked['slots'], $now) as $i => $status) {
+                if ($status !== DayBooking::FREE) {
+                    $why = $status === DayBooking::HELD ? 'is held for another quote' : 'is not free';
+                    throw new DomainException(date('D j M', strtotime($picked['slots'][$i]['start_time'])) . ', ' . $picked['slots'][$i]['name'] . " $why", 409);
+                }
+            }
+            $expires = self::expiresAt($now, $hours);
+            $key = 'enq' . $id . '_' . bin2hex(random_bytes(8));
+            $hold = $db->prepare('INSERT INTO booking_holds (hold_key, user_id, court_id, sub_court_id, start_time, end_time, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
+            foreach ($picked['slots'] as $s) $hold->execute([$key, (int)$enquiry['user_id'], $courtId, $picked['space'], $s['start_time'], $s['end_time'], $expires]);
+            $paise = (int)round((float)$price * 100);
+            $db->prepare('UPDATE hall_enquiries SET status = ?, quote_paise = ?, quote_note = ?, quote_expires_at = ?, hold_key = ? WHERE id = ?')
+                ->execute([self::QUOTED, $paise, $note !== '' ? $note : null, $expires, $key, $id]);
+            $db->commit();
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            throw $e;
+        } finally {
+            SlotLock::release($db, $courtId);
+        }
+        self::tell($db, (int)$enquiry['user_id'], 'enquiry', 'Quote from ' . $enquiry['place'],
+            '₹' . number_format($paise / 100) . ' for your ' . $enquiry['event_type'] . '. The dates are held for you until ' . date('D j M, g:i A', strtotime($expires)) . '.',
+            $courtId, ['enquiry_id' => $id]);
+        return self::find($db, $id);
+    }
+
+    /** decline (venue) or withdraw (player): the enquiry closes and its dates are free again. */
+    public static function close(PDO $db, int $id, array $user, string $action, string $reason = ''): array
+    {
+        $enquiry = self::find($db, $id);
+        $role = $enquiry ? self::role($db, $enquiry, $user, 'booking_changes') : null;
+        if (!$enquiry || $role !== ($action === 'decline' ? 'venue' : 'player')) throw new DomainException('Enquiry not found', 404);
+        if (!self::can($enquiry['status'], $action)) throw new DomainException('This enquiry is ' . $enquiry['status'], 409);
+        $now = DayBooking::now();
+        $status = $action === 'decline' ? self::DECLINED : self::WITHDRAWN;
+        $upd = $db->prepare("UPDATE hall_enquiries SET status = ? WHERE id = ? AND status IN ('new', 'quoted')");
+        $upd->execute([$status, $id]);
+        if ($upd->rowCount() !== 1) throw new DomainException('This enquiry just changed. Reload it.', 409);
+        self::release($db, $enquiry['hold_key'], $now);
+        $reason = mb_substr(trim($reason), 0, 200);
+        if ($action === 'decline') {
+            self::tell($db, (int)$enquiry['user_id'], 'enquiry', $enquiry['place'] . ' cannot take your booking',
+                'Your ' . $enquiry['event_type'] . ' enquiry was declined' . ($reason !== '' ? ": $reason" : '.'), (int)$enquiry['court_id'], ['enquiry_id' => $id]);
+        } else {
+            self::tell($db, (int)$enquiry['owner_id'], 'enquiry', 'Enquiry withdrawn',
+                'A customer withdrew their ' . $enquiry['event_type'] . ' enquiry. The dates are free again.', (int)$enquiry['court_id'], ['enquiry_id' => $id]);
+        }
+        return self::find($db, $id);
+    }
+
+    /** Checkout with a quote: the player's own open, unexpired quote at this place. */
+    public static function forPayment(PDO $db, int $id, ?int $userId, int $courtId, string $now): array
+    {
+        $enquiry = self::find($db, $id);
+        if (!$enquiry || $userId === null || (int)$enquiry['user_id'] !== $userId || (int)$enquiry['court_id'] !== $courtId) throw new InvalidArgumentException('Quote not found');
+        if (!self::can($enquiry['status'], 'pay')) throw new InvalidArgumentException($enquiry['status'] === self::BOOKED ? 'This quote is already booked' : 'There is no open quote to pay');
+        if ((string)$enquiry['quote_expires_at'] <= $now) throw new InvalidArgumentException('This quote has expired. Ask the place for a new one.');
+        return $enquiry;
+    }
+
+    /** The order paid: the enquiry is booked and its bookings point back to it. */
+    public static function booked(PDO $db, int $id, string $group, array $bookingIds): void
+    {
+        $db->prepare('UPDATE hall_enquiries SET status = ?, booking_group = ? WHERE id = ?')->execute([self::BOOKED, $group, $id]);
+        if ($bookingIds) {
+            $in = implode(',', array_fill(0, count($bookingIds), '?'));
+            $db->prepare("UPDATE bookings SET enquiry_id = ? WHERE id IN ($in)")->execute(array_merge([$id], $bookingIds));
+        }
+    }
+
+    public static function release(PDO $db, ?string $holdKey, string $now): void
+    {
+        if ($holdKey === null || $holdKey === '') return;
+        $db->prepare('UPDATE booking_holds SET released_at = ? WHERE hold_key = ? AND released_at IS NULL')->execute([$now, $holdKey]);
+    }
+
+    /** What the apps show for one enquiry. The venue also sees who asked. */
+    public static function view(PDO $db, array $e, string $role): array
+    {
+        $ranges = json_decode((string)$e['ranges'], true) ?: [];
+        $names = [];
+        if ($ranges) {
+            $stmt = $db->prepare('SELECT id, name, start_time, end_time, ends_next_day FROM hall_sessions WHERE court_id = ?');
+            $stmt->execute([(int)$e['court_id']]);
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $s) $names[(int)$s['id']] = $s;
+        }
+        $out = [
+            'id' => (int)$e['id'], 'place_id' => (int)$e['court_id'], 'place' => $e['place'], 'sub_court_id' => $e['sub_court_id'] !== null ? (int)$e['sub_court_id'] : null,
+            'status' => $e['status'], 'event_type' => $e['event_type'], 'guests' => $e['guests'] !== null ? (int)$e['guests'] : null, 'message' => $e['message'],
+            'sessions' => array_map(function ($r) use ($names) {
+                $s = $names[(int)$r['session_id']] ?? null;
+                $w = $s ? DayBooking::window($s, $r['date']) : [null, null];
+                return ['date' => $r['date'], 'session_id' => (int)$r['session_id'], 'name' => $s['name'] ?? null, 'start' => $w[0], 'end' => $w[1]];
+            }, $ranges),
+            'quote' => $e['quote_paise'] !== null ? ['price' => (int)$e['quote_paise'] / 100, 'note' => $e['quote_note'], 'expires_at' => $e['quote_expires_at']] : null,
+            'payment_id' => ($e['booking_group'] ?? null) ? (int)substr((string)$e['booking_group'], 1) : null,
+            'created_at' => $e['created_at'], 'updated_at' => $e['updated_at'],
+        ];
+        if ($role === 'venue') {
+            $stmt = $db->prepare('SELECT name, phone FROM users WHERE id = ?');
+            $stmt->execute([(int)$e['user_id']]);
+            $out['customer'] = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+        }
+        return $out;
+    }
+
+    /** In-app notification and push; a failed push never undoes the change. */
+    public static function tell(PDO $db, int $userId, string $type, string $title, string $body, int $courtId, array $data): void
+    {
+        try {
+            Notify::row($db, $userId, $type, $title, $body, $courtId, $data);
+            Push::sendToUser($userId, $title, $body, ['type' => $type, 'court_id' => (string)$courtId] + array_map('strval', $data));
+        } catch (Throwable $e) {
+            error_log('enquiry notification failed: ' . $e->getMessage());
+        }
+    }
+}
