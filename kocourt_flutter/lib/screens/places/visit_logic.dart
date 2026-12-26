@@ -8,7 +8,9 @@ import 'package:kocourt_shared/kocourt_shared.dart' show rupees, clockRange, fri
 
 /// Visit kinds. Must match the visit kinds in backend/src/BusinessCategory.php. The server lists
 /// an electrician or pest control only once its licence is checked.
-const visitKinds = ['ac_service', 'plumber', 'ro_service', 'tank_cleaning', 'deep_cleaning', 'vehicle_battery', 'electrician', 'pest_control'];
+const visitKinds = ['ac_service', 'plumber', 'ro_service', 'tank_cleaning', 'deep_cleaning', 'vehicle_battery', 'electrician', 'pest_control', //
+  'carpenter', 'fridge_repair', 'washing_machine', 'tv_repair', 'inverter_service', 'gas_stove_repair', 'motor_pump_repair', 'locksmith', 'sofa_cleaning', 'termite_control', 'laundry', 'towing',
+];
 
 bool isVisitBusiness(Object? category) => visitKinds.contains('$category');
 
@@ -40,6 +42,20 @@ IconData visitIcon(String kind) => switch (kind) {
   'tank_cleaning' => Icons.propane_tank_outlined,
   'deep_cleaning' => Icons.cleaning_services_outlined,
   'vehicle_battery' => Icons.battery_charging_full_rounded,
+  'electrician' => Icons.electrical_services_rounded,
+  'pest_control' => Icons.pest_control_outlined,
+  'carpenter' => Icons.carpenter_rounded,
+  'fridge_repair' => Icons.kitchen_outlined,
+  'washing_machine' => Icons.local_laundry_service_outlined,
+  'tv_repair' => Icons.tv_rounded,
+  'inverter_service' => Icons.power_outlined,
+  'gas_stove_repair' => Icons.local_fire_department_outlined,
+  'motor_pump_repair' => Icons.water_outlined,
+  'locksmith' => Icons.key_rounded,
+  'sofa_cleaning' => Icons.weekend_outlined,
+  'termite_control' => Icons.pest_control_outlined,
+  'laundry' => Icons.iron_outlined,
+  'towing' => Icons.car_crash_outlined,
   _ => Icons.home_repair_service_outlined,
 };
 

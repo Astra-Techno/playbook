@@ -2,7 +2,9 @@
 // Plain logic, no widgets, so it is unit-tested. See docs/services/CLASSES.md.
 
 /// Class kinds. Must match the class kinds in backend/src/BusinessCategory.php.
-const classKinds = {'tuition', 'abacus', 'spoken_english', 'bharatanatyam', 'carnatic_music', 'silambam'};
+const classKinds = {'tuition', 'abacus', 'spoken_english', 'bharatanatyam', 'carnatic_music', 'silambam', //
+  'fitness_gym', 'yoga_class', 'martial_arts', 'dance_class', 'music_lessons', 'drawing_class', 'chess_class', 'computer_course', 'exam_coaching', 'driving_school',
+};
 
 bool isClassBusiness(Object? category) => classKinds.contains('$category');
 

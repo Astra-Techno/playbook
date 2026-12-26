@@ -25,7 +25,7 @@ class ExploreController
     public const NEAR_KM = 50;
 
     /** The order of the menu: what most customers come for first. */
-    public const ORDER = ['sports', 'venues', 'events', 'vehicles', 'home', 'beauty', 'health', 'learning'];
+    public const ORDER = ['sports', 'venues', 'events', 'vehicles', 'home', 'repairs', 'beauty', 'health', 'learning', 'everyday', 'pets'];
 
     private const UPCOMING_MAX = 8;
 

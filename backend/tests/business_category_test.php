@@ -39,7 +39,7 @@ check(strlen('farmhouse') <= 20, 'category keys fit courts.category (VARCHAR 20)
 // ── Booking models ─────────────────────────────────────────────────────────
 check(BusinessCategory::model('hall') === 'session' && BusinessCategory::model('farmhouse') === 'session', 'halls and farm houses are booked by the session');
 check(BusinessCategory::model('sports') === 'slot' && BusinessCategory::model(null) === 'slot' && BusinessCategory::model('unknown') === 'slot', 'courts, and anything unknown, are booked by the hour as before');
-check(BusinessCategory::withModel('session') === ['hall', 'farmhouse', 'studio'], 'the session API serves every session category');
+check(BusinessCategory::withModel('session') === ['hall', 'farmhouse', 'studio', 'community_hall', 'temple_hall'], 'the session API serves every session category');
 $cat = BusinessCategory::catalogue();
 check(count($cat) === count(BusinessCategory::ALL) && $cat[1]['key'] === 'hall' && $cat[1]['bookable'] === true && $cat[1]['details'][1]['key'] === 'ac' && $cat[1]['details'][1]['filter'] === true, 'the catalogue lists each kind with its model, details and filters');
 check(BusinessCategory::MODELS['quote'] === true && BusinessCategory::MODELS['appointment'] === true && BusinessCategory::MODELS['visit'] === true, 'jobs priced by quote, appointments and home visits can be booked');
@@ -49,7 +49,7 @@ check(BusinessCategory::label('caterer', 'ta') === 'கேட்டரிங் 
 $keys = fn($list) => array_column($list, 'key');
 check(in_array('nadaswaram', $keys(BusinessCategory::catalogue('IN')), true) && !in_array('nadaswaram', $keys(BusinessCategory::catalogue('GB')), true) && in_array('caterer', $keys(BusinessCategory::catalogue('GB')), true), 'a country sees only the kinds that make sense there');
 check(count(BusinessCategory::catalogue()) === count(BusinessCategory::ALL), 'without a country, every kind is listed');
-check(BusinessCategory::withModel('session') === ['hall', 'farmhouse', 'studio'] && BusinessCategory::withModel('quote') !== [], 'new kinds do not join the session API');
+check(BusinessCategory::withModel('session') === ['hall', 'farmhouse', 'studio', 'community_hall', 'temple_hall'] && BusinessCategory::withModel('quote') !== [], 'only halls join the session API');
 $sql = Court::hourlyOnlySql('c');
 check(str_contains($sql, "'hall'") && str_contains($sql, "'caterer'") && str_contains($sql, "'salon'") && !str_contains(explode('NOT IN', $sql)[1], "'sports'"), 'sports lists hide every kind not booked by the hour');
 

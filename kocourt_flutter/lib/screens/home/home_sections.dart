@@ -35,6 +35,8 @@ IconData sectionIcon(String key) => switch (key) {
   'beauty' => Icons.face_retouching_natural_outlined,
   'health' => Icons.local_hospital_outlined,
   'learning' => Icons.school_outlined,
+  'repairs' => Icons.handyman_outlined,
+  'pets' => Icons.pets_rounded,
   _ => Icons.storefront_outlined,
 };
 

@@ -23,7 +23,7 @@ function refused(callable $fn): ?string
 // ── Which kinds ────────────────────────────────────────────────────────────
 check(ClassBatch::bookable('tuition') && ClassBatch::bookable('bharatanatyam') && ClassBatch::bookable('silambam'), 'tuition, dance and silambam take students');
 check(!ClassBatch::isClass('salon') && !ClassBatch::isClass(null) && !ClassBatch::isClass('sports'), 'salons and courts are not classes');
-check(count(ClassBatch::kinds()) === 6 && in_array('abacus', ClassBatch::kinds(), true), 'the six class kinds are served');
+check(count(ClassBatch::kinds()) === 16 && in_array('abacus', ClassBatch::kinds(), true) && in_array('fitness_gym', ClassBatch::kinds(), true), 'the sixteen class kinds are served');
 check(in_array('062_classes.sql', DayBookingSchema::FILES, true), 'migration 062 is applied with the others');
 
 // ── A batch ────────────────────────────────────────────────────────────────

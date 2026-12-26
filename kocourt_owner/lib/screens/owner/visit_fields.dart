@@ -3,7 +3,9 @@
 
 /// Visit kinds. Must match the visit kinds in backend/src/BusinessCategory.php. Electricians
 /// and pest control are found by customers only once their licence is checked (licence_fields.dart).
-const visitKinds = {'vehicle_battery', 'ac_service', 'plumber', 'ro_service', 'tank_cleaning', 'deep_cleaning', 'electrician', 'pest_control'};
+const visitKinds = {'vehicle_battery', 'ac_service', 'plumber', 'ro_service', 'tank_cleaning', 'deep_cleaning', 'electrician', 'pest_control', //
+  'carpenter', 'fridge_repair', 'washing_machine', 'tv_repair', 'inverter_service', 'gas_stove_repair', 'motor_pump_repair', 'locksmith', 'sofa_cleaning', 'termite_control', 'laundry', 'towing',
+};
 
 bool isVisitBusiness(Object? category) => visitKinds.contains('$category');
 
@@ -60,6 +62,18 @@ List<(String, int, int)> visitMenuSuggestions(String? kind) => switch (kind) {
     ('Mosquito treatment', 60, 899),
     ('Bed bug treatment', 90, 1499),
   ],
+  'carpenter' => const [('Door repair', 60, 299), ('Furniture repair', 60, 399), ('Lock fitting', 30, 199), ('Shelf fitting', 45, 299)],
+  'fridge_repair' => const [('Not cooling: check', 30, 299), ('Fridge gas refill', 90, 1800), ('Thermostat change', 60, 799)],
+  'washing_machine' => const [('Washing machine check', 30, 299), ('Drain or motor repair', 60, 899), ('Washing machine installation', 45, 399)],
+  'tv_repair' => const [('TV check', 30, 299), ('Wall mounting', 45, 399), ('Set-top box setup', 30, 199)],
+  'inverter_service' => const [('Inverter check', 30, 249), ('Battery water top-up', 20, 149), ('Inverter installation', 60, 599)],
+  'gas_stove_repair' => const [('Burner cleaning', 30, 199), ('Gas stove repair', 45, 299), ('Gas pipe change', 20, 149)],
+  'motor_pump_repair' => const [('Motor check', 30, 299), ('Motor rewinding', 120, 1500), ('Pump installation', 90, 799)],
+  'locksmith' => const [('Door unlock', 30, 299), ('New key', 15, 99), ('Lock change', 30, 349)],
+  'sofa_cleaning' => const [('Sofa cleaning (5 seats)', 90, 999), ('Carpet cleaning', 60, 699), ('Mattress cleaning', 45, 599)],
+  'termite_control' => const [('Termite inspection', 30, 0), ('Termite treatment (2 BHK)', 180, 3999), ('Wood treatment', 60, 999)],
+  'laundry' => const [('Wash and iron (per kg)', 15, 80), ('Ironing (per piece)', 10, 10), ('Dry cleaning (per piece)', 15, 150)],
+  'towing' => const [('Jump start', 20, 299), ('Towing in town', 60, 1500), ('Flat tyre help', 30, 299)],
   _ => const [],
 };
 

@@ -11,9 +11,9 @@
  *   session      by the session or day: halls, farm houses, studios (DayBooking, /places)
  *   appointment  a person's or a bay's time: salons, garages (clinics after a registration check)
  *   visit        at the customer's home: AC service, plumbing, cleaning
- *   quote        priced per job: caterers, decorators (planned)
+ *   quote        priced per job: caterers, decorators, painters
  *   rental       items by the day: chairs, cars, cameras (planned)
- *   class        a seat in a batch, often monthly: tuition, dance (planned)
+ *   class        a seat in a batch, often monthly: tuition, dance, gyms
  *
  * The full list to grow into, and what each country needs, is docs/services/CATEGORIES.md.
  */
@@ -54,6 +54,9 @@ final class BusinessCategory
         'beauty' => 'Beauty',
         'health' => 'Health',
         'learning' => 'Classes',
+        'repairs' => 'Repairs and building',
+        'everyday' => 'Everyday services',
+        'pets' => 'Pets',
     ];
 
     /**
@@ -296,6 +299,226 @@ final class BusinessCategory
         'silambam' => [
             'label' => 'Silambam', 'sector' => 'learning', 'model' => self::CLASSES, 'where' => ['place'], 'price' => 'month', 'regions' => ['IN'], 'icon' => 'swords',
             'capacity_label' => 'Students in a batch', 'details' => [],
+        ],
+
+        // ── Added for Tamil Nadu, second batch (docs/services/CATEGORIES.md §5) ──
+        // Repairs and building
+        'carpenter' => [
+            'label' => 'Carpenter', 'sector' => 'repairs', 'model' => self::VISIT, 'where' => ['customer'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'hammer',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'fridge_repair' => [
+            'label' => 'Fridge repair', 'sector' => 'repairs', 'model' => self::VISIT, 'where' => ['customer'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'refrigerator',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'washing_machine' => [
+            'label' => 'Washing machine repair', 'sector' => 'repairs', 'model' => self::VISIT, 'where' => ['customer'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'washing-machine',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'tv_repair' => [
+            'label' => 'TV repair', 'sector' => 'repairs', 'model' => self::VISIT, 'where' => ['customer'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'tv',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'inverter_service' => [
+            'label' => 'Inverter and UPS battery', 'sector' => 'repairs', 'model' => self::VISIT, 'where' => ['customer'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'battery-charging',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'gas_stove_repair' => [
+            'label' => 'Gas stove repair', 'sector' => 'repairs', 'model' => self::VISIT, 'where' => ['customer'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'flame',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'motor_pump_repair' => [
+            'label' => 'Motor pump and borewell repair', 'sector' => 'repairs', 'model' => self::VISIT, 'where' => ['customer'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'droplets',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'locksmith' => [
+            'label' => 'Locksmith', 'sector' => 'repairs', 'model' => self::VISIT, 'where' => ['customer'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'key',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'mobile_repair' => [
+            'label' => 'Mobile phone repair', 'sector' => 'repairs', 'model' => self::APPOINTMENT, 'where' => ['place', 'customer'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'smartphone',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'laptop_repair' => [
+            'label' => 'Laptop and computer repair', 'sector' => 'repairs', 'model' => self::APPOINTMENT, 'where' => ['place', 'customer'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'laptop',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'painter' => [
+            'label' => 'Painters', 'sector' => 'repairs', 'model' => self::QUOTE, 'where' => ['customer'], 'price' => 'quote', 'regions' => ['all'], 'icon' => 'paintbrush',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'mason' => [
+            'label' => 'Masons and tiling', 'sector' => 'repairs', 'model' => self::QUOTE, 'where' => ['customer'], 'price' => 'quote', 'regions' => ['all'], 'icon' => 'brick-wall',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'waterproofing' => [
+            'label' => 'Waterproofing and leak repair', 'sector' => 'repairs', 'model' => self::QUOTE, 'where' => ['customer'], 'price' => 'quote', 'regions' => ['all'], 'icon' => 'umbrella',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'welding' => [
+            'label' => 'Welding and grills', 'sector' => 'repairs', 'model' => self::QUOTE, 'where' => ['customer', 'place'], 'price' => 'quote', 'regions' => ['all'], 'icon' => 'flame',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'cctv' => [
+            'label' => 'CCTV and security', 'sector' => 'repairs', 'model' => self::QUOTE, 'where' => ['customer'], 'price' => 'quote', 'regions' => ['all'], 'icon' => 'cctv',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'solar' => [
+            'label' => 'Solar panels', 'sector' => 'repairs', 'model' => self::QUOTE, 'where' => ['customer'], 'price' => 'quote', 'regions' => ['all'], 'icon' => 'sun',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'borewell_drilling' => [
+            'label' => 'Borewell drilling', 'sector' => 'repairs', 'model' => self::QUOTE, 'where' => ['customer'], 'price' => 'quote', 'regions' => ['all'], 'icon' => 'drill',
+            'capacity_label' => null, 'details' => [],
+        ],
+        // Home services
+        'sofa_cleaning' => [
+            'label' => 'Sofa and carpet cleaning', 'sector' => 'home', 'model' => self::VISIT, 'where' => ['customer'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'sofa',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'termite_control' => [
+            'label' => 'Termite treatment', 'sector' => 'home', 'model' => self::VISIT, 'where' => ['customer'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'bug', 'licence' => true,
+            'capacity_label' => null, 'details' => [],
+        ],
+        'laundry' => [
+            'label' => 'Laundry and ironing pickup', 'sector' => 'home', 'model' => self::VISIT, 'where' => ['customer'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'shirt',
+            'capacity_label' => null, 'details' => [],
+        ],
+        // Vehicles
+        'towing' => [
+            'label' => 'Towing and roadside help', 'sector' => 'vehicles', 'model' => self::VISIT, 'where' => ['customer'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'truck',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'wheel_alignment' => [
+            'label' => 'Wheel alignment and balancing', 'sector' => 'vehicles', 'model' => self::APPOINTMENT, 'where' => ['place'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'circle-dot',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'car_ac' => [
+            'label' => 'Car AC service', 'sector' => 'vehicles', 'model' => self::APPOINTMENT, 'where' => ['place'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'snowflake',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'puc_test' => [
+            'label' => 'Pollution (PUC) test', 'sector' => 'vehicles', 'model' => self::APPOINTMENT, 'where' => ['place'], 'price' => 'fixed', 'regions' => ['IN'], 'icon' => 'gauge',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'auto_service' => [
+            'label' => 'Auto-rickshaw service', 'sector' => 'vehicles', 'model' => self::APPOINTMENT, 'where' => ['place'], 'price' => 'fixed', 'regions' => ['IN'], 'icon' => 'wrench',
+            'capacity_label' => null, 'details' => [],
+        ],
+        // Beauty
+        'spa' => [
+            'label' => 'Spa and massage', 'sector' => 'beauty', 'model' => self::APPOINTMENT, 'where' => ['place', 'customer'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'flower-2',
+            'capacity_label' => null, 'details' => [],
+        ],
+        // Health
+        'eye_clinic' => [
+            'label' => 'Eye clinic and optician', 'sector' => 'health', 'model' => self::APPOINTMENT, 'where' => ['place'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'eye', 'licence' => true,
+            'capacity_label' => null, 'details' => [],
+        ],
+        // Pets
+        'vet_clinic' => [
+            'label' => 'Veterinary clinic', 'sector' => 'pets', 'model' => self::APPOINTMENT, 'where' => ['place', 'customer'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'paw-print', 'licence' => true,
+            'capacity_label' => null, 'details' => [],
+        ],
+        'pet_grooming' => [
+            'label' => 'Pet grooming', 'sector' => 'pets', 'model' => self::APPOINTMENT, 'where' => ['place', 'customer'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'dog',
+            'capacity_label' => null, 'details' => [],
+        ],
+        // Everyday services
+        'tailor' => [
+            'label' => 'Tailors', 'sector' => 'everyday', 'model' => self::APPOINTMENT, 'where' => ['place'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'scissors',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'esevai' => [
+            'label' => 'e-Sevai and document help', 'sector' => 'everyday', 'model' => self::APPOINTMENT, 'where' => ['place'], 'price' => 'fixed', 'regions' => ['IN'], 'icon' => 'file-text',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'accountant' => [
+            'label' => 'Accountants and tax filing', 'sector' => 'everyday', 'model' => self::APPOINTMENT, 'where' => ['place', 'online'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'calculator',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'packers_movers' => [
+            'label' => 'Packers and movers', 'sector' => 'everyday', 'model' => self::QUOTE, 'where' => ['customer'], 'price' => 'quote', 'regions' => ['all'], 'icon' => 'truck',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'interior_designer' => [
+            'label' => 'Interior designers', 'sector' => 'everyday', 'model' => self::QUOTE, 'where' => ['customer'], 'price' => 'quote', 'regions' => ['all'], 'icon' => 'sofa',
+            'capacity_label' => null, 'details' => [],
+        ],
+        // Weddings and events
+        'wedding_planner' => [
+            'label' => 'Wedding planners', 'sector' => 'events', 'model' => self::QUOTE, 'where' => ['customer'], 'price' => 'quote', 'regions' => ['all'], 'icon' => 'clipboard-list',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'band' => [
+            'label' => 'Bands and live music', 'sector' => 'events', 'model' => self::QUOTE, 'where' => ['customer'], 'price' => 'quote', 'regions' => ['all'], 'icon' => 'music',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'anchor' => [
+            'label' => 'Event anchors', 'sector' => 'events', 'model' => self::QUOTE, 'where' => ['customer'], 'price' => 'quote', 'regions' => ['all'], 'icon' => 'mic',
+            'capacity_label' => null, 'details' => [],
+        ],
+        'cake_order' => [
+            'label' => 'Cakes and bakery orders', 'sector' => 'events', 'model' => self::QUOTE, 'where' => ['place'], 'price' => 'quote', 'regions' => ['all'], 'icon' => 'cake',
+            'capacity_label' => null, 'details' => [],
+        ],
+        // Classes
+        'fitness_gym' => [
+            'label' => 'Gym', 'sector' => 'learning', 'model' => self::CLASSES, 'where' => ['place'], 'price' => 'month', 'regions' => ['all'], 'icon' => 'dumbbell',
+            'capacity_label' => 'Students in a batch', 'details' => [],
+        ],
+        'yoga_class' => [
+            'label' => 'Yoga', 'sector' => 'learning', 'model' => self::CLASSES, 'where' => ['place', 'online'], 'price' => 'month', 'regions' => ['all'], 'icon' => 'flower',
+            'capacity_label' => 'Students in a batch', 'details' => [],
+        ],
+        'martial_arts' => [
+            'label' => 'Karate and martial arts', 'sector' => 'learning', 'model' => self::CLASSES, 'where' => ['place'], 'price' => 'month', 'regions' => ['all'], 'icon' => 'swords',
+            'capacity_label' => 'Students in a batch', 'details' => [],
+        ],
+        'dance_class' => [
+            'label' => 'Dance (western and folk)', 'sector' => 'learning', 'model' => self::CLASSES, 'where' => ['place', 'online'], 'price' => 'month', 'regions' => ['all'], 'icon' => 'music',
+            'capacity_label' => 'Students in a batch', 'details' => [],
+        ],
+        'music_lessons' => [
+            'label' => 'Music instruments', 'sector' => 'learning', 'model' => self::CLASSES, 'where' => ['place', 'customer', 'online'], 'price' => 'month', 'regions' => ['all'], 'icon' => 'guitar',
+            'capacity_label' => 'Students in a batch', 'details' => [],
+        ],
+        'drawing_class' => [
+            'label' => 'Drawing and art', 'sector' => 'learning', 'model' => self::CLASSES, 'where' => ['place', 'online'], 'price' => 'month', 'regions' => ['all'], 'icon' => 'palette',
+            'capacity_label' => 'Students in a batch', 'details' => [],
+        ],
+        'chess_class' => [
+            'label' => 'Chess', 'sector' => 'learning', 'model' => self::CLASSES, 'where' => ['place', 'online'], 'price' => 'month', 'regions' => ['all'], 'icon' => 'crown',
+            'capacity_label' => 'Students in a batch', 'details' => [],
+        ],
+        'computer_course' => [
+            'label' => 'Computer courses', 'sector' => 'learning', 'model' => self::CLASSES, 'where' => ['place', 'online'], 'price' => 'month', 'regions' => ['all'], 'icon' => 'monitor',
+            'capacity_label' => 'Students in a batch', 'details' => [],
+        ],
+        'exam_coaching' => [
+            'label' => 'Exam coaching (NEET, TNPSC)', 'sector' => 'learning', 'model' => self::CLASSES, 'where' => ['place', 'online'], 'price' => 'month', 'regions' => ['IN'], 'icon' => 'graduation-cap',
+            'capacity_label' => 'Students in a batch', 'details' => [],
+        ],
+        'driving_school' => [
+            'label' => 'Driving school', 'sector' => 'learning', 'model' => self::CLASSES, 'where' => ['place', 'customer'], 'price' => 'month', 'regions' => ['all'], 'icon' => 'car',
+            'capacity_label' => 'Students in a batch', 'details' => [],
+        ],
+        // Halls and venues
+        'community_hall' => [
+            'label' => 'Community hall', 'sector' => 'venues', 'model' => self::SESSION, 'where' => ['place'], 'price' => 'day', 'regions' => ['all'], 'icon' => 'building',
+            'capacity_label' => 'Seating', 'details' => [
+                'ac' => ['label' => 'Air conditioning', 'type' => 'bool', 'filter' => true],
+                'dining_capacity' => ['label' => 'Dining hall seats', 'type' => 'number'],
+                'parking_cars' => ['label' => 'Car parking', 'type' => 'number'],
+            ],
+        ],
+        'temple_hall' => [
+            'label' => 'Temple wedding hall', 'sector' => 'venues', 'model' => self::SESSION, 'where' => ['place'], 'price' => 'day', 'regions' => ['IN'], 'icon' => 'landmark',
+            'capacity_label' => 'Seating', 'details' => [
+                'ac' => ['label' => 'Air conditioning', 'type' => 'bool', 'filter' => true],
+                'dining_capacity' => ['label' => 'Dining hall seats', 'type' => 'number'],
+                'veg_only' => ['label' => 'Vegetarian only', 'type' => 'bool', 'filter' => true],
+            ],
         ],
     ];
 
