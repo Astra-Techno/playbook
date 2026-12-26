@@ -222,6 +222,18 @@ const router = createRouter({
             meta: { requiresAuth: true, title: 'Calendar and diary' },
         },
         {
+            path: '/my-venues/:id/enquiries',
+            name: 'business-enquiries',
+            component: () => import('../views/business/BusinessEnquiriesView.vue'),
+            meta: { requiresAuth: true, title: 'Enquiries' },
+        },
+        {
+            path: '/my-venues/:id/balances',
+            name: 'business-balances',
+            component: () => import('../views/business/BusinessBalancesView.vue'),
+            meta: { requiresAuth: true, title: 'Balances' },
+        },
+        {
             path: '/my-venues/:id/licence',
             name: 'business-licence',
             component: () => import('../views/business/LicenceView.vue'),
