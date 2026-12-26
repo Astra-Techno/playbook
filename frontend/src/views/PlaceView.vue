@@ -12,6 +12,8 @@ import { rupees, clockRange, friendlyDay } from '../utils/format'
 import { hhmm, weekday } from '../utils/when'
 import { detailLines, termsLine, licenceLine, bookingModel } from '../utils/place'
 import { t, label, lang } from '../i18n'
+import HallBooking from '../components/place/HallBooking.vue'
+import ServiceBooking from '../components/place/ServiceBooking.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -65,6 +67,7 @@ const maps = computed(() => (place.value.lat && place.value.lng ? `https://www.g
 const closedDays = computed(() => (hours.value?.closed_days || []).map(weekday).join(', '))
 const sessionTime = (s) => clockRange(`2000-01-01 ${s.start_time}`, `2000-01-01 ${s.end_time}`) + (s.ends_next_day ? ' (next day)' : '')
 const seatsLeft = (n) => (n > 0 ? `${n} ${n === 1 ? t('seat left') : t('seats left')}` : t('Full'))
+const booksHere = computed(() => (model.value === 'session' && sessions.value.length > 0) || model.value === 'quote')
 const howToPay = computed(() => ({
     appointment: t('Pay at the shop after the service.'),
     visit: t('Pay after the work is done.'),
@@ -196,6 +199,10 @@ const howToPay = computed(() => ({
                 </ul>
             </section>
 
+            <!-- Booking on the web: halls by the session, services by the date -->
+            <HallBooking v-if="model === 'session' && sessions.length" :place="place" :spaces="data.spaces || []" :instant="!!profile.instant_booking" />
+            <ServiceBooking v-if="model === 'quote'" :place="place" :kind="category.key || ''" />
+
             <!-- About and details -->
             <section v-if="place.description" class="place-block">
                 <h2 class="place-h">{{ t('About') }}</h2>
@@ -209,8 +216,8 @@ const howToPay = computed(() => ({
             </section>
         </template>
 
-        <!-- Booking: in the app for now -->
-        <div v-if="data" class="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[430px] border-t border-surface-variant/40 bg-white/95 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
+        <!-- Booking in the app, for the kinds the web can't book yet -->
+        <div v-if="data && !booksHere" class="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[430px] border-t border-surface-variant/40 bg-white/95 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
             <p v-if="howToPay" class="mb-2 flex items-center gap-1.5 text-[12.5px] text-on-surface-variant">
                 <Zap v-if="profile.instant_booking" :size="13" class="text-secondary" />{{ howToPay }}
             </p>

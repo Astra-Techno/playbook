@@ -5,6 +5,7 @@ import { Bell, ChevronLeft } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationsStore } from '../stores/notifications'
 import LangSwitch from './LangSwitch.vue'
+import { t } from '../i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -52,7 +53,7 @@ const hasNotifications = computed(() => notifications.count > 0)
                     </p>
                     <h1 class="text-[16px] font-bold text-on-surface leading-tight truncate">
                         <span v-if="isDetail" id="header-subject"></span>
-                        <span v-else>{{ title || 'KoCourt' }}</span>
+                        <span v-else>{{ (route.meta.lang ? t(title) : title) || 'KoCourt' }}</span>
                     </h1>
                 </div>
             </div>

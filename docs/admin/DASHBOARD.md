@@ -77,6 +77,22 @@ bookings are visible to customers, by the same rule as `VenuePublicationPolicy::
 - The wording rules match the customer app and are kept in plain files: `utils/upcoming.js`,
   `utils/place.js`, `utils/sections.js`.
 
+## Halls and services on the web (PR 3)
+
+- **Halls** (`components/place/HallBooking.vue`): the month from `GET /places/:id/calendar`,
+  dates and sessions to pick, then the event. A place that takes instant bookings is paid
+  there (advance); the rest get an enquiry (`POST /places/:id/enquiries`).
+- **Services** (`components/place/ServiceBooking.vue`): dates with the event's hours, where
+  the event is (a booked hall or an address), and up to two more of the same kind to compare
+  prices (`POST /enquiries/several`).
+- **`/enquiries`**: open enquiries in their groups with the lowest price marked; pay a price or
+  withdraw. **`/hall-booking/:paymentId`**: the ticket, paying the balance, the terms as dates,
+  cancelling (`DELETE /bookings/{first}`).
+- **Paying** (`utils/checkout.js` + `components/PayReview.vue`): quote, review sheet with the
+  terms as dates, order, Cashfree (demo mode skips it), verify. `POST /payments/verify` now also
+  returns `payment_id`, so the web opens the new booking's ticket.
+- Sign-in keeps the way back (`/login?back=`).
+
 ## Schema
 
 `064_admin.sql` (schema v57): `admin_log`, and `users.admin_permissions`.

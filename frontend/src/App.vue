@@ -10,6 +10,7 @@ import {
 import axios from 'axios'
 import { useAuthStore } from './stores/auth'
 import { useToastStore } from './stores/toast'
+import PayReview from './components/PayReview.vue'
 import { useNotificationsStore } from './stores/notifications'
 import AppHeader from './components/AppHeader.vue'
 
@@ -263,6 +264,7 @@ const submitPromptRating = async () => {
         </Transition>
 
     </div>
+        <PayReview />
     </div>
 </template>
 
