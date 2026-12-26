@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/AdminLog.php';
 require_once __DIR__ . '/VenuePublicationPolicy.php';
 require_once __DIR__ . '/OnboardingCase.php';
 
@@ -188,6 +189,7 @@ final class VenuePublication
             default:
                 OnboardingCase::fail(422, 'ACTION_INVALID', 'Unknown review action.');
         }
+        AdminLog::write($db, $admin, 'venue_' . $action, $courtId, null, $note === '' ? [] : ['note' => $note]);
         return self::status($db, self::load($db, $courtId));
     }
 

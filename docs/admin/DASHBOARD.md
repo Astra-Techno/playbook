@@ -1,0 +1,64 @@
+# Admin dashboard
+
+kocourt.com/admin is KoCourt's dashboard for running every business and booking. It has its own
+wide frame: a sidebar on desktop, a slide-out menu on phones, a top bar with search, and tables
+that turn into cards on small screens. Admin pages are in English; customer and business pages
+get an English and Tamil switch.
+
+## Plan
+
+| # | Part | What it adds |
+| --- | --- | --- |
+| 1 | Admin | Desktop frame, **Overview**, **Businesses**, the admin log and the permission check. *This PR.* |
+| 2–5 | Customer web | Home with 11 sections, halls and services, appointments and visits, classes. |
+| 6–8 | Business web | Setup for every kind, enquiries and quotes, menus, visits and classes. |
+| 9 | Admin | **Manage** any business through the business web pages; **Bookings and money** with Cashfree refunds. |
+| 10 | Admin | **Users and reports**, the log viewer, and **admin staff** with permissions. |
+
+## How the admin manages everything
+
+The business pages are built once on the web. An admin opens them for any business, with a bar
+saying they are acting as admin. The server already lets admins through the business access check
+(`StaffAccess::canAtVenue`). Every change an admin makes goes into `admin_log`: who, which business
+or user, what, when, and the reason where one is asked.
+
+## Who may do what
+
+- A **full admin** has `users.role = 'admin'` and may do everything, including adding staff.
+- **Admin staff** have `users.role = 'admin_staff'` and may do only what `users.admin_permissions`
+  lists: `view`, `businesses`, `bookings`, `refunds`, `users` (`AdminAccess::PERMISSIONS`). Any
+  permission includes `view`. Adding staff and changing roles stay with full admins. Staff are
+  added from the dashboard in PR 10; until then only full admins exist.
+- Every dashboard call checks with `AdminAccess::require($permission)`.
+
+## Server calls (PR 1)
+
+| Call | Permission | Returns |
+| --- | --- | --- |
+| `GET /admin/me` | signed in | role and permissions |
+| `GET /admin/overview` | view | this month against the same days last month (bookings, money in, new users, new businesses), each day of the last 30, every section, and the queues waiting for KoCourt |
+| `GET /admin/businesses` | view | every business, with `q`, `section`, `kind`, `status`, `sort` (newest, bookings, name), `page`, `per_page`, and counts for each status and section |
+| `GET /admin/businesses/{id}/log` | view | admin changes to one business |
+| `GET /admin/log` | view | the latest admin changes |
+
+Hiding, showing, approving and asking for changes use the existing `POST /courts/{id}/review`.
+Licences use `/admin/licences/...`. Both now write to `admin_log`.
+
+### Where a business stands
+
+`AdminDashboard::status()` gives one word per business, checked in this order: hidden by KoCourt
+(suspended), claim not approved, not yet live (draft, waiting for review, changes asked, approved
+but not started), waiting for a licence, not taking bookings, live. Only live and not taking
+bookings are visible to customers, by the same rule as `VenuePublicationPolicy::visible()`.
+
+### Numbers
+
+- **Bookings** are bookings made in the period, cancelled ones left out. **Money in** is payments
+  with status `paid`, in rupees. Both are counted by when they were made.
+- **This month** runs from the 1st to today. It is compared with the same days of last month, so a
+  short month is never compared with a whole one.
+- **Booking value** per section adds up the price of bookings made this month.
+
+## Schema
+
+`064_admin.sql` (schema v57): `admin_log`, and `users.admin_permissions`.

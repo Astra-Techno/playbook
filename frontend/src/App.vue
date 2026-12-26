@@ -144,10 +144,11 @@ const submitPromptRating = async () => {
 
 <template>
     <div class="flex w-full flex-1 min-h-0 justify-center overflow-hidden bg-surface-container-low">
-    <div id="app-root" class="relative flex w-full max-w-[430px] mx-auto flex-1 min-h-0 flex-col overflow-hidden bg-surface">
+    <div id="app-root" class="relative flex w-full mx-auto flex-1 min-h-0 flex-col overflow-hidden bg-surface" :class="route.meta.wide ? '' : 'max-w-[430px]'">
 
         <!-- Toast overlay -->
-        <div class="absolute inset-x-4 z-[200] space-y-2 pointer-events-none top-[max(1rem,calc(env(safe-area-inset-top,0px)+0.5rem))]">
+        <div class="absolute z-[200] space-y-2 pointer-events-none top-[max(1rem,calc(env(safe-area-inset-top,0px)+0.5rem))]"
+            :class="route.meta.wide ? 'right-4 left-4 sm:left-auto sm:w-96' : 'inset-x-4'">
             <TransitionGroup
                 enter-active-class="transition duration-250 ease-out"
                 enter-from-class="opacity-0 -translate-y-2 scale-95"
