@@ -8,7 +8,7 @@ import 'appointment_fields.dart';
 import 'visit_fields.dart';
 import 'class_fields.dart';
 
-const sessionKinds = {'hall', 'farmhouse', 'studio'};
+const sessionKinds = {'hall', 'farmhouse', 'studio', 'community_hall', 'temple_hall'};
 
 bool isSessionPlace(Object? category) => sessionKinds.contains('$category');
 
@@ -16,7 +16,8 @@ bool isSessionPlace(Object? category) => sessionKinds.contains('$category');
 /// without sessions. Must match the quote kinds in backend/src/BusinessCategory.php.
 const serviceKinds = {
   'caterer', 'flower_decoration', 'decorator', 'photographer', 'nadaswaram', 'pandal', 'sound_light', //
-  'invitation_print', 'priest', 'bridal_makeup', 'mehendi', 'return_gifts', 'sweets_bulk',
+  'invitation_print', 'priest', 'bridal_makeup', 'mehendi', 'return_gifts', 'sweets_bulk', //
+  'painter', 'mason', 'waterproofing', 'welding', 'cctv', 'solar', 'borewell_drilling', 'packers_movers', 'interior_designer', 'wedding_planner', 'band', 'anchor', 'cake_order',
 };
 
 bool isServiceBusiness(Object? category) => serviceKinds.contains('$category');

@@ -21,6 +21,9 @@ String sectionTab(String key) =>
       'beauty': 'Beauty',
       'health': 'Health',
       'learning': 'Classes',
+      'repairs': 'Repairs',
+      'everyday': 'Everyday',
+      'pets': 'Pets',
     }[key] ??
     key;
 

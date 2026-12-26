@@ -6,7 +6,8 @@
 const appointmentKinds = {
   'car_service', 'bike_service', 'vehicle_wash', 'tyres', 'salon', 'beauty_parlour', 'barber', 'astrologer',
   // Health care: found by customers only once its registration is checked (licence_fields.dart).
-  'clinic', 'dentist', 'lab_test', 'siddha', 'physiotherapy',
+  'clinic', 'dentist', 'lab_test', 'siddha', 'physiotherapy', 'eye_clinic', 'vet_clinic',
+  'mobile_repair', 'laptop_repair', 'wheel_alignment', 'car_ac', 'puc_test', 'auto_service', 'spa', 'pet_grooming', 'tailor', 'esevai', 'accountant',
 };
 
 bool isAppointmentBusiness(Object? category) => appointmentKinds.contains('$category');
@@ -68,6 +69,19 @@ List<(String, int, int)> menuSuggestions(String? kind) => switch (kind) {
   'lab_test' => const [('Blood count (CBC)', 15, 300), ('Blood sugar', 10, 100), ('Thyroid profile', 15, 500), ('Home sample collection', 20, 100)],
   'siddha' => const [('Consultation', 20, 200), ('Varmam therapy', 45, 600), ('Oil massage', 60, 800)],
   'physiotherapy' => const [('Assessment', 30, 400), ('Therapy session', 45, 500), ('Home visit session', 60, 800)],
+  'mobile_repair' => const [('Screen change', 60, 1500), ('Battery change', 30, 800), ('Charging port repair', 45, 500), ('Software update', 30, 300)],
+  'laptop_repair' => const [('Laptop check', 30, 300), ('Windows installation', 60, 600), ('Keyboard change', 45, 1500), ('Cleaning and cooling', 60, 800)],
+  'wheel_alignment' => const [('Wheel alignment', 30, 400), ('Wheel balancing', 30, 300), ('Tyre rotation', 20, 200)],
+  'car_ac' => const [('Car AC check', 30, 300), ('Car AC gas refill', 60, 1800), ('Cooling coil cleaning', 90, 1500)],
+  'puc_test' => const [('Bike PUC test', 10, 100), ('Car PUC test', 15, 150)],
+  'auto_service' => const [('General service', 90, 800), ('Oil change', 20, 350), ('Brake check', 20, 150)],
+  'spa' => const [('Full body massage', 60, 1500), ('Foot massage', 30, 500), ('Head massage', 20, 100)],
+  'eye_clinic' => const [('Eye check-up', 20, 300), ('Spectacle fitting', 30, 0), ('Contact lens fitting', 30, 500)],
+  'vet_clinic' => const [('Consultation', 15, 300), ('Vaccination', 15, 500), ('Deworming', 10, 200)],
+  'pet_grooming' => const [('Bath and dry', 60, 600), ('Haircut and trim', 60, 900), ('Nail clipping', 15, 200)],
+  'tailor' => const [('Blouse stitching', 30, 400), ('Shirt stitching', 20, 500), ('Churidar stitching', 30, 500), ('Alteration', 15, 100)],
+  'esevai' => const [('Certificate application', 20, 60), ('Aadhaar update help', 20, 50), ('Form filling', 15, 30)],
+  'accountant' => const [('Income tax return filing', 30, 1000), ('GST registration', 30, 1500), ('Consultation', 15, 300)],
   _ => const [],
 };
 

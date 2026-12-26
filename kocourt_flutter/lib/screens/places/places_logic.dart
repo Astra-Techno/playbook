@@ -5,7 +5,7 @@ library;
 import 'package:kocourt_shared/kocourt_shared.dart';
 
 /// Kinds of place booked by the session (the server's BusinessCategory "session" model).
-const sessionKinds = ['hall', 'farmhouse', 'studio'];
+const sessionKinds = ['hall', 'farmhouse', 'studio', 'community_hall', 'temple_hall'];
 
 bool isSessionPlace(Object? category) => sessionKinds.contains('$category');
 
@@ -20,7 +20,8 @@ List<Map<String, dynamic>> placeKinds(Object? reply) {
 }
 
 /// Short tab labels for the kinds of place.
-String kindTab(String key) => const {'hall': 'Halls', 'farmhouse': 'Farm houses', 'studio': 'Studios'}[key] ?? key;
+String kindTab(String key) =>
+    const {'hall': 'Halls', 'farmhouse': 'Farm houses', 'studio': 'Studios', 'community_hall': 'Community halls', 'temple_hall': 'Temple halls'}[key] ?? key;
 
 /// "Seats 600", "Up to 40 guests", "Up to 10 people", from the category's capacity label.
 String? capacityLine(Object? capacity, Object? label) {
@@ -49,7 +50,8 @@ String placeFacts(Map place, {Object? capacityLabel}) {
   ].join(' · ');
 }
 
-String _defaultLabel(String category) => const {'hall': 'Seating', 'farmhouse': 'Guests', 'studio': 'People'}[category] ?? '';
+String _defaultLabel(String category) =>
+    const {'hall': 'Seating', 'farmhouse': 'Guests', 'studio': 'People', 'community_hall': 'Seating', 'temple_hall': 'Seating'}[category] ?? '';
 
 /// "From ₹40,000 / session", or null when the place has no prices yet.
 String? fromPrice(Object? price) {
@@ -377,7 +379,8 @@ int? bookedPaymentId(Map enquiry) {
 /// and show which dates still have room. Must match the quote kinds in BusinessCategory.php.
 const serviceKinds = [
   'caterer', 'flower_decoration', 'decorator', 'photographer', 'nadaswaram', 'pandal', 'sound_light', //
-  'invitation_print', 'priest', 'bridal_makeup', 'mehendi', 'return_gifts', 'sweets_bulk',
+  'invitation_print', 'priest', 'bridal_makeup', 'mehendi', 'return_gifts', 'sweets_bulk', //
+  'painter', 'mason', 'waterproofing', 'welding', 'cctv', 'solar', 'borewell_drilling', 'packers_movers', 'interior_designer', 'wedding_planner', 'band', 'anchor', 'cake_order',
 ];
 
 bool isServiceBusiness(Object? category) => serviceKinds.contains('$category');

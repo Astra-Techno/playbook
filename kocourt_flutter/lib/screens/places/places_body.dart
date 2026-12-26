@@ -433,6 +433,8 @@ class _PlaceArt extends StatelessWidget {
     final icon = switch (category) {
       'farmhouse' => Icons.cottage_outlined,
       'studio' => Icons.photo_camera_outlined,
+      'community_hall' => Icons.groups_outlined,
+      'temple_hall' => Icons.temple_hindu_outlined,
       _ when isServiceBusiness(category) => serviceIcon(category),
       _ when isAppointmentBusiness(category) => appointmentIcon(category),
       _ when isVisitBusiness(category) => visitIcon(category),

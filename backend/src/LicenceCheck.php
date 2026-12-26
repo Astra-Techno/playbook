@@ -41,6 +41,9 @@ final class LicenceCheck
         'lab_test' => ['doc' => 'Clinical establishment registration', 'issued_by' => 'Directorate of Public Health, Tamil Nadu'],
         'siddha' => ['doc' => 'Registration as a Siddha or Ayurveda doctor', 'issued_by' => 'Tamil Nadu Board of Indian Medicine'],
         'physiotherapy' => ['doc' => "Physiotherapist's registration", 'issued_by' => 'Tamil Nadu State Council for Physiotherapy'],
+        'termite_control' => ['doc' => "Pest control operator licence (Insecticides Act)", 'issued_by' => 'Department of Agriculture, Tamil Nadu'],
+        'eye_clinic' => ['doc' => "Doctor's or optometrist's registration", 'issued_by' => 'Tamil Nadu Medical Council'],
+        'vet_clinic' => ['doc' => "Veterinary practitioner registration", 'issued_by' => 'Tamil Nadu State Veterinary Council'],
     ];
 
     /** Whether a kind must show a licence before customers can find it. */

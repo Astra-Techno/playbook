@@ -25,7 +25,8 @@ $today = '2027-01-10';
 // ── Which kinds ────────────────────────────────────────────────────────────
 $kinds = LicenceCheck::kinds();
 sort($kinds);
-check($kinds === ['clinic', 'dentist', 'electrician', 'lab_test', 'pest_control', 'physiotherapy', 'siddha'], 'seven kinds need a licence: health care, electricians, pest control');
+check($kinds === ['clinic', 'dentist', 'electrician', 'eye_clinic', 'lab_test', 'pest_control', 'physiotherapy', 'siddha', 'termite_control', 'vet_clinic'], 'ten kinds need a licence: health care, vets, electricians, pest and termite control');
+check(!array_diff($kinds, array_keys(LicenceCheck::DOCS)), 'each of them says what to send');
 foreach ($kinds as $k) check(!empty(LicenceCheck::DOCS[$k]['doc']) && !empty(LicenceCheck::DOCS[$k]['issued_by']), "$k says what to send and who issues it");
 check(!LicenceCheck::needed('plumber') && !LicenceCheck::needed('salon') && !LicenceCheck::needed(null) && !LicenceCheck::needed('nonsense'), 'plumbers and salons need none');
 check(in_array('063_licences.sql', DayBookingSchema::FILES, true), 'migration 063 is applied with the others');

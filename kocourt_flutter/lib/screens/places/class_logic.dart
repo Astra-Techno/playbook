@@ -6,7 +6,9 @@ import 'package:kocourt_shared/kocourt_shared.dart' show rupees, friendlyDay, cl
 import 'package:flutter/material.dart' show IconData, Icons;
 
 /// Class kinds. Must match the class kinds in backend/src/BusinessCategory.php.
-const classKinds = {'tuition', 'abacus', 'spoken_english', 'bharatanatyam', 'carnatic_music', 'silambam'};
+const classKinds = {'tuition', 'abacus', 'spoken_english', 'bharatanatyam', 'carnatic_music', 'silambam', //
+  'fitness_gym', 'yoga_class', 'martial_arts', 'dance_class', 'music_lessons', 'drawing_class', 'chess_class', 'computer_course', 'exam_coaching', 'driving_school',
+};
 
 bool isClassBusiness(Object? category) => classKinds.contains('$category');
 
@@ -26,6 +28,16 @@ IconData classIcon(Object? kind) => switch ('$kind') {
   'silambam' => Icons.sports_martial_arts_rounded,
   'abacus' => Icons.calculate_outlined,
   'spoken_english' => Icons.record_voice_over_outlined,
+  'fitness_gym' => Icons.fitness_center_rounded,
+  'yoga_class' => Icons.self_improvement_rounded,
+  'martial_arts' => Icons.sports_martial_arts_rounded,
+  'dance_class' => Icons.nightlife_rounded,
+  'music_lessons' => Icons.piano_outlined,
+  'drawing_class' => Icons.palette_outlined,
+  'chess_class' => Icons.extension_outlined,
+  'computer_course' => Icons.computer_rounded,
+  'exam_coaching' => Icons.menu_book_rounded,
+  'driving_school' => Icons.directions_car_outlined,
   _ => Icons.school_outlined,
 };
 

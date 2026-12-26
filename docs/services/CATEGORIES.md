@@ -377,9 +377,11 @@ The list works anywhere only if the engine assumes nothing about India or Tamil 
 
 None of these block the next categories in India, but each new piece of code should take them from the business's country rather than assume India.
 
-## 5. Tamil Nadu first: in the registry now
+## 5. Tamil Nadu first: in the apps now
 
-40 new kinds are in `BusinessCategory::ALL`, with Tamil names in `backend/lang/ta.php`, alongside sports, halls, farm houses and studios. Their booking methods are not built yet, so the apps do not show them and no business can pick them; sports lists already hide them.
+94 kinds are in `BusinessCategory::ALL`, all bookable, with Tamil names in `backend/lang/ta.php`. Kinds marked licence stay hidden until KoCourt checks the licence (docs/services/LICENCES.md).
+
+**First batch (40):**
 
 | Sector | Kinds | Method |
 |---|---|---|
@@ -387,12 +389,35 @@ None of these block the next categories in India, but each new piece of code sho
 | | astrology and horoscope matching | appointment |
 | Vehicles | bike and scooter service, car service, bike and car wash, tyres and puncture | appointment |
 | | vehicle battery | visit |
-| Home services | AC service, electrician, plumber, RO service, tank and sump cleaning, deep cleaning, pest control | visit |
+| Home services | AC service, electrician (licence), plumber, RO service, tank and sump cleaning, deep cleaning, pest control (licence) | visit |
 | Beauty | salon, beauty parlour, barber shop | appointment |
-| Health | doctor and clinic, dentist, lab tests, Siddha and Ayurveda, physiotherapy (registration checked) | appointment |
+| Health | doctor and clinic, dentist, lab tests, Siddha and Ayurveda, physiotherapy (all licence) | appointment |
 | Classes | tuition, abacus, spoken English, Bharatanatyam, Carnatic music, silambam | class |
 
+**Second batch (50)**, with three new sections: Repairs and building, Everyday services, and Pets.
+
+| Sector | Kinds | Method |
+|---|---|---|
+| Repairs and building | carpenter, fridge repair, washing machine repair, TV repair, inverter and UPS battery, gas stove repair, motor pump and borewell repair, locksmith | visit |
+|  | mobile phone repair, laptop and computer repair | appointment |
+|  | painters, masons and tiling, waterproofing and leak repair, welding and grills, CCTV and security, solar panels, borewell drilling | quote |
+| Home services | sofa and carpet cleaning, termite treatment (licence), laundry and ironing pickup | visit |
+| Vehicles | towing and roadside help | visit |
+|  | wheel alignment and balancing, car AC service, pollution (PUC) test, auto-rickshaw service | appointment |
+| Beauty | spa and massage | appointment |
+| Health | eye clinic and optician (licence) | appointment |
+| Pets | veterinary clinic (licence), pet grooming | appointment |
+| Everyday services | tailors, e-Sevai and document help, accountants and tax filing | appointment |
+|  | packers and movers, interior designers | quote |
+| Weddings and events | wedding planners, bands and live music, event anchors, cakes and bakery orders | quote |
+| Classes | gym, yoga, karate and martial arts, dance (western and folk), music instruments, drawing and art, chess, computer courses, exam coaching (NEET, TNPSC), driving school | class |
+| Halls and venues | community hall, temple wedding hall | session |
+
 The Tamil names are a first draft for a native speaker to review.
+
+**Kept for later:**
+- **Need a new method:** rentals (wedding cars, chairs and utensils, generators, tempo travellers, self-drive cars, tractors) and stays by the night (lodges, homestays, pet boarding).
+- **Need police verification, not just a licence photo:** maids, cooks, babysitters, home nurses and elder care. They work inside customers' homes, often with children or elders.
 
 ## 6. Suggested order
 
