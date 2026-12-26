@@ -121,7 +121,11 @@ check(array_column($list(['sort' => 'name'])['businesses'], 'name')[0] === 'Zq B
 $p2 = $list(['per_page' => 2, 'page' => 2]);
 check($p2['pages'] === 3 && $p2['page'] === 2 && count($p2['businesses']) === 2 && $p2['businesses'][0]['name'] === 'Zq Bright Spark', 'pages of results');
 check($list(['per_page' => 2, 'page' => 9])['page'] === 3, 'a page past the end shows the last page');
-check(AdminDashboard::businesses($db, ['q' => (string)$spark], '2031-06-15')['businesses'][0]['id'] === $spark, 'a business can be found by its number');
+// Another business whose owner's phone holds the same digits must not come first.
+$digits = $insert('courts', ['owner_id' => $insert('users', ['name' => 'Zq Digits', 'phone' => "99$spark" . random_int(1000, 9999), 'created_at' => '2031-06-03 10:00:00']),
+    'name' => 'Zq Digits Arena', 'location' => 'Zq Town', 'hourly_rate' => 0, 'category' => 'sports', 'publication_state' => 'live', 'created_at' => '2031-06-03 10:00:00']);
+check(AdminDashboard::businesses($db, ['q' => (string)$spark], '2031-06-15')['businesses'][0]['id'] === $spark, 'a search for a business number puts that business first');
+$db->exec("DELETE FROM courts WHERE id = $digits");
 check(AdminDashboard::businesses($db, ['q' => 'Zq%'], '2031-06-15')['total'] === 0, 'a % in the search is a plain character');
 
 // Hiding and showing are logged, and the log reads back with words.

@@ -200,6 +200,10 @@ final class AdminDashboard
             'bookings' => fn($a, $b) => $b['bookings_30d'] <=> $a['bookings_30d'] ?: $b['id'] <=> $a['id'],
             default => fn($a, $b) => $b['id'] <=> $a['id'],
         });
+        // A search for a number puts the business with that ID first, ahead of phones that contain it.
+        if ($text !== '' && ctype_digit($text)) {
+            usort($rows, fn($a, $b) => ($b['id'] === (int)$text) <=> ($a['id'] === (int)$text));
+        }
         return self::page($rows, $q, $statusCounts, $sectionCounts);
     }
 
