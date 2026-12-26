@@ -93,6 +93,20 @@ bookings are visible to customers, by the same rule as `VenuePublicationPolicy::
   returns `payment_id`, so the web opens the new booking's ticket.
 - Sign-in keeps the way back (`/login?back=`).
 
+## Appointments and home visits on the web (PR 4)
+
+- **`components/place/TimeBooking.vue`** on the business page, for both kinds: services from
+  the menu (up to 5), a day (shut weekdays greyed), then a start time
+  (`GET /places/:id/slots`) or an arrival window (`GET /places/:id/windows`), and a short form.
+  A visit also takes the address and the spot: the customer's location, or a drag or tap on
+  the map (`SpotPicker.vue`, Leaflet with OpenStreetMap tiles, the travel area as a circle).
+  Booked with `POST /places/:id/appointments` or `/visits`; nothing is paid online.
+- **`/appointments/:id` and `/visits/:id`** (`views/TimeTicketView.vue`): when, the services
+  and total, where, directions or a call, and cancel while `can_cancel`
+  (`POST /appointments|visits/:id/cancel`). To change the time: cancel and book again.
+- Upcoming cards for appointments and visits open these pages. Rules in `utils/timeslots.js`
+  follow the customer app's `appointment_logic.dart` and `visit_logic.dart`.
+
 ## Schema
 
 `064_admin.sql` (schema v57): `admin_log`, and `users.admin_permissions`.
