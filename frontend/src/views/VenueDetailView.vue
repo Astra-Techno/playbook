@@ -7,8 +7,9 @@ import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
 import {
     Pencil, LayoutGrid, Users, Ban, Trash2, TrendingUp,
-    MapPin, ChevronRight, Star, Flame, Loader2, X, IndianRupee, UserCheck, ShieldCheck, CalendarDays
+    MapPin, ChevronRight, Star, Flame, Loader2, X, IndianRupee, UserCheck, ShieldCheck, CalendarDays, SlidersHorizontal, BookOpen, BadgeCheck
 } from 'lucide-vue-next'
+import { categoryOf, missingSteps } from '../utils/business'
 
 const route  = useRoute()
 const router = useRouter()
@@ -19,6 +20,7 @@ const court         = ref(null)
 const loading       = ref(true)
 const deleteLoading = ref(false)
 const earnings      = ref(null)
+const setup         = ref(null)
 
 onMounted(async () => {
     try {
@@ -28,6 +30,9 @@ onMounted(async () => {
         axios.get(`/earnings/venue?court_id=${route.params.id}&owner_id=${auth.user?.id}`)
             .then(r => { earnings.value = r.data.summary })
             .catch(() => {})
+        if (String(court.value?.owner_id) === String(auth.user?.id)) {
+            axios.get(`/places/${route.params.id}/setup`).then(r => { setup.value = r.data }).catch(() => {})
+        }
     } catch {
         toast.error('Failed to load venue')
         router.replace('/my-venues')
@@ -53,13 +58,22 @@ const deleteCourt = async () => {
     }
 }
 
+// The business's kind decides which pages apply (setup is the owner's; staff get no reply).
+const model = computed(() => categoryOf(setup.value, setup.value?.category)?.model || null)
+
 const menuGroups = computed(() => {
     const vid = route.params.id
     const manage = []
     const ops = []
 
     if (isVenueOwner.value) manage.push({ label: 'Edit Venue', desc: 'Update name, location, rate & amenities', icon: Pencil, to: `/my-venues/${vid}/edit` })
-    manage.push({ label: 'Booking Calendar', desc: 'Day & week view of all bookings', icon: CalendarDays, to: `/my-venues/${vid}/calendar` })
+    if (isVenueOwner.value) {
+        const left = missingSteps(setup.value).length
+        manage.push({ label: 'Business setup', desc: left ? `${left} ${left === 1 ? 'step' : 'steps'} left before customers can book` : 'Kind, details, terms, hours and sessions', icon: SlidersHorizontal, to: `/my-venues/${vid}/setup` })
+    }
+    if (model.value === 'session' || model.value === 'quote') manage.push({ label: 'Calendar and diary', desc: 'Your month, and bookings taken by phone', icon: BookOpen, to: `/my-venues/${vid}/month` })
+    else if (model.value === 'slot' || !model.value) manage.push({ label: 'Booking Calendar', desc: 'Day & week view of all bookings', icon: CalendarDays, to: `/my-venues/${vid}/calendar` })
+    if (isVenueOwner.value && setup.value?.licence?.needed) manage.push({ label: 'Licence', desc: 'Send it for KoCourt to check', icon: BadgeCheck, to: `/my-venues/${vid}/licence` })
     manage.push({ label: 'Spaces', desc: 'Manage courts, lanes, tables, rooms', icon: LayoutGrid, to: `/my-venues/${vid}/spaces` })
 
     if (isVenueOwner.value) ops.push({ label: 'Staff', desc: 'Manage staff and permissions', icon: Users, to: `/my-venues/${vid}/staff` })

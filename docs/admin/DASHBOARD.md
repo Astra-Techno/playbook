@@ -120,6 +120,30 @@ bookings are visible to customers, by the same rule as `VenuePublicationPolicy::
   (`utils/bookingRows.js`). Upcoming cards for classes open the class page.
 - Rules in `utils/classes.js` follow the customer app's `class_logic.dart`.
 
+## The business side on the web (PR 6)
+
+- **`/my-venues/:id/setup`** (`views/business/BusinessSetupView.vue`, `GET/PUT /places/:id/setup`):
+  the kind of business (grouped by sector), its detail fields, capacity, terms (advance,
+  balance due, online balance, instant booking) and GST; hours, customers at once and shut
+  days for appointments; hours, visits per window, shut days and travel distance for home
+  visits; events at once, starting price and travel distance for services. A place booked
+  by the session also gets its **sessions** and **special-date prices** here. A box at the top
+  lists what still stops customers booking (`ready`).
+- **`/my-venues/:id/month`** (`views/business/BusinessMonthView.vue`, `GET/POST /places/:id/diary`):
+  a month for halls (each session's status and who has it) and for services (each date's
+  jobs, open quotes and room left). The owner adds bookings or jobs taken by phone (a job
+  can cover up to 7 dates), removes diary entries, and blocks or opens a session or a date
+  (`/blocked-slots`).
+- **`/my-venues/:id/licence`** (`views/business/LicenceView.vue`, `GET/POST /places/:id/licence`):
+  the check's state in words, the licence in force and the one waiting, the reason a
+  licence was refused, and the form to send one with a photo or PDF (up to 5 MB).
+- The venue page links to these by kind: **Business setup** for the owner (with the steps
+  left), **Calendar and diary** for halls and services in place of the hourly calendar, and
+  **Licence** for the kinds that need one.
+- Menus of services and class batches stay in the KoCourt Partner app until PR 8.
+- Rules in `utils/business.js` follow the Partner app's `place_fields.dart`,
+  `appointment_fields.dart`, `visit_fields.dart` and `licence_fields.dart`.
+
 ## Schema
 
 `064_admin.sql` (schema v57): `admin_log`, and `users.admin_permissions`.

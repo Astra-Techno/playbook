@@ -210,6 +210,24 @@ const router = createRouter({
             meta: { requiresAuth: true, title: 'Block Slots' },
         },
         {
+            path: '/my-venues/:id/setup',
+            name: 'business-setup',
+            component: () => import('../views/business/BusinessSetupView.vue'),
+            meta: { requiresAuth: true, title: 'Business setup' },
+        },
+        {
+            path: '/my-venues/:id/month',
+            name: 'business-month',
+            component: () => import('../views/business/BusinessMonthView.vue'),
+            meta: { requiresAuth: true, title: 'Calendar and diary' },
+        },
+        {
+            path: '/my-venues/:id/licence',
+            name: 'business-licence',
+            component: () => import('../views/business/LicenceView.vue'),
+            meta: { requiresAuth: true, title: 'Licence' },
+        },
+        {
             path: '/my-venues/:id/calendar',
             name: 'venue-calendar',
             component: () => import('../views/CalendarView.vue'),
