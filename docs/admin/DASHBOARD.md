@@ -107,6 +107,19 @@ bookings are visible to customers, by the same rule as `VenuePublicationPolicy::
 - Upcoming cards for appointments and visits open these pages. Rules in `utils/timeslots.js`
   follow the customer app's `appointment_logic.dart` and `visit_logic.dart`.
 
+## Classes and every booking on the web (PR 5)
+
+- **`components/place/ClassBooking.vue`** on a class's business page: its batches, each with
+  **Join** (the student's name and age, and when the fee falls); `POST /batches/:id/join`.
+  Fees are paid at the class.
+- **`/classes/:id`** (`views/ClassView.vue`, from `GET /students/:id`): the batch, the next
+  class, the fee in words, where, and **Leave the batch** while `can_leave`.
+- **My Bookings** lists every kind, soonest first: sports slots keep their cards; halls and
+  services (a booking's sessions folded into one card), appointments, home visits and
+  classes (`GET /classes/mine`) get a plain card that opens their page
+  (`utils/bookingRows.js`). Upcoming cards for classes open the class page.
+- Rules in `utils/classes.js` follow the customer app's `class_logic.dart`.
+
 ## Schema
 
 `064_admin.sql` (schema v57): `admin_log`, and `users.admin_permissions`.

@@ -1,6 +1,6 @@
 // What an Upcoming card on Home says, from GET /explore/upcoming. Same rules as the customer
-// app (kocourt_flutter/lib/screens/home/sections_logic.dart, upcomingCard). Kinds without
-// their own web page yet (classes) open the business page.
+// app (kocourt_flutter/lib/screens/home/sections_logic.dart, upcomingCard). Each kind opens
+// its own page, as in the app.
 import { rupees, friendlyDay, clockRange } from './format'
 import { t } from '../i18n'
 
@@ -52,7 +52,7 @@ export function upcomingCard(item, now = new Date()) {
                 title: venue,
                 line: join([item.batch, item.student, owing && item.fee != null ? `${rupees(item.fee)} at the class` : clockRange(start, end)]),
                 urgent: fee === 'overdue',
-                route: item.place_id ? `/places/${item.place_id}` : place(item),
+                route: item.student_id ? `/classes/${item.student_id}` : '/bookings',
             }
         }
         default:

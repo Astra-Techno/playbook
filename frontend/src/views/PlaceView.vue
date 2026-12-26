@@ -7,14 +7,15 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
-import { MapPin, Phone, Navigation, BadgeCheck, Users, Clock, Home, Zap, Smartphone, CalendarDays } from 'lucide-vue-next'
-import { rupees, clockRange, friendlyDay } from '../utils/format'
+import { MapPin, Phone, Navigation, BadgeCheck, Users, Clock, Home, Zap, Smartphone } from 'lucide-vue-next'
+import { rupees, clockRange } from '../utils/format'
 import { hhmm, weekday } from '../utils/when'
 import { detailLines, termsLine, licenceLine, bookingModel } from '../utils/place'
 import { t, label, lang } from '../i18n'
 import HallBooking from '../components/place/HallBooking.vue'
 import ServiceBooking from '../components/place/ServiceBooking.vue'
 import TimeBooking from '../components/place/TimeBooking.vue'
+import ClassBooking from '../components/place/ClassBooking.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -67,9 +68,9 @@ const tel = computed(() => (place.value.contact_phone ? `tel:${String(place.valu
 const maps = computed(() => (place.value.lat && place.value.lng ? `https://www.google.com/maps/dir/?api=1&destination=${place.value.lat},${place.value.lng}` : null))
 const closedDays = computed(() => (hours.value?.closed_days || []).map(weekday).join(', '))
 const sessionTime = (s) => clockRange(`2000-01-01 ${s.start_time}`, `2000-01-01 ${s.end_time}`) + (s.ends_next_day ? ' (next day)' : '')
-const seatsLeft = (n) => (n > 0 ? `${n} ${n === 1 ? t('seat left') : t('seats left')}` : t('Full'))
 const booksHere = computed(() => (model.value === 'session' && sessions.value.length > 0) || model.value === 'quote'
-    || ((model.value === 'appointment' || model.value === 'visit') && menu.value.length > 0))
+    || ((model.value === 'appointment' || model.value === 'visit') && menu.value.length > 0)
+    || (model.value === 'class' && batches.value.length > 0))
 const howToPay = computed(() => ({
     appointment: t('Pay at the shop after the service.'),
     visit: t('Pay after the work is done.'),
@@ -171,26 +172,7 @@ const howToPay = computed(() => ({
                 <p v-if="!menu.length" class="mt-4 text-[13.5px] text-on-surface-variant">{{ t('No services listed yet. Call them to book.') }}</p>
             </section>
 
-            <section v-if="model === 'class' && batches.length" class="place-block">
-                <h2 class="place-h">{{ t('Batches') }}</h2>
-                <ul class="space-y-3">
-                    <li v-for="b in batches" :key="b.id" class="rounded-2xl border border-surface-variant/50 p-3.5">
-                        <div class="flex items-start justify-between gap-3">
-                            <div class="min-w-0">
-                                <p class="text-[15px] font-bold text-on-surface">{{ b.name }}</p>
-                                <p v-if="b.for_whom" class="text-[13px] text-on-surface-variant">{{ b.for_whom }}</p>
-                            </div>
-                            <p v-if="b.fee" class="shrink-0 text-right text-[15px] font-bold text-on-surface">{{ rupees(b.fee) }}<span class="block text-[11.5px] font-medium text-on-surface-variant">{{ t('a month') }}</span></p>
-                        </div>
-                        <p class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-on-surface-variant">
-                            <span class="inline-flex items-center gap-1"><CalendarDays :size="13" />{{ b.when }}</span>
-                            <span>{{ b.mode === 'online' ? t('Online') : t('In person') }}</span>
-                            <span v-if="b.starts_on">{{ t('Starts') }} {{ friendlyDay(b.starts_on) }}</span>
-                            <span :class="b.left > 0 ? 'font-semibold text-secondary' : 'font-semibold text-error'">{{ seatsLeft(b.left) }}</span>
-                        </p>
-                    </li>
-                </ul>
-            </section>
+            <ClassBooking v-if="model === 'class' && batches.length" :place="place" :batches="batches" />
 
             <!-- Booking on the web: halls by the session, services by the date -->
             <HallBooking v-if="model === 'session' && sessions.length" :place="place" :spaces="data.spaces || []" :instant="!!profile.instant_booking" />
