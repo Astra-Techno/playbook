@@ -59,6 +59,24 @@ bookings are visible to customers, by the same rule as `VenuePublicationPolicy::
   short month is never compared with a whole one.
 - **Booking value** per section adds up the price of bookings made this month.
 
+## Customer web pages (PR 2)
+
+- **Home** has the section menu (`GET /explore/sections`, Sports always first) and, when signed in,
+  the Upcoming strip (`GET /explore/upcoming`) for every kind of booking. Sports stays on Home.
+- **`/sections/:key`**: the section's kinds as chips, the KoCourt businesses of the chosen kind
+  near the customer (`GET /places?category=`), then "Not on KoCourt yet" from Google Maps
+  (`GET /nearby-places?section=`) with Call, Directions and Ask to join (`POST /service-requests`).
+- **`/places/:id`**: one business page for every kind but sports, by its booking model: sessions
+  (halls), price on request (services), menu and hours (appointments, home visits) or batches
+  (classes), with the licence badge, details and terms. A sports venue's link opens `/courts/:id`.
+  Booking on the web comes in PRs 3 to 5; until then the page sends the customer to the app, and
+  Upcoming cards without a web page of their own open the business page.
+- **English or Tamil**: the switch in the header (`frontend/src/i18n.js`, remembered per
+  browser). Server words use their `label_ta`; the pages' own Tamil needs a native speaker's
+  review before go-live. Admin pages stay in English.
+- The wording rules match the customer app and are kept in plain files: `utils/upcoming.js`,
+  `utils/place.js`, `utils/sections.js`.
+
 ## Schema
 
 `064_admin.sql` (schema v57): `admin_log`, and `users.admin_permissions`.

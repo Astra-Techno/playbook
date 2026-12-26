@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { Bell, ChevronLeft } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationsStore } from '../stores/notifications'
+import LangSwitch from './LangSwitch.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -59,6 +60,7 @@ const hasNotifications = computed(() => notifications.count > 0)
             <!-- Right: actions -->
             <div class="flex items-center gap-2 shrink-0">
                 <div id="header-action" class="flex items-center gap-2"></div>
+                <LangSwitch v-if="isHome || route.meta.lang" />
 
                 <template v-if="auth.isLoggedIn">
                     <button @click="router.push('/notifications')"

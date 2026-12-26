@@ -30,6 +30,20 @@ const router = createRouter({
             meta: { hideHeader: true }
         },
         {
+            // A section of Home other than Sports: Halls, Wedding services, Classes…
+            path: '/sections/:key',
+            name: 'section',
+            component: () => import('../views/SectionView.vue'),
+            meta: { isDetail: true, lang: true }
+        },
+        {
+            // A business that is not a sports venue (those open /courts/:id).
+            path: '/places/:id',
+            name: 'place',
+            component: () => import('../views/PlaceView.vue'),
+            meta: { lang: true, hideBottomNav: true }
+        },
+        {
             path: '/profile',
             name: 'profile',
             component: () => import('../views/ProfileView.vue'),
