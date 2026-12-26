@@ -16,6 +16,8 @@ import ClaimVenueSheet from '../components/ClaimVenueSheet.vue'
 import PlayTimeChips from '../components/PlayTimeChips.vue'
 import CrewCard from '../components/CrewCard.vue'
 import DayStrip from '../components/DayStrip.vue'
+import SectionMenu from '../components/home/SectionMenu.vue'
+import UpcomingStrip from '../components/home/UpcomingStrip.vue'
 import { playTime, playTarget, ensureStrips, strips, nextFreeHour, hourLabel } from '../utils/playTime'
 
 const router = useRouter()
@@ -339,6 +341,10 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                 <ChevronRight :size="15" class="text-on-surface-variant/60" />
             </button>
         </Teleport>
+
+        <!-- Sections near the customer: Sports is this page, the rest open their own -->
+        <SectionMenu :spot="userLat && userLng ? { lat: userLat, lng: userLng } : null" />
+        <UpcomingStrip v-if="auth.isLoggedIn" />
 
         <!-- ── Search bar (inside scroll — Zomato pattern) ── -->
         <div class="px-5 mt-2">
