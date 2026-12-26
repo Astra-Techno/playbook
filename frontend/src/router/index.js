@@ -240,16 +240,17 @@ const router = createRouter({
             meta: { requiresAuth: true, title: 'Ledger' },
         },
         {
+            // The admin dashboard has its own wide frame (docs/admin/DASHBOARD.md).
             path: '/admin',
-            name: 'admin',
-            component: () => import('../views/AdminView.vue'),
-            meta: { requiresAdmin: true, title: 'Admin Panel' },
-        },
-        {
-            path: '/admin/settings',
-            name: 'commerce-settings',
-            component: () => import('../views/CommerceSettingsView.vue'),
-            meta: { requiresAdmin: true, title: 'Commercial Settings' },
+            component: () => import('../admin/AdminLayout.vue'),
+            meta: { requiresAdmin: true, wide: true, hideHeader: true, hideBottomNav: true, fullScreen: true },
+            children: [
+                { path: '', name: 'admin', component: () => import('../admin/AdminOverview.vue'), meta: { title: 'Overview' } },
+                { path: 'businesses', name: 'admin-businesses', component: () => import('../admin/AdminBusinesses.vue'), meta: { title: 'Businesses' } },
+                { path: 'licences', name: 'admin-licences', component: () => import('../admin/AdminLicences.vue'), meta: { title: 'Licence checks' } },
+                { path: 'tools', name: 'admin-tools', component: () => import('../admin/AdminTools.vue'), meta: { title: 'Tools' } },
+                { path: 'settings', name: 'commerce-settings', component: () => import('../admin/AdminSettings.vue'), meta: { title: 'Commercial settings' } },
+            ],
         },
         {
             path: '/booking-confirmation/:bookingId',
@@ -321,7 +322,7 @@ router.beforeEach((to, from, next) => {
     const user = safeGetUser()
     const isLoggedIn = !!token && !!user
 
-    if (to.meta.requiresAdmin && (!isLoggedIn || user?.role !== 'admin')) {
+    if (to.meta.requiresAdmin && (!isLoggedIn || !['admin', 'admin_staff'].includes(user?.role))) {
         return next({ name: 'home' })
     }
 

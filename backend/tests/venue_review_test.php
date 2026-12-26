@@ -31,6 +31,7 @@ $db->exec('CREATE TABLE sub_courts (id INTEGER PRIMARY KEY, court_id INT, name T
 $db->exec('CREATE TABLE places (id INTEGER PRIMARY KEY, court_id INT, status TEXT)');
 $db->exec('CREATE TABLE service_requests (id INTEGER PRIMARY KEY, place_id INT, user_id INT)');
 $db->exec('CREATE TABLE user_notifications (id INTEGER PRIMARY KEY, user_id INT, type TEXT, title TEXT, body TEXT, court_id INT)');
+$db->exec('CREATE TABLE admin_log (id INTEGER PRIMARY KEY, admin_id INT, action TEXT, court_id INT, user_id INT, detail TEXT, created_at TEXT)');
 $db->exec("INSERT INTO courts (id, owner_id, name, location, lat, lng, hourly_rate, open_time, close_time, pay_at_venue, publication_state, created_at)
            VALUES (1, 4, 'Shuttle Club', 'Main Rd', 9.45, 77.8, 500, '05:00:00', '22:00:00', 1, 'draft', '2026-12-19 09:00:00'),
                   (2, 4, 'No Pin Arena', 'Bypass', NULL, NULL, 500, '06:00:00', '22:00:00', 1, 'draft', '2026-12-19 09:00:00')");
@@ -90,5 +91,12 @@ VenuePublication::review($db, $admin, 1, 'suspend', 'Owner dispute under review.
 check(!VenuePublicationPolicy::visible($row(1)), 'a suspended venue is hidden and closed');
 VenuePublication::review($db, $admin, 1, 'restore');
 check(VenuePublicationPolicy::bookable($row(1)), 'restoring brings back the live venue');
+
+// Every review is in the admin log, with who did it and the reason; refused ones are not.
+$log = $db->query('SELECT admin_id, action, court_id, detail FROM admin_log ORDER BY id')->fetchAll();
+check(array_column($log, 'action') === ['venue_request_changes', 'venue_approve', 'venue_approve', 'venue_suspend', 'venue_restore'],
+    'each review an admin made is logged, in order: ' . implode(', ', array_column($log, 'action')));
+check($log && (int)$log[0]['admin_id'] === 1 && (int)$log[0]['court_id'] === 1, 'the log says which admin and which venue');
+check(json_decode((string)$log[3]['detail'], true) === ['note' => 'Owner dispute under review.'], 'the reason for hiding a venue is kept');
 
 exit($failed ? 1 : 0);

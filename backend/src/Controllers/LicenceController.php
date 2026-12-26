@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/../AdminLog.php';
 require_once __DIR__ . '/../LicenceCheck.php';
 require_once __DIR__ . '/../VenuePublicationPolicy.php';
 
@@ -59,6 +60,10 @@ class LicenceController
                 $b = json_decode((string)file_get_contents('php://input'), true) ?: [];
                 $action = (string)($b['action'] ?? '');
                 $l = LicenceCheck::review($db, $id, $user, $action, $b);
+                $court = $db->prepare('SELECT court_id FROM place_licences WHERE id = ?');
+                $court->execute([$id]);
+                AdminLog::write($db, $user, 'licence_' . $action, (int)$court->fetchColumn() ?: null, null,
+                    array_filter(['licence' => $id, 'reason' => trim((string)($b['reason'] ?? ''))]));
                 return ['message' => ['approve' => 'Approved. The business can now be found.', 'reject' => 'Rejected. The business is told why.', 'revoke' => 'Taken back. The business is hidden.'][$action], 'licence' => $l];
             }
             throw new DomainException('Not found', 404);

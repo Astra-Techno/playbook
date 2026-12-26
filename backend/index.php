@@ -121,6 +121,12 @@ if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'settings') {
     (new SettingsController())->handle(); exit();
 }
 
+// Admin dashboard: overview, businesses and the admin log (docs/admin/DASHBOARD.md)
+require_once __DIR__ . '/src/Controllers/AdminController.php';
+if (AdminController::matches($seg)) {
+    (new AdminController())->handle($seg); exit();
+}
+
 // Licence checks: electricians and health care send a licence; admins approve it
 if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'licences') {
     require_once __DIR__ . '/src/Controllers/LicenceController.php';
