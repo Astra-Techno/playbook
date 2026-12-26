@@ -1,0 +1,161 @@
+// Appointments (salons, clinics: a start time) and home visits (AC service, plumbers: an
+// arrival window) on the web. Same rules as the customer app
+// (kocourt_flutter/lib/screens/places/appointment_logic.dart and visit_logic.dart).
+import { rupees, friendlyDay, clock, clockRange } from './format'
+import { kmBetween } from './where'
+
+export const maxServices = 5
+const DAY_NAMES = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays']
+const int = (v) => Math.trunc(Number(v) || 0)
+const at = (v) => (v ? new Date(String(v).replace(' ', 'T')) : null)
+const pad = (n) => String(n).padStart(2, '0')
+export const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+
+/** "30 min", "1 h", "1 h 30 min". */
+export function durationWord(minutes) {
+    const m = int(minutes)
+    if (m < 60) return `${m} min`
+    return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`
+}
+
+/** The services on the menu that are shown. */
+export const menuOf = (hours) => (Array.isArray(hours?.menu) ? hours.menu.filter(m => m && m.active !== false) : [])
+
+/** The weekdays shut, Sunday = 0 as the server counts. */
+export const closedDaysOf = (hours) => new Set((Array.isArray(hours?.closed_days) ? hours.closed_days : []).filter(d => typeof d === 'number'))
+
+export const closedOn = (day, closed) => closed.has(day.getDay())
+
+/** "Open now · till 9 PM", "Opens 9 AM today", "Closed for today", "Closed today · shut on Tuesdays". */
+export function hoursToday(hours, now = new Date()) {
+    if (!hours) return ''
+    const closed = closedDaysOf(hours)
+    if (closedOn(now, closed)) return `Closed today · shut on ${[...closed].sort().map(d => DAY_NAMES[d]).join(', ')}`
+    const mins = (t) => { const p = String(t || '').split(':'); return p.length < 2 ? -1 : int(p[0]) * 60 + int(p[1]) }
+    const open = mins(hours.open_time), close = mins(hours.close_time)
+    if (open < 0 || close < 0) return ''
+    const minute = now.getHours() * 60 + now.getMinutes()
+    if (minute < open) return `Opens ${clock(hours.open_time)} today`
+    if (minute < close) return `Open now · till ${clock(hours.close_time)}`
+    return 'Closed for today'
+}
+
+/** Today and the next days, each with whether the business is shut that weekday. */
+export function bookingDays(closed, now = new Date(), days = 14) {
+    return Array.from({ length: days }, (_, i) => {
+        const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)
+        return { day, closed: closedOn(day, closed) }
+    })
+}
+
+/** The first day open, from today. */
+export const firstOpenDay = (closed, now = new Date()) => (bookingDays(closed, now, 8).find(d => !d.closed) || bookingDays(closed, now, 1)[0]).day
+
+/** The chosen services in menu order, with their minutes and total. */
+export function picked(menu, ids) {
+    const items = menu.filter(m => ids.includes(int(m.id)))
+    return { items, minutes: items.reduce((s, m) => s + int(m.minutes), 0), total: items.reduce((s, m) => s + (Number(m.price) || 0), 0) }
+}
+
+/** The free start times of GET /places/:id/slots. */
+export const freeTimes = (reply) => (Array.isArray(reply?.times) ? reply.times.filter(t => t?.free === true).map(t => String(t.time)) : [])
+
+/** Free times by part of the day, keeping only parts that have some. */
+export function timeGroups(times) {
+    const h = (t) => int(String(t).split(':')[0])
+    return [
+        ['Morning', times.filter(t => h(t) < 12)],
+        ['Afternoon', times.filter(t => h(t) >= 12 && h(t) < 17)],
+        ['Evening', times.filter(t => h(t) >= 17)],
+    ].filter(([, list]) => list.length)
+}
+
+/** Why a day shows no times; null when it has some free. */
+export function noTimesReason(reply) {
+    if (!reply) return null
+    const why = {
+        closed: 'Closed on this day of the week. Pick another day.',
+        not_taking: 'Not taking bookings on this date. Pick another day.',
+        too_late: 'No time left today. Try tomorrow.',
+        too_long: 'These services together take longer than they are open. Choose fewer.',
+    }[reply.closed]
+    if (why) return why
+    return freeTimes(reply).length ? null : 'Fully booked on this day. Pick another day.'
+}
+
+/** The body for POST /places/:id/appointments. */
+export const bookBody = ({ day, time, serviceIds, note = '' }) => ({
+    date: ymd(day), time, service_ids: serviceIds, ...(note.trim() ? { note: note.trim() } : {}),
+})
+
+/** Where an appointment stands, in a word. */
+export function appointmentState(a, now = new Date()) {
+    if (a.status === 'cancelled') return 'Cancelled'
+    return { done: 'Done', no_show: 'Missed', arrived: 'Checked in' }[a.attendance] || (at(a.end) && at(a.end) < now ? 'Past' : 'Booked')
+}
+
+/** "Wed 6 Jan · 10–10:45 AM". */
+export function appointmentWhen(a, now = new Date()) {
+    const start = at(a.start), end = at(a.end)
+    if (!start) return ''
+    return `${friendlyDay(start, now)} · ${end ? clockRange(start, end) : clock(start)}`
+}
+
+// ── Home visits ──────────────────────────────────────────────────────────────
+
+/** The arrival windows of GET /places/:id/windows. */
+export const windowsOf = (reply) => (Array.isArray(reply?.windows) ? reply.windows.filter(Boolean).map(w => ({ from: String(w.from), to: String(w.to), free: w.free === true })) : [])
+
+/** Why a day shows no windows to book; null when one is free. */
+export function noWindowsReason(reply) {
+    if (!reply) return null
+    const why = {
+        closed: 'They do not work on this day of the week. Pick another day.',
+        not_taking: 'Not taking bookings on this date. Pick another day.',
+        too_late: 'No window left today. Try tomorrow.',
+    }[reply.closed]
+    if (why) return why
+    return windowsOf(reply).some(w => w.free) ? null : 'Fully booked on this day. Pick another day.'
+}
+
+/** How far the spot is from the business (one decimal), and whether they come that far. */
+export function reach({ fromLat, fromLng, lat, lng, areaKm }) {
+    const bLat = Number(fromLat), bLng = Number(fromLng)
+    if (fromLat == null || fromLng == null || Number.isNaN(bLat) || Number.isNaN(bLng) || lat == null || lng == null) return { km: null, inArea: true }
+    const km = Math.round(kmBetween({ lat: bLat, lng: bLng }, { lat, lng }) * 10) / 10
+    return { km, inArea: areaKm == null || km <= Number(areaKm) }
+}
+
+/** "0.7 km from them", or "15.6 km away. They travel up to 8 km." */
+export function reachLine(r, areaKm) {
+    if (r.km == null) return ''
+    return r.inArea ? `${r.km} km from them` : `${r.km} km away. They travel up to ${areaKm} km.`
+}
+
+/** What is wrong with the address, or null when it will do. */
+export function addressError(address) {
+    const a = String(address || '').trim().replace(/\s+/g, ' ')
+    if (a.length < 8) return 'Enter the address: house, street and area'
+    if (a.length > 200) return 'Keep the address under 200 characters'
+    return null
+}
+
+/** The body for POST /places/:id/visits. */
+export const visitBookBody = ({ day, window, serviceIds, address, lat, lng, note = '' }) => ({
+    date: ymd(day), window, service_ids: serviceIds, address: String(address).trim().replace(/\s+/g, ' '), lat, lng,
+    ...(note.trim() ? { note: note.trim() } : {}),
+})
+
+/** Where a visit stands, in a word. */
+export function visitState(v, now = new Date()) {
+    if (v.status === 'cancelled') return 'Cancelled'
+    return { done: 'Done', no_access: 'Missed', on_the_way: 'On the way' }[v.attendance] || (at(v.end) && at(v.end) < now ? 'Past' : 'Booked')
+}
+
+/** "AC service · ₹599 · pay after the work". */
+export const visitLine = (v) => [
+    v.services, v.total != null && rupees(v.total), v.status === 'confirmed' && v.attendance !== 'done' && 'pay after the work',
+].filter(Boolean).join(' · ')
+
+/** "Haircut, Shave · ₹210 · pay at the shop". */
+export const appointmentLine = (a) => [a.services, a.total != null && rupees(a.total), a.status === 'confirmed' && 'pay at the shop'].filter(Boolean).join(' · ')

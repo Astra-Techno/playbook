@@ -58,6 +58,19 @@ const router = createRouter({
             meta: { requiresAuth: true, isDetail: true, lang: true }
         },
         {
+            // An appointment at a salon or clinic, and a home visit: when, what, cancel.
+            path: '/appointments/:id',
+            name: 'appointment',
+            component: () => import('../views/TimeTicketView.vue'),
+            meta: { requiresAuth: true, isDetail: true, lang: true }
+        },
+        {
+            path: '/visits/:id',
+            name: 'visit',
+            component: () => import('../views/TimeTicketView.vue'),
+            meta: { requiresAuth: true, isDetail: true, lang: true }
+        },
+        {
             path: '/profile',
             name: 'profile',
             component: () => import('../views/ProfileView.vue'),

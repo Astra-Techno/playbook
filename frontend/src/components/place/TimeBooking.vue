@@ -1,0 +1,216 @@
+<script setup>
+// Booking a time at a salon or clinic (appointment), or an arrival window for a home visit:
+// pick services from the menu, a day, then a time; a note, and for a visit the address and
+// the spot on the map. Nothing is paid online: the customer pays at the shop or after the work.
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import axios from 'axios'
+import { Check, X, LocateFixed } from 'lucide-vue-next'
+import { useAuthStore } from '../../stores/auth'
+import { useToastStore } from '../../stores/toast'
+import { rupees, clock } from '../../utils/format'
+import { savedSpot } from '../../utils/where'
+import {
+    maxServices, menuOf, closedDaysOf, bookingDays, firstOpenDay, picked, freeTimes, timeGroups, noTimesReason,
+    bookBody, windowsOf, noWindowsReason, reach, reachLine, addressError, visitBookBody, durationWord, ymd,
+} from '../../utils/timeslots'
+import { weekday } from '../../utils/when'
+import { t } from '../../i18n'
+import SpotPicker from './SpotPicker.vue'
+
+const props = defineProps({ place: { type: Object, required: true }, hours: { type: Object, required: true }, visit: Boolean })
+const auth = useAuthStore()
+const toast = useToastStore()
+const route = useRoute()
+const router = useRouter()
+
+const menu = computed(() => menuOf(props.hours))
+const closed = computed(() => closedDaysOf(props.hours))
+const days = computed(() => bookingDays(closed.value))
+const ids = ref([])
+const day = ref(firstOpenDay(closed.value))
+const reply = ref(null)
+const loading = ref(false)
+const time = ref(null)
+const sheet = ref(false)
+const busy = ref(false)
+const note = ref('')
+const address = ref('')
+const spot = ref(null)
+const source = ref('')
+const locating = ref(false)
+let request = 0
+
+const choice = computed(() => picked(menu.value, ids.value))
+const times = computed(() => (props.visit ? windowsOf(reply.value).filter(w => w.free).map(w => w.from) : freeTimes(reply.value)))
+const groups = computed(() => (props.visit ? [] : timeGroups(times.value)))
+const windows = computed(() => windowsOf(reply.value))
+const reason = computed(() => (props.visit ? noWindowsReason(reply.value) : noTimesReason(reply.value)))
+const chosenWindow = computed(() => windows.value.find(w => w.from === time.value))
+const far = computed(() => reach({ fromLat: props.place.lat, fromLng: props.place.lng, lat: spot.value?.lat, lng: spot.value?.lng, areaKm: props.hours.area_km }))
+const dayWord = (d) => (ymd(d) === ymd(new Date()) ? t('Today') : weekday(d.getDay()))
+
+function toggle(m) {
+    const id = Number(m.id)
+    if (ids.value.includes(id)) ids.value = ids.value.filter(x => x !== id)
+    else if (ids.value.length >= maxServices) toast.error(`Choose up to ${maxServices}`)
+    else ids.value = [...ids.value, id]
+}
+
+async function loadTimes() {
+    const mine = ++request
+    if (!ids.value.length) { reply.value = null; return }
+    loading.value = true
+    try {
+        const res = await axios.get(`/places/${props.place.id}/${props.visit ? 'windows' : 'slots'}`, { params: { date: ymd(day.value), services: ids.value.join(',') } })
+        if (mine !== request) return
+        reply.value = res.data
+        if (!times.value.includes(time.value)) time.value = null
+    } catch { if (mine === request) reply.value = null } finally { if (mine === request) loading.value = false }
+}
+watch([ids, day], loadTimes)
+
+function next() {
+    if (!auth.isLoggedIn) { router.push({ path: '/login', query: { back: route.fullPath } }); return }
+    if (props.visit && !spot.value) {
+        const s = savedSpot()
+        if (s) { spot.value = s; source.value = 'home' }
+    }
+    sheet.value = true
+}
+
+function locate() {
+    if (!navigator.geolocation) { toast.error('This browser cannot find where you are. Set the spot on the map.'); return }
+    locating.value = true
+    navigator.geolocation.getCurrentPosition(
+        ({ coords }) => { spot.value = { lat: coords.latitude, lng: coords.longitude }; source.value = 'gps'; locating.value = false },
+        () => { toast.error('Could not find where you are. Set the spot on the map.'); locating.value = false },
+        { timeout: 10000, enableHighAccuracy: true },
+    )
+}
+
+async function book() {
+    let body
+    if (props.visit) {
+        const err = addressError(address.value)
+        if (err) { toast.error(err); return }
+        if (!spot.value) { toast.error('Set your spot on the map so they can find you.'); return }
+        if (!far.value.inArea) { toast.error(reachLine(far.value, props.hours.area_km)); return }
+        body = visitBookBody({ day: day.value, window: time.value, serviceIds: ids.value, address: address.value, lat: spot.value.lat, lng: spot.value.lng, note: note.value })
+    } else body = bookBody({ day: day.value, time: time.value, serviceIds: ids.value, note: note.value })
+    busy.value = true
+    try {
+        const res = await axios.post(`/places/${props.place.id}/${props.visit ? 'visits' : 'appointments'}`, body)
+        toast.success(res.data?.message || (props.visit ? 'Booked. Pay after the work.' : 'Booked. Pay at the shop.'))
+        const id = (props.visit ? res.data?.visit : res.data?.appointment)?.id
+        sheet.value = false
+        router.push(id ? `/${props.visit ? 'visits' : 'appointments'}/${id}` : '/bookings')
+    } catch (e) {
+        toast.error(e.response?.data?.message || e.response?.data?.error || (props.visit ? 'Could not book. Try another window.' : 'Could not book. Try another time.'))
+        loadTimes()
+    } finally { busy.value = false }
+}
+const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t('Your current location'), home: t('The area you chose on Home') }[source.value] || t('Where are you? Use your current location, or set it on the map.')))
+</script>
+
+<template>
+    <section class="mt-6 px-5" aria-labelledby="tb-h">
+        <h2 id="tb-h" class="mb-1 text-[17px] font-bold text-on-surface">{{ visit ? t('What needs doing?') : t('Choose services') }}</h2>
+        <p class="mb-2.5 text-[12.5px] text-on-surface-variant">{{ t('Pick up to 5.') }}</p>
+        <ul class="divide-y divide-surface-variant/40 rounded-2xl border border-surface-variant/50">
+            <li v-for="m in menu" :key="m.id">
+                <button type="button" class="flex w-full items-center gap-3 p-3.5 text-left" :aria-pressed="ids.includes(Number(m.id))" @click="toggle(m)">
+                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2"
+                        :class="ids.includes(Number(m.id)) ? 'border-primary bg-primary text-white' : 'border-surface-variant'"><Check v-if="ids.includes(Number(m.id))" :size="15" :stroke-width="3" /></span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-[15px] font-semibold text-on-surface">{{ m.name }}</span>
+                        <span v-if="m.minutes" class="block text-[12.5px] text-on-surface-variant">{{ durationWord(m.minutes) }}</span>
+                    </span>
+                    <span class="text-[15px] font-bold text-on-surface">{{ rupees(m.price) }}</span>
+                </button>
+            </li>
+        </ul>
+
+        <template v-if="ids.length">
+            <h2 class="mb-2 mt-5 text-[17px] font-bold text-on-surface">{{ t('Choose a day') }}</h2>
+            <div class="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 scrollbar-hide" role="listbox" :aria-label="t('Choose a day')">
+                <button v-for="d in days" :key="ymd(d.day)" type="button" role="option" :aria-selected="ymd(day) === ymd(d.day)" :disabled="d.closed"
+                    class="flex w-14 shrink-0 flex-col items-center rounded-2xl border py-2 disabled:opacity-35"
+                    :class="ymd(day) === ymd(d.day) ? 'border-primary bg-primary text-white' : 'border-surface-variant/60'" @click="day = d.day">
+                    <span class="text-[11px] font-semibold opacity-80">{{ dayWord(d.day) }}</span>
+                    <span class="text-[18px] font-bold leading-tight">{{ d.day.getDate() }}</span>
+                    <span v-if="d.closed" class="text-[10px]">{{ t('Shut') }}</span>
+                </button>
+            </div>
+
+            <h2 class="mb-2 mt-5 text-[17px] font-bold text-on-surface">{{ visit ? t('When should they come?') : t('Choose a time') }}</h2>
+            <div v-if="loading" class="grid grid-cols-4 gap-2"><div v-for="i in 8" :key="i" class="h-10 animate-pulse rounded-xl bg-surface-container" /></div>
+            <p v-else-if="reason" class="rounded-2xl bg-surface-container-low p-4 text-[14px] text-on-surface-variant">{{ t(reason) }}</p>
+            <template v-else-if="visit">
+                <div class="grid grid-cols-2 gap-2">
+                    <button v-for="w in windows" :key="w.from" type="button" :disabled="!w.free" :aria-pressed="time === w.from"
+                        class="h-12 rounded-xl border text-[14px] font-semibold disabled:line-through disabled:opacity-40"
+                        :class="time === w.from ? 'border-primary bg-primary text-white' : 'border-surface-variant/60 text-on-surface'" @click="time = w.from">{{ clock(w.from) }} – {{ clock(w.to) }}</button>
+                </div>
+            </template>
+            <template v-else>
+                <div v-for="[part, list] in groups" :key="part" class="mb-3">
+                    <p class="mb-1.5 text-[12.5px] font-semibold text-on-surface-variant">{{ t(part) }}</p>
+                    <div class="grid grid-cols-4 gap-2">
+                        <button v-for="x in list" :key="x" type="button" :aria-pressed="time === x" class="h-10 rounded-xl border text-[13.5px] font-semibold"
+                            :class="time === x ? 'border-primary bg-primary text-white' : 'border-surface-variant/60 text-on-surface'" @click="time = x">{{ clock(x) }}</button>
+                    </div>
+                </div>
+            </template>
+        </template>
+    </section>
+
+    <div v-if="ids.length" class="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-[430px] items-center gap-3 border-t border-surface-variant/40 bg-white/95 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
+        <div class="min-w-0 flex-1">
+            <p class="text-[15px] font-bold text-on-surface">{{ rupees(choice.total) }} · {{ durationWord(choice.minutes) }}</p>
+            <p class="text-[12px] text-on-surface-variant">{{ visit ? t('Pay after the work is done.') : t('Pay at the shop after the service.') }}</p>
+        </div>
+        <button type="button" class="btn-primary shrink-0" :disabled="!time" @click="next">{{ t('Continue') }}</button>
+    </div>
+
+    <Teleport to="body">
+        <div v-if="sheet" class="fixed inset-0 z-[300] flex items-end justify-center bg-black/50 sm:items-center" @click.self="sheet = false">
+            <form role="dialog" aria-modal="true" aria-labelledby="tbs-h" class="max-h-[92vh] w-full max-w-[430px] overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl" @submit.prevent="book">
+                <div class="flex items-start justify-between">
+                    <h2 id="tbs-h" class="text-[20px] font-bold text-on-surface">{{ t('Confirm booking') }}</h2>
+                    <button type="button" class="-mr-1 rounded-full p-1.5 hover:bg-surface-container" aria-label="Close" @click="sheet = false"><X :size="20" /></button>
+                </div>
+                <p class="mt-1 text-[14px] font-semibold text-on-surface">{{ place.name }}</p>
+                <p class="text-[13.5px] text-on-surface-variant">
+                    {{ dayWord(day) }} {{ day.getDate() }} ·
+                    <template v-if="visit && chosenWindow">{{ t('arrives') }} {{ clock(chosenWindow.from) }} – {{ clock(chosenWindow.to) }}</template>
+                    <template v-else>{{ clock(time) }}</template>
+                </p>
+                <p class="text-[13.5px] text-on-surface-variant">{{ choice.items.map(m => m.name).join(', ') }} · {{ rupees(choice.total) }}</p>
+
+                <template v-if="visit">
+                    <label class="tb-label">{{ t('Address') }}
+                        <textarea v-model="address" class="input-field mt-1 min-h-[72px]" maxlength="200" :placeholder="t('House, street, area, landmark')" required />
+                    </label>
+                    <p class="tb-label">{{ spotWord }}</p>
+                    <button type="button" class="mt-1.5 inline-flex h-10 items-center gap-1.5 rounded-full border border-surface-variant/60 px-4 text-[13.5px] font-bold text-on-surface disabled:opacity-50" :disabled="locating" @click="locate">
+                        <LocateFixed :size="16" />{{ locating ? t('Finding you…') : t('Use my current location') }}
+                    </button>
+                    <SpotPicker class="mt-2" :lat="spot?.lat ?? null" :lng="spot?.lng ?? null" :place-lat="place.lat ? Number(place.lat) : null" :place-lng="place.lng ? Number(place.lng) : null"
+                        :area-km="hours.area_km ? Number(hours.area_km) : null" @pick="s => { spot = s; source = 'map' }" />
+                    <p v-if="reachLine(far, hours.area_km)" class="mt-1.5 text-[12.5px] font-semibold" :class="far.inArea ? 'text-secondary' : 'text-error'">{{ reachLine(far, hours.area_km) }}</p>
+                </template>
+
+                <label class="tb-label">{{ t('Note (optional)') }}
+                    <textarea v-model="note" class="input-field mt-1 min-h-[64px]" maxlength="300" :placeholder="visit ? t('Floor, gate, what is wrong…') : t('Anything they should know…')" />
+                </label>
+                <button type="submit" class="btn-primary mt-5 w-full" :disabled="busy">{{ busy ? t('Please wait…') : t('Book') }}</button>
+                <p class="mt-2 text-center text-[12px] text-on-surface-variant">{{ visit ? t('Pay after the work is done.') : t('Pay at the shop after the service.') }}</p>
+            </form>
+        </div>
+    </Teleport>
+</template>
+
+<style scoped>
+.tb-label { @apply mt-3 block text-[13px] font-semibold text-on-surface-variant; }
+</style>

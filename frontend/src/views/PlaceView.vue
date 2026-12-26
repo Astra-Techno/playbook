@@ -14,6 +14,7 @@ import { detailLines, termsLine, licenceLine, bookingModel } from '../utils/plac
 import { t, label, lang } from '../i18n'
 import HallBooking from '../components/place/HallBooking.vue'
 import ServiceBooking from '../components/place/ServiceBooking.vue'
+import TimeBooking from '../components/place/TimeBooking.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -67,7 +68,8 @@ const maps = computed(() => (place.value.lat && place.value.lng ? `https://www.g
 const closedDays = computed(() => (hours.value?.closed_days || []).map(weekday).join(', '))
 const sessionTime = (s) => clockRange(`2000-01-01 ${s.start_time}`, `2000-01-01 ${s.end_time}`) + (s.ends_next_day ? ' (next day)' : '')
 const seatsLeft = (n) => (n > 0 ? `${n} ${n === 1 ? t('seat left') : t('seats left')}` : t('Full'))
-const booksHere = computed(() => (model.value === 'session' && sessions.value.length > 0) || model.value === 'quote')
+const booksHere = computed(() => (model.value === 'session' && sessions.value.length > 0) || model.value === 'quote'
+    || ((model.value === 'appointment' || model.value === 'visit') && menu.value.length > 0))
 const howToPay = computed(() => ({
     appointment: t('Pay at the shop after the service.'),
     visit: t('Pay after the work is done.'),
@@ -166,16 +168,7 @@ const howToPay = computed(() => ({
                         <p class="place-stat-v">{{ hours.area_km }} km</p>
                     </div>
                 </div>
-                <h2 v-if="menu.length" class="place-h mt-5">{{ t('Menu and prices') }}</h2>
-                <ul v-if="menu.length" class="divide-y divide-surface-variant/40 rounded-2xl border border-surface-variant/50">
-                    <li v-for="m in menu" :key="m.id" class="flex items-center justify-between gap-3 p-3.5">
-                        <div>
-                            <p class="text-[15px] font-semibold text-on-surface">{{ m.name }}</p>
-                            <p v-if="m.minutes" class="text-[12.5px] text-on-surface-variant">{{ m.minutes }} {{ t('min') }}</p>
-                        </div>
-                        <p class="text-[15px] font-bold text-on-surface">{{ rupees(m.price) }}</p>
-                    </li>
-                </ul>
+                <p v-if="!menu.length" class="mt-4 text-[13.5px] text-on-surface-variant">{{ t('No services listed yet. Call them to book.') }}</p>
             </section>
 
             <section v-if="model === 'class' && batches.length" class="place-block">
@@ -202,6 +195,7 @@ const howToPay = computed(() => ({
             <!-- Booking on the web: halls by the session, services by the date -->
             <HallBooking v-if="model === 'session' && sessions.length" :place="place" :spaces="data.spaces || []" :instant="!!profile.instant_booking" />
             <ServiceBooking v-if="model === 'quote'" :place="place" :kind="category.key || ''" />
+            <TimeBooking v-if="(model === 'appointment' || model === 'visit') && hours && menu.length" :place="place" :hours="hours" :visit="model === 'visit'" />
 
             <!-- About and details -->
             <section v-if="place.description" class="place-block">
