@@ -1,6 +1,6 @@
 // What an Upcoming card on Home says, from GET /explore/upcoming. Same rules as the customer
 // app (kocourt_flutter/lib/screens/home/sections_logic.dart, upcomingCard). Kinds without
-// their own web page yet open the business page.
+// their own web page yet (appointments, visits, classes) open the business page.
 import { rupees, friendlyDay, clockRange } from './format'
 import { t } from '../i18n'
 
@@ -18,7 +18,7 @@ export function upcomingCard(item, now = new Date()) {
     switch (item.kind) {
         case 'quote': {
             const until = at(item.expires_at)
-            return { top: t('Price ready · pay to book'), title: venue, urgent: true, route: place(item),
+            return { top: t('Price ready · pay to book'), title: venue, urgent: true, route: '/enquiries',
                 line: join([item.price != null && rupees(item.price), until && `held until ${friendlyDay(until, now)}`]) }
         }
         case 'day': {
@@ -33,7 +33,7 @@ export function upcomingCard(item, now = new Date()) {
                 title: venue,
                 line: join([String(item.event_type || '').trim(), sessions > 1 ? `${sessions} ${unit}` : clockRange(start, end), balance && `${rupees(balance.amount)} balance`]),
                 urgent: !!(balance && dueSoon),
-                route: place(item),
+                route: item.payment_id ? `/hall-booking/${item.payment_id}` : place(item),
             }
         }
         case 'appointment':

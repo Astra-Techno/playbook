@@ -1,11 +1,14 @@
 <script setup>
 import { ref, computed, nextTick } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import { useAuthStore } from '../stores/auth'
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2 } from 'lucide-vue-next'
 
 const router = useRouter()
+const route = useRoute()
+// Back to the page that asked for sign-in (?back=/places/7), only within the site.
+const back = () => { const b = String(route.query.back || ''); return b.startsWith('/') && !b.startsWith('//') ? b : '/' }
 const auth   = useAuthStore()
 
 const step    = ref(1)
@@ -63,7 +66,7 @@ const verifyOtp = async () => {
         const data = res.data
         if (data.new_user) { step.value = 3; return }
         auth.setAuth(data.user, data.token)
-        router.replace('/')
+        router.replace(back())
     } catch (err) {
         const data = err.response?.data
         if (err.response?.status === 404 || data?.new_user) { step.value = 3; return }

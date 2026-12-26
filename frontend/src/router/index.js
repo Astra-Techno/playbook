@@ -44,6 +44,20 @@ const router = createRouter({
             meta: { lang: true, hideBottomNav: true }
         },
         {
+            // Prices asked of halls and services, to pay or withdraw.
+            path: '/enquiries',
+            name: 'my-enquiries',
+            component: () => import('../views/MyEnquiriesView.vue'),
+            meta: { title: 'My enquiries', subtitle: 'Halls and services', requiresAuth: true, lang: true }
+        },
+        {
+            // A hall or service booking's ticket, by its order (payment) id.
+            path: '/hall-booking/:paymentId',
+            name: 'hall-booking',
+            component: () => import('../views/HallOrderView.vue'),
+            meta: { requiresAuth: true, isDetail: true, lang: true }
+        },
+        {
             path: '/profile',
             name: 'profile',
             component: () => import('../views/ProfileView.vue'),
@@ -347,7 +361,7 @@ router.beforeEach((to, from, next) => {
     }
 
     if (to.meta.requiresAuth && !isLoggedIn) {
-        return next({ name: 'login' })
+        return next({ name: 'login', query: { back: to.fullPath } })
     }
 
     if (to.meta.guestOnly && isLoggedIn) {

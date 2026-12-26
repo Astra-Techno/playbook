@@ -562,6 +562,8 @@ class PaymentController {
             return ['http' => 200, 'json' => [
                 'message'     => count($bookingIds) . ' slot(s) booked!',
                 'booking_ids' => $bookingIds,
+                // The order, so the web can open a hall booking's ticket (/places/orders/{id}).
+                'payment_id'  => (int)$payment['id'],
                 'skipped'     => $takenSlots,
                 'refund' => $unfulfilledRefund ? RefundService::publicStatus($unfulfilledRefund) : null,
             ]];
