@@ -21,7 +21,7 @@ const router = createRouter({
             path: '/bookings',
             name: 'my-bookings',
             component: () => import('../views/MyBookingsView.vue'),
-            meta: { title: 'Bookings', subtitle: 'Reservations', requiresAuth: true }
+            meta: { title: 'Bookings', subtitle: 'Everything you booked', requiresAuth: true }
         },
         {
             path: '/courts/:id',
@@ -62,6 +62,13 @@ const router = createRouter({
             path: '/appointments/:id',
             name: 'appointment',
             component: () => import('../views/TimeTicketView.vue'),
+            meta: { requiresAuth: true, isDetail: true, lang: true }
+        },
+        {
+            // One student in a class: the batch, the next class, the fee, leave.
+            path: '/classes/:id',
+            name: 'class-student',
+            component: () => import('../views/ClassView.vue'),
             meta: { requiresAuth: true, isDetail: true, lang: true }
         },
         {

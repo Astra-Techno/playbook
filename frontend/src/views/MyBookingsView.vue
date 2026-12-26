@@ -8,7 +8,10 @@ import {
     CheckCircle2, XCircle, AlertCircle,
     Trophy, Star, X, Loader2, Share2, MessageCircle
 } from 'lucide-vue-next'
+import { ChevronRight } from 'lucide-vue-next'
 import ChatSheet from '../components/ChatSheet.vue'
+import { foldHallBookings, isSportsRow, bookingCard } from '../utils/bookingRows'
+import { classRows } from '../utils/classes'
 import KoCard from '../components/KoCard.vue'
 
 const router = useRouter()
@@ -18,6 +21,7 @@ const toast = useToastStore()
 const bookings = ref([])
 const refunds = ref([])
 const refundError = ref('')
+const allRefunds = ref(false)
 async function refreshRefunds() {
     try { refunds.value = (await axios.get('/payments/refunds')).data.records || []; refundError.value = '' }
     catch { refundError.value = 'Could not load refund status. Please retry.' }
@@ -46,22 +50,28 @@ const bookingMoment = (booking) => {
     return Number.isNaN(parsed.getTime()) ? null : parsed
 }
 
+// A booking is upcoming until it ends (a hall day, a home visit window), soonest first;
+// past ones newest first. A class in progress stays upcoming by its next class.
+const endMoment = (b) => (b?.end_time ? parseLocal(b.end_time) : null)
+const byStart = (a, b) => (bookingMoment(a)?.getTime() ?? Infinity) - (bookingMoment(b)?.getTime() ?? Infinity)
 const upcoming = computed(() => {
     const now = new Date()
     return bookings.value.filter(b => {
         if (b.status === 'cancelled') return false
-        const when = bookingMoment(b)
-        return when == null || when >= now
-    })
+        const when = isSportsRow(b) ? bookingMoment(b) : (endMoment(b) || bookingMoment(b))
+        return when == null || Number.isNaN(when.getTime()) || when >= now
+    }).sort(byStart)
 })
 const past = computed(() => {
-    const now = new Date()
-    return bookings.value.filter(b => {
-        if (b.status === 'cancelled') return true
-        const when = bookingMoment(b)
-        return when != null && when < now
-    })
+    const upcomingSet = new Set(upcoming.value)
+    return bookings.value.filter(b => !upcomingSet.has(b)).sort((a, b) => byStart(b, a))
 })
+const rowKey = (b) => `${b.kind || b.type || 'hourly'}-${b.kind === 'class' ? b.class.id : b.id}`
+const stateClass = (state) => ({
+    Cancelled: 'text-due bg-due-container', Missed: 'text-due bg-due-container', Removed: 'text-due bg-due-container', 'Fee overdue': 'text-due bg-due-container',
+    'Fee due': 'text-ending bg-ending-container', 'On the way': 'text-ending bg-ending-container',
+    Done: 'text-on-surface-variant bg-surface-container', Past: 'text-on-surface-variant bg-surface-container', Left: 'text-on-surface-variant bg-surface-container',
+}[state] || 'text-free bg-free-container')
 const displayedBookings = computed(() =>
     activeFilter.value === 'upcoming' ? upcoming.value : past.value
 )
@@ -100,7 +110,10 @@ onMounted(async () => {
     if (!auth.isLoggedIn) { router.push('/login'); return }
     try {
         const res = await axios.get(`/bookings?user_id=${auth.user?.id}`)
-        bookings.value = res.data.records || []
+        // Every kind in one list: a hall booking's sessions as one card, and the classes.
+        let classes = []
+        try { classes = classRows((await axios.get('/classes/mine')).data) } catch { /* bookings still show */ }
+        bookings.value = [...foldHallBookings(res.data.records || []), ...classes]
         autoPromptReview()
     } catch (err) {
         bookings.value = []
@@ -118,6 +131,7 @@ const autoPromptReview = () => {
     const now       = new Date()
     const cutoff    = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
     const target    = bookings.value.find(b =>
+        isSportsRow(b) &&
         b.status !== 'cancelled' &&
         parseLocal(b.start_time) < now &&
         parseLocal(b.start_time) >= cutoff &&
@@ -225,7 +239,8 @@ const openChat = (booking) => {
             <h2 class="font-bold">Your refunds</h2>
             <button class="underline" @click="refreshRefunds">Refresh status</button>
             <p v-if="refundError" role="alert">{{ refundError }}</p>
-            <p v-for="refund in refunds" :key="refund.id" class="break-all">INR {{ Number(refund.amount).toFixed(2) }} · {{ refund.status.replaceAll('_',' ') }}<span class="block text-xs text-on-surface-variant">{{ refund.reference }}</span></p>
+            <p v-for="refund in (allRefunds ? refunds : refunds.slice(0, 3))" :key="refund.id" class="break-all">INR {{ Number(refund.amount).toFixed(2) }} · {{ refund.status.replaceAll('_',' ') }}<span class="block text-xs text-on-surface-variant">{{ refund.reference }}</span></p>
+            <button v-if="refunds.length > 3" type="button" class="underline" @click="allRefunds = !allRefunds">{{ allRefunds ? 'Show fewer' : `Show all ${refunds.length}` }}</button>
         </section>
         <!-- Content -->
         <div class="px-5 py-5 pb-4">
@@ -251,16 +266,28 @@ const openChat = (booking) => {
                     {{ activeFilter === 'upcoming' ? 'No upcoming bookings' : 'No past bookings' }}
                 </p>
                 <p class="text-sm text-outline mt-1 mb-5">
-                    {{ activeFilter === 'upcoming' ? 'Find a court and book your next game' : 'Your played sessions will appear here' }}
+                    {{ activeFilter === 'upcoming' ? 'Courts, halls, salons, home services, classes: book from Home' : 'Your past bookings will appear here' }}
                 </p>
                 <button v-if="activeFilter === 'upcoming'" @click="router.push('/')" class="btn-primary text-sm px-6 py-2.5">
-                    Explore Courts
+                    Explore
                 </button>
             </div>
 
             <!-- Booking Cards -->
             <div v-else class="space-y-4">
-                <KoCard v-for="booking in displayedBookings" :key="booking.id"
+                <template v-for="booking in displayedBookings" :key="rowKey(booking)">
+                <!-- Halls and services, appointments, home visits, classes: one plain card each -->
+                <button v-if="!isSportsRow(booking)" type="button" class="card flex w-full items-center gap-3 p-4 text-left" @click="router.push(bookingCard(booking).route)">
+                    <div class="min-w-0 flex-1">
+                        <p class="text-[11px] font-bold uppercase tracking-wide text-on-surface-variant">{{ bookingCard(booking).kind }}</p>
+                        <p class="mt-0.5 truncate text-[16px] font-bold text-on-surface">{{ bookingCard(booking).title }}</p>
+                        <p v-if="bookingCard(booking).when" class="mt-0.5 text-[13.5px] text-on-surface">{{ bookingCard(booking).when }}</p>
+                        <p v-if="bookingCard(booking).line" class="mt-0.5 truncate text-[12.5px] text-on-surface-variant">{{ bookingCard(booking).line }}</p>
+                        <span :class="[stateClass(bookingCard(booking).state), 'tag mt-2 inline-flex']">{{ bookingCard(booking).state }}</span>
+                    </div>
+                    <ChevronRight :size="18" class="shrink-0 text-outline" />
+                </button>
+                <KoCard v-else
                     :sport="booking.status === 'cancelled' ? null : booking.court_type"
                     :kicker="cardKicker(booking)"
                     :title="booking.court_name || 'Court booking'"
@@ -307,6 +334,7 @@ const openChat = (booking) => {
                     </div>
                     <p v-if="booking.refund_status" class="mt-2 text-xs text-on-surface-variant" role="status">Refund: {{ booking.refund_status.replaceAll('_', ' ') }}<template v-if="Number(booking.refund_amount_paise) > 0"> · INR {{ (booking.refund_amount_paise / 100).toFixed(2) }}</template><span v-if="booking.refund_reference" class="block break-all">{{ booking.refund_reference }}</span></p>
                 </KoCard>
+                </template>
             </div>
         </div>
 
