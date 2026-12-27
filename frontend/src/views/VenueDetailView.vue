@@ -7,7 +7,7 @@ import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
 import {
     Pencil, LayoutGrid, Users, Ban, Trash2, TrendingUp,
-    MapPin, ChevronRight, Star, Flame, Loader2, X, IndianRupee, UserCheck, ShieldCheck, CalendarDays, SlidersHorizontal, BookOpen, BadgeCheck, MessageSquareQuote, Wallet
+    MapPin, ChevronRight, Star, Flame, Loader2, X, IndianRupee, UserCheck, ShieldCheck, CalendarDays, SlidersHorizontal, BookOpen, BadgeCheck, MessageSquareQuote, Wallet, ListChecks, GraduationCap
 } from 'lucide-vue-next'
 import { categoryOf, missingSteps } from '../utils/business'
 
@@ -78,6 +78,11 @@ const menuGroups = computed(() => {
         manage.push({ label: 'Enquiries', desc: 'Send quotes to customers who asked for a price', icon: MessageSquareQuote, to: `/my-venues/${vid}/enquiries` })
         manage.push({ label: 'Balances', desc: 'What customers still owe, and what was collected', icon: Wallet, to: `/my-venues/${vid}/balances` })
     }
+    else if (model.value === 'appointment' || model.value === 'visit') {
+        const v = model.value === 'visit'
+        manage.push({ label: v ? 'Visits' : 'Appointments', desc: v ? 'Each day’s visits; mark them, add ones taken by phone' : 'Each day’s bookings; mark them, add walk-ins and phone bookings', icon: CalendarDays, to: `/my-venues/${vid}/day` })
+        if (isVenueOwner.value) manage.push({ label: 'Menu of services', desc: 'What customers choose, how long it takes, the price', icon: ListChecks, to: `/my-venues/${vid}/menu` })
+    } else if (model.value === 'class') manage.push({ label: 'Classes', desc: 'Batches, students and fees due', icon: GraduationCap, to: `/my-venues/${vid}/classes` })
     else if (model.value === 'slot' || !model.value) manage.push({ label: 'Booking Calendar', desc: 'Day & week view of all bookings', icon: CalendarDays, to: `/my-venues/${vid}/calendar` })
     if (isVenueOwner.value && setup.value?.licence?.needed) manage.push({ label: 'Licence', desc: 'Send it for KoCourt to check', icon: BadgeCheck, to: `/my-venues/${vid}/licence` })
     manage.push({ label: 'Spaces', desc: 'Manage courts, lanes, tables, rooms', icon: LayoutGrid, to: `/my-venues/${vid}/spaces` })

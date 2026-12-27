@@ -280,9 +280,10 @@ const rateDates = (r) => (r.date_from === r.date_to ? untilWords(r.date_from) : 
                 </section>
             </template>
 
-            <p v-if="savedModel === 'appointment' || savedModel === 'visit' || savedModel === 'class'" class="mt-8 rounded-2xl bg-surface-container-low p-4 text-[13.5px] text-on-surface-variant">
-                {{ savedModel === 'class' ? 'Batches' : 'The menu of services' }} is set in the KoCourt Partner app for now. It comes to the website soon.
-            </p>
+            <div v-if="savedModel === 'appointment' || savedModel === 'visit' || savedModel === 'class'" class="mt-8 rounded-2xl bg-surface-container-low p-4 text-[13.5px] text-on-surface-variant">
+                {{ savedModel === 'class' ? 'Batches, students and fees are on the Classes page.' : 'The services customers choose are on the Menu page.' }}
+                <router-link :to="`/my-venues/${id}/${savedModel === 'class' ? 'classes' : 'menu'}`" class="font-bold text-primary underline">{{ savedModel === 'class' ? 'Open Classes' : 'Open the menu' }}</router-link>
+            </div>
             <div class="mt-6 flex flex-wrap gap-2">
                 <button type="button" class="bs-add" @click="router.push(`/my-venues/${id}/edit`)">Name, photos and location</button>
                 <button v-if="savedModel === 'session' || savedModel === 'quote'" type="button" class="bs-add" @click="router.push(`/my-venues/${id}/month`)">Calendar and diary</button>
