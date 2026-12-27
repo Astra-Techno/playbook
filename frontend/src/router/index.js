@@ -234,6 +234,24 @@ const router = createRouter({
             meta: { requiresAuth: true, title: 'Balances' },
         },
         {
+            path: '/my-venues/:id/menu',
+            name: 'business-menu',
+            component: () => import('../views/business/BusinessMenuView.vue'),
+            meta: { requiresAuth: true, title: 'Menu of services' },
+        },
+        {
+            path: '/my-venues/:id/day',
+            name: 'business-day',
+            component: () => import('../views/business/BusinessDayView.vue'),
+            meta: { requiresAuth: true, title: 'The day' },
+        },
+        {
+            path: '/my-venues/:id/classes',
+            name: 'business-classes',
+            component: () => import('../views/business/BusinessClassesView.vue'),
+            meta: { requiresAuth: true, title: 'Classes' },
+        },
+        {
             path: '/my-venues/:id/licence',
             name: 'business-licence',
             component: () => import('../views/business/LicenceView.vue'),

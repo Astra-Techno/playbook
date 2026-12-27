@@ -158,6 +158,28 @@ bookings are visible to customers, by the same rule as `VenuePublicationPolicy::
   `GET /places/:id`, so staff see the right pages too.
 - Bookings and jobs taken by phone came in PR 6 (the diary).
 
+## Menus, the day and classes on the web (PR 8)
+
+- **`/my-venues/:id/menu`** (`views/business/BusinessMenuView.vue`, `/places/:id/menu`): the services an
+  appointment or home-visit business offers, each with its minutes and price. They can be
+  added, changed, hidden or removed.
+- **`/my-venues/:id/day`** (`views/business/BusinessDayView.vue`, `GET /places/:id/appointments|visits?date`):
+  a day's appointments or visits, from yesterday to 12 days ahead, with the count, money and
+  how many are done. The team marks each one (arrived, done, no-show; on the way, done, no
+  one home: `POST /appointments|visits/:id/mark`), cancels it, opens a visit's map, and
+  adds a booking taken by phone or at the door. That booking uses the times or windows
+  still free (`/places/:id/slots|windows`).
+- **`/my-venues/:id/classes`** (`views/business/BusinessClassesView.vue`): the batches, open and
+  closed (`/places/:id/batches`), added or changed with their days, time, seats, fee, place
+  or online, start date and open/closed. Each batch opens to show its students
+  (`/batches/:id/students`). Students can be added by phone, marked paid
+  (`POST /students/:id/paid`) or removed (`POST /students/:id/leave`). A **Fees due** tab
+  lists who owes this month (`/places/:id/fees`).
+- The venue page links these by kind. Business setup now points to the menu or the
+  classes instead of the Partner app.
+- Rules in `utils/businessDay.js` follow the Partner app's `appointment_fields.dart`,
+  `visit_fields.dart` and `class_fields.dart`.
+
 ## Schema
 
 `064_admin.sql` (schema v57): `admin_log`, and `users.admin_permissions`.
