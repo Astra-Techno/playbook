@@ -29,10 +29,11 @@ import '../screens/onboarding/onboarding_cases_screen.dart';
 import '../screens/onboarding/onboarding_case_screen.dart';
 
 /// Auth redirects for the owner shell. Public legal pages stay reachable
-/// while signed out. A signed-in non-admin is sent home from `/admin`.
+/// while signed out. Someone outside the admin team (full admins and admin staff) is sent
+/// home from `/admin`.
 String? ownerRouteRedirect({
   required bool loggedIn,
-  required bool isAdmin,
+  required bool isAdminTeam,
   required String location,
 }) {
   final isLoginRoute = location == '/login';
@@ -41,7 +42,7 @@ String? ownerRouteRedirect({
 
   if (loggedIn && isLoginRoute) return '/';
   if (!loggedIn && !isLoginRoute && !isPublicRoute) return '/login';
-  if (isAdminRoute && !isAdmin) return '/';
+  if (isAdminRoute && !isAdminTeam) return '/';
   return null;
 }
 
@@ -70,7 +71,7 @@ GoRouter createOwnerRouter(AuthProvider auth) {
     ),
     redirect: (context, state) => ownerRouteRedirect(
       loggedIn: auth.isLoggedIn,
-      isAdmin: auth.isAdmin,
+      isAdminTeam: auth.isAdminTeam,
       location: state.matchedLocation,
     ),
     routes: [
