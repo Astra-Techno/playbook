@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { rupees } from '../utils/format'
 import KoSportIcon from '../components/KoSportIcon.vue'
 import { sportKey, sportTint } from '../utils/sport'
@@ -356,7 +357,7 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                     </div>
                     <input v-model="searchText" @input="onSearchInput"
                         type="search"
-                        placeholder="Search for Badminton, Gyms..."
+                        :placeholder="t('Search for Badminton, Gyms...')"
                         class="w-full h-12 pl-10 pr-10 bg-surface-container-lowest border border-surface-variant/50
                                rounded-xl text-sm focus:ring-4 focus:ring-primary/5 focus:border-primary
                                transition-all shadow-soft placeholder:text-on-surface-variant/40 font-medium outline-none" />
@@ -404,7 +405,7 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                     </div>
                     <span class="text-[12px] font-bold tracking-tight"
                         :class="selectedSport === c.id ? 'text-primary' : 'text-on-surface-variant'">
-                        {{ c.label }}
+                        {{ t(c.label) }}
                     </span>
                 </button>
             </div>
@@ -418,14 +419,14 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                 <div class="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-5">
                     <MapPin :size="36" class="text-outline" :stroke-width="1.5" />
                 </div>
-                <p class="font-extrabold text-on-surface text-[20px] mb-2">Where are you playing?</p>
+                <p class="font-extrabold text-on-surface text-[20px] mb-2">{{ t('Where are you playing?') }}</p>
                 <p class="text-[14px] text-outline max-w-[240px] leading-relaxed">
-                    Search for a city or allow location access to discover venues near you.
+                    {{ t('Search for a city or allow location access to discover venues near you.') }}
                 </p>
                 <button @click="detectLocation"
                     class="mt-6 flex items-center gap-2 bg-primary text-white text-[14px] font-bold px-7 py-3.5 rounded-full active:scale-95 transition-transform">
                     <MapPin :size="16" />
-                    Use My Location
+                    {{ t('Use My Location') }}
                 </button>
             </div>
 
@@ -455,9 +456,9 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                 <div class="w-16 h-16 bg-gray-100 text-on-surface rounded-full flex items-center justify-center mb-4">
                     <Map :size="32" :stroke-width="2.5" />
                 </div>
-                <p class="font-extrabold text-on-surface-variant text-base">No venues found</p>
+                <p class="font-extrabold text-on-surface-variant text-base">{{ t('No venues found') }}</p>
                 <p class="text-sm text-outline mt-1.5 max-w-[220px]">
-                    Try searching a different city or selecting another category
+                    {{ t('Try searching a different city or selecting another category') }}
                 </p>
             </div>
 
@@ -467,12 +468,12 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
             <!-- Section header -->
             <div v-if="courts.length > 0" class="flex justify-between items-end mb-3">
                 <div>
-                    <h2 class="font-black tracking-tight text-[22px] text-on-surface">Venues near you</h2>
-                    <p class="text-on-surface-variant text-[13px] font-medium mt-0.5">Handpicked for your game today</p>
+                    <h2 class="font-black tracking-tight text-[22px] text-on-surface">{{ t('Venues near you') }}</h2>
+                    <p class="text-on-surface-variant text-[13px] font-medium mt-0.5">{{ t('Handpicked for your game today') }}</p>
                 </div>
                 <button @click="router.push('/find-courts')"
                     class="text-primary font-bold text-[13px] flex items-center gap-0.5 bg-primary/5 px-3 py-1.5 rounded-full border border-primary/10 active:bg-primary/10 transition-colors">
-                    See all <ChevronRight :size="14" />
+                    {{ t('See all') }} <ChevronRight :size="14" />
                 </button>
             </div>
             <PlayTimeChips v-if="courts.length > 0" class="mb-4" />
@@ -498,11 +499,11 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                         <div class="absolute top-3 left-3 z-10">
                             <span v-if="idx === 0"
                                 class="bg-primary text-white px-2.5 py-1 rounded-lg text-[10px] font-black tracking-widest uppercase shadow-lg border border-white/20">
-                                Bestseller
+                                {{ t('Bestseller') }}
                             </span>
                             <span v-else-if="venue.is_featured"
                                 class="bg-secondary text-on-secondary px-2.5 py-1 rounded-lg text-[10px] font-black tracking-widest uppercase shadow-lg border border-white/10">
-                                Featured
+                                {{ t('Featured') }}
                             </span>
                         </div>
 
@@ -572,11 +573,11 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                 <!-- Section header -->
                 <div class="flex items-center justify-between mb-3">
                     <div>
-                        <h2 class="text-[17px] font-extrabold text-on-surface">Also Nearby</h2>
-                        <p class="text-[11px] text-outline font-medium mt-0.5">Not on KoCourt yet — show your interest</p>
+                        <h2 class="text-[17px] font-extrabold text-on-surface">{{ t('Also Nearby') }}</h2>
+                        <p class="text-[11px] text-outline font-medium mt-0.5">{{ t('Not on KoCourt yet — show your interest') }}</p>
                     </div>
                     <span class="text-[10px] font-black bg-amber-100 text-ending px-2.5 py-1 rounded-full uppercase tracking-wide">
-                        Coming Soon
+                        {{ t('Coming Soon') }}
                     </span>
                 </div>
 
@@ -609,7 +610,7 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                             <div class="absolute top-4 left-4 z-10">
                                 <span class="bg-black/70 backdrop-blur text-white text-[9px] font-extrabold px-3.5 py-1.5 rounded-full tracking-widest uppercase flex items-center gap-1.5">
                                     <Lock :size="9" :stroke-width="3" />
-                                    Not on KoCourt yet
+                                    {{ t('Not on KoCourt yet') }}
                                 </span>
                             </div>
 
@@ -656,7 +657,7 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                                 <button @click="openClaim(place)"
                                     class="flex-1 flex items-center justify-center gap-2 bg-primary text-white text-[13px] font-bold px-4 py-3 rounded-full active:scale-95 transition-all shadow-sm">
                                     <KeyRound :size="13" :stroke-width="2.5" />
-                                    Claim Venue
+                                    {{ t('Claim Venue') }}
                                 </button>
                                 <!-- Request / Requested (secondary) -->
                                 <button v-if="!place.user_requested"
@@ -665,14 +666,14 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                                     class="flex items-center gap-1.5 bg-gray-100 text-on-surface-variant text-[13px] font-bold px-5 py-3 rounded-full active:scale-95 disabled:opacity-60 transition-all shrink-0">
                                     <Loader2 v-if="requestingId === place.id" :size="12" class="animate-spin" />
                                     <Bell v-else :size="12" :stroke-width="2.5" />
-                                    Send Interest
+                                    {{ t('Send Interest') }}
                                 </button>
                                 <div v-else
                                     class="flex items-center gap-1.5 bg-gray-100 text-on-surface text-[13px] font-bold px-5 py-3 rounded-full shrink-0">
                                     <svg viewBox="0 0 12 12" fill="none" class="w-3 h-3 text-on-surface">
                                         <path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                                     </svg>
-                                    Interest Sent
+                                    {{ t('Interest Sent') }}
                                 </div>
                             </div>
                         </div>
@@ -712,12 +713,12 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                         <div class="sticky top-0 bg-white pt-3 pb-4 px-5 border-b border-gray-100 z-10">
                             <div class="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-4"></div>
                             <div class="flex items-center justify-between">
-                                <h3 class="text-base font-extrabold text-on-surface">Filters</h3>
+                                <h3 class="text-base font-extrabold text-on-surface">{{ t('Filters') }}</h3>
                                 <div class="flex items-center gap-2">
                                     <button @click="resetFilters"
                                         class="flex items-center gap-1.5 text-xs font-bold text-outline px-3 py-1.5 rounded-full bg-gray-100">
                                         <RotateCcw :size="12" />
-                                        Reset
+                                        {{ t('Reset') }}
                                     </button>
                                     <button @click="filterSheet = false"
                                         class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100">
@@ -731,21 +732,21 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
 
                             <!-- Sport Type -->
                             <div>
-                                <p class="font-score text-[11px] font-bold text-outline uppercase tracking-[0.08em] mb-3">Sport Type</p>
+                                <p class="font-score text-[11px] font-bold text-outline uppercase tracking-[0.08em] mb-3">{{ t('Sport Type') }}</p>
                                 <div class="flex flex-wrap gap-2">
                                     <button v-for="c in categories" :key="c.id"
                                         @click="draftSport = c.id"
                                         class="flex items-center gap-2 h-9 px-4 rounded-full text-xs font-bold transition-all"
                                         :class="draftSport === c.id ? 'bg-primary text-white shadow-md shadow-sm' : 'bg-gray-100 text-on-surface-variant'">
                                         <component :is="c.icon" :size="13" :stroke-width="2.5" />
-                                        {{ c.label }}
+                                        {{ t(c.label) }}
                                     </button>
                                 </div>
                             </div>
 
                             <!-- Distance -->
                             <div>
-                                <p class="font-score text-[11px] font-bold text-outline uppercase tracking-[0.08em] mb-3">Search Radius</p>
+                                <p class="font-score text-[11px] font-bold text-outline uppercase tracking-[0.08em] mb-3">{{ t('Search Radius') }}</p>
                                 <div class="flex gap-2 flex-wrap">
                                     <button v-for="r in RADIUS_OPTIONS" :key="r"
                                         @click="draftRadius = r"
@@ -759,7 +760,7 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                             <!-- Apply -->
                             <button @click="applyFilters"
                                 class="w-full bg-primary text-white font-extrabold py-3.5 rounded-2xl text-sm active:scale-[0.98] transition-transform">
-                                Apply Filters
+                                {{ t('Apply Filters') }}
                                 <span v-if="draftSport !== 'All' || draftRadius !== 25" class="ml-1 opacity-70">
                                     ({{ (draftSport !== 'All' ? 1 : 0) + (draftRadius !== 25 ? 1 : 0) }} active)
                                 </span>
@@ -791,7 +792,7 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                     <div v-if="locPicker" class="absolute bottom-0 inset-x-0 bg-white rounded-t-3xl px-5 pt-4 pb-10">
                         <div class="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-5"></div>
                         <div class="flex items-center justify-between mb-5">
-                            <h3 class="text-base font-extrabold text-on-surface">Change Location</h3>
+                            <h3 class="text-base font-extrabold text-on-surface">{{ t('Change Location') }}</h3>
                             <button @click="locPicker = false"
                                 class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100">
                                 <X :size="16" class="text-on-surface-variant" />
@@ -805,7 +806,7 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                                 @input="onLocInputChange"
                                 @keyup.enter="applyLocInput(null, null, null)"
                                 type="text"
-                                placeholder="Enter city or area…"
+                                :placeholder="t('Enter city or area…')"
                                 autofocus
                                 class="w-full pl-10 pr-10 py-3 rounded-2xl bg-white border border-gray-200 text-sm placeholder:text-outline focus:outline-none focus:ring-2 focus:border border-gray-200" />
                             <Loader2 v-if="locLoading" :size="15" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-on-surface animate-spin" />
@@ -824,13 +825,13 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
 
                         <button @click="applyLocInput(null, null, null)" :disabled="!locInput.trim()"
                             class="w-full bg-primary text-white font-bold py-3 rounded-2xl text-sm mb-3 disabled:opacity-40 active:scale-[0.98] transition-transform">
-                            Search This Location
+                            {{ t('Search This Location') }}
                         </button>
                         <!-- GPS option -->
                         <button @click="useGpsFromPicker"
                             class="w-full flex items-center justify-center gap-2 bg-white border border-gray-200 text-on-surface-variant font-bold py-3 rounded-2xl text-sm active:bg-gray-100 transition-colors">
                             <MapPin :size="15" class="text-on-surface" />
-                            Use My GPS Location
+                            {{ t('Use My GPS Location') }}
                         </button>
                     </div>
                 </Transition>

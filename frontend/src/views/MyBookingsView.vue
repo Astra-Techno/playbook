@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, onMounted, computed } from 'vue'
 import axios from 'axios'
 import { useRouter } from 'vue-router'
@@ -222,7 +223,7 @@ const openChat = (booking) => {
                 <button @click="activeFilter = 'upcoming'"
                     class="flex-1 py-3 text-xs font-bold border-b-2 transition-all"
                     :class="activeFilter === 'upcoming' ? 'border-black text-on-surface' : 'border-transparent text-outline'">
-                    UPCOMING
+                    {{ t('UPCOMING') }}
                     <span v-if="upcoming.length" class="ml-1 bg-primary text-white text-[9px] px-1.5 py-0.5 rounded-full">
                         {{ upcoming.length }}
                     </span>
@@ -230,14 +231,14 @@ const openChat = (booking) => {
                 <button @click="activeFilter = 'past'"
                     class="flex-1 py-3 text-xs font-bold border-b-2 transition-all"
                     :class="activeFilter === 'past' ? 'border-black text-on-surface' : 'border-transparent text-outline'">
-                    PAST RECORDS
+                    {{ t('PAST RECORDS') }}
                 </button>
             </div>
         </Teleport>
 
         <section v-if="refunds.length || refundError" class="mx-5 mt-4 border rounded-xl p-4 text-sm space-y-2">
-            <h2 class="font-bold">Your refunds</h2>
-            <button class="underline" @click="refreshRefunds">Refresh status</button>
+            <h2 class="font-bold">{{ t('Your refunds') }}</h2>
+            <button class="underline" @click="refreshRefunds">{{ t('Refresh status') }}</button>
             <p v-if="refundError" role="alert">{{ refundError }}</p>
             <p v-for="refund in (allRefunds ? refunds : refunds.slice(0, 3))" :key="refund.id" class="break-all">INR {{ Number(refund.amount).toFixed(2) }} · {{ refund.status.replaceAll('_',' ') }}<span class="block text-xs text-on-surface-variant">{{ refund.reference }}</span></p>
             <button v-if="refunds.length > 3" type="button" class="underline" @click="allRefunds = !allRefunds">{{ allRefunds ? 'Show fewer' : `Show all ${refunds.length}` }}</button>
@@ -269,7 +270,7 @@ const openChat = (booking) => {
                     {{ activeFilter === 'upcoming' ? 'Courts, halls, salons, home services, classes: book from Home' : 'Your past bookings will appear here' }}
                 </p>
                 <button v-if="activeFilter === 'upcoming'" @click="router.push('/')" class="btn-primary text-sm px-6 py-2.5">
-                    Explore
+                    {{ t('Explore') }}
                 </button>
             </div>
 
@@ -308,27 +309,27 @@ const openChat = (booking) => {
                                 class="flex items-center gap-1 text-xs font-semibold px-3 py-2 rounded-xl bg-white text-due border border-outline-variant transition-colors disabled:opacity-50">
                                 <Loader2 v-if="cancellingId === booking.id" :size="11" class="animate-spin" />
                                 <XCircle v-else :size="11" />
-                                Cancel booking
+                                {{ t('Cancel booking') }}
                             </button>
                             <template v-else>
                                 <button v-if="!reviewedIds.has(String(booking.id))"
                                     @click="openRatingModal(booking)"
                                     class="flex items-center gap-1 text-xs font-semibold px-3 py-2 rounded-xl bg-white text-ending border border-outline-variant">
-                                    <Star :size="11" /> Rate court
+                                    <Star :size="11" /> {{ t('Rate court') }}
                                 </button>
                                 <span v-else class="text-[11px] font-semibold text-on-surface flex items-center gap-1 px-1">
-                                    <Star :size="11" class="fill-amber-400 text-ending" /> Reviewed
+                                    <Star :size="11" class="fill-amber-400 text-ending" /> {{ t('Reviewed') }}
                                 </span>
                                 <button
                                     @click="router.push(`/post/create?booking_id=${booking.id}&court_id=${booking.court_id}&court_name=${encodeURIComponent(booking.court_name)}`)"
                                     class="flex items-center gap-1 text-xs font-semibold px-3 py-2 rounded-xl bg-white text-on-surface border border-outline-variant">
-                                    <Share2 :size="11" /> Share a recap
+                                    <Share2 :size="11" /> {{ t('Share a recap') }}
                                 </button>
                             </template>
                             <button v-if="booking.owner_id"
                                 @click="openChat(booking)"
                                 class="flex items-center gap-1 text-xs font-semibold px-3 py-2 rounded-xl bg-white text-on-surface-variant border border-outline-variant">
-                                <MessageCircle :size="11" /> Message
+                                <MessageCircle :size="11" /> {{ t('Message') }}
                             </button>
                         </template>
                     </div>
@@ -362,8 +363,8 @@ const openChat = (booking) => {
                 <div class="bg-white w-full rounded-t-3xl px-5 pt-5 pb-10">
                     <div class="flex items-center justify-between mb-1">
                         <div>
-                            <p v-if="ratingModal.auto" class="font-score text-[10px] font-bold text-on-surface uppercase tracking-[0.08em] mb-0.5">How was your session?</p>
-                            <h3 class="font-bold text-on-surface text-base">Rate Your Experience</h3>
+                            <p v-if="ratingModal.auto" class="font-score text-[10px] font-bold text-on-surface uppercase tracking-[0.08em] mb-0.5">{{ t('How was your session?') }}</p>
+                            <h3 class="font-bold text-on-surface text-base">{{ t('Rate Your Experience') }}</h3>
                         </div>
                         <button @click="dismissModal" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
                             <X :size="16" class="text-on-surface-variant" />
@@ -379,14 +380,14 @@ const openChat = (booking) => {
                         </button>
                     </div>
 
-                    <textarea v-model="ratingModal.comment" placeholder="Share your experience (optional)..." class="input-field resize-none mb-4" rows="3" />
+                    <textarea v-model="ratingModal.comment" :placeholder="t('Share your experience (optional)...')" class="input-field resize-none mb-4" rows="3" />
 
                     <div class="flex gap-3">
-                        <button @click="dismissModal" class="btn-ghost flex-1">Not Now</button>
+                        <button @click="dismissModal" class="btn-ghost flex-1">{{ t('Not Now') }}</button>
                         <button @click="submitRating" :disabled="!ratingModal.rating || ratingModal.loading"
                             class="btn-primary flex-1 flex items-center justify-center gap-2">
                             <Loader2 v-if="ratingModal.loading" :size="16" class="animate-spin" />
-                            <template v-else>Submit Review</template>
+                            <template v-else>{{ t('Submit Review') }}</template>
                         </button>
                     </div>
                 </div>

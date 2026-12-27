@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, computed, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
@@ -120,8 +121,8 @@ const categories = ['🏸 Badminton', '⚽ Football', '🏋️ Gym', '🎾 Tenni
                         <p class="text-white/40 text-[9px] font-semibold tracking-widest mt-0.5">SPORTS · GYM · CLUB</p>
                     </div>
                 </div>
-                <p class="font-score text-white/50 text-[11px] font-bold uppercase tracking-[0.08em] mb-0.5">Get Started</p>
-                <h2 class="text-white text-2xl font-extrabold leading-tight">Enter your mobile<br>number</h2>
+                <p class="font-score text-white/50 text-[11px] font-bold uppercase tracking-[0.08em] mb-0.5">{{ t('Get Started') }}</p>
+                <h2 class="text-white text-2xl font-extrabold leading-tight">{{ t('Enter your mobile') }}<br>number</h2>
             </div>
 
             <!-- Form (no flex-1 — sits in document flow, page scrolls) -->
@@ -131,7 +132,7 @@ const categories = ['🏸 Badminton', '⚽ Football', '🏋️ Gym', '🎾 Tenni
                     ⚠ {{ error }}
                 </div>
 
-                <label class="font-score block text-[13px] font-bold text-outline uppercase tracking-[0.08em] mb-2">Mobile Number</label>
+                <label class="font-score block text-[13px] font-bold text-outline uppercase tracking-[0.08em] mb-2">{{ t('Mobile Number') }}</label>
                 <div class="flex rounded-2xl border-2 border-gray-200 focus-within:border-black transition-colors overflow-hidden mb-4 bg-gray-50 focus-within:bg-white">
                     <div class="flex items-center gap-1.5 px-4 border-r border-gray-200 shrink-0">
                         <span class="text-base">🇮🇳</span>
@@ -146,13 +147,13 @@ const categories = ['🏸 Badminton', '⚽ Football', '🏋️ Gym', '🎾 Tenni
                 <button @click="handlePhoneSubmit" :disabled="loading"
                     class="w-full btn-primary flex items-center justify-center gap-2 py-4 text-base font-bold mb-6">
                     <Loader2 v-if="loading" :size="18" class="animate-spin" />
-                    <template v-else>Continue <ArrowRight :size="18" /></template>
+                    <template v-else>{{ t('Continue') }} <ArrowRight :size="18" /></template>
                 </button>
 
                 <p class="text-center text-[11px] text-outline leading-relaxed">
-                    By continuing you agree to our
-                    <RouterLink to="/terms" class="text-on-surface font-semibold">Terms</RouterLink> &amp;
-                    <RouterLink to="/privacy" class="text-on-surface font-semibold">Privacy Policy</RouterLink>
+                    {{ t('By continuing you agree to our') }}
+                    <RouterLink to="/terms" class="text-on-surface font-semibold">{{ t('Terms') }}</RouterLink> &amp;
+                    <RouterLink to="/privacy" class="text-on-surface font-semibold">{{ t('Privacy Policy') }}</RouterLink>
                 </p>
 
                 <!-- Sport chips at bottom — decorative, below the fold is fine -->
@@ -174,8 +175,8 @@ const categories = ['🏸 Badminton', '⚽ Football', '🏋️ Gym', '🎾 Tenni
                     <ArrowLeft :size="18" />
                 </button>
                 <div class="pl-10">
-                    <p class="font-score text-white/50 text-[11px] font-bold uppercase tracking-[0.08em] mb-0.5">Verification</p>
-                    <h2 class="text-white text-xl font-extrabold leading-tight">OTP sent to</h2>
+                    <p class="font-score text-white/50 text-[11px] font-bold uppercase tracking-[0.08em] mb-0.5">{{ t('Verification') }}</p>
+                    <h2 class="text-white text-xl font-extrabold leading-tight">{{ t('OTP sent to') }}</h2>
                     <p class="text-white/60 text-sm font-semibold mt-0.5">+91 {{ phone }}</p>
                 </div>
             </div>
@@ -186,7 +187,7 @@ const categories = ['🏸 Badminton', '⚽ Football', '🏋️ Gym', '🎾 Tenni
                     ⚠ {{ error }}
                 </div>
 
-                <label class="font-score block text-[13px] font-bold text-outline uppercase tracking-[0.08em] mb-4 text-center">Enter 4-digit OTP</label>
+                <label class="font-score block text-[13px] font-bold text-outline uppercase tracking-[0.08em] mb-4 text-center">{{ t('Enter 4-digit OTP') }}</label>
 
                 <!-- Responsive OTP grid — 4 equal columns, fills full width -->
                 <div class="grid grid-cols-4 gap-3 mb-7">
@@ -203,12 +204,12 @@ const categories = ['🏸 Badminton', '⚽ Football', '🏋️ Gym', '🎾 Tenni
                 <button @click="verifyOtp" :disabled="loading || otpString.length < 4"
                     class="w-full btn-primary flex items-center justify-center gap-2 py-4 text-base font-bold disabled:opacity-40 mb-5">
                     <Loader2 v-if="loading" :size="18" class="animate-spin" />
-                    <template v-else>Verify &amp; Continue <CheckCircle2 :size="18" /></template>
+                    <template v-else>{{ t('Verify & Continue') }} <CheckCircle2 :size="18" /></template>
                 </button>
 
                 <p class="text-center text-sm text-outline">
-                    Didn't receive the OTP?
-                    <button @click="resendOtp" class="text-on-surface font-bold ml-1 underline underline-offset-2">Resend</button>
+                    {{ t('Didn\'t receive the OTP?') }}
+                    <button @click="resendOtp" class="text-on-surface font-bold ml-1 underline underline-offset-2">{{ t('Resend') }}</button>
                 </p>
             </div>
         </template>
@@ -222,8 +223,8 @@ const categories = ['🏸 Badminton', '⚽ Football', '🏋️ Gym', '🎾 Tenni
                     <ArrowLeft :size="18" />
                 </button>
                 <div class="pl-10">
-                    <p class="font-score text-white/50 text-[11px] font-bold uppercase tracking-[0.08em] mb-0.5">New Account</p>
-                    <h2 class="text-white text-xl font-extrabold">Complete your profile</h2>
+                    <p class="font-score text-white/50 text-[11px] font-bold uppercase tracking-[0.08em] mb-0.5">{{ t('New Account') }}</p>
+                    <h2 class="text-white text-xl font-extrabold">{{ t('Complete your profile') }}</h2>
                 </div>
             </div>
 
@@ -236,13 +237,13 @@ const categories = ['🏸 Badminton', '⚽ Football', '🏋️ Gym', '🎾 Tenni
                 <div class="flex items-center gap-3 bg-gray-50 rounded-2xl px-4 py-3 mb-6 border border-gray-100">
                     <span class="text-2xl shrink-0">👋</span>
                     <p class="text-sm text-on-surface-variant leading-snug">
-                        Welcome! Signing up with<br>
+                        {{ t('Welcome! Signing up with') }}<br>
                         <span class="font-bold text-on-surface">+91 {{ phone }}</span>
                     </p>
                 </div>
 
-                <label class="font-score block text-[13px] font-bold text-outline uppercase tracking-[0.08em] mb-2">Your Full Name</label>
-                <input v-model="name" type="text" placeholder="e.g. Mathavan Kumar"
+                <label class="font-score block text-[13px] font-bold text-outline uppercase tracking-[0.08em] mb-2">{{ t('Your Full Name') }}</label>
+                <input v-model="name" type="text" :placeholder="t('e.g. Mathavan Kumar')"
                     @keyup.enter="handleRegisterSubmit"
                     autofocus
                     class="w-full px-4 py-4 text-xl font-semibold rounded-2xl border-2 border-gray-200 focus:border-black focus:outline-none bg-gray-50 focus:bg-white transition-colors mb-5 placeholder:text-gray-300 placeholder:font-normal placeholder:text-base" />
@@ -250,7 +251,7 @@ const categories = ['🏸 Badminton', '⚽ Football', '🏋️ Gym', '🎾 Tenni
                 <button @click="handleRegisterSubmit" :disabled="loading"
                     class="w-full btn-primary flex items-center justify-center gap-2 py-4 text-base font-bold">
                     <Loader2 v-if="loading" :size="18" class="animate-spin" />
-                    <template v-else>Create Account <ArrowRight :size="18" /></template>
+                    <template v-else>{{ t('Create Account') }} <ArrowRight :size="18" /></template>
                 </button>
             </div>
         </template>

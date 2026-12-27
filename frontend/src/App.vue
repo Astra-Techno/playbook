@@ -1,4 +1,5 @@
 <script setup>
+import { t } from './i18n'
 import { ref, watch, useTemplateRef, onMounted } from 'vue'
 import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import {
@@ -160,10 +161,10 @@ const submitPromptRating = async () => {
                 leave-active-class="transition duration-150 ease-in"
                 leave-from-class="opacity-100"
                 leave-to-class="opacity-0 scale-95">
-                <div v-for="t in toastStore.toasts" :key="t.id"
-                    :class="[toastBg[t.type], 'flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl text-white text-sm font-semibold pointer-events-auto']">
-                    <component :is="toastIcon[t.type]" :size="17" class="shrink-0" />
-                    <span>{{ t.message }}</span>
+                <div v-for="tst in toastStore.toasts" :key="tst.id"
+                    :class="[toastBg[tst.type], 'flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl text-white text-sm font-semibold pointer-events-auto']">
+                    <component :is="toastIcon[tst.type]" :size="17" class="shrink-0" />
+                    <span>{{ tst.message }}</span>
                 </div>
             </TransitionGroup>
         </div>
@@ -219,7 +220,7 @@ const submitPromptRating = async () => {
                 :class="isActive(item.to) ? 'text-primary' : 'text-on-surface-variant/60'">
                 <component :is="item.icon" :size="24"
                     :stroke-width="isActive(item.to) ? 2.5 : 1.75" />
-                <span class="text-[10px] font-black mt-0.5 uppercase tracking-wider">{{ item.label }}</span>
+                <span class="text-[10px] font-black mt-0.5 uppercase tracking-wider">{{ t(item.label) }}</span>
             </RouterLink>
 
         </nav>

@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { rupees } from '../utils/format'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -129,8 +130,8 @@ onMounted(async () => {
 
         <!-- Not Found -->
         <div v-else-if="notFound" class="text-center py-16">
-            <p class="font-bold text-on-surface-variant mb-3">Booking not found</p>
-            <button @click="router.replace('/')" class="btn-primary text-sm px-6 py-2.5">Back to Home</button>
+            <p class="font-bold text-on-surface-variant mb-3">{{ t('Booking not found') }}</p>
+            <button @click="router.replace('/')" class="btn-primary text-sm px-6 py-2.5">{{ t('Back to Home') }}</button>
         </div>
 
         <template v-else-if="booking">
@@ -139,15 +140,15 @@ onMounted(async () => {
                 <div class="w-24 h-24 bg-emerald-100 rounded-full flex items-center justify-center mb-5 animate-bounce-once">
                     <CheckCircle2 :size="52" class="text-free" stroke-width="1.5" />
                 </div>
-                <h1 class="text-2xl font-black text-on-surface">Booking Confirmed!</h1>
-                <p class="text-on-surface-variant text-sm mt-1 text-center">Your slot has been successfully reserved.</p>
+                <h1 class="text-2xl font-black text-on-surface">{{ t('Booking Confirmed!') }}</h1>
+                <p class="text-on-surface-variant text-sm mt-1 text-center">{{ t('Your slot has been successfully reserved.') }}</p>
             </div>
 
             <!-- Booking details card -->
             <div class="w-full bg-white rounded-2xl shadow-sm ring-1 ring-slate-100 overflow-hidden mb-6">
                 <!-- Header band -->
                 <div class="bg-primary px-5 py-4">
-                    <p class="font-score text-white/70 text-[11px] font-bold uppercase tracking-[0.08em] mb-0.5">Venue</p>
+                    <p class="font-score text-white/70 text-[11px] font-bold uppercase tracking-[0.08em] mb-0.5">{{ t('Venue') }}</p>
                     <p class="text-white font-black text-lg leading-tight">{{ booking.court_name }}</p>
                     <p v-if="booking.space_name" class="text-white/80 text-sm mt-0.5">{{ booking.space_name }}</p>
                 </div>
@@ -159,7 +160,7 @@ onMounted(async () => {
                             <Hash :size="16" class="text-on-surface-variant" />
                         </div>
                         <div>
-                            <p class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em]">Booking ID</p>
+                            <p class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em]">{{ t('Booking ID') }}</p>
                             <p class="text-sm font-black text-on-surface">#{{ booking.id }}</p>
                         </div>
                     </div>
@@ -170,7 +171,7 @@ onMounted(async () => {
                             <CalendarDays :size="16" class="text-on-surface" />
                         </div>
                         <div>
-                            <p class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em]">Date</p>
+                            <p class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em]">{{ t('Date') }}</p>
                             <p class="text-sm font-black text-on-surface">{{ fmtDate(booking.start_time) }}</p>
                         </div>
                     </div>
@@ -181,7 +182,7 @@ onMounted(async () => {
                             <Clock :size="16" class="text-on-surface" />
                         </div>
                         <div>
-                            <p class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em]">Time</p>
+                            <p class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em]">{{ t('Time') }}</p>
                             <p class="text-sm font-black text-on-surface">{{ fmtTime(booking.start_time) }} – {{ fmtTime(booking.end_time) }}</p>
                         </div>
                     </div>
@@ -192,14 +193,14 @@ onMounted(async () => {
                             <MapPin :size="16" class="text-on-surface-variant" />
                         </div>
                         <div>
-                            <p class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em]">Location</p>
+                            <p class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em]">{{ t('Location') }}</p>
                             <p class="text-sm font-semibold text-on-surface-variant">{{ booking.court_location }}</p>
                         </div>
                     </div>
 
                     <!-- Total price -->
                     <div class="border-t border-gray-100 pt-4 flex items-center justify-between">
-                        <p class="text-sm font-bold text-on-surface-variant">Total Paid</p>
+                        <p class="text-sm font-bold text-on-surface-variant">{{ t('Total Paid') }}</p>
                         <p class="text-xl font-black text-free">{{ rupees(booking.total_price) }}</p>
                     </div>
                 </div>
@@ -218,11 +219,11 @@ onMounted(async () => {
                         {{ openMatch ? 'Change open spots' : 'Need players? Post to Matches' }}
                     </button>
                     <div v-else class="flex flex-wrap items-center gap-2">
-                        <button type="button" class="h-8 w-8 rounded-full border border-outline-variant font-bold disabled:opacity-30" :disabled="askSpots <= 1" aria-label="One fewer" @click="askSpots--">−</button>
+                        <button type="button" class="h-8 w-8 rounded-full border border-outline-variant font-bold disabled:opacity-30" :disabled="askSpots <= 1" :aria-label="t('One fewer')" @click="askSpots--">−</button>
                         <span class="w-6 text-center font-score text-lg font-bold">{{ askSpots }}</span>
-                        <button type="button" class="h-8 w-8 rounded-full border border-primary font-bold text-primary disabled:opacity-30" :disabled="askSpots >= 20" aria-label="One more" @click="askSpots++">+</button>
+                        <button type="button" class="h-8 w-8 rounded-full border border-primary font-bold text-primary disabled:opacity-30" :disabled="askSpots >= 20" :aria-label="t('One more')" @click="askSpots++">+</button>
                         <button type="button" class="rounded-xl bg-primary px-3 py-2 text-sm font-bold text-on-primary" @click="postOpenSpots">Post "Need {{ askSpots }}"</button>
-                        <button type="button" class="text-sm text-on-surface-variant" @click="askSpots = 0">Cancel</button>
+                        <button type="button" class="text-sm text-on-surface-variant" @click="askSpots = 0">{{ t('Cancel') }}</button>
                     </div>
                 </div>
                 <!-- Who owes the booker (booker sees everyone; a squad mate sees only their own) -->
@@ -231,13 +232,13 @@ onMounted(async () => {
                         <div v-for="p in squad" :key="p.id" class="flex items-center gap-2 text-sm">
                             <span class="min-w-0 flex-1 truncate font-semibold">{{ p.name }}</span>
                             <template v-if="p.paid">
-                                <span class="font-extrabold text-free">Paid ✓</span>
-                                <button type="button" class="text-xs font-bold text-primary" @click="markPaid(p, false)">Undo</button>
+                                <span class="font-extrabold text-free">{{ t('Paid ✓') }}</span>
+                                <button type="button" class="text-xs font-bold text-primary" @click="markPaid(p, false)">{{ t('Undo') }}</button>
                             </template>
                             <template v-else>
                                 <span class="font-score text-base font-bold">Owes {{ rupees(dueEach) }}</span>
-                                <button type="button" class="text-xs font-bold text-primary" @click="markPaid(p, true)">Mark paid</button>
-                                <button type="button" class="text-xs font-bold text-primary" @click="remind(p)">Remind</button>
+                                <button type="button" class="text-xs font-bold text-primary" @click="markPaid(p, true)">{{ t('Mark paid') }}</button>
+                                <button type="button" class="text-xs font-bold text-primary" @click="remind(p)">{{ t('Remind') }}</button>
                             </template>
                         </div>
                         <div class="pt-1 text-xs">
@@ -247,11 +248,11 @@ onMounted(async () => {
                                 </button>
                             </template>
                             <div v-else class="flex items-center gap-2">
-                                <input v-model="upiDraft" id="upi-id" type="text" placeholder="name@okaxis" aria-label="Your UPI ID" class="min-w-0 flex-1 rounded-lg border border-outline-variant px-2 py-1.5" />
-                                <button type="button" class="font-bold text-primary" @click="saveUpi">Save</button>
-                                <button type="button" class="text-on-surface-variant" @click="editingUpi = false">Cancel</button>
+                                <input v-model="upiDraft" id="upi-id" type="text" placeholder="name@okaxis" :aria-label="t('Your UPI ID')" class="min-w-0 flex-1 rounded-lg border border-outline-variant px-2 py-1.5" />
+                                <button type="button" class="font-bold text-primary" @click="saveUpi">{{ t('Save') }}</button>
+                                <button type="button" class="text-on-surface-variant" @click="editingUpi = false">{{ t('Cancel') }}</button>
                             </div>
-                            <p class="mt-1 text-[11px] text-outline">Saved in this browser only.</p>
+                            <p class="mt-1 text-[11px] text-outline">{{ t('Saved in this browser only.') }}</p>
                         </div>
                     </template>
                     <p v-else-if="myRow" class="text-sm font-bold" :class="myRow.paid ? 'text-free' : 'text-on-surface'">
@@ -259,16 +260,16 @@ onMounted(async () => {
                     </p>
                 </div>
                 <a v-if="live" :href="whatsappUrl" target="_blank" rel="noopener"
-                    class="mt-3 block w-full rounded-[14px] bg-primary py-3.5 text-center text-[15px] font-bold text-on-primary">Invite on WhatsApp</a>
+                    class="mt-3 block w-full rounded-[14px] bg-primary py-3.5 text-center text-[15px] font-bold text-on-primary">{{ t('Invite on WhatsApp') }}</a>
             </KoCard>
 
             <!-- Actions -->
             <div class="w-full flex flex-col gap-3">
                 <button @click="router.replace('/bookings')" class="btn-primary w-full py-3.5 text-sm font-bold">
-                    View My Bookings
+                    {{ t('View My Bookings') }}
                 </button>
                 <button @click="router.replace('/')" class="btn-ghost w-full py-3.5 text-sm font-bold">
-                    Back to Home
+                    {{ t('Back to Home') }}
                 </button>
             </div>
         </template>
