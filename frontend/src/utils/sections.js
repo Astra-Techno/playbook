@@ -37,3 +37,51 @@ export async function loadSections(spot) {
     } catch { /* keep what we have: at least Sports */ }
     return sections.value
 }
+
+/** Icon tint per section: a soft square behind a deeper icon (same as the customer app). */
+const TINTS = {
+    sports: ['#E6F4EA', '#15803D'], venues: ['#F3EEFF', '#5B21B6'], events: ['#FDECF3', '#BE185D'],
+    home: ['#FEF3E2', '#B45309'], beauty: ['#FCE8EF', '#9D174D'], health: ['#E6F7F5', '#0F766E'],
+    learning: ['#EEF0FF', '#4338CA'], vehicles: ['#E8F0FE', '#1D4ED8'], repairs: ['#F1F1F4', '#3F3B4A'],
+    everyday: ['#FEF9C3', '#854D0E'], pets: ['#ECFCCB', '#3F6212'],
+}
+export const sectionTint = (key) => {
+    const [bg, fg] = TINTS[key] || ['#F1EEF8', '#4C1D95']
+    return { bg, fg }
+}
+
+/** Everyday words that point to a section, for Home's search ("haircut" is Beauty). */
+const WORDS = {
+    beauty: ['salon', 'haircut', 'hair', 'parlour', 'parlor', 'spa', 'makeup', 'facial', 'shave'],
+    home: ['ac', 'plumber', 'electrician', 'carpenter', 'ro', 'pest', 'clean', 'paint', 'repair'],
+    venues: ['hall', 'mahal', 'marriage', 'wedding', 'party', 'function', 'farm', 'mandapam'],
+    events: ['caterer', 'catering', 'food', 'photo', 'video', 'decoration', 'decor', 'stage', 'nadaswaram', 'mehendi', 'makeup'],
+    health: ['doctor', 'dentist', 'clinic', 'physio', 'lab', 'scan'],
+    learning: ['class', 'tuition', 'dance', 'music', 'abacus', 'coaching', 'silambam', 'yoga', 'swim'],
+    sports: ['badminton', 'turf', 'football', 'cricket', 'court', 'tennis', 'gym', 'pickleball', 'nets', 'game'],
+    vehicles: ['bike', 'car', 'scooter', 'service', 'wash', 'tyre', 'battery', 'towing'],
+    repairs: ['mobile', 'phone', 'tv', 'laptop', 'fridge', 'washing', 'repair'],
+    everyday: ['tailor', 'laundry', 'iron', 'xerox', 'print', 'key'],
+    pets: ['pet', 'dog', 'cat', 'vet', 'grooming'],
+}
+
+/**
+ * Home search: sections and kinds whose name, Tamil name or everyday words match the query.
+ * An empty query lists every section. `tab` gives a section's short name, `label` a server label.
+ */
+export function searchSections(rows, query, { tab = (k) => SECTION_TABS[k] || k, label = (i) => i?.label || '', ta = false } = {}) {
+    const q = `${query || ''}`.trim().toLowerCase()
+    const out = []
+    const seen = new Set()
+    const add = (text, section) => { if (!seen.has(section + '|' + text)) { seen.add(section + '|' + text); out.push({ label: text, section }) } }
+    for (const s of rows || []) {
+        const names = [tab(s.key), s.label || '', s.label_ta || ''].map(n => n.toLowerCase())
+        const words = WORDS[s.key] || []
+        if (!q || names.some(n => n.includes(q)) || words.some(w => w.startsWith(q) || q.startsWith(w))) add(tab(s.key), s.key)
+        if (!q) continue
+        for (const k of s.kinds || []) {
+            if (`${k.label || ''}`.toLowerCase().includes(q) || (k.label_ta && k.label_ta.includes(q))) add(ta ? label(k) : k.label, s.key)
+        }
+    }
+    return out
+}

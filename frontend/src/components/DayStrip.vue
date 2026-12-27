@@ -37,7 +37,7 @@ const axis = computed(() => [props.firstHour, 12, 18, props.firstHour + props.st
           height: b.state === 't' || b.state === 'c' ? '55%' : '100%',
           background: color(b.state),
           opacity: b.gone ? 0.3 : 1,
-          outline: b.hour === highlight ? '2px solid #6D28D9' : 'none',
+          outline: b.hour === highlight ? '2px solid #5B21B6' : 'none',
           outlineOffset: '1px',
         }" />
     </div>

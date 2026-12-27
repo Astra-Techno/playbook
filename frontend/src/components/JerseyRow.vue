@@ -6,7 +6,7 @@ import { computed } from 'vue'
 const props = defineProps({
   names: { type: Array, default: () => [] },
   open: { type: Number, default: 0 },
-  tone: { type: String, default: '#6D28D9' },
+  tone: { type: String, default: '#5B21B6' },
   note: { type: String, default: null },
   max: { type: Number, default: 6 },
 })
