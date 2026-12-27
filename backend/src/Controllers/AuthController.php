@@ -185,6 +185,16 @@ class AuthController {
         $user->phone = $data->phone;
 
         if($user->phoneExists()) {
+            try {
+                $blocked = Database::getConnection()->prepare('SELECT suspended_at FROM users WHERE id = ?');
+                $blocked->execute([(int)$user->id]);
+                if ($blocked->fetchColumn()) {
+                    $this->consumeOtp($data->phone);
+                    http_response_code(403);
+                    echo json_encode(["message" => "This account has been blocked by KoCourt. Write to support if you think this is a mistake.", "blocked" => true]);
+                    return;
+                }
+            } catch (PDOException $e) { /* before v58 */ }
             // Login existing user — consume the OTP token now
             $this->consumeOtp($data->phone);
             $this->sendTokenResponse($user);

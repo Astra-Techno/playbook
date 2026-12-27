@@ -85,7 +85,7 @@ const getSet      = (key) => new Set(JSON.parse(localStorage.getItem(key) || '[]
 const addToSet    = (key, id) => { const s = getSet(key); s.add(String(id)); localStorage.setItem(key, JSON.stringify([...s])) }
 
 const checkReviewPrompt = async () => {
-    if (sessionChecked || !auth.isLoggedIn || auth.isAdmin) return
+    if (sessionChecked || !auth.isLoggedIn || auth.isAdminTeam || route.path.startsWith('/admin')) return
     // /bookings page already handles it
     if (route.path === '/bookings') { sessionChecked = true; return }
     sessionChecked = true
@@ -105,6 +105,8 @@ const checkReviewPrompt = async () => {
         )
         if (!target) return
         setTimeout(() => {
+            // Not over the admin dashboard, nor for the admin team (their role may arrive late).
+            if (auth.isAdminTeam || route.path.startsWith('/admin')) return
             reviewPrompt.value = { show: true, booking: target, rating: 0, comment: '', loading: false }
         }, 2000)
     } catch { /* silent */ }

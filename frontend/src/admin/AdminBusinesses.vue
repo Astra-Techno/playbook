@@ -63,8 +63,8 @@ const statusChips = computed(() => result.value?.statuses || [])
 const allCount = computed(() => statusChips.value.reduce((s, c) => s + c.count, 0))
 const sections = computed(() => result.value?.sections || [])
 const canEdit = computed(() => (me.value.permissions || []).includes('businesses'))
-// Only full admins pass the owner's own checks, so only they manage a business through its pages.
-const canManage = computed(() => (me.value.permissions || []).includes('staff'))
+// Full admins, and admin staff allowed 'businesses', manage a business through its own pages.
+const canManage = computed(() => (me.value.permissions || []).includes('businesses'))
 const range = computed(() => {
     const r = result.value
     if (!r || !r.total) return ''

@@ -19,6 +19,9 @@ export const useAuthStore = defineStore('auth', () => {
 
     const isLoggedIn = computed(() => !!token.value && !!user.value)
     const isAdmin    = computed(() => user.value?.role === 'admin')
+    // Full admins and admin staff: the admin dashboard and the admin bar. What staff may do
+    // there comes from GET /admin/me; the server checks every call.
+    const isAdminTeam = computed(() => ['admin', 'admin_staff'].includes(user.value?.role))
 
     function setAuth(userData, tokenData) {
         user.value = userData
@@ -93,5 +96,5 @@ export const useAuthStore = defineStore('auth', () => {
         } catch { /* silent — use cached user on failure */ }
     }
 
-    return { user, token, isLoggedIn, isAdmin, setAuth, logout, updateAvatar, refreshUser }
+    return { user, token, isLoggedIn, isAdmin, isAdminTeam, setAuth, logout, updateAvatar, refreshUser }
 })

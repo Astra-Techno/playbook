@@ -59,6 +59,15 @@ class Auth
             $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
         }
 
+        // A blocked account is signed out everywhere when blocked; this also stops any token left.
+        if ($row) {
+            try {
+                $s = $db->prepare('SELECT suspended_at FROM users WHERE id = ?');
+                $s->execute([(int)$row['id']]);
+                if ($s->fetchColumn()) $row = null;
+            } catch (\PDOException $e) { /* before v58 */ }
+        }
+
         self::$resolved = $row ?? [];
         return $row;
     }

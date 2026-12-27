@@ -6,7 +6,7 @@ import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import { useAuthStore } from '../stores/auth'
 import {
-    LayoutDashboard, Store, BadgeCheck, Wrench, Settings, CalendarCheck, Wallet, Menu, X, Search, LogOut, ArrowLeft, ChevronRight,
+    LayoutDashboard, Store, BadgeCheck, Wrench, Settings, CalendarCheck, Wallet, Users, Flag, ShieldCheck, History, Menu, X, Search, LogOut, ArrowLeft, ChevronRight,
 } from 'lucide-vue-next'
 
 const auth = useAuthStore()
@@ -27,11 +27,22 @@ const nav = [
         { to: '/admin/bookings', label: 'Bookings', icon: CalendarCheck },
         { to: '/admin/money', label: 'Money', icon: Wallet, badge: 'refunds' },
     ] },
+    { group: 'People', items: [
+        { to: '/admin/users', label: 'Users', icon: Users },
+        { to: '/admin/reports', label: 'Reports', icon: Flag, badge: 'reports' },
+        { to: '/admin/team', label: 'Admin team', icon: ShieldCheck, need: 'staff' },
+        { to: '/admin/log', label: 'Admin log', icon: History },
+    ] },
+    // These pages still use calls only full admins may make.
     { group: 'More', items: [
-        { to: '/admin/tools', label: 'Tools', icon: Wrench, hint: 'Users, claims, payouts, demand' },
-        { to: '/admin/settings', label: 'Commercial settings', icon: Settings },
+        { to: '/admin/tools', label: 'Tools', icon: Wrench, hint: 'Claims, payouts, demand', need: 'staff' },
+        { to: '/admin/settings', label: 'Commercial settings', icon: Settings, need: 'staff' },
     ] },
 ]
+// Each person sees what they may use; the server checks every call again.
+const shownNav = computed(() => nav
+    .map(g => ({ ...g, items: g.items.filter(i => !i.need || (me.value.permissions || []).includes(i.need)) }))
+    .filter(g => g.items.length))
 
 const active = (item) => item.exact ? route.path === item.to : route.path.startsWith(item.to)
 const title = computed(() => route.meta.title || 'Admin')
@@ -76,7 +87,7 @@ onMounted(loadCounts)
                 </button>
             </div>
             <nav class="flex-1 overflow-y-auto px-3 py-4">
-                <div v-for="g in nav" :key="g.group" class="mb-6">
+                <div v-for="g in shownNav" :key="g.group" class="mb-6">
                     <p class="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{{ g.group }}</p>
                     <RouterLink v-for="item in g.items" :key="item.to" :to="item.to"
                         class="group mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
