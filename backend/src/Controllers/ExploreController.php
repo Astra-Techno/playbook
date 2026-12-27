@@ -7,6 +7,9 @@ require_once __DIR__ . '/../DayBookingMoney.php';
 require_once __DIR__ . '/../ClassBatch.php';
 require_once __DIR__ . '/../Models/Court.php';
 require_once __DIR__ . '/PlacesController.php';
+require_once __DIR__ . '/../Appointment.php';
+require_once __DIR__ . '/../Visit.php';
+require_once __DIR__ . '/../ServiceBooking.php';
 
 /**
  * The customer app's Home: which sections have businesses near the customer, and what is
@@ -16,6 +19,11 @@ require_once __DIR__ . '/PlacesController.php';
  *                                   kinds: [{key, label, label_ta, count}]}]. count and kinds: businesses
  *                                   on KoCourt near the customer; unlisted: places found on Google Maps
  *                                   near them that are not on KoCourt yet (from what is stored).
+ *   GET /explore/near?lat&lng       Home's rows across every kind of business near the customer:
+ *                                   popular: the best rated and nearest, at most 2 a section
+ *                                   free_now: places and services with room today, soonest first
+ *                                   Each: {id, name, category, kind, kind_ta, section, location, distance_km,
+ *                                   image_url, rating, reviews, from_price, unit, page (court|place), free}
  *   GET /explore/upcoming           (signed in) bookings still to come, with balances due, and
  *                                   quotes to pay: [{kind, ...}]
  */
@@ -36,6 +44,7 @@ class ExploreController
         $db = Database::getConnection();
         $what = $seg[1] ?? '';
         if ($what === 'sections') { $this->out(200, ['sections' => self::sections($db, self::coord($_GET['lat'] ?? null), self::coord($_GET['lng'] ?? null))]); return; }
+        if ($what === 'near') { $this->out(200, self::near_rows($db, self::coord($_GET['lat'] ?? null), self::coord($_GET['lng'] ?? null), DayBooking::now())); return; }
         if ($what === 'upcoming') { $user = Auth::require(); $this->out(200, ['items' => self::upcoming($db, (int)$user['id'], DayBooking::now())]); return; }
         $this->out(404, ['message' => 'Not found']);
     }
@@ -88,6 +97,169 @@ class ExploreController
         foreach ($sections as &$s) usort($s['kinds'], fn($a, $b) => ($kindOrder[$a['key']] ?? 999) <=> ($kindOrder[$b['key']] ?? 999));
         unset($s);
         return array_values($sections);
+    }
+
+    private const POPULAR_MAX = 8;
+    private const POPULAR_PER_SECTION = 2;
+    private const FREE_MAX = 8;
+    /** How many of the nearest are checked for room today (each check reads its diary). */
+    private const FREE_CHECK = 30;
+
+    /** Every business near the customer that they can book, nearest first, with its card details. */
+    public static function candidates(PDO $db, ?float $lat, ?float $lng): array
+    {
+        $rows = [];
+        $photo = "(SELECT cp.url FROM court_photos cp WHERE cp.court_id = c.id ORDER BY cp.sort_order, cp.id LIMIT 1)";
+        $rating = "(SELECT AVG(r.rating) FROM reviews r WHERE r.court_id = c.id) AS rating, (SELECT COUNT(*) FROM reviews r WHERE r.court_id = c.id) AS reviews";
+        $stmt = $db->query("SELECT c.id, c.name, c.category, c.location, c.lat, c.lng, COALESCE(NULLIF(c.image_url, ''), $photo) AS image_url,
+                c.hourly_rate AS from_price, NULL AS service_area_km, $rating
+            FROM courts c WHERE " . VenuePublicationPolicy::visibleSql('c') . ' AND ' . Court::hourlyOnlySql('c'));
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) { $r['page'] = 'court'; $rows[] = $r; }
+        $others = array_values(array_filter(array_keys(BusinessCategory::ALL),
+            fn($k) => BusinessCategory::bookable($k) && BusinessCategory::model($k) !== BusinessCategory::SLOT));
+        if ($others) {
+            $in = implode(',', array_fill(0, count($others), '?'));
+            $stmt = $db->prepare("SELECT c.id, c.name, c.category, c.location, c.lat, c.lng, COALESCE(NULLIF(c.image_url, ''), $photo) AS image_url,
+                    COALESCE((SELECT MIN(s.price) FROM hall_sessions s WHERE s.court_id = c.id AND s.active = 1),
+                             (SELECT MIN(a.price_paise) / 100 FROM appointment_services a WHERE a.court_id = c.id AND a.active = 1),
+                             (SELECT MIN(cb.fee_paise) / 100 FROM class_batches cb WHERE cb.court_id = c.id AND cb.status = 'open'),
+                             p.price_from_paise / 100) AS from_price,
+                    p.service_area_km, $rating, p.closed_days, c.open_time, c.close_time
+                FROM courts c JOIN booking_profiles p ON p.court_id = c.id
+                WHERE c.category IN ($in) AND " . VenuePublicationPolicy::visibleSql('c'));
+            $stmt->execute($others);
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) { $r['page'] = 'place'; $rows[] = $r; }
+        }
+        $out = [];
+        foreach ($rows as $r) {
+            $isSports = $r['page'] === 'court';
+            $kind = $isSports ? 'sports' : (string)$r['category'];
+            $reach = $r['service_area_km'] !== null ? (int)$r['service_area_km'] : (Visit::isVisit($kind) ? Visit::DEFAULT_AREA_KM : self::NEAR_KM);
+            if (!self::near($lat, $lng, $r, $reach)) continue;
+            $model = $isSports ? BusinessCategory::SLOT : BusinessCategory::model($kind);
+            $unit = match (true) {
+                $isSports => 'hour',
+                ClassBatch::isClass($kind) => 'month',
+                Visit::isVisit($kind) => 'visit',
+                Appointment::isAppointment($kind) => 'from',
+                $model === BusinessCategory::SESSION => 'session',
+                default => 'job',
+            };
+            $out[] = [
+                'id' => (int)$r['id'], 'name' => $r['name'], 'category' => $isSports ? ($r['category'] ?: 'sports') : $kind,
+                'kind' => $isSports ? ($r['category'] ? BusinessCategory::label((string)$r['category']) : 'Sports') : BusinessCategory::label($kind),
+                'kind_ta' => $isSports ? ($r['category'] ? BusinessCategory::label((string)$r['category'], 'ta') : BusinessCategory::label('sports', 'ta', 'sector')) : BusinessCategory::label($kind, 'ta'),
+                'section' => $isSports ? 'sports' : (BusinessCategory::ALL[$kind]['sector'] ?? 'everyday'),
+                'location' => $r['location'],
+                'distance_km' => $lat !== null && $lng !== null && is_numeric($r['lat']) && is_numeric($r['lng']) ? round(self::km($lat, $lng, (float)$r['lat'], (float)$r['lng']), 1) : null,
+                'image_url' => $r['image_url'] ?: null,
+                'rating' => $r['rating'] !== null ? round((float)$r['rating'], 1) : null,
+                'reviews' => (int)$r['reviews'],
+                'from_price' => $r['from_price'] !== null && (float)$r['from_price'] > 0 ? (float)$r['from_price'] : null,
+                'unit' => $unit, 'page' => $r['page'], 'free' => null,
+                '_row' => $r,
+            ];
+        }
+        usort($out, fn($a, $b) => ($a['distance_km'] ?? INF) <=> ($b['distance_km'] ?? INF) ?: $a['id'] <=> $b['id']);
+        return $out;
+    }
+
+    /** GET /explore/near: popular and free today, across every section. */
+    public static function near_rows(PDO $db, ?float $lat, ?float $lng, string $now): array
+    {
+        $all = self::candidates($db, $lat, $lng);
+        // Popular: rated well by many, then near; a few from each section so one kind does not fill the row.
+        $ranked = $all;
+        usort($ranked, fn($a, $b) => self::score($b) <=> self::score($a) ?: ($a['distance_km'] ?? INF) <=> ($b['distance_km'] ?? INF));
+        $popular = self::fewEach($ranked, self::POPULAR_MAX);
+        // Free now: the nearest that still have room today. Sports courts are left to the apps,
+        // which already show each court's free hours.
+        $free = [];
+        foreach (array_slice(self::takeTurns(array_values(array_filter($all, fn($r) => $r['page'] === 'place'))), 0, self::FREE_CHECK) as $r) {
+            // After closing time, the first room tomorrow.
+            $f = self::freeToday($db, $r, $now) ?? self::freeToday($db, $r, $now, 1);
+            if ($f === null) continue;
+            $r['free'] = $f;
+            $free[] = $r;
+        }
+        usort($free, fn($a, $b) => $a['free']['day'] <=> $b['free']['day'] ?: strcmp($a['free']['at'] ?? '99:99', $b['free']['at'] ?? '99:99') ?: ($a['distance_km'] ?? INF) <=> ($b['distance_km'] ?? INF));
+        $clean = fn($rows) => array_values(array_map(function ($r) { unset($r['_row']); return $r; }, $rows));
+        return ['popular' => $clean($popular), 'free_now' => $clean(self::fewEach($free, self::FREE_MAX))];
+    }
+
+    /** The first $max rows in order, at most POPULAR_PER_SECTION from one section, so one kind does not fill a row. */
+    public static function fewEach(array $rows, int $max): array
+    {
+        $out = [];
+        $per = [];
+        foreach ($rows as $r) {
+            if (($per[$r['section']] ?? 0) >= self::POPULAR_PER_SECTION) continue;
+            $per[$r['section']] = ($per[$r['section']] ?? 0) + 1;
+            $out[] = $r;
+            if (count($out) >= $max) break;
+        }
+        return $out;
+    }
+
+    /** The rows with the sections taking turns (the first of each, then the second…), each section's in order. */
+    public static function takeTurns(array $rows): array
+    {
+        $by = [];
+        foreach ($rows as $r) $by[$r['section']][] = $r;
+        $out = [];
+        for ($i = 0; count($out) < count($rows); $i++) {
+            foreach ($by as $list) if (isset($list[$i])) $out[] = $list[$i];
+        }
+        return $out;
+    }
+
+    /** Liked by many: the rating counts more as reviews add up; a place with none scores 0. */
+    public static function score(array $r): float
+    {
+        return $r['rating'] === null ? 0.0 : $r['rating'] * min(1.0, 0.4 + $r['reviews'] / 10);
+    }
+
+    /**
+     * Room today, or $ahead days on: {day: 0 today | 1 tomorrow, at: 'HH:MM'} the first time a salon, clinic or service can take a customer
+     * (for a home visit, the start of the first window), {at: null} for a hall or service free
+     * today, or null when it is full, closed or has nothing set up to book.
+     */
+    public static function freeToday(PDO $db, array $card, string $now, int $ahead = 0): ?array
+    {
+        $kind = $card['category'];
+        $court = $card['_row'];
+        $today = date('Y-m-d', strtotime(substr($now, 0, 10) . " +$ahead day"));
+        $room = fn(?string $at) => ['day' => $ahead, 'at' => $at];
+        try {
+            if (Appointment::isAppointment($kind) || Visit::isVisit($kind)) {
+                $menu = array_values(array_filter(Appointment::menu($db, (int)$court['id']), fn($m) => !empty($m['active'])));
+                if (!$menu) return null;
+                usort($menu, fn($a, $b) => (int)$a['minutes'] <=> (int)$b['minutes']);
+                $ids = [(int)$menu[0]['id']];
+                if (Appointment::isAppointment($kind)) {
+                    $slots = Appointment::slots($db, $court, $today, $ids, $now);
+                    foreach ($slots['times'] as $t) if (!empty($t['free'])) return $room($t['time']);
+                    return null;
+                }
+                $slots = Visit::slots($db, $court, $today, $ids, $now);
+                foreach ($slots['windows'] as $w) if (!empty($w['free'])) return $room($w['from']);
+                return null;
+            }
+            if (ClassBatch::isClass($kind)) return null;
+            if (ServiceBooking::isService($kind)) {
+                $left = ServiceBooking::days($db, (int)$court['id'], $today, $today, $now)[0]['left'] ?? 0;
+                return $left > 0 ? $room(null) : null;
+            }
+            $stmt = $db->prepare('SELECT id FROM sub_courts WHERE court_id = ?');
+            $stmt->execute([(int)$court['id']]);
+            foreach (array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN)) ?: [null] as $space) {
+                $day = DayBooking::days($today, $today, DayBooking::load($db, (int)$court['id'], $space, $today, $today, $now), $now);
+                if (($day[0]['free'] ?? 0) > 0) return $room(null);
+            }
+        } catch (InvalidArgumentException $e) {
+            return null;
+        }
+        return null;
     }
 
     /** True when the business is within $km, or when either side has no location. */

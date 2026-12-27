@@ -135,4 +135,28 @@ void main() {
     expect(searchSections(rows, 'xyz'), isEmpty);
     expect(sectionTab('foryou'), 'For you');
   });
+
+  test('near you: popular and free rows read from the server, with when and price lines', () {
+    final near = nearRows({
+      'popular': [
+        {'id': 3, 'name': 'Style Zone', 'kind': 'Salon', 'kind_ta': 'சலூன்', 'from_price': 60, 'unit': 'from', 'page': 'place'},
+      ],
+      'free_now': [
+        {'id': 4, 'free': {'day': 0, 'at': '18:30'}, 'from_price': 299, 'unit': 'visit'},
+        {'id': 5, 'free': {'day': 1, 'at': null}, 'from_price': 0, 'unit': 'job'},
+      ],
+    });
+    expect(near.popular.single['name'], 'Style Zone');
+    expect(near.freeNow.length, 2);
+    expect(nearRows(null).popular, isEmpty);
+    expect(freeWhenLine(near.freeNow[0]), 'Free 6:30 PM');
+    expect(freeWhenLine(near.freeNow[1]), 'Free tomorrow');
+    expect(freeWhenLine({'free': {'day': 1, 'at': '09:00'}}), 'Tomorrow 9 AM');
+    expect(freeWhenLine({'free': {'day': 0, 'at': null}}), 'Free today');
+    expect(nearPriceLine(near.freeNow[0]), '₹299 a visit');
+    expect(nearPriceLine(near.freeNow[1]), '');
+    expect(nearPriceLine({'from_price': 500, 'unit': 'hour'}), '₹500 an hour');
+    expect(nearPriceLine(near.popular.single), 'from ₹60');
+    expect(nearKind(near.popular.single), 'Salon');
+  });
 }

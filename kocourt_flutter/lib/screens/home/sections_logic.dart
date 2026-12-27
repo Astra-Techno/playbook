@@ -2,7 +2,7 @@
 // widgets, so it is unit-tested. Replies come from GET /explore/sections and
 // GET /explore/upcoming (backend/src/Controllers/ExploreController.php).
 
-import 'package:kocourt_shared/kocourt_shared.dart' show rupees, clockRange;
+import 'package:kocourt_shared/kocourt_shared.dart' show rupees, clockRange, clock;
 import '../places/class_logic.dart' show dayInLine;
 import '../../core/lang.dart';
 
@@ -193,3 +193,37 @@ List<({String label, String section})> searchSections(List<Map<String, dynamic>>
   }
   return out;
 }
+
+/// Home's rows across every section, from GET /explore/near: (popular, freeNow), each a list of cards.
+({List<Map<String, dynamic>> popular, List<Map<String, dynamic>> freeNow}) nearRows(Object? reply) {
+  List<Map<String, dynamic>> rows(Object? v) =>
+      v is List ? [for (final r in v) if (r is Map) Map<String, dynamic>.from(r)] : <Map<String, dynamic>>[];
+  final data = reply is Map ? reply : const {};
+  return (popular: rows(data['popular']), freeNow: rows(data['free_now']));
+}
+
+/// "Free 9 AM", "Free today", "Tomorrow 9 AM", "Free tomorrow": when a card from /explore/near has room.
+String freeWhenLine(Map item) {
+  final free = item['free'];
+  if (free is! Map) return '';
+  final at = free['at'] == null ? '' : clock(free['at']);
+  final tomorrow = '${free['day']}' == '1';
+  if (tomorrow) return at.isEmpty ? tr('Free tomorrow') : trf('Tomorrow {0}', [at]);
+  return at.isEmpty ? tr('Free today') : trf('Free {0}', [at]);
+}
+
+/// "₹500 an hour", "from ₹150", "₹299 a visit", "₹800 a month", "from ₹35,000": a card's price, or ''.
+String nearPriceLine(Map item) {
+  final price = item['from_price'];
+  if (price == null || (num.tryParse('$price') ?? 0) <= 0) return '';
+  final r = rupees(price);
+  return switch ('${item['unit']}') {
+    'hour' => trf('{0} an hour', [r]),
+    'visit' => trf('{0} a visit', [r]),
+    'month' => trf('{0} a month', [r]),
+    _ => trf('from {0}', [r]),
+  };
+}
+
+/// The kind on a card, in the customer's language: "Salon", "Badminton"…
+String nearKind(Map item) => '${(inTamil ? item['kind_ta'] : null) ?? item['kind'] ?? ''}';

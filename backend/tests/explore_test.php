@@ -30,6 +30,16 @@ check(ExploreController::ORDER[0] === 'sports' && ExploreController::ORDER[1] ==
 check(!array_diff(array_keys(BusinessCategory::SECTORS), ExploreController::ORDER), 'every sector has a place in the menu');
 check(BusinessCategory::byEnquiry('hall') && BusinessCategory::byEnquiry('caterer') && !BusinessCategory::byEnquiry('sports') && !BusinessCategory::byEnquiry(null), 'halls and services take enquiries; courts do not');
 
+// Home's rows: a few from each section, the best liked first.
+$rows = [];
+foreach (['beauty', 'beauty', 'beauty', 'home', 'sports', 'home', 'home'] as $n => $section) $rows[] = ['id' => $n, 'section' => $section];
+$few = ExploreController::fewEach($rows, 4);
+check(array_column($few, 'id') === [0, 1, 3, 4], 'at most two from one section, in order, up to the row size');
+check(array_column(ExploreController::takeTurns($rows), 'id') === [0, 3, 4, 1, 5, 2, 6], 'sections take turns, each in its own order');
+check(ExploreController::takeTurns([]) === [], 'no rows, no turns');
+check(ExploreController::score(['rating' => 4.8, 'reviews' => 12]) > ExploreController::score(['rating' => 5.0, 'reviews' => 1]), 'many good reviews beat one perfect one');
+check(ExploreController::score(['rating' => null, 'reviews' => 0]) === 0.0, 'a place with no reviews scores nothing');
+
 // Google Maps searches per section: every kind is a real one, of that section.
 $wrong = [];
 foreach (PlacesController::SECTION_SEARCHES as $section => $kinds) {

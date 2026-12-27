@@ -44,6 +44,9 @@ IconData sectionIcon(String key) => switch (key) {
 /// The sections with businesses near the customer, for the menu and the landings.
 class HomeSections extends ChangeNotifier {
   List<Map<String, dynamic>> sections = sectionRows(null);
+  /// Home's rows across every section (GET /explore/near): the best liked, and those with room today.
+  List<Map<String, dynamic>> popular = const [];
+  List<Map<String, dynamic>> freeNow = const [];
   bool loaded = false;
   String? _asked;
 
@@ -61,6 +64,19 @@ class HomeSections extends ChangeNotifier {
       sections = sectionRows(res.data);
     } catch (_) {
       // Keep what we have: at least Sports.
+    }
+    try {
+      final res = await Api().get(
+        '/explore/near',
+        params: {
+          if (lat != null && lng != null) ...{'lat': lat, 'lng': lng},
+        },
+      );
+      final near = nearRows(res.data);
+      popular = near.popular;
+      freeNow = near.freeNow;
+    } catch (_) {
+      // Home falls back to the courts it already has.
     }
     loaded = true;
     if (homeSection.value != 'foryou') homeSection.value = pickSection(homeSection.value, sections);
