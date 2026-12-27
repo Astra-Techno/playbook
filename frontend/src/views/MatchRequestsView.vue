@@ -110,7 +110,7 @@ const sportLabel = (id) => SPORTS.find(s => s.id === id)?.label || id
 
         <!-- Post a request CTA -->
         <div v-if="auth.isLoggedIn" class="px-4 pt-4">
-            <button @click="router.push('/')"
+            <button @click="router.push('/sports')"
                 class="w-full bg-primary text-white font-bold py-3.5 rounded-2xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all">
                 <Plus :size="16" />
                 {{ t('Post a Match Request at a Court') }}

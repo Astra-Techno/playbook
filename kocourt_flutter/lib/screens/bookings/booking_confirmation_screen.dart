@@ -218,7 +218,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
       return Padding(
         padding: const EdgeInsets.only(top: 10),
         child: Text(paid ? trf('You paid {0} back ✓', [booker]) : trf('You owe {0} \u20B9{1}. Pay them directly.', [booker.split(' ').first, perHead]),
-            style: TextStyle(fontWeight: FontWeight.w700, color: paid ? AppColors.secondary : AppColors.textPrimary)),
+            style: TextStyle(fontWeight: FontWeight.w700, color: paid ? AppColors.secondary : AppColors.playerInk)),
       );
     }
     return Padding(
@@ -236,7 +236,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                     Text(tr('Paid ✓'), style: TextStyle(color: AppColors.secondary, fontWeight: FontWeight.w800)),
                     TextButton(onPressed: () => _markPaid(p, false), child: Text(tr('Undo'))),
                   ] else ...[
-                    Text(trf('Owes \u20B9{0}', [perHead]), style: AppFonts.score(fontSize: 15, color: AppColors.textPrimary)),
+                    Text(trf('Owes \u20B9{0}', [perHead]), style: AppFonts.score(fontSize: 15, color: AppColors.playerInk)),
                     TextButton(onPressed: () => _markPaid(p, true), child: Text(tr('Mark paid'))),
                     TextButton(onPressed: () => _remind(p), child: Text(tr('Remind'))),
                   ],
@@ -419,7 +419,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [tint.bg, AppColors.surface],
+            colors: [tint.bg, AppColors.playerSurface],
             stops: const [0, 0.3],
           ),
         ),
@@ -554,7 +554,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.playerBorder),
         boxShadow: [BoxShadow(color: brand.withValues(alpha: 0.2), blurRadius: 40, offset: const Offset(0, 16))],
       ),
       child: Column(
@@ -661,14 +661,14 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.playerBorder),
             ),
             child: QrImageView(
               data: payload,
               size: 124,
               padding: EdgeInsets.zero,
               eyeStyle: QrEyeStyle(eyeShape: QrEyeShape.square, color: brand),
-              dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: AppColors.textPrimary),
+              dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: AppColors.playerInk),
             ),
           ),
         ),
@@ -809,9 +809,9 @@ class _Notch extends StatelessWidget {
         width: 24,
         height: 24,
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: AppColors.playerSurface,
           shape: BoxShape.circle,
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: AppColors.playerBorder),
         ),
       );
 }
@@ -820,7 +820,7 @@ class _DashPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = AppColors.border
+      ..color = AppColors.playerBorder
       ..strokeWidth = 2;
     for (double x = 20; x < size.width - 20; x += 10) {
       canvas.drawLine(Offset(x, size.height / 2), Offset(x + 5, size.height / 2), paint);

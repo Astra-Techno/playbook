@@ -62,7 +62,7 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       appBar: AppBar(title: Text(tr('All venues'))),
       body: Column(
         children: [
@@ -102,14 +102,14 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
                     child: Container(
                       padding: const EdgeInsets.fromLTRB(10, 6, 14, 6),
                       decoration: BoxDecoration(
-                        color: sel ? (c.id == 'All' ? AppColors.primary : sportTint(c.id).fg) : Colors.white,
+                        color: sel ? (c.id == 'All' ? AppColors.playerPrimary : sportTint(c.id).fg) : Colors.white,
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: sel ? Colors.transparent : AppColors.border),
+                        border: Border.all(color: sel ? Colors.transparent : AppColors.playerBorder),
                       ),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         SportIcon(c.id, size: 18, tone: sel ? Colors.white : null, tint: sel ? sportTint(c.id).fg : null, fallback: c.icon),
                         const SizedBox(width: 6),
-                        Text(tr(c.label), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: sel ? Colors.white : AppColors.textPrimary)),
+                        Text(tr(c.label), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: sel ? Colors.white : AppColors.playerInk)),
                       ]),
                     ),
                   ),
@@ -161,7 +161,7 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
                                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CourtDetailsScreen(courtId: courtIdFrom(c['id'])))),
                                 child: Container(
                                   padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.border)),
+                                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.playerBorder)),
                                   child: Row(
                                     children: [
                                       ClipRRect(
@@ -192,13 +192,13 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
                                             Row(children: [
                                               if (venueListRate(c) != null) ...[
                                                 if (venueRateVaries(c)) Text(tr('from '), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                                                Text(rupees(venueListRate(c)), style: AppFonts.score(fontSize: 16, color: AppColors.textPrimary)),
+                                                Text(rupees(venueListRate(c)), style: AppFonts.score(fontSize: 16, color: AppColors.playerInk)),
                                                 Text(tr('/hr'), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
                                                 const SizedBox(width: 10),
                                               ],
                                               if (rating != null && rating > 0) ...[
                                                 const Icon(Icons.star_rounded, size: 15, color: Color(0xFFF59E0B)),
-                                                Text(rating.toStringAsFixed(1), style: AppFonts.score(fontSize: 14, color: AppColors.textPrimary)),
+                                                Text(rating.toStringAsFixed(1), style: AppFonts.score(fontSize: 14, color: AppColors.playerInk)),
                                                 const SizedBox(width: 10),
                                               ],
                                               Flexible(

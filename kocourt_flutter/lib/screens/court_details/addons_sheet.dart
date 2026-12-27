@@ -101,7 +101,7 @@ class _AddonsSheetState extends State<AddonsSheet> {
           IconButton(
             tooltip: trf('Add one {0}', [a['name']]),
             onPressed: count >= 20 ? null : () => setState(() => _counts[id] = count + 1),
-            icon: const Icon(Icons.add_circle_outline, color: AppColors.primary),
+            icon: const Icon(Icons.add_circle_outline, color: AppColors.playerPrimary),
           ),
         ],
       ),

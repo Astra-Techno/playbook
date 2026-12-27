@@ -8,13 +8,14 @@ export default {
         extend: {
             fontFamily: {
                 // Matchday type system, same roles as kocourt_shared/lib/core/fonts.dart
-                sans:    ['Figtree', 'system-ui', 'sans-serif'],
-                display: ['"Bricolage Grotesque"', 'Figtree', 'system-ui', 'sans-serif'],
+                sans:    ['"Noto Sans"', '"Noto Sans Tamil"', 'system-ui', 'sans-serif'],
+                display: ['"Noto Sans"', '"Noto Sans Tamil"', 'system-ui', 'sans-serif'],
                 score:   ['"Barlow Condensed"', '"Arial Narrow"', 'system-ui', 'sans-serif'],
             },
             colors: {
-                // v4 "Pro Light" — logo violet, shared with the Flutter apps (kocourt_shared/lib/core/theme.dart)
-                primary:                    '#6D28D9',
+                // Home redesign palette, the same as the customer app (BrandTokens.player in kocourt_shared/lib/core/theme.dart)
+                primary:                    '#5B21B6',
+                'primary-dark':             '#2E1065',
                 'on-primary':               '#ffffff',
                 'primary-container':        '#8B5CF6',
                 'on-primary-container':     '#fffbff',
@@ -24,21 +25,21 @@ export default {
                 'secondary-container':      '#E7F8F0',
                 'on-secondary-container':   '#047857',
                 tertiary:                   '#5B6475',
-                surface:                    '#F6F7FB',
+                surface:                    '#F7F6FB',
                 'surface-dim':              '#E6E8F0',
-                'surface-bright':           '#F6F7FB',
+                'surface-bright':           '#F7F6FB',
                 'surface-container-lowest': '#ffffff',
-                'surface-container-low':    '#F6F7FB',
+                'surface-container-low':    '#F7F6FB',
                 'surface-container':        '#F0F1F5',
                 'surface-container-high':   '#ECEEF4',
                 'surface-container-highest':'#E6E8F0',
                 'surface-variant':          '#E6E8F0',
-                'on-surface':               '#111827',
+                'on-surface':               '#1A1530',
                 'on-surface-variant':       '#5B6475',
-                'inverse-surface':          '#111827',
+                'inverse-surface':          '#1A1530',
                 'inverse-on-surface':       '#f0f1f2',
                 outline:                    '#6B7280',
-                'outline-variant':          '#E6E8F0',
+                'outline-variant':          '#ECEAF0',
                 error:                      '#B91C1C',
                 'on-error':                 '#ffffff',
                 'error-container':          '#FEECEC',
@@ -51,7 +52,7 @@ export default {
                 'due-container':            '#FEECEC',
                 // Legacy aliases so existing components don't break
                 ink: {
-                    base:  '#111827',
+                    base:  '#1A1530',
                     muted: '#5B6475',
                     light: '#6B7280',
                 },
@@ -60,9 +61,9 @@ export default {
                 'card':    '0 1px 2px rgba(17,24,39,0.04)',
                 'card-lg': '0 8px 24px rgba(0,0,0,0.08)',
                 'nav':     '0 -10px 30px rgba(0,0,0,0.06)',
-                'fab':     '0 8px 20px rgba(109,40,217,0.25)',
+                'fab':     '0 8px 20px rgba(91,33,182,0.25)',
                 'premium': '0 1px 2px rgba(17,24,39,0.04)',
-                'float':   '0 8px 20px rgba(109,40,217,0.25)',
+                'float':   '0 8px 20px rgba(91,33,182,0.25)',
                 'soft':    '0 2px 8px rgba(0,0,0,0.04)',
             },
             borderRadius: {

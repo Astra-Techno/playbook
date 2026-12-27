@@ -1,11 +1,11 @@
 <script setup>
-import { t } from './i18n'
+import { t, lang } from './i18n'
 import { ref, watch, useTemplateRef, onMounted } from 'vue'
 import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import {
     CalendarDays, User,
     CheckCircle2, XCircle, Info,
-    Compass, Rss, Map, ShieldCheck,
+    House, Rss, Map, ShieldCheck,
     Star, X, Loader2, Users
 } from 'lucide-vue-next'
 import axios from 'axios'
@@ -68,7 +68,7 @@ watch(() => route.path, () => {
 })
 
 const isActive = (path) =>
-    path === '/' ? route.path === '/' : route.path.startsWith(path)
+    path === '/' ? route.path === '/' || route.path === '/sports' || route.name === 'section' : route.path.startsWith(path)
 
 const toastIcon = { success: CheckCircle2, error: XCircle, info: Info }
 const toastBg   = { success: 'bg-free', error: 'bg-red-600', info: 'bg-primary' }
@@ -178,7 +178,7 @@ const submitPromptRating = async () => {
             :class="[
                 route.meta.fullScreen ? 'overflow-hidden' : 'overflow-y-auto',
                 auth.isLoggedIn && !route.meta.fullScreen && !route.meta.hideBottomNav
-                    ? 'pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))]'
+                    ? 'pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]'
                     : ''
             ]">
             <RouterView v-slot="{ Component, route: page }">
@@ -201,26 +201,24 @@ const submitPromptRating = async () => {
             </footer>
         </main>
 
-        <!-- Bottom Nav — shown when logged in -->
-        <!-- Bottom nav — Kinetic Stadium: frosted glass, orange active, uppercase labels -->
+        <!-- Bottom nav: floating white bar, the open tab in purple (as in the customer app) -->
         <nav v-if="auth.isLoggedIn && !route.meta.hideBottomNav"
-            class="absolute bottom-0 inset-x-0 z-50 flex justify-around items-center px-6 pt-3
-                   shadow-[0_-10px_30px_rgba(0,0,0,0.06)] border-t border-surface-variant/20"
-            style="background:rgba(248,249,250,0.85);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)"
-            :style="{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }">
+            class="absolute inset-x-3 z-50 flex h-[66px] items-center justify-around rounded-[24px] border border-outline-variant bg-white px-1
+                   shadow-[0_8px_24px_rgba(26,21,48,0.10)]"
+            :style="{ bottom: 'max(0.625rem, env(safe-area-inset-bottom, 0px))' }">
 
             <RouterLink v-for="item in [
-                { to: '/',         icon: Compass,     label: 'Home'     },
+                { to: '/',         icon: House,       label: 'Home'     },
                 { to: '/feed',     icon: Rss,         label: 'Posts'    },
                 { to: '/matches',  icon: Users,       label: 'Matches'  },
                 { to: '/bookings', icon: CalendarDays,label: 'Bookings' },
                 { to: '/profile',  icon: User,        label: 'Profile'  },
             ]" :key="item.to" :to="item.to"
-                class="flex flex-col items-center justify-center gap-1 transition-all active:scale-90"
-                :class="isActive(item.to) ? 'text-primary' : 'text-on-surface-variant/60'">
-                <component :is="item.icon" :size="24"
-                    :stroke-width="isActive(item.to) ? 2.5 : 1.75" />
-                <span class="text-[10px] font-black mt-0.5 uppercase tracking-wider">{{ t(item.label) }}</span>
+                class="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 transition-all active:scale-90"
+                :class="isActive(item.to) ? 'text-primary' : 'text-on-surface-variant'">
+                <component :is="item.icon" :size="22"
+                    :stroke-width="isActive(item.to) ? 2.4 : 1.8" />
+                <span class="max-w-full truncate px-0.5" :class="[isActive(item.to) ? 'font-bold' : 'font-semibold', lang === 'ta' ? 'text-[9.5px]' : 'text-[11.5px]']">{{ t(item.label) }}</span>
             </RouterLink>
 
         </nav>

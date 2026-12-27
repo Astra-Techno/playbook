@@ -25,7 +25,7 @@ class _AppShellState extends State<AppShell> {
   // A getter, so the tab names follow the chosen language.
   List<AppNavItem> get _navItems => [
     // Home keeps the id 'explore' so tests that tap nav_explore still find it.
-    AppNavItem(icon: AppIcons.compass, label: tr('Home'), id: 'explore'),
+    AppNavItem(icon: Icons.home_outlined, label: tr('Home'), id: 'explore'),
     AppNavItem(icon: AppIcons.calendarDays, label: tr('Bookings')),
     AppNavItem(icon: AppIcons.messageCircle, label: tr('Chats')),
     AppNavItem(icon: AppIcons.user, label: tr('Profile')),
@@ -105,6 +105,7 @@ class _AppShellState extends State<AppShell> {
         child: AppNavBar(
           items: _navItems,
           currentIndex: _currentIndex,
+          pill: false,
           onTap: (index) => setState(() {
             _currentIndex = index;
             _navVisible = true;
@@ -122,7 +123,7 @@ class _SignInToChat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       appBar: AppBar(title: Text(tr('Chats')), centerTitle: false),
       body: Center(
         child: Padding(

@@ -22,7 +22,10 @@ class AppNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
 
-  const AppNavBar({super.key, required this.items, required this.currentIndex, required this.onTap});
+  /// The chosen tab's icon on a brand pill (business app); off, the icon and name turn the brand colour.
+  final bool pill;
+
+  const AppNavBar({super.key, required this.items, required this.currentIndex, required this.onTap, this.pill = true});
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +45,7 @@ class AppNavBar extends StatelessWidget {
       child: Row(
         children: [
           for (var i = 0; i < items.length; i++)
-            Expanded(child: _Tab(item: items[i], selected: i == currentIndex, onTap: () => _tap(i))),
+            Expanded(child: _Tab(item: items[i], selected: i == currentIndex, pill: pill, onTap: () => _tap(i))),
         ],
       ),
     );
@@ -59,8 +62,9 @@ class _Tab extends StatelessWidget {
   final AppNavItem item;
   final bool selected;
   final VoidCallback onTap;
+  final bool pill;
 
-  const _Tab({required this.item, required this.selected, required this.onTap});
+  const _Tab({required this.item, required this.selected, required this.onTap, required this.pill});
 
   @override
   Widget build(BuildContext context) {
@@ -84,10 +88,10 @@ class _Tab extends StatelessWidget {
                 width: 52,
                 height: 30,
                 decoration: BoxDecoration(
-                  color: selected ? brand : Colors.transparent,
+                  color: selected && pill ? brand : Colors.transparent,
                   borderRadius: BorderRadius.circular(AppRadius.full),
                 ),
-                child: Icon(item.icon, size: 22, color: selected ? context.brand.onPrimary : AppColors.textSecondary),
+                child: Icon(item.icon, size: 22, color: selected ? (pill ? context.brand.onPrimary : brand) : AppColors.textSecondary),
               ),
               const SizedBox(height: 4),
               Padding(

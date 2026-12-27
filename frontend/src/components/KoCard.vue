@@ -18,7 +18,7 @@ const props = defineProps({
 const emit = defineEmits(['action'])
 
 const hasSport = computed(() => !!sportKey(props.sport))
-const colours = computed(() => (hasSport.value ? sportTint(props.sport) : { bg: '#F1EBFD', fg: '#6D28D9' }))
+const colours = computed(() => (hasSport.value ? sportTint(props.sport) : { bg: '#F1EBFD', fg: '#5B21B6' }))
 const shownStats = computed(() => props.stats.slice(0, 3))
 </script>
 

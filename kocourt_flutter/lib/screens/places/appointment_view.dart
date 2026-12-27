@@ -195,7 +195,7 @@ class _AppointmentViewState extends State<AppointmentView> {
     final menu = _menu;
     final accepting = _place['accepting_bookings'] != false;
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
@@ -232,7 +232,7 @@ class _AppointmentViewState extends State<AppointmentView> {
                   if (today.isNotEmpty)
                     Text(
                       today,
-                      style: TextStyle(fontWeight: FontWeight.w800, color: today.startsWith('Open now') ? AppColors.secondary : AppColors.textPrimary),
+                      style: TextStyle(fontWeight: FontWeight.w800, color: today.startsWith('Open now') ? AppColors.secondary : AppColors.playerInk),
                     ),
                   if (_visit)
                     Text(
@@ -302,7 +302,7 @@ class _AppointmentViewState extends State<AppointmentView> {
               padding: EdgeInsets.fromLTRB(14, 12, 10, 12),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: on ? brand.primary : AppColors.border),
+                border: Border.all(color: on ? brand.primary : AppColors.playerBorder),
               ),
               child: Row(
                 children: [
@@ -351,7 +351,7 @@ class _AppointmentViewState extends State<AppointmentView> {
                     decoration: BoxDecoration(
                       color: DateUtils.isSameDay(d.day, _day) ? brand.primary : Colors.white,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: DateUtils.isSameDay(d.day, _day) ? brand.primary : AppColors.border),
+                      border: Border.all(color: DateUtils.isSameDay(d.day, _day) ? brand.primary : AppColors.playerBorder),
                     ),
                     child: ExcludeSemantics(
                       child: Column(
@@ -366,7 +366,7 @@ class _AppointmentViewState extends State<AppointmentView> {
                             style: TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w800,
-                              color: DateUtils.isSameDay(d.day, _day) ? Colors.white : (d.closed ? AppColors.textDisabled : AppColors.textPrimary),
+                              color: DateUtils.isSameDay(d.day, _day) ? Colors.white : (d.closed ? AppColors.textDisabled : AppColors.playerInk),
                             ),
                           ),
                           if (d.closed) Text(tr('Closed'), style: TextStyle(fontSize: 10, color: AppColors.textMuted)),
@@ -462,7 +462,7 @@ class _AppointmentViewState extends State<AppointmentView> {
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
         decoration: const BoxDecoration(
           color: Colors.white,
-          border: Border(top: BorderSide(color: AppColors.border)),
+          border: Border(top: BorderSide(color: AppColors.playerBorder)),
         ),
         child: Row(
           children: [
@@ -627,7 +627,7 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
     final a = _a;
     final brand = context.brand;
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       appBar: AppBar(title: Text(tr('Appointment')), backgroundColor: Colors.white, surfaceTintColor: Colors.transparent),
       body: _error != null
           ? LoadError(message: _error!, onRetry: _load)
@@ -641,7 +641,7 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: AppColors.playerBorder),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

@@ -67,7 +67,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget build(BuildContext context) {
     final groups = groupNotifications(_notifications);
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       appBar: AppBar(title: Text(tr('Notifications'))),
       body: _loading
           ? const AppLoader()
@@ -94,7 +94,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     setState(() => _loading = true);
                     await _load();
                   },
-                  color: AppColors.primary,
+                  color: AppColors.playerPrimary,
                   child: ListView.builder(
                     padding: const EdgeInsets.all(20),
                     itemCount: groups.length,
@@ -125,7 +125,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                     decoration: BoxDecoration(
                                       color: Colors.white,
                                       borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(color: _isRead(n) ? AppColors.border : AppColors.primary.withValues(alpha: 0.3)),
+                                      border: Border.all(color: _isRead(n) ? AppColors.playerBorder : AppColors.playerPrimary.withValues(alpha: 0.3)),
                                     ),
                                     child: Row(
                                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -171,9 +171,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: isRead ? Colors.white : AppColors.primary.withValues(alpha: 0.05),
+          color: isRead ? Colors.white : AppColors.playerPrimary.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: isRead ? AppColors.border : AppColors.primary.withValues(alpha: 0.2)),
+          border: Border.all(color: isRead ? AppColors.playerBorder : AppColors.playerPrimary.withValues(alpha: 0.2)),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,

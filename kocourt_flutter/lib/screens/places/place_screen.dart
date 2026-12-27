@@ -128,7 +128,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
     final details = detailLines(_profile['details'], _fields);
     final terms = termsLine(_profile);
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
@@ -175,7 +175,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: AppColors.border),
+                              border: Border.all(color: AppColors.playerBorder),
                             ),
                             child: Text(d, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                           ),
@@ -236,7 +236,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.playerBorder),
       ),
       child: Column(
         children: [
@@ -362,7 +362,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
                   '${d.day}',
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: pickedHere ? Colors.white : (enabled ? AppColors.textPrimary : AppColors.textMuted),
+                    color: pickedHere ? Colors.white : (enabled ? AppColors.playerInk : AppColors.textMuted),
                     decoration: state == 'full' ? TextDecoration.lineThrough : null,
                   ),
                 ),
@@ -396,7 +396,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.playerBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -441,7 +441,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
         decoration: const BoxDecoration(
           color: Colors.white,
-          border: Border(top: BorderSide(color: AppColors.border)),
+          border: Border(top: BorderSide(color: AppColors.playerBorder)),
         ),
         child: Row(
           children: [

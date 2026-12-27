@@ -55,7 +55,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       width: 80,
                       height: 80,
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
+                        color: AppColors.playerSurface,
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(AppIcons.user, size: 36, color: AppColors.textDisabled),
@@ -66,7 +66,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                        color: AppColors.playerInk,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -91,13 +91,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         }
 
         return Scaffold(
-          backgroundColor: AppColors.surface,
+          backgroundColor: AppColors.playerSurface,
           body: SafeArea(
             child: RefreshIndicator(
               onRefresh: () async {
                 await auth.refreshUser();
               },
-              color: AppColors.primary,
+              color: AppColors.playerPrimary,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                 child: Column(
@@ -296,10 +296,10 @@ class _LanguageChoice extends StatelessWidget {
                     onPressed: language == code ? null : () => choosePlayerLanguage(code),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size.fromHeight(48),
-                      backgroundColor: language == code ? AppColors.primary.withValues(alpha: 0.08) : Colors.white,
-                      disabledForegroundColor: AppColors.primary,
-                      foregroundColor: AppColors.textPrimary,
-                      side: BorderSide(color: language == code ? AppColors.primary : AppColors.border, width: language == code ? 1.5 : 1),
+                      backgroundColor: language == code ? AppColors.playerPrimary.withValues(alpha: 0.08) : Colors.white,
+                      disabledForegroundColor: AppColors.playerPrimary,
+                      foregroundColor: AppColors.playerInk,
+                      side: BorderSide(color: language == code ? AppColors.playerPrimary : AppColors.playerBorder, width: language == code ? 1.5 : 1),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
                     ),
                     child: Text(name, style: TextStyle(fontSize: 15, fontWeight: language == code ? FontWeight.w800 : FontWeight.w600)),
@@ -337,7 +337,7 @@ class _MenuSection extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.playerBorder),
       ),
       child: Column(
         children: [
@@ -387,7 +387,7 @@ class _MenuItem extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
-                  color: color ?? AppColors.textPrimary,
+                  color: color ?? AppColors.playerInk,
                 ),
               ),
             ),

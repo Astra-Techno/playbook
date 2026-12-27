@@ -173,9 +173,9 @@ class _VisitConfirmSheetState extends State<VisitConfirmSheet> {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: r.inArea ? AppColors.surface : AppColors.warningLight,
+            color: r.inArea ? AppColors.playerSurface : AppColors.warningLight,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppColors.playerBorder),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -288,7 +288,7 @@ class _VisitScreenState extends State<VisitScreen> {
     final v = _v;
     final brand = context.brand;
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       appBar: AppBar(title: Text(tr('Visit')), backgroundColor: Colors.white, surfaceTintColor: Colors.transparent),
       body: _error != null
           ? LoadError(message: _error!, onRetry: _load)
@@ -304,7 +304,7 @@ class _VisitScreenState extends State<VisitScreen> {
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: AppColors.playerBorder),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

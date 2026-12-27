@@ -222,7 +222,7 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                                   child: Icon(
                                     widget.isFavorited ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                                     size: 18,
-                                    color: widget.isFavorited ? AppColors.primary : AppColors.textMuted,
+                                    color: widget.isFavorited ? AppColors.playerPrimary : AppColors.textMuted,
                                   ),
                                 ),
                               ),
@@ -258,7 +258,7 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w900,
                                       fontSize: 15,
-                                      color: AppColors.textPrimary,
+                                      color: AppColors.playerInk,
                                     ),
                                   ),
                                   TextSpan(
@@ -321,7 +321,7 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                                 style: const TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w800,
-                                  color: AppColors.textPrimary,
+                                  color: AppColors.playerInk,
                                   height: 1.2,
                                 ),
                                 maxLines: 1,
@@ -330,7 +330,7 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                             ),
                             if (widget.venue['is_verified'] == true) ...[
                               const SizedBox(width: 5),
-                              const Icon(Icons.verified_rounded, size: 17, color: AppColors.primary),
+                              const Icon(Icons.verified_rounded, size: 17, color: AppColors.playerPrimary),
                             ],
                           ],
                         ),
@@ -339,7 +339,7 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                         // Location
                         Row(
                           children: [
-                            Icon(AppIcons.mapPin, size: 13, color: AppColors.primary),
+                            Icon(AppIcons.mapPin, size: 13, color: AppColors.playerPrimary),
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(

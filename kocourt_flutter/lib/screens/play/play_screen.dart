@@ -14,13 +14,13 @@ class PlayScreen extends StatelessWidget {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.playerSurface,
         appBar: AppBar(
           title: Text(tr('Play')),
           centerTitle: false,
           bottom: TabBar(
-            labelColor: AppColors.primary,
-            indicatorColor: AppColors.primary,
+            labelColor: AppColors.playerPrimary,
+            indicatorColor: AppColors.playerPrimary,
             tabs: [Tab(text: tr('Games')), Tab(text: tr('Events')), Tab(text: tr('Classes'))],
           ),
         ),

@@ -389,7 +389,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         builder: (sheet) => SafeArea(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             ListTile(
-              leading: const Icon(Icons.bolt_rounded, color: AppColors.primary),
+              leading: const Icon(Icons.bolt_rounded, color: AppColors.playerPrimary),
               title: Text(tr('Pay now')),
               subtitle: Text(tr('UPI or card. Your pass is ready straight away.')),
               onTap: () => Navigator.pop(sheet, 'now'),
@@ -551,7 +551,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
           SliverAppBar(
             expandedHeight: 300,
             pinned: true,
-            backgroundColor: AppColors.surface,
+            backgroundColor: AppColors.playerSurface,
             surfaceTintColor: Colors.transparent,
             elevation: _headerCollapsed ? 1 : 0,
             shadowColor: Colors.black26,
@@ -564,7 +564,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                 '${_court!['name'] ?? ''}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppFonts.display(fontSize: 18, color: AppColors.textPrimary),
+                style: AppFonts.display(fontSize: 18, color: AppColors.playerInk),
               ),
             ),
             leading: Padding(
@@ -582,7 +582,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                   child: ClipOval(
                     child: BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                      child: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.textPrimary, size: 18),
+                      child: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.playerInk, size: 18),
                     ),
                   ),
                 ),
@@ -607,7 +607,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                     child: ClipOval(
                       child: BackdropFilter(
                         filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                        child: const Icon(Icons.share_outlined, color: AppColors.textPrimary, size: 18),
+                        child: const Icon(Icons.share_outlined, color: AppColors.playerInk, size: 18),
                       ),
                     ),
                   ),
@@ -636,7 +636,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                         begin: Alignment.bottomCenter,
                         end: Alignment.center,
                         // v5: the photo melts into the page instead of darkening.
-                        colors: [AppColors.surface, Color(0x00F6F7FB)],
+                        colors: [AppColors.playerSurface, Color(0x00F6F7FB)],
                       ),
                     ),
                   ),
@@ -654,11 +654,11 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.photo_library_rounded, size: 13, color: AppColors.textPrimary),
+                            const Icon(Icons.photo_library_rounded, size: 13, color: AppColors.playerInk),
                             const SizedBox(width: 5),
                             Text(
                               '${_photos.length} photos',
-                              style: const TextStyle(color: AppColors.textPrimary, fontSize: 12, fontWeight: FontWeight.w700),
+                              style: const TextStyle(color: AppColors.playerInk, fontSize: 12, fontWeight: FontWeight.w700),
                             ),
                           ],
                         ),
@@ -720,7 +720,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: AppColors.playerBorder),
                 boxShadow: const [BoxShadow(color: Color(0x14111827), blurRadius: 28, offset: Offset(0, 10))],
               ),
               child: Column(
@@ -746,14 +746,14 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                       ),
                       if (_court!['is_verified'] == true || _court!['is_verified'] == 1) ...[
                         const SizedBox(width: 8),
-                        const Icon(Icons.verified_rounded, size: 22, color: AppColors.primary),
+                        const Icon(Icons.verified_rounded, size: 22, color: AppColors.playerPrimary),
                       ],
                     ],
                   ),
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      const Icon(AppIcons.mapPin, size: 14, color: AppColors.primary),
+                      const Icon(AppIcons.mapPin, size: 14, color: AppColors.playerPrimary),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
@@ -770,7 +770,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                       decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.06),
+                        color: AppColors.playerPrimary.withValues(alpha: 0.06),
                         borderRadius: BorderRadius.circular(AppRadius.md),
                       ),
                       child: Row(
@@ -778,7 +778,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                         children: [
                           Text(
                             rupees(_headerRate),
-                            style: AppFonts.score(fontSize: 26, color: AppColors.primary),
+                            style: AppFonts.score(fontSize: 26, color: AppColors.playerPrimary),
                           ),
                           Text(
                             tr('/hr'),
@@ -826,7 +826,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                                 decoration: BoxDecoration(
                                   color: selected ? sportTint(_court!['type']).fg : Colors.white,
                                   borderRadius: BorderRadius.circular(AppRadius.full),
-                                  border: Border.all(color: selected ? Colors.transparent : AppColors.border),
+                                  border: Border.all(color: selected ? Colors.transparent : AppColors.playerBorder),
                                 ),
                                 alignment: Alignment.center,
                                 child: Text(
@@ -867,7 +867,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                   borderRadius: BorderRadius.circular(18),
                   boxShadow: const [BoxShadow(color: Color(0x1A111827), blurRadius: 3, offset: Offset(0, 1))],
                 ),
-                labelColor: AppColors.textPrimary,
+                labelColor: AppColors.playerInk,
                 unselectedLabelColor: AppColors.textSecondary,
                 labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                 unselectedLabelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
@@ -971,11 +971,11 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                         onPressed: _bookingLoading ? null : _book,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.white,
-                          foregroundColor: AppColors.primary,
+                          foregroundColor: AppColors.playerPrimary,
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           shape: const StadiumBorder(),
                           elevation: 0,
-                          shadowColor: AppColors.primary.withValues(alpha: 0.3),
+                          shadowColor: AppColors.playerPrimary.withValues(alpha: 0.3),
                         ),
                       child: _bookingLoading
                           ? const SizedBox(
@@ -988,7 +988,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                               child: Text(
                                 tr('Continue to pay'),
                                 maxLines: 1,
-                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary),
+                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.playerPrimary),
                               ),
                             ),
                     ),
@@ -1031,13 +1031,13 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                   width: 56,
                   margin: const EdgeInsets.only(right: 10),
                   decoration: BoxDecoration(
-                    color: selected ? AppColors.primary : Colors.white,
+                    color: selected ? AppColors.playerPrimary : Colors.white,
                     borderRadius: BorderRadius.circular(16),
                     border: selected ? null : Border.all(color: AppColors.borderLight),
                     boxShadow: selected
                         ? [
                             BoxShadow(
-                              color: AppColors.primary.withValues(alpha: 0.3),
+                              color: AppColors.playerPrimary.withValues(alpha: 0.3),
                               blurRadius: 16,
                               offset: const Offset(0, 6),
                             ),
@@ -1069,7 +1069,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                       const SizedBox(height: 4),
                       Text(
                         '${date.day}',
-                        style: AppFonts.score(fontSize: 22, color: selected ? Colors.white : AppColors.textPrimary),
+                        style: AppFonts.score(fontSize: 22, color: selected ? Colors.white : AppColors.playerInk),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -1410,7 +1410,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: AppColors.playerSurface,
             borderRadius: BorderRadius.circular(AppRadius.md),
           ),
           child: Column(

@@ -23,6 +23,7 @@ import 'widgets/day_strip.dart' show DayStripLegend;
 import 'home_logic.dart';
 import '../events/events_screen.dart';
 import 'home_sections.dart';
+import 'for_you.dart';
 import '../../core/lang.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -45,6 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final Map<String, Map<String, int>> _stripFirst = {};
   // The sections with businesses near the customer: the main menu.
   final _sections = HomeSections();
+  final _scroll = ScrollController();
 
   @override
   void initState() {
@@ -67,6 +69,7 @@ class _HomeScreenState extends State<HomeScreen> {
     playTimeChoice.removeListener(_onPlayTime);
     homeSection.removeListener(_onPlayTime);
     _sections.dispose();
+    _scroll.dispose();
     _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
@@ -296,10 +299,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             Container(
                               width: 36, height: 36,
                               decoration: BoxDecoration(
-                                color: AppColors.primary.withValues(alpha: 0.1),
+                                color: AppColors.playerPrimary.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: const Icon(Icons.my_location, size: 18, color: AppColors.primary),
+                              child: const Icon(Icons.my_location, size: 18, color: AppColors.playerPrimary),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -318,7 +321,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     if (suggestions.isNotEmpty) ...[
-                      Divider(height: 1, color: AppColors.border),
+                      Divider(height: 1, color: AppColors.playerBorder),
                       const SizedBox(height: 4),
                       Flexible(
                         child: ListView.builder(
@@ -345,13 +348,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                     Container(
                                       width: 32, height: 32,
                                       decoration: BoxDecoration(
-                                        color: AppColors.surface,
+                                        color: AppColors.playerSurface,
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Icon(
                                         type == 'city' || type == 'town' ? Icons.location_city : AppIcons.mapPin,
                                         size: 16,
-                                        color: AppColors.primary,
+                                        color: AppColors.playerPrimary,
                                       ),
                                     ),
                                     const SizedBox(width: 12),
@@ -431,7 +434,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               minPrice = 0; maxPrice = 10000; minRating = 0; sortBy = 'distance'; radius = 25;
                             });
                           },
-                          child: Text(tr('Reset'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                          child: Text(tr('Reset'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.playerPrimary)),
                         ),
                       ],
                     ),
@@ -454,7 +457,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                             decoration: BoxDecoration(
-                              color: selected ? AppColors.primary : AppColors.surface,
+                              color: selected ? AppColors.playerPrimary : AppColors.playerSurface,
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(e.$2, style: TextStyle(
@@ -474,7 +477,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     RangeSlider(
                       values: RangeValues(minPrice, maxPrice),
                       min: 0, max: 10000, divisions: 100,
-                      activeColor: AppColors.primary,
+                      activeColor: AppColors.playerPrimary,
                       inactiveColor: AppColors.surfaceDim,
                       onChanged: (v) => setSheetState(() { minPrice = v.start; maxPrice = v.end; }),
                     ),
@@ -497,7 +500,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                               decoration: BoxDecoration(
-                                color: selected ? AppColors.primary : AppColors.surface,
+                                color: selected ? AppColors.playerPrimary : AppColors.playerSurface,
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Row(
@@ -527,7 +530,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Slider(
                       value: radius.toDouble(),
                       min: 5, max: 100, divisions: 19,
-                      activeColor: AppColors.primary,
+                      activeColor: AppColors.playerPrimary,
                       inactiveColor: AppColors.surfaceDim,
                       onChanged: (v) => setSheetState(() => radius = v.round()),
                     ),
@@ -545,7 +548,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           Navigator.pop(ctx);
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
+                          backgroundColor: AppColors.playerPrimary,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                           elevation: 0,
                         ),
@@ -565,16 +568,18 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       body: StatusBarScrim(child: RefreshIndicator(
         onRefresh: () async {
           await _detectLocation();
         },
-        color: AppColors.primary,
+        color: AppColors.playerPrimary,
         child: CustomScrollView(
+          controller: _scroll,
           physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
           cacheExtent: 500,
           slivers: [
+            if (homeSection.value == forYouKey) ..._forYou() else ...[
             _buildHeader(),
             SliverToBoxAdapter(child: SectionMenu(sections: _sections)),
             // What's coming up, across every kind of booking, before anything to browse.
@@ -615,9 +620,151 @@ class _HomeScreenState extends State<HomeScreen> {
             _buildGhostSection(),
             const SliverToBoxAdapter(child: SizedBox(height: 100)),
             ],
+            ],
           ],
         ),
       )),
+    );
+  }
+
+  /// Opens a section from For you (or For you from a section), from the top of the page.
+  void _openSection(String key) {
+    chooseHomeSection(key);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  void _openNotifications() {
+    // Guests have no notifications: send them to sign in instead of an error screen.
+    if (!context.read<AuthProvider>().isLoggedIn) {
+      context.push('/login');
+      return;
+    }
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())).then((_) => _loadNotificationCount());
+  }
+
+  /// The For you landing (see for_you.dart and the approved home design).
+  List<Widget> _forYou() {
+    final auth = context.watch<AuthProvider>();
+    final first = auth.isLoggedIn ? auth.userName.split(' ').first : '';
+    return [
+      SliverToBoxAdapter(
+        child: ListenableBuilder(
+          listenable: _sections,
+          builder: (context, _) => ForYouHeader(
+            place: _locating ? tr('Detecting...') : tr(_locationLabel),
+            firstName: first,
+            signedIn: auth.isLoggedIn,
+            avatarUrl: auth.avatarUrl,
+            unread: _unreadNotifications,
+            onPlace: _showLocationPicker,
+            onBell: _openNotifications,
+            onAvatar: () => context.push('/login'),
+            onSearch: () => showSectionSearch(context, _sections.sections, _openSection),
+            onChip: _openSection,
+          ),
+        ),
+      ),
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.only(top: 18),
+          child: ListenableBuilder(
+            listenable: _sections,
+            builder: (_, _) => HeroBanner(sections: _sections.sections, onOpen: _openSection),
+          ),
+        ),
+      ),
+      const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.only(top: 12), child: UpcomingStrip())),
+      SliverToBoxAdapter(child: ForYouHeading(tr('Browse by section'))),
+      SliverToBoxAdapter(
+        child: ListenableBuilder(
+          listenable: _sections,
+          builder: (_, _) => SectionGrid(sections: _sections.sections, onOpen: _openSection),
+        ),
+      ),
+      SliverToBoxAdapter(child: _buildFreeRow()),
+      SliverToBoxAdapter(child: ForYouHeading(tr('What are you planning?'), sub: tr('Everything for one job, in one place'))),
+      SliverToBoxAdapter(child: PlanningRow(onOpen: _openSection)),
+      SliverToBoxAdapter(child: _buildPopular()),
+      _buildGhostSection(),
+      const SliverToBoxAdapter(child: SizedBox(height: 120)),
+    ];
+  }
+
+  void _openVenue(Map<String, dynamic> venue, {String? date}) => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => CourtDetailsScreen(courtId: courtIdFrom(venue['id']), initialDate: date, initialHour: freeHour(venue)),
+        ),
+      );
+
+  /// Free right now: courts near the customer with a free hour soon, as small cards.
+  Widget _buildFreeRow() {
+    final venues = context.watch<VenueProvider>();
+    if (!venues.fetched || venues.venues.isEmpty) return const SizedBox.shrink();
+    final now = DateTime.now();
+    final target = playTarget(PlayTime.now, now);
+    final candidates = venues.venues.where((v) => isOpenNow(v, now)).take(8).toList();
+    if (candidates.isEmpty) return const SizedBox.shrink();
+    _ensureStrips(target.date, candidates.map((v) => v['id']));
+    final loaded = candidates.every((v) => _strips[target.date]?.containsKey('${v['id']}') ?? false);
+    if (!loaded) return const SizedBox.shrink();
+    final free = withStrips(candidates, _strips[target.date], target, firstHours: _stripFirst[target.date])
+        .where((v) => v['free_from'] != null)
+        .take(6)
+        .toList();
+    if (free.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ForYouHeading(tr('Free right now'), link: tr('See all'), onLink: () => _openSection('sports')),
+        SizedBox(
+          height: 128,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            itemCount: free.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (context, i) {
+              final v = free[i];
+              final sport = sportLabel(v['type']) == 'Other' ? '' : tr(sportLabel(v['type']));
+              return FreeNowCard(
+                when: freeLabel(v),
+                kind: sport.isEmpty ? tr('Sports') : sport,
+                name: '${v['name'] ?? ''}',
+                line: venueListRate(v) != null ? trf('{0} an hour', [rupees(venueListRate(v))]) : '${v['location'] ?? ''}',
+                onTap: () => _openVenue(v, date: target.date),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Popular near you: the best places near the customer, with their photos.
+  Widget _buildPopular() {
+    final venues = context.watch<VenueProvider>();
+    final shown = venues.venues.take(4).toList();
+    if (shown.isEmpty) return const SizedBox.shrink();
+    final place = _locationLabel == 'All Venues' ? '' : tr(_locationLabel);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ForYouHeading(place.isEmpty ? tr('Popular near you') : trf('Popular in {0}', [place]),
+            link: tr('See all'), onLink: () => _openSection('sports')),
+        for (final v in shown)
+          PopularRow(
+            kind: [tr('Sports'), if (sportLabel(v['type']).isNotEmpty && sportLabel(v['type']) != 'Other') tr(sportLabel(v['type']))].join(' · '),
+            name: '${v['name'] ?? ''}',
+            line: [
+              if (v['distance_km'] != null) trf('{0} km away', [v['distance_km']]),
+              if (venueListRate(v) != null) trf('from {0}', [rupees(venueListRate(v))]),
+            ].join(' · '),
+            photo: getVenueImage(v),
+            section: 'sports',
+            onTap: () => _openVenue(v),
+          ),
+      ],
     );
   }
 
@@ -629,7 +776,7 @@ class _HomeScreenState extends State<HomeScreen> {
       floating: true,
       snap: true,
       toolbarHeight: 88,
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       surfaceTintColor: Colors.transparent,
       flexibleSpace: SafeArea(
         bottom: false,
@@ -668,7 +815,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Text(
                           first.isNotEmpty ? trf('Game on, {0}', [first]) : tr('Find your game'),
                           maxLines: 1,
-                          style: AppFonts.display(fontSize: 26, fontWeight: FontWeight.w900, height: 1.05, color: AppColors.textPrimary),
+                          style: AppFonts.display(fontSize: 26, fontWeight: FontWeight.w900, height: 1.05, color: AppColors.playerInk),
                         ),
                       ),
                     ],
@@ -696,9 +843,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         decoration: BoxDecoration(
                           color: Colors.white,
                           shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(color: AppColors.playerBorder),
                         ),
-                        child: const Icon(AppIcons.bell, size: 20, color: AppColors.textPrimary),
+                        child: const Icon(AppIcons.bell, size: 20, color: AppColors.playerInk),
                       ),
                       if (_unreadNotifications > 0)
                         Positioned(
@@ -855,7 +1002,7 @@ class _HomeScreenState extends State<HomeScreen> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(25),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: AppColors.playerBorder),
               ),
               child: Row(
                 children: [
@@ -948,7 +1095,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     width: 72,
                     height: 72,
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: AppColors.playerSurface,
                       shape: BoxShape.circle,
                     ),
                     child: Icon(AppIcons.map, size: 32, color: AppColors.textDisabled),
@@ -959,7 +1106,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
+                      color: AppColors.playerInk,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -992,7 +1139,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w900,
-                                color: AppColors.textPrimary,
+                                color: AppColors.playerInk,
                               ),
                         ),
                         const SizedBox(height: 2),
@@ -1013,7 +1160,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.06),
+                          color: AppColors.playerPrimary.withValues(alpha: 0.06),
                           borderRadius: BorderRadius.circular(AppRadius.full),
                         ),
                         child: Row(
@@ -1024,11 +1171,11 @@ class _HomeScreenState extends State<HomeScreen> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
+                                color: AppColors.playerPrimary,
                               ),
                             ),
                             SizedBox(width: 2),
-                            Icon(AppIcons.chevronRight, size: 14, color: AppColors.primary),
+                            Icon(AppIcons.chevronRight, size: 14, color: AppColors.playerPrimary),
                           ],
                         ),
                       ),
@@ -1132,7 +1279,7 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.only(bottom: 16),
       child: Shimmer.fromColors(
         baseColor: AppColors.surfaceDim,
-        highlightColor: AppColors.surface,
+        highlightColor: AppColors.playerSurface,
         child: Container(
           height: 240,
           decoration: BoxDecoration(
@@ -1164,7 +1311,7 @@ class StatusBarScrim extends StatelessWidget {
             left: 0,
             right: 0,
             height: top,
-            child: const IgnorePointer(child: ColoredBox(color: AppColors.surface)),
+            child: const IgnorePointer(child: ColoredBox(color: AppColors.playerSurface)),
           ),
       ],
     );

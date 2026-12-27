@@ -164,7 +164,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
                   ? const AppSpinner()
                   : Text(
                       widget.pickOnly ? trf('Add ({0})', [_selected.length]) : (_isGroup ? tr('Create') : tr('Chat')),
-                      style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
+                      style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.playerPrimary),
                     ),
             ),
         ],
@@ -198,7 +198,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
                       label: Text(name, style: const TextStyle(fontSize: 12)),
                       deleteIcon: const Icon(Icons.close, size: 16),
                       onDeleted: () => _toggleUser(id),
-                      backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                      backgroundColor: AppColors.playerPrimary.withValues(alpha: 0.1),
                       side: BorderSide.none,
                     ),
                   );
@@ -216,7 +216,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
                 hintText: tr('Search by name'),
                 prefixIcon: const Icon(Icons.search_rounded, size: 20),
                 filled: true,
-                fillColor: AppColors.surface,
+                fillColor: AppColors.playerSurface,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               ),
@@ -232,7 +232,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
                   Checkbox(
                     value: _isGroup,
                     onChanged: (v) => setState(() => _isGroup = v ?? false),
-                    activeColor: AppColors.primary,
+                    activeColor: AppColors.playerPrimary,
                   ),
                   Text(tr('Create group chat'), style: TextStyle(fontSize: 14)),
                 ],
@@ -281,18 +281,18 @@ class _NewChatScreenState extends State<NewChatScreen> {
                               final isSelected = _selected.contains(userId);
                               return ListTile(
                                 leading: CircleAvatar(
-                                  backgroundColor: AppColors.border,
+                                  backgroundColor: AppColors.playerBorder,
                                   backgroundImage: user['avatar_url'] != null ? NetworkImage(user['avatar_url']) : null,
                                   child: user['avatar_url'] == null
                                       ? Text(
                                           (user['name'] ?? '?')[0].toUpperCase(),
-                                          style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
+                                          style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.playerPrimary),
                                         )
                                       : null,
                                 ),
                                 title: Text(user['name'] ?? tr('User'), style: const TextStyle(fontWeight: FontWeight.w600)),
                                 trailing: isSelected
-                                    ? const Icon(Icons.check_circle_rounded, color: AppColors.primary)
+                                    ? const Icon(Icons.check_circle_rounded, color: AppColors.playerPrimary)
                                     : Icon(Icons.circle_outlined, color: AppColors.textDisabled),
                                 onTap: () => _toggleUser(userId),
                               );

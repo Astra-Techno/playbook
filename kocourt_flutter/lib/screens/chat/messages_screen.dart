@@ -19,7 +19,7 @@ class MessagesScreen extends StatelessWidget {
       length: 2,
       initialIndex: initialTab.clamp(0, 1),
       child: Scaffold(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.playerSurface,
         appBar: AppBar(
           title: Text(tr('Messages')),
           centerTitle: false,

@@ -45,7 +45,7 @@ class ClassPlaceView extends StatelessWidget {
     final batches = openBatches(data);
     final accepting = place['accepting_bookings'] != false;
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
@@ -122,7 +122,7 @@ class _BatchCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.playerBorder),
       ),
       child: Row(
         children: [
@@ -221,7 +221,7 @@ class _JoinBatchSheetState extends State<JoinBatchSheet> {
         ),
         Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: AppColors.playerSurface, borderRadius: BorderRadius.circular(12)),
           child: Text(joinFeeLine(b), style: const TextStyle(fontWeight: FontWeight.w600)),
         ),
         Text(tr('Your seat is held at once. You can leave the batch at any time.'), style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
@@ -299,7 +299,7 @@ class _ClassScreenState extends State<ClassScreen> {
     final s = _s;
     final brand = context.brand;
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       appBar: AppBar(title: Text(tr('Class')), backgroundColor: Colors.white, surfaceTintColor: Colors.transparent),
       body: _error != null
           ? LoadError(message: _error!, onRetry: _load)
@@ -315,7 +315,7 @@ class _ClassScreenState extends State<ClassScreen> {
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: AppColors.playerBorder),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -344,7 +344,7 @@ class _ClassScreenState extends State<ClassScreen> {
                               Expanded(
                                 child: Text(
                                   feeLine(s).isEmpty ? tr('Fee') : feeLine(s),
-                                  style: TextStyle(fontWeight: FontWeight.w800, color: s['fee_state'] == 'overdue' ? AppColors.error : AppColors.textPrimary),
+                                  style: TextStyle(fontWeight: FontWeight.w800, color: s['fee_state'] == 'overdue' ? AppColors.error : AppColors.playerInk),
                                 ),
                               ),
                               Text(monthlyFee(s['fee']), style: const TextStyle(fontWeight: FontWeight.w800)),

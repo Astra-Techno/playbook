@@ -128,8 +128,8 @@ class _CommentsSheetState extends State<CommentsSheet> {
                                     children: [
                                       CircleAvatar(
                                         radius: 16,
-                                        backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-                                        child: Text(jerseyInitials(name), style: AppFonts.score(fontSize: 12, color: AppColors.primary)),
+                                        backgroundColor: AppColors.playerPrimary.withValues(alpha: 0.1),
+                                        child: Text(jerseyInitials(name), style: AppFonts.score(fontSize: 12, color: AppColors.playerPrimary)),
                                       ),
                                       const SizedBox(width: 10),
                                       Expanded(
@@ -172,7 +172,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
                         onPressed: _sending ? null : _send,
                         icon: _sending
                             ? const AppSpinner(size: 18)
-                            : const Icon(Icons.send_rounded, color: AppColors.primary),
+                            : const Icon(Icons.send_rounded, color: AppColors.playerPrimary),
                       ),
                     ],
                   ),

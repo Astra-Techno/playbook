@@ -11,7 +11,7 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
-const isHome    = computed(() => route.path === '/')
+const isHome    = computed(() => route.path === '/' || !!route.meta.isHome)
 const isDetail  = computed(() => !!route.params.id || route.meta.isDetail)
 const title     = computed(() => route.meta.title || '')
 

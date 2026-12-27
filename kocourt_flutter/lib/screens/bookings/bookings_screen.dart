@@ -139,7 +139,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
     final shown = _showPast ? _past : _upcoming;
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       appBar: widget.standalone
           ? AppBar(
               title: Text(tr('My Bookings')),
@@ -239,7 +239,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                                 ))
                           : RefreshIndicator(
                               onRefresh: _loadBookings,
-                              color: AppColors.primary,
+                              color: AppColors.playerPrimary,
                               child: ListView.builder(
                                 physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
@@ -274,7 +274,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
             width: 72,
             height: 72,
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: AppColors.playerSurface,
               shape: BoxShape.circle,
             ),
             child: const Icon(AppIcons.calendarDays, size: 32, color: AppColors.textDisabled),
@@ -282,7 +282,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
           const SizedBox(height: 16),
           Text(
             tr('Login to see your bookings'),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.playerInk),
           ),
           const SizedBox(height: 20),
           SizedBox(
@@ -331,7 +331,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
           const SizedBox(height: 16),
           Text(
             tr('No bookings yet'),
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.playerInk),
           ),
           const SizedBox(height: 6),
           Text(
@@ -683,7 +683,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 boxShadow: on ? const [BoxShadow(color: Color(0x1A111827), blurRadius: 3, offset: Offset(0, 1))] : null,
               ),
               child: Text(label,
-                  style: TextStyle(fontSize: 14, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: on ? AppColors.textPrimary : AppColors.textSecondary)),
+                  style: TextStyle(fontSize: 14, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: on ? AppColors.playerInk : AppColors.textSecondary)),
             ),
           ),
         ),

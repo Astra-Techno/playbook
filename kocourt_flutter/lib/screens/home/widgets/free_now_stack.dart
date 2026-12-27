@@ -161,7 +161,7 @@ class _VenueCard extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.playerBorder),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

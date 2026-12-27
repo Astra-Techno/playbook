@@ -141,7 +141,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                         icon: const Icon(AppIcons.plus, size: 16),
                         label: Text(tr('Create a game'), style: TextStyle(fontWeight: FontWeight.w700)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
+                          backgroundColor: AppColors.playerPrimary,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
@@ -152,7 +152,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                 )
               : RefreshIndicator(
                   onRefresh: _loadMatches,
-                  color: AppColors.primary,
+                  color: AppColors.playerPrimary,
                   child: ListView.builder(
                     padding: const EdgeInsets.all(20),
                     itemCount: _matches.length,
@@ -168,7 +168,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
               margin: const EdgeInsets.only(right: 16),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                color: AppColors.primary,
+                color: AppColors.playerPrimary,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(
@@ -187,7 +187,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
   Widget build(BuildContext context) {
     final body = _body();
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       appBar: widget.embedded
           ? null
           : AppBar(

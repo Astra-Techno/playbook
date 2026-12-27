@@ -329,7 +329,7 @@ class PlaceCard extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.playerBorder),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

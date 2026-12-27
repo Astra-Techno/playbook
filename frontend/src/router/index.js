@@ -1,16 +1,24 @@
 import { useAuthStore } from '../stores/auth'
 import { createRouter, createWebHistory } from 'vue-router'
-import HomeView from '../views/HomeView.vue'
+import ForYouView from '../views/ForYouView.vue'
 
 const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
     scrollBehavior: () => ({ top: 0 }),
     routes: [
         {
+            // Home, "For you": the landing for every section.
             path: '/',
             name: 'home',
-            component: HomeView,
-            meta: { title: 'Home', showGreeting: true }
+            component: ForYouView,
+            meta: { title: 'Home', hideHeader: true, lang: true }
+        },
+        {
+            // Sports and fitness, which used to be Home.
+            path: '/sports',
+            name: 'sports',
+            component: () => import('../views/HomeView.vue'),
+            meta: { title: 'Sports', showGreeting: true, isHome: true, lang: true }
         },
         {
             path: '/login',

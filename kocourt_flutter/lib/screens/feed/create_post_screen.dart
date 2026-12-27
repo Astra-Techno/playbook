@@ -76,7 +76,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             onPressed: _posting ? null : _post,
             child: _posting
                 ? const AppSpinner(size: 18)
-                : Text(tr('Post'), style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
+                : Text(tr('Post'), style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.playerPrimary)),
           ),
         ],
       ),

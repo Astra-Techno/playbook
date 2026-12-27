@@ -61,7 +61,7 @@ class _HallBookingScreenState extends State<HallBookingScreen> {
     final terms = o['cancellation'] is Map ? o['cancellation'] as Map : null;
     final past = first != null && first.isBefore(now);
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       appBar: AppBar(title: Text(tr('Your booking'))),
       body: RefreshIndicator(
         onRefresh: _load,
@@ -73,7 +73,7 @@ class _HallBookingScreenState extends State<HallBookingScreen> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: AppColors.playerBorder),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -149,7 +149,7 @@ class _HallBookingScreenState extends State<HallBookingScreen> {
                   children: [
                     Text(
                       due.$1,
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: due.$2 ? AppColors.error : AppColors.textPrimary),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: due.$2 ? AppColors.error : AppColors.playerInk),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -233,7 +233,7 @@ class _HallBookingScreenState extends State<HallBookingScreen> {
                   ),
               ],
             ),
-            style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w500, color: bold ? AppColors.textPrimary : AppColors.textSecondary),
+            style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w500, color: bold ? AppColors.playerInk : AppColors.textSecondary),
           ),
         ),
         Text(
@@ -324,7 +324,7 @@ class HallBookingCard extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.playerBorder),
             ),
             child: Row(
               children: [

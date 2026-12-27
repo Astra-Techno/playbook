@@ -108,7 +108,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                 )
               : RefreshIndicator(
                   onRefresh: _load,
-                  color: AppColors.primary,
+                  color: AppColors.playerPrimary,
                   child: ListView.builder(
                     padding: const EdgeInsets.all(20),
                     itemCount: _subs.length,
@@ -191,7 +191,7 @@ Future<void> showMemberPass(BuildContext context, Map<String, dynamic> sub) asyn
             const SizedBox(height: 6),
             Text(tr('Show this at the door'), style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
             const SizedBox(height: 14),
-            Text(trf('{0} {1} this month', [visits, visits == 1 ? 'visit' : 'visits']), style: AppFonts.score(fontSize: 20, color: AppColors.primary)),
+            Text(trf('{0} {1} this month', [visits, visits == 1 ? 'visit' : 'visits']), style: AppFonts.score(fontSize: 20, color: AppColors.playerPrimary)),
           ],
         ),
       ),

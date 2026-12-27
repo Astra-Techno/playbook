@@ -107,7 +107,7 @@ class _ServiceViewState extends State<ServiceView> {
     final price = serviceFromPrice(_service['price_from']);
     final travel = travelLine(_service['area_km']);
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
@@ -161,7 +161,7 @@ class _ServiceViewState extends State<ServiceView> {
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: AppColors.border),
+                              border: Border.all(color: AppColors.playerBorder),
                             ),
                             child: Text(d, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                           ),
@@ -199,7 +199,7 @@ class _ServiceViewState extends State<ServiceView> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.playerBorder),
       ),
       child: Column(
         children: [
@@ -300,7 +300,7 @@ class _ServiceViewState extends State<ServiceView> {
                   '${d.day}',
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: picked ? Colors.white : (enabled ? AppColors.textPrimary : AppColors.textMuted),
+                    color: picked ? Colors.white : (enabled ? AppColors.playerInk : AppColors.textMuted),
                     decoration: state == 'full' ? TextDecoration.lineThrough : null,
                   ),
                 ),
@@ -326,7 +326,7 @@ class _ServiceViewState extends State<ServiceView> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.playerBorder),
       ),
       child: Row(
         children: [
@@ -360,7 +360,7 @@ class _ServiceViewState extends State<ServiceView> {
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
         decoration: const BoxDecoration(
           color: Colors.white,
-          border: Border(top: BorderSide(color: AppColors.border)),
+          border: Border(top: BorderSide(color: AppColors.playerBorder)),
         ),
         child: Row(
           children: [

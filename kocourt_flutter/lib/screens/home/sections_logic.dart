@@ -15,6 +15,7 @@ List<Map<String, dynamic>> get fallbackSections => [
 /// Short menu words for the sections (the server's labels are longer, for headings).
 String sectionTab(String key) =>
     {
+      'foryou': tr('For you'),
       'sports': tr('Sports'),
       'venues': tr('Halls'),
       'events': tr('Wedding services'),
@@ -150,4 +151,45 @@ DateTime? _at(Object? v) => DateTime.tryParse('${v ?? ''}'.replaceFirst(' ', 'T'
         route: item['booking_id'] != null ? '/booking-confirmation/${item['booking_id']}' : '/bookings',
       );
   }
+}
+
+/// Everyday words that point to a section, for Home's search ("haircut" is Beauty).
+const _sectionWords = {
+  'beauty': ['salon', 'haircut', 'hair', 'parlour', 'parlor', 'spa', 'makeup', 'facial', 'shave'],
+  'home': ['ac', 'plumber', 'electrician', 'carpenter', 'ro', 'pest', 'clean', 'paint', 'repair'],
+  'venues': ['hall', 'mahal', 'marriage', 'wedding', 'party', 'function', 'farm', 'mandapam'],
+  'events': ['caterer', 'catering', 'food', 'photo', 'video', 'decoration', 'decor', 'stage', 'nadaswaram', 'mehendi', 'makeup'],
+  'health': ['doctor', 'dentist', 'clinic', 'physio', 'lab', 'scan'],
+  'learning': ['class', 'tuition', 'dance', 'music', 'abacus', 'coaching', 'silambam', 'yoga', 'swim'],
+  'sports': ['badminton', 'turf', 'football', 'cricket', 'court', 'tennis', 'gym', 'pickleball', 'nets', 'game'],
+  'vehicles': ['bike', 'car', 'scooter', 'service', 'wash', 'tyre', 'battery', 'towing'],
+  'repairs': ['mobile', 'phone', 'tv', 'laptop', 'fridge', 'washing', 'repair'],
+  'everyday': ['tailor', 'laundry', 'iron', 'xerox', 'print', 'key'],
+  'pets': ['pet', 'dog', 'cat', 'vet', 'grooming'],
+};
+
+/// Home search: sections and kinds near the customer whose name, Tamil name or everyday
+/// words match [query]. An empty query lists every section.
+List<({String label, String section})> searchSections(List<Map<String, dynamic>> sections, String query) {
+  final q = query.trim().toLowerCase();
+  final out = <({String label, String section})>[];
+  final seen = <String>{};
+  void add(String label, String section) {
+    if (seen.add('$section|$label')) out.add((label: label, section: section));
+  }
+
+  for (final s in sections) {
+    final key = '${s['key']}';
+    final names = [sectionTab(key), '${s['label'] ?? ''}', '${s['label_ta'] ?? ''}'];
+    if (q.isEmpty || names.any((n) => n.toLowerCase().contains(q)) || (_sectionWords[key] ?? const []).any((w) => w.startsWith(q) || q.startsWith(w))) {
+      add(sectionTab(key), key);
+    }
+    if (q.isEmpty) continue;
+    for (final k in (s['kinds'] as List? ?? const [])) {
+      if (k is! Map) continue;
+      final label = '${k['label'] ?? ''}', ta = '${k['label_ta'] ?? ''}';
+      if (label.toLowerCase().contains(q) || (ta.isNotEmpty && ta.contains(q))) add(inTamil && ta.isNotEmpty ? ta : label, key);
+    }
+  }
+  return out;
 }

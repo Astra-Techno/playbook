@@ -25,7 +25,7 @@ class FaqScreen extends StatelessWidget {
         itemBuilder: (_, i) {
           return Container(
             margin: const EdgeInsets.only(bottom: 8),
-            decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: AppColors.playerSurface, borderRadius: BorderRadius.circular(12)),
             child: ExpansionTile(
               tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

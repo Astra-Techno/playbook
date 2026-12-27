@@ -60,7 +60,7 @@ class _SlotGroupsScreenState extends State<SlotGroupsScreen> {
     final auth = context.watch<AuthProvider>();
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       appBar: AppBar(
         title: Text(tr('Slot Groups'), style: TextStyle(fontWeight: FontWeight.w800)),
         centerTitle: false,
@@ -101,7 +101,7 @@ class _SlotGroupsScreenState extends State<SlotGroupsScreen> {
                         setState(() => _loading = true);
                         await _loadGroups();
                       },
-                      color: AppColors.primary,
+                      color: AppColors.playerPrimary,
                       child: ListView.builder(
                         padding: const EdgeInsets.all(16),
                         itemCount: _groups.length,
@@ -201,7 +201,7 @@ class _SlotGroupsScreenState extends State<SlotGroupsScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: AppColors.playerSurface,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Row(
@@ -221,7 +221,7 @@ class _SlotGroupsScreenState extends State<SlotGroupsScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: AppColors.primary,
+                        color: AppColors.playerPrimary,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(

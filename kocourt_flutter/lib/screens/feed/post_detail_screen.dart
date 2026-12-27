@@ -93,7 +93,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                     children: [
                       CircleAvatar(
                         radius: 20,
-                        backgroundColor: AppColors.border,
+                        backgroundColor: AppColors.playerBorder,
                         child: Text((_post!['user_name'] ?? 'U')[0].toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w800)),
                       ),
                       const SizedBox(width: 12),
@@ -148,7 +148,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                       children: [
                         CircleAvatar(
                           radius: 14,
-                          backgroundColor: AppColors.border,
+                          backgroundColor: AppColors.playerBorder,
                           child: Text((c['user_name'] ?? 'U')[0].toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                         ),
                         const SizedBox(width: 10),
@@ -191,7 +191,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   ),
                 ),
                 IconButton(
-                  tooltip: tr('Send comment'),onPressed: _comment, icon: const Icon(Icons.send_rounded, color: AppColors.primary)),
+                  tooltip: tr('Send comment'),onPressed: _comment, icon: const Icon(Icons.send_rounded, color: AppColors.playerPrimary)),
               ],
             ),
           ),
