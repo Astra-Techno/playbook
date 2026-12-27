@@ -185,6 +185,47 @@ $db->exec("DELETE FROM refund_events WHERE refund_request_id IN (SELECT id FROM 
 $db->exec("DELETE FROM refund_requests WHERE payment_id = $pay");
 $db->exec("DELETE FROM user_notifications WHERE user_id = $customer");
 
+// Users, reports and the admin team (PR 10).
+require_once __DIR__ . '/../src/AdminUsers.php';
+require_once __DIR__ . '/../src/UserBlocks.php';
+UserBlocks::ensureTables($db);
+$refusedWith = function (callable $fn): string { try { $fn(); return ''; } catch (InvalidArgumentException $e) { return $e->getMessage(); } };
+$bad = $insert('users', ['name' => 'Zq Rude', 'phone' => '8' . random_int(100000000, 999999999), 'created_at' => '2031-06-11 09:00:00']);
+$db->prepare('INSERT INTO user_sessions (user_id, token, created_at) VALUES (?, ?, NOW())')->execute([$bad, bin2hex(random_bytes(32))]);
+check(str_contains($refusedWith(fn() => AdminUsers::block($db, $admin, $bad, 'no')), 'Say why'), 'blocking needs a reason');
+check(str_contains($refusedWith(fn() => AdminUsers::block($db, $admin, (int)$admin['id'], 'Zq testing self')), 'own account'), 'an admin cannot block themselves');
+$u = AdminUsers::block($db, $admin, $bad, 'Zq abuse in chat');
+$s = $db->prepare('SELECT COUNT(*) FROM user_sessions WHERE user_id = ?'); $s->execute([$bad]);
+check($u['blocked'] && $u['suspended_reason'] === 'Zq abuse in chat' && (int)$s->fetchColumn() === 0, 'a blocked account is signed out everywhere');
+check(AdminUsers::list($db, ['filter' => 'blocked', 'q' => 'Zq Rude'])['total'] === 1, 'the blocked list finds it');
+check(str_contains($refusedWith(fn() => AdminUsers::setAccess($db, $admin, $bad, 'admin_staff', ['users'])), 'Unblock'), 'a blocked account cannot be given admin access');
+AdminUsers::unblock($db, $admin, $bad, 'Zq said sorry');
+check(!AdminUsers::one($db, $bad)['blocked'], 'unblocking lets it sign in again');
+
+$reporter = $insert('users', ['name' => 'Zq Reporter', 'phone' => '8' . random_int(100000000, 999999999), 'created_at' => '2031-06-11 09:00:00']);
+$report = $insert('user_reports', ['reporter_id' => $reporter, 'reported_id' => $bad, 'reason' => 'abuse', 'details' => 'Zq rude words', 'status' => 'open', 'created_at' => '2031-06-11 10:00:00']);
+$closed = AdminUsers::handle($db, $admin, $report, 'block', 'Zq confirmed in chat');
+check($closed['status'] === 'actioned' && $closed['reported_blocked'] && $closed['handled_note'] === 'Zq confirmed in chat', 'closing a report with block blocks the reported account');
+check(str_contains($refusedWith(fn() => AdminUsers::handle($db, $admin, $report, 'dismiss', 'Zq again here')), 'closed already'), 'a closed report stays closed');
+check(array_column(AdminLog::search($db, ['user_id' => (string)$bad])['log'], 'action') === ['report_block', 'user_unblock', 'user_block'], 'the log lists what was done to the account, newest first');
+
+$helper = $insert('users', ['name' => 'Zq Helper', 'phone' => '8' . random_int(100000000, 999999999), 'created_at' => '2031-06-11 09:00:00']);
+$h = AdminUsers::setAccess($db, $admin, $helper, 'admin_staff', ['bookings', 'staff', 'nonsense']);
+check($h['role'] === 'admin_staff' && $h['permissions'] === ['view', 'bookings'], 'admin staff get only what they were given; adding staff is for full admins');
+check(AdminAccess::allowed(['id' => $helper, 'role' => 'admin_staff'], 'bookings') && !AdminAccess::allowed(['id' => $helper, 'role' => 'admin_staff'], 'businesses'),
+    'their permissions apply where only the signed-in user is known');
+check(str_contains($refusedWith(fn() => AdminUsers::block($db, $admin, $helper, 'Zq testing staff')), 'admin access first'), 'admin staff lose access before they can be blocked');
+check(str_contains($refusedWith(fn() => AdminUsers::setAccess($db, ['id' => $helper, 'role' => 'admin'], $helper, 'admin', [])), 'own access'), 'nobody changes their own access');
+AdminUsers::setAccess($db, $admin, $helper, 'user', []);
+check(AdminUsers::one($db, $helper)['role'] === 'user' && AdminLog::search($db, ['user_id' => (string)$helper, 'limit' => 1])['log'][0]['action'] === 'staff_remove', 'taking access away is logged');
+$admins = (int)$db->query("SELECT COUNT(*) FROM users WHERE role = 'admin'")->fetchColumn();
+if ($admins === 1) check(str_contains($refusedWith(fn() => AdminUsers::setAccess($db, ['id' => $helper, 'role' => 'admin'], (int)$admin['id'], 'user', [])), 'at least one'), 'the last full admin cannot be removed');
+$page = AdminLog::search($db, [], 2);
+check(count($page['log']) === 2 && $page['next_before'] !== null && AdminLog::search($db, ['before_id' => (string)$page['next_before']], 2)['log'][0]['id'] < $page['next_before'], 'the log comes in pages');
+$db->exec("DELETE FROM user_reports WHERE reported_id = $bad");
+$db->exec("DELETE FROM admin_log WHERE user_id IN ($bad, $helper)");
+AdminAccess::forget();
+
 // Leave nothing behind for the other tests or a local copy.
 $db->exec("DELETE FROM admin_log WHERE court_id IN ($hall, $arena, $spark, $salon, $hidden)");
 $db->exec("DELETE FROM bookings WHERE created_at >= '2031-01-01'");

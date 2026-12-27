@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/AdminAccess.php';
+
 require_once __DIR__ . '/ServiceBooking.php';
 require_once __DIR__ . '/BusinessCategory.php';
 require_once __DIR__ . '/DayBooking.php';
@@ -126,7 +128,7 @@ final class PlaceSetup
         $stmt = $db->prepare('SELECT * FROM courts WHERE id = ?');
         $stmt->execute([$courtId]);
         $court = $stmt->fetch(PDO::FETCH_ASSOC);
-        if (!$court || ((int)$court['owner_id'] !== (int)$user['id'] && ($user['role'] ?? '') !== 'admin')) throw new DomainException('Place not found', 404);
+        if (!$court || ((int)$court['owner_id'] !== (int)$user['id'] && !AdminAccess::allowed($user, 'businesses'))) throw new DomainException('Place not found', 404);
         return $court;
     }
 

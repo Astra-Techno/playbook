@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/AdminAccess.php';
+
 /** What a venue staff role may do. A role applies only to the venue it was granted on. */
 final class StaffAccess
 {
@@ -58,7 +60,8 @@ final class StaffAccess
      */
     public static function canAtVenue(PDO $db, int $courtId, array $user, string $action): bool
     {
-        if (($user['role'] ?? '') === 'admin') {
+        // KoCourt admins, and admin staff allowed to manage businesses (docs/admin/DASHBOARD.md).
+        if (AdminAccess::allowed($user, 'businesses')) {
             return true;
         }
         $owner = $db->prepare('SELECT owner_id FROM courts WHERE id = ?');

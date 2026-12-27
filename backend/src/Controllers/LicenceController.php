@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../AdminAccess.php';
+
 require_once __DIR__ . '/../AdminLog.php';
 require_once __DIR__ . '/../LicenceCheck.php';
 require_once __DIR__ . '/../VenuePublicationPolicy.php';
@@ -53,7 +55,7 @@ class LicenceController
     public function admin(array $seg): void
     {
         $this->run(function (PDO $db, array $user) use ($seg) {
-            if (($user['role'] ?? '') !== 'admin') throw new DomainException('Not found', 404);
+            if (!AdminAccess::allowed($user, $_SERVER['REQUEST_METHOD'] === 'GET' ? 'view' : 'businesses')) throw new DomainException('Not found', 404);
             $id = isset($seg[2]) && ctype_digit((string)$seg[2]) ? (int)$seg[2] : 0;
             if (!$id && $_SERVER['REQUEST_METHOD'] === 'GET') return ['licences' => LicenceCheck::queue($db, (string)($_GET['status'] ?? LicenceCheck::PENDING))];
             if ($id && ($seg[3] ?? '') === 'review' && $_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -72,7 +74,7 @@ class LicenceController
 
     private function owns(array $court, array $user): bool
     {
-        return ($user['role'] ?? '') === 'admin' || (int)($court['owner_id'] ?? 0) === (int)$user['id'];
+        return AdminAccess::allowed($user, 'businesses') || (int)($court['owner_id'] ?? 0) === (int)$user['id'];
     }
 
     private function run(callable $fn): void

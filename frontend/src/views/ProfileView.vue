@@ -241,6 +241,8 @@ const debugSendTestPush = async () => {
 }
 
 const menuGroups = computed(() => [
+    // KoCourt's own team: full admins and admin staff.
+    ...(auth.isAdminTeam ? [{ group: 'KoCourt', items: [{ label: 'Admin dashboard', icon: Shield, action: () => router.push('/admin') }] }] : []),
     {
         group: 'Activity',
         items: [

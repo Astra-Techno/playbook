@@ -50,8 +50,9 @@ const range = computed(() => {
 })
 
 const canRefund = computed(() => (me.value.permissions || []).includes('refunds'))
-// The cancel and the owner pages check the full admin role on the server.
-const isFullAdmin = computed(() => (me.value.permissions || []).includes('staff'))
+// The server checks the same permissions: 'bookings' to cancel, 'businesses' for the owner pages.
+const canCancel = computed(() => (me.value.permissions || []).includes('bookings'))
+const canManage = computed(() => (me.value.permissions || []).includes('businesses'))
 
 const open = ref(null)
 const detail = ref(null)
@@ -222,12 +223,12 @@ const span = (b) => {
                             </div>
 
                             <div class="space-y-2 border-t border-slate-100 pt-4">
-                                <RouterLink v-if="isFullAdmin" :to="`/my-venues/${detail.court.id}`" class="btn-line w-full"><Settings2 :size="15" /> Manage {{ detail.court.name }}</RouterLink>
+                                <RouterLink v-if="canManage" :to="`/my-venues/${detail.court.id}`" class="btn-line w-full"><Settings2 :size="15" /> Manage {{ detail.court.name }}</RouterLink>
                                 <RouterLink :to="{ path: '/admin/bookings', query: { court_id: String(detail.court.id), when: 'all' } }" class="btn-line w-full" @click="open = null">All bookings of this business</RouterLink>
-                                <button v-if="isFullAdmin && detail.can_cancel" class="btn-line w-full text-rose-700 hover:bg-rose-50" :disabled="busy" @click="cancel">
+                                <button v-if="canCancel && detail.can_cancel" class="btn-line w-full text-rose-700 hover:bg-rose-50" :disabled="busy" @click="cancel">
                                     <Loader2 v-if="busy" :size="15" class="animate-spin" /><XCircle v-else :size="15" /> Cancel this booking
                                 </button>
-                                <p v-if="isFullAdmin && detail.can_cancel" class="text-xs text-slate-500">{{ cancelWords(detail) }}</p>
+                                <p v-if="canCancel && detail.can_cancel" class="text-xs text-slate-500">{{ cancelWords(detail) }}</p>
                             </div>
                         </template>
                     </div>

@@ -36,6 +36,35 @@ final class AdminAccess
         return in_array($permission, self::permissions($user), true);
     }
 
+    /** @var array<int, ?string> stored lists already read in this request */
+    private static array $stored = [];
+
+    /**
+     * Like can(), for a user from Auth::user(), which does not carry the stored list: an admin
+     * staff member's list is read once per request. Owner pages and the older admin calls use
+     * this, so staff given 'businesses' or 'bookings' can do those things there too.
+     */
+    public static function allowed(array $user, string $permission): bool
+    {
+        if (($user['role'] ?? '') === self::STAFF_ROLE && !array_key_exists('admin_permissions', $user)) {
+            $id = (int)($user['id'] ?? 0);
+            if (!array_key_exists($id, self::$stored)) {
+                require_once __DIR__ . '/../config/database.php';
+                $s = Database::getConnection()->prepare('SELECT admin_permissions FROM users WHERE id = ?');
+                $s->execute([$id]);
+                self::$stored[$id] = $s->fetchColumn() ?: null;
+            }
+            $user['admin_permissions'] = self::$stored[$id];
+        }
+        return self::can($user, $permission);
+    }
+
+    /** Forget lists read in this request (after a change, and between tests). */
+    public static function forget(): void
+    {
+        self::$stored = [];
+    }
+
     /** The signed-in user, or a 403 when they may not do $permission. */
     public static function require(string $permission): array
     {

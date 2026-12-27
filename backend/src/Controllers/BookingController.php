@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../AdminAccess.php';
+
 require_once __DIR__ . '/../Models/Booking.php';
 require_once __DIR__ . '/../SlotLock.php';
 require_once __DIR__ . '/../Models/Subscription.php';
@@ -56,7 +58,7 @@ class BookingController {
 
         $isBookingOwner = (int)$b['user_id'] === $user_id;
         $isCourtOwner   = (int)$b['owner_id'] === $user_id;
-        $isAdmin        = $authUser['role'] === 'admin';
+        $isAdmin        = AdminAccess::allowed($authUser, 'bookings');
         $isStaff = StaffAccess::canAtVenue($booking->conn, (int)$b['court_id'], $authUser, 'booking_changes');
 
         if (!$isBookingOwner && !$isCourtOwner && !$isStaff && !$isAdmin) {
@@ -258,7 +260,7 @@ class BookingController {
 
         $isBookingOwner = (int)$booking['user_id'] === $userId;
         $isCourtOwner = (int)$booking['owner_id'] === $userId;
-        $isAdmin = ($authUser['role'] ?? '') === 'admin';
+        $isAdmin = AdminAccess::allowed($authUser, 'bookings');
         $isStaff = StaffAccess::canAtVenue($db, (int)$booking['court_id'], $authUser, 'booking_changes');
         if (!$isBookingOwner && !$isCourtOwner && !$isStaff && !$isAdmin) {
             http_response_code(403);

@@ -13,7 +13,7 @@ const auth = useAuthStore()
 const courtId = computed(() => (/^\/my-venues\/(\d+)/.exec(route.path) || [])[1] || null)
 const court = ref(null)
 
-watch([courtId, () => auth.isAdmin], async ([id, admin]) => {
+watch([courtId, () => auth.isAdminTeam], async ([id, admin]) => {
     if (!id || !admin) { court.value = null; return }
     if (court.value && String(court.value.id) === String(id)) return
     try {

@@ -1,3 +1,4 @@
+import { useAuthStore } from '../stores/auth'
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 
@@ -346,6 +347,10 @@ const router = createRouter({
                 { path: 'licences', name: 'admin-licences', component: () => import('../admin/AdminLicences.vue'), meta: { title: 'Licence checks' } },
                 { path: 'bookings', name: 'admin-bookings', component: () => import('../admin/AdminBookings.vue'), meta: { title: 'Bookings' } },
                 { path: 'money', name: 'admin-money', component: () => import('../admin/AdminMoney.vue'), meta: { title: 'Money' } },
+                { path: 'users', name: 'admin-users', component: () => import('../admin/AdminUsers.vue'), meta: { title: 'Users' } },
+                { path: 'reports', name: 'admin-reports', component: () => import('../admin/AdminReports.vue'), meta: { title: 'Reports' } },
+                { path: 'team', name: 'admin-team', component: () => import('../admin/AdminTeam.vue'), meta: { title: 'Admin team' } },
+                { path: 'log', name: 'admin-log', component: () => import('../admin/AdminLogPage.vue'), meta: { title: 'Admin log' } },
                 { path: 'tools', name: 'admin-tools', component: () => import('../admin/AdminTools.vue'), meta: { title: 'Tools' } },
                 { path: 'settings', name: 'commerce-settings', component: () => import('../admin/AdminSettings.vue'), meta: { title: 'Commercial settings' } },
             ],
@@ -415,12 +420,21 @@ const safeGetUser = () => {
     }
 }
 
-router.beforeEach((to, from, next) => {
+const ADMIN_TEAM = ['admin', 'admin_staff']
+let roleChecked = false
+
+router.beforeEach(async (to, from, next) => {
     const token = localStorage.getItem('token')
-    const user = safeGetUser()
+    let user = safeGetUser()
     const isLoggedIn = !!token && !!user
 
-    if (to.meta.requiresAdmin && (!isLoggedIn || !['admin', 'admin_staff'].includes(user?.role))) {
+    if (to.meta.requiresAdmin && isLoggedIn && !ADMIN_TEAM.includes(user?.role) && !roleChecked) {
+        // Someone just given admin access still has their old role saved: ask once.
+        roleChecked = true
+        await useAuthStore().refreshUser()
+        user = safeGetUser()
+    }
+    if (to.meta.requiresAdmin && (!isLoggedIn || !ADMIN_TEAM.includes(user?.role))) {
         return next({ name: 'home' })
     }
 

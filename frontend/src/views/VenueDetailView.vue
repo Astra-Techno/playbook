@@ -32,7 +32,7 @@ onMounted(async () => {
             .then(r => { earnings.value = r.data.summary })
             .catch(() => {})
         axios.get(`/places/${route.params.id}`).then(r => { kind.value = r.data?.category || null }).catch(() => {})
-        if (String(court.value?.owner_id) === String(auth.user?.id) || auth.isAdmin) {
+        if (String(court.value?.owner_id) === String(auth.user?.id) || auth.isAdminTeam) {
             axios.get(`/places/${route.params.id}/setup`).then(r => { setup.value = r.data }).catch(() => {})
         }
     } catch {
@@ -46,7 +46,7 @@ onMounted(async () => {
 // Is the logged-in user the owner of this venue?
 const isVenueOwner = computed(() => court.value && String(court.value.owner_id) === String(auth.user?.id))
 // A KoCourt admin managing the business gets the owner's pages the server lets them use.
-const canSetUp = computed(() => isVenueOwner.value || auth.isAdmin)
+const canSetUp = computed(() => isVenueOwner.value || auth.isAdminTeam)
 
 const deleteCourt = async () => {
     if (!confirm(`Delete "${court.value.name}"? This cannot be undone.`)) return
@@ -162,7 +162,7 @@ const menuGroups = computed(() => {
                     <div class="flex items-center gap-2">
                         <div v-if="!isVenueOwner" class="flex items-center gap-1 bg-amber-50 border border-amber-100 text-ending text-[10px] font-bold px-2.5 py-1.5 rounded-full">
                             <ShieldCheck :size="11" />
-                            {{ auth.isAdmin ? 'KoCourt admin' : 'Staff Access' }}
+                            {{ auth.isAdminTeam ? 'KoCourt admin' : 'Staff Access' }}
                         </div>
                         <button v-if="isVenueOwner" @click="router.push(`/my-venues/${court.id}/edit`)"
                             class="text-xs font-bold text-on-surface bg-gray-100 px-3 py-1.5 rounded-full">

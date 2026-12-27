@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/AdminAccess.php';
+
 require_once __DIR__ . '/AdminLog.php';
 
 /**
@@ -70,7 +72,7 @@ final class AdminManage
     /** Whether this user is a full admin acting on a business that isn't theirs. */
     public static function actingAsAdmin(PDO $db, array $user, int $courtId): bool
     {
-        if (($user['role'] ?? '') !== 'admin') return false;
+        if (!in_array($user['role'] ?? '', ['admin', AdminAccess::STAFF_ROLE], true)) return false;
         $s = $db->prepare('SELECT owner_id FROM courts WHERE id = ?');
         $s->execute([$courtId]);
         $owner = $s->fetchColumn();
@@ -98,7 +100,7 @@ final class AdminManage
         if ($words === null) return;
         try {
             $user = Auth::user();
-            if (!$user || ($user['role'] ?? '') !== 'admin') return;
+            if (!$user || !in_array($user['role'] ?? '', ['admin', AdminAccess::STAFF_ROLE], true)) return;
             $db = Database::getConnection();
             $raw = file_get_contents('php://input') ?: '';
             $body = json_decode($raw, true);

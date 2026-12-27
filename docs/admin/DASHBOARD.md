@@ -216,6 +216,54 @@ bookings are visible to customers, by the same rule as `VenuePublicationPolicy::
   cancelling a booking after an admin's partial refund refunds the rest instead of failing
   (`BookingController::cancel`, `DayBookingCancel`).
 
+## Users, reports and the admin team (PR 10)
+
+- **Users** (`/admin/users`): every account, by ID, name or phone, with filters for business
+  owners, the admin team and blocked accounts.
+  - A panel per user shows their businesses, latest bookings, reports about them and by them,
+    and every change admins made to the account.
+  - Blocking needs a reason (5 to 300 letters) and the `users` permission. It signs the account
+    out on every device (`auth_token` and `user_sessions` cleared) and stops new sign-ins:
+    `Auth` treats a blocked token as signed out, and `verify-otp` answers 403 with `blocked: true`.
+  - Bookings stay as they are. Admins and admin staff can't be blocked until their admin access
+    is taken away, and nobody can block themselves.
+- **Reports** (`/admin/reports`): reports people send from chat, open first. Each is closed with
+  a note, either with no action (`dismissed`) or by blocking the reported account (`actioned`).
+  Who closed it, when, and the note are kept on the report.
+- **Admin team** (`/admin/team`, full admins only):
+  - Find someone by phone (they need a KoCourt account), then make them admin staff with the
+    permissions ticked, or a full admin, or take their access away.
+  - Nobody changes their own access, the last full admin can't be removed, and a blocked
+    account can't be given access. Every change is logged (`staff_add`, `staff_change`,
+    `staff_remove`).
+- **Admin log** (`/admin/log`): every logged change, newest first, by kind of change, by admin,
+  or for one business or user, 50 at a time.
+- **Admin staff permissions now apply outside `/admin`** (`AdminAccess::allowed`):
+  - `businesses` opens owner pages for any business (`StaffAccess`, `PlaceSetup`), licence
+    checks and publishing.
+  - `bookings` allows cancelling and changing any booking.
+  - Weekly games stay with full admins, and so do Tools and Commercial settings, which still
+    call the older full-admin routes. The menu hides what a person can't use.
+- **Calls** (`AdminController`, `AdminUsers`):
+  - `GET /admin/people`, `GET /admin/people/{id}`, `GET /admin/reports`, `GET /admin/team`:
+    `view`.
+  - `GET /admin/log?action=&admin_id=&court_id=&user_id=&before_id=`: `view`.
+  - `POST /admin/people/{id}/block|unblock {reason}` and
+    `POST /admin/reports/{id}/close {outcome, note}`: `users`.
+  - `GET /admin/team/find?phone=` and `POST /admin/people/{id}/access {role, permissions}`:
+    `staff`.
+  - The older `GET /admin/users` and `PUT /admin/users/{id}/role`, used by the Tools page and
+    the business app's admin screen, are unchanged.
+- **Web app**:
+  - The profile page links to the dashboard for the admin team.
+  - The admin pages check the saved role once against the server, so someone given access
+    doesn't need to sign out first.
+  - The review pop-up no longer opens over admin pages.
+
 ## Schema
 
 `064_admin.sql` (schema v57): `admin_log`, and `users.admin_permissions`.
+
+`065_admin_staff.sql` (schema v58): `users.suspended_at` and `suspended_reason` (blocked
+accounts), `user_reports.handled_by`, `handled_at` and `handled_note`, and an index on
+`admin_log (user_id, created_at)`.

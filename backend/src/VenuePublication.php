@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/AdminAccess.php';
+
 require_once __DIR__ . '/AdminLog.php';
 require_once __DIR__ . '/VenuePublicationPolicy.php';
 require_once __DIR__ . '/OnboardingCase.php';
@@ -105,7 +107,7 @@ final class VenuePublication
 
     private static function assertOwner(array $court, array $user): void
     {
-        if ((int)$court['owner_id'] !== (int)$user['id'] && ($user['role'] ?? '') !== 'admin') {
+        if ((int)$court['owner_id'] !== (int)$user['id'] && !AdminAccess::allowed($user, 'businesses')) {
             OnboardingCase::fail(403, 'FORBIDDEN', 'Only the venue owner can do this.');
         }
     }
@@ -161,7 +163,7 @@ final class VenuePublication
     /** Admin: approve, ask for changes (with a reason), suspend or restore. */
     public static function review(PDO $db, array $admin, int $courtId, string $action, string $note = ''): array
     {
-        if (($admin['role'] ?? '') !== 'admin') OnboardingCase::fail(403, 'FORBIDDEN', 'Admins only.');
+        if (!AdminAccess::allowed($admin, 'businesses')) OnboardingCase::fail(403, 'FORBIDDEN', 'Admins only.');
         $court = self::load($db, $courtId);
         $note = OnboardingCase::cut(trim($note), 500);
         $now = OnboardingCase::now();
