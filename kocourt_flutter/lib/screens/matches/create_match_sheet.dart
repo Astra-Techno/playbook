@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../../core/lang.dart';
 
 class CreateMatchSheet extends StatefulWidget {
   final VoidCallback onCreated;
@@ -46,7 +47,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
         (res.data['records'] ?? []).map((e) => Map<String, dynamic>.from(e)),
       );
     } catch (error) {
-      if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Venues could not be loaded. Close and try again.'));
+      if (mounted) context.toastError(Api.failureMessage(error, fallback: tr('Venues could not be loaded. Close and try again.')));
     }
     if (mounted) setState(() => _loadingCourts = false);
   }
@@ -89,7 +90,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
 
   Future<void> _submit() async {
     if (_selectedCourt == null) {
-      context.read<ToastProvider>().error('Select a venue');
+      context.read<ToastProvider>().error(tr('Select a venue'));
       return;
     }
     final problem = gameTimeProblem(_selectedDate, _startTime, _endTime, DateTime.now());
@@ -105,7 +106,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
 
       await Api().post('/match-requests', data: {
         'court_id': _selectedCourt!['id'],
-        'title': _titleController.text.trim().isEmpty ? 'Looking for players' : _titleController.text.trim(),
+        'title': _titleController.text.trim().isEmpty ? tr('Looking for players') : _titleController.text.trim(),
         'sport': _selectedSport ?? _selectedCourt!['type'],
         'date': date,
         'start_time': start,
@@ -121,10 +122,10 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
       // that next step straight away, with the same day and start hour.
       final book = await AppConfirmDialog.show(
         context,
-        title: 'Game posted',
-        body: 'Players can now find it. Book the court too, so the time is held for your game.',
-        cancelLabel: 'Later',
-        confirmLabel: 'Book the court',
+        title: tr('Game posted'),
+        body: tr('Players can now find it. Book the court too, so the time is held for your game.'),
+        cancelLabel: tr('Later'),
+        confirmLabel: tr('Book the court'),
         icon: Icons.event_available_rounded,
       );
       if (!mounted) return;
@@ -132,7 +133,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
       widget.onCreated();
       if (book == true) router.push(Uri(path: '/courts/$courtId', queryParameters: {'date': date, 'hour': '${_startTime.hour}'}).toString());
     } catch (e) {
-      if (mounted) context.read<ToastProvider>().error(Api.failureMessage(e, fallback: 'Failed to create match'));
+      if (mounted) context.read<ToastProvider>().error(Api.failureMessage(e, fallback: tr('Failed to create match')));
     }
     if (mounted) setState(() => _submitting = false);
   }
@@ -166,13 +167,13 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
               ),
             ),
             const SizedBox(height: 20),
-            const Text('Create a game', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            Text(tr('Create a game'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
-            Text('Find players for your game', style: TextStyle(color: AppColors.textSecondary, fontSize: 14)),
+            Text(tr('Find players for your game'), style: TextStyle(color: AppColors.textSecondary, fontSize: 14)),
             const SizedBox(height: 24),
 
             // Venue selection
-            const Text('Venue', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            Text(tr('Venue'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
             const SizedBox(height: 8),
             _loadingCourts
                 ? const Padding(
@@ -186,7 +187,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
                       child: DropdownButton<String>(
                         borderRadius: BorderRadius.circular(AppRadius.md),
                         value: _selectedCourt == null ? null : '${_selectedCourt!['id']}',
-                        hint: const Text('Select venue'),
+                        hint: Text(tr('Select venue')),
                         isExpanded: true,
                         items: _venuesForSport.map((c) => DropdownMenuItem<String>(
                           value: '${c['id']}',
@@ -204,28 +205,28 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
                   ),
             if (!_loadingCourts && _selectedSport != null && _venuesForSport.isEmpty) ...[
               const SizedBox(height: 6),
-              Text('No venue nearby offers this sport yet.', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+              Text(tr('No venue nearby offers this sport yet.'), style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
             ],
             const SizedBox(height: 6),
             Text(
-              'Posting a game finds players. You can book the court right after.',
+              tr('Posting a game finds players. You can book the court right after.'),
               style: TextStyle(color: AppColors.textSecondary, fontSize: 12, height: 1.4),
             ),
             const SizedBox(height: 16),
 
             // Title
-            const Text('Title (optional)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            Text(tr('Title (optional)'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
             const SizedBox(height: 8),
             TextField(
               controller: _titleController,
               decoration: InputDecoration(
-                hintText: 'Looking for players',
+                hintText: tr('Looking for players'),
               ),
             ),
             const SizedBox(height: 16),
 
             // Sport
-            const Text('Sport', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            Text(tr('Sport'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
             const SizedBox(height: 8),
             SizedBox(
               height: 44,
@@ -254,7 +255,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
                           SportIcon(sport.id, size: 18, tone: selected ? Colors.white : null, tint: selected ? AppColors.primary : null, fallback: sport.icon),
                           const SizedBox(width: 6),
                           Text(
-                            sport.label,
+                            tr(sport.label),
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -272,7 +273,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
             const SizedBox(height: 16),
 
             // Date & Time
-            const Text('Date and time', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            Text(tr('Date and time'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
             const SizedBox(height: 8),
             Column(
               children: [
@@ -330,7 +331,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
             const SizedBox(height: 16),
 
             // Players needed
-            const Text('Players needed', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            Text(tr('Players needed'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -363,13 +364,13 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
             const SizedBox(height: 16),
 
             // Notes
-            const Text('Notes (optional)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            Text(tr('Notes (optional)'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
             const SizedBox(height: 8),
             TextField(
               controller: _notesController,
               maxLines: 2,
               decoration: InputDecoration(
-                hintText: 'Skill level, rules, etc.',
+                hintText: tr('Skill level, rules, etc.'),
               ),
             ),
             const SizedBox(height: 24),
@@ -382,7 +383,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
                 onPressed: _submitting ? null : _submit,
                 child: _submitting
                     ? const AppSpinner(color: Colors.white)
-                    : const Text('Create game', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                    : Text(tr('Create game'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               ),
             ),
           ],
@@ -395,7 +396,7 @@ class _CreateMatchSheetState extends State<CreateMatchSheet> {
 /// Why a new game's time cannot be posted, or null when it can.
 String? gameTimeProblem(DateTime day, TimeOfDay start, TimeOfDay end, DateTime now) {
   final begins = DateTime(day.year, day.month, day.day, start.hour, start.minute);
-  if (!begins.isAfter(now)) return 'Pick a start time that has not passed yet.';
-  if (end.hour * 60 + end.minute <= start.hour * 60 + start.minute) return 'The game must end after it starts.';
+  if (!begins.isAfter(now)) return tr('Pick a start time that has not passed yet.');
+  if (end.hour * 60 + end.minute <= start.hour * 60 + start.minute) return tr('The game must end after it starts.');
   return null;
 }

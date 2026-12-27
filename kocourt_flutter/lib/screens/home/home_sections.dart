@@ -8,6 +8,7 @@ import 'sections_logic.dart';
 import 'ghost_places.dart' show placesToShow;
 import 'widgets/ghost_card.dart';
 import '../places/places_body.dart';
+import '../../core/lang.dart';
 
 /// The section of Home the customer last opened ('sports', 'venues', 'events'…), saved on
 /// the device so Home opens where they left it.
@@ -144,7 +145,8 @@ class _SectionMenuState extends State<SectionMenu> {
                           },
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 160),
-                            width: 84,
+                            // Tamil words are longer: a wider tile keeps each on whole lines.
+                            width: inTamil ? 100 : 84,
                             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
                             decoration: BoxDecoration(
                               color: on ? brand.primary : Colors.white,
@@ -160,7 +162,7 @@ class _SectionMenuState extends State<SectionMenu> {
                                   sectionTab(key),
                                   textAlign: TextAlign.center,
                                   maxLines: 2,
-                                  style: TextStyle(fontSize: 11.5, height: 1.15, fontWeight: FontWeight.w800, color: on ? Colors.white : AppColors.textPrimary),
+                                  style: TextStyle(fontSize: inTamil ? 11 : 11.5, height: 1.15, fontWeight: FontWeight.w800, color: on ? Colors.white : AppColors.textPrimary),
                                 ),
                               ],
                             ),
@@ -226,9 +228,9 @@ class _UpcomingStripState extends State<UpcomingStrip> {
           child: Row(
             children: [
               Expanded(
-                child: Text('Upcoming', style: AppFonts.display(fontSize: 18, color: brand.ink)),
+                child: Text(tr('Upcoming'), style: AppFonts.display(fontSize: 18, color: brand.ink)),
               ),
-              TextButton(onPressed: () => context.push('/bookings'), child: const Text('All bookings')),
+              TextButton(onPressed: () => context.push('/bookings'), child: Text(tr('All bookings'))),
             ],
           ),
         ),
@@ -308,7 +310,7 @@ class PlayEntryTile extends StatelessWidget {
       child: Semantics(
         button: true,
         identifier: 'play_entry',
-        label: 'Games, events and classes',
+        label: tr('Games, events and classes'),
         excludeSemantics: true,
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -329,12 +331,12 @@ class PlayEntryTile extends StatelessWidget {
                   child: Icon(AppIcons.users, color: brand.primary),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Games, events and classes', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                      Text('Join a game, find a tournament or a coach', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                      Text(tr('Games, events and classes'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                      Text(tr('Join a game, find a tournament or a coach'), style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
                     ],
                   ),
                 ),
@@ -387,9 +389,9 @@ class SectionLanding extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${section['label'] ?? sectionTab(key)}', style: AppFonts.display(fontSize: 22)),
+                Text(section['label'] != null ? trLabel(section) : sectionTab(key), style: AppFonts.display(fontSize: 22)),
                 const SizedBox(height: 4),
-                const Text('Nothing here takes bookings on KoCourt near you yet.', style: TextStyle(fontSize: 14, color: AppColors.textSecondary)),
+                Text(tr('Nothing here takes bookings on KoCourt near you yet.'), style: TextStyle(fontSize: 14, color: AppColors.textSecondary)),
               ],
             ),
           ),
@@ -459,7 +461,7 @@ class _SectionGhostListState extends State<SectionGhostList> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (widget.heading) ...[
-            Text('Not on KoCourt yet', style: AppFonts.display(fontSize: 18)),
+            Text(tr('Not on KoCourt yet'), style: AppFonts.display(fontSize: 18)),
             const SizedBox(height: 2),
             const Text(
               "You can't book these here. Call them, or ask them to join so you can book next time.",
@@ -467,8 +469,8 @@ class _SectionGhostListState extends State<SectionGhostList> {
             ),
             const SizedBox(height: 10),
           ] else if (all.isNotEmpty) ...[
-            const Text(
-              'On Google Maps near you. Call them, or ask them to join so you can book next time.',
+            Text(
+              tr('On Google Maps near you. Call them, or ask them to join so you can book next time.'),
               style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 10),
@@ -478,7 +480,7 @@ class _SectionGhostListState extends State<SectionGhostList> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  for (final (k, label) in [(null, 'All'), ...kinds.entries.map((e) => (e.key, e.value))])
+                  for (final (k, label) in [(null, tr('All')), ...kinds.entries.map((e) => (e.key, e.value))])
                     Padding(
                       padding: const EdgeInsets.only(right: 8, bottom: 10),
                       child: ChoiceChip(label: Text(label), selected: _kind == k, onSelected: (_) => setState(() => _kind = k)),
@@ -490,7 +492,7 @@ class _SectionGhostListState extends State<SectionGhostList> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Text(
-                venues.userLat == null ? 'Set your location to see places near you.' : 'Nothing found near you yet.',
+                venues.userLat == null ? tr('Set your location to see places near you.') : tr('Nothing found near you yet.'),
                 style: const TextStyle(color: AppColors.textSecondary),
               ),
             ),
@@ -499,7 +501,7 @@ class _SectionGhostListState extends State<SectionGhostList> {
             TextButton(
               onPressed: () => context.push('/not-on-kocourt?section=${widget.section}'),
               style: TextButton.styleFrom(minimumSize: const Size(0, 44), padding: EdgeInsets.zero),
-              child: Text('See all ${places.length} places', style: const TextStyle(fontWeight: FontWeight.w700)),
+              child: Text(trf('See all {0} places', [places.length]), style: const TextStyle(fontWeight: FontWeight.w700)),
             ),
         ],
       ),

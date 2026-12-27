@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import 'comments_sheet.dart';
 import 'post_images.dart';
 import 'post_menu.dart';
+import '../../core/lang.dart';
 
 class FeedScreen extends StatefulWidget {
   const FeedScreen({super.key});
@@ -44,7 +45,7 @@ class _FeedScreenState extends State<FeedScreen> {
       if (!mounted) return;
       setState(() {
         _posts = feedWithCreated(_posts, created);
-        _error = _posts.isEmpty ? Api.failureMessage(error, fallback: 'Posts could not be loaded.') : null;
+        _error = _posts.isEmpty ? Api.failureMessage(error, fallback: tr('Posts could not be loaded.')) : null;
         _loading = false;
       });
     }
@@ -70,7 +71,7 @@ class _FeedScreenState extends State<FeedScreen> {
     } catch (_) {
       if (mounted) {
         apply(wasLiked, count);
-        context.toastError('Could not update your like.');
+        context.toastError(tr('Could not update your like.'));
       }
     }
   }
@@ -100,8 +101,8 @@ class _FeedScreenState extends State<FeedScreen> {
     final where = post['court_name'] != null ? ' at ${post['court_name']}' : '';
     await SharePlus.instance.share(ShareParams(
       text: [
-        '$who on KoCourt$where:',
-        text.isEmpty ? 'See the post' : text,
+        trf('{0} on KoCourt{1}:', [who, where]),
+        text.isEmpty ? tr('See the post') : text,
         'https://www.kocourt.com/feed/${post['id']}',
       ].join('\n'),
     ));
@@ -112,7 +113,7 @@ class _FeedScreenState extends State<FeedScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const Text('Community'),
+        title: Text(tr('Community')),
         centerTitle: false,
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
@@ -132,12 +133,12 @@ class _FeedScreenState extends State<FeedScreen> {
                 color: AppColors.primary,
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(AppIcons.plus, size: 14, color: Colors.white),
                   SizedBox(width: 5),
-                  Text('New post', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
+                  Text(tr('New post'), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
                 ],
               ),
             ),
@@ -154,12 +155,12 @@ class _FeedScreenState extends State<FeedScreen> {
                       Icon(AppIcons.rss, size: 48, color: AppColors.textDisabled),
                       const SizedBox(height: 16),
                       Text(
-                        _error ?? 'No posts yet',
+                        _error ?? tr('No posts yet'),
                         textAlign: TextAlign.center,
                         style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600),
                       ),
                       if (_error != null)
-                        TextButton(onPressed: () => _loadPosts(), child: const Text('Try again')),
+                        TextButton(onPressed: () => _loadPosts(), child: Text(tr('Try again'))),
                     ],
                   ),
                 )
@@ -305,7 +306,7 @@ class _FeedScreenState extends State<FeedScreen> {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Semantics(
-                    label: liked ? 'Unlike, $likeCount likes' : 'Like, $likeCount likes',
+                    label: liked ? trf('Unlike, {0} likes', [likeCount]) : trf('Like, {0} likes', [likeCount]),
                     button: true,
                     excludeSemantics: true,
                     child: Row(
@@ -344,7 +345,7 @@ class _FeedScreenState extends State<FeedScreen> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Semantics(
-                  label: 'Comments, $commentCount',
+                  label: trf('Comments, {0}', [commentCount]),
                   button: true,
                   excludeSemantics: true,
                   child: Row(
@@ -368,7 +369,7 @@ class _FeedScreenState extends State<FeedScreen> {
               ),
               const Spacer(),
               IconButton(
-                tooltip: 'Share post',
+                tooltip: tr('Share post'),
                 onPressed: () => _sharePost(post),
                 icon: Icon(AppIcons.share, size: 18, color: AppColors.textMuted),
               ),

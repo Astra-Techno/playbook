@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../core/lang.dart';
 
 import '../ghost_places.dart';
 
@@ -66,7 +67,7 @@ class GhostRow extends StatelessWidget {
                     Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppFonts.display(fontSize: 16, height: 1.2)),
                     const SizedBox(height: 4),
                     Text(
-                      [if (place['kind_label'] != null) '${place['kind_label']}', if (distance.isNotEmpty) distance, 'Not bookable here yet'].join(' · '),
+                      [if (place['kind_label'] != null) '${place['kind_label']}', if (distance.isNotEmpty) distance, tr('Not bookable here yet')].join(' · '),
                       style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
                     ),
                     if (asked > 0 || mine) ...[
@@ -93,18 +94,18 @@ class GhostRow extends StatelessWidget {
           Row(
             children: [
               if (call != null) ...[
-                Expanded(flex: 3, child: _ActionButton(icon: Icons.call_outlined, label: 'Call', onTap: () => _open(context, call))),
+                Expanded(flex: 3, child: _ActionButton(icon: Icons.call_outlined, label: tr('Call'), onTap: () => _open(context, call))),
                 const SizedBox(width: 8),
               ],
               if (directions != null) ...[
-                Expanded(flex: 3, child: _ActionButton(icon: Icons.directions_outlined, label: 'Map', onTap: () => _open(context, directions))),
+                Expanded(flex: 3, child: _ActionButton(icon: Icons.directions_outlined, label: tr('Map'), onTap: () => _open(context, directions))),
                 const SizedBox(width: 8),
               ],
               Expanded(
                 flex: 4,
                 child: _ActionButton(
                   icon: Icons.campaign_outlined,
-                  label: mine ? 'Ask again' : 'Ask to join',
+                  label: mine ? tr('Ask again') : tr('Ask to join'),
                   filled: !mine,
                   onTap: () => askToJoin(context, place),
                 ),

@@ -3,9 +3,10 @@ import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../home/widgets/day_strip.dart';
+import '../../core/lang.dart';
 
 /// Set once the intro has been seen, so it shows on first launch only.
-const onboardingSeenKey = 'onboarding_seen';
+final onboardingSeenKey = 'onboarding_seen';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -18,10 +19,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _pageCtrl = PageController();
   int _page = 0;
 
-  static const _pages = [
-    {'title': 'Find courts near you', 'desc': 'Football, badminton, cricket, tennis and more, sorted by how close they are.'},
-    {'title': 'See free hours at a glance', 'desc': 'Every venue shows its day. Pick an hour, pay, and your pass is ready.'},
-    {'title': 'Play with your crew', 'desc': 'Add your squad, fill open spots from Play, and rebook in one tap.'},
+  static List<Map<String, String>> get _pages => [
+    {'title': tr('Find courts near you'), 'desc': tr('Football, badminton, cricket, tennis and more, sorted by how close they are.')},
+    {'title': tr('See free hours at a glance'), 'desc': tr('Every venue shows its day. Pick an hour, pay, and your pass is ready.')},
+    {'title': tr('Play with your crew'), 'desc': tr('Add your squad, fill open spots from Play, and rebook in one tap.')},
   ];
 
   /// Each slide previews the real feature it describes.
@@ -49,21 +50,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ],
         );
       case 1:
-        return const KoCard(
+        return KoCard(
           sport: 'turf',
-          kicker: 'Free tonight',
+          kicker: tr('Free tonight'),
           title: 'Kick Arena',
-          meta: 'Football · 2.4 km',
+          meta: tr('Football · 2.4 km'),
           badge: '7 PM',
           middle: DayStrip(strip: 'ttfftftttftftfppt', tone: Color(0xFF047857), highlightHour: 19),
         );
       default:
-        return const KoCard(
-          kicker: 'Your squad',
-          title: 'Tuesday 5s',
-          meta: 'Kick Arena · Tue 7 PM',
+        return KoCard(
+          kicker: tr('Your squad'),
+          title: tr('Tuesday 5s'),
+          meta: tr('Kick Arena · Tue 7 PM'),
           badge: '\u20B9240',
-          middle: JerseyRow(names: ['Arjun K', 'Ravi', 'Sam', 'Priya'], open: 1, note: '1 spot open'),
+          middle: JerseyRow(names: ['Arjun K', 'Ravi', 'Sam', 'Priya'], open: 1, note: tr('1 spot open')),
         );
     }
   }
@@ -100,7 +101,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               alignment: Alignment.topRight,
               child: TextButton(
                 onPressed: () => _finish(signIn: false),
-                child: Text('Skip', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+                child: Text(tr('Skip'), style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
               ),
             ),
             // Pages
@@ -149,7 +150,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 width: double.infinity, height: 52,
                 child: ElevatedButton(
                   onPressed: _next,
-                  child: Text(_page == _pages.length - 1 ? 'Get started' : 'Next', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                  child: Text(_page == _pages.length - 1 ? tr('Get started') : tr('Next'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                 ),
               ),
             ),

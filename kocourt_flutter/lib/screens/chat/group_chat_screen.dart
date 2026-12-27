@@ -6,6 +6,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:dio/dio.dart';
 import 'group_info_screen.dart';
+import '../../core/lang.dart';
 
 class GroupChatScreen extends StatefulWidget {
   final int groupId;
@@ -93,7 +94,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
       // Give the message back so a failed send never loses what they typed.
       if (mounted) {
         if (_controller.text.isEmpty) _controller.text = text;
-        context.toastError(Api.failureMessage(error, fallback: 'Message not sent. Try again.'));
+        context.toastError(Api.failureMessage(error, fallback: tr('Message not sent. Try again.')));
       }
     }
 
@@ -121,7 +122,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
       await _loadMessages();
       _scrollToBottom();
     } catch (error) {
-      if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Photo not sent. Try again.'));
+      if (mounted) context.toastError(Api.failureMessage(error, fallback: tr('Photo not sent. Try again.')));
     }
   }
 
@@ -131,14 +132,14 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
       HapticFeedback.selectionClick();
       _loadMessages();
     } catch (error) {
-      if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Could not add your reaction.'));
+      if (mounted) context.toastError(Api.failureMessage(error, fallback: tr('Could not add your reaction.')));
     }
   }
 
   void _setReply(Map<String, dynamic> msg) {
     setState(() {
       _replyToId = msg['id'];
-      _replyToContent = '${msg['content'] ?? ''}'.isEmpty ? '📷 Photo' : plainText(msg['content']);
+      _replyToContent = '${msg['content'] ?? ''}'.isEmpty ? tr('📷 Photo') : plainText(msg['content']);
       _replyToSender = msg['sender_name']?.toString() ?? '';
     });
   }
@@ -184,7 +185,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
 
   String _dateBadge(String? dateStr) {
     final date = DateTime.tryParse((dateStr ?? '').replaceFirst(' ', 'T'));
-    return date == null ? (dateStr ?? '') : friendlyDay(date);
+    return date == null ? (dateStr ?? '') : trDay(date);
   }
 
   @override
@@ -198,9 +199,9 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
     String? subtitle;
     if (isDm) {
       final other = members.where((m) => m['id'] != auth.userId).firstOrNull;
-      title = other?['name'] ?? 'Chat';
+      title = other?['name'] ?? tr('Chat');
     } else {
-      title = _group?['name'] ?? 'Group Chat';
+      title = _group?['name'] ?? tr('Group Chat');
       subtitle = '${members.length} members';
     }
 
@@ -229,7 +230,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
         actions: [
           if (!isDm)
             IconButton(
-              tooltip: 'Group info',
+              tooltip: tr('Group info'),
               icon: const Icon(Icons.info_outline_rounded, size: 22),
               onPressed: () {
                 Navigator.push(context, MaterialPageRoute(
@@ -251,9 +252,9 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                           children: [
                             Icon(Icons.chat_bubble_outline_rounded, size: 48, color: AppColors.textDisabled),
                             const SizedBox(height: 12),
-                            const Text('No messages yet', style: TextStyle(color: AppColors.textMuted)),
+                            Text(tr('No messages yet'), style: TextStyle(color: AppColors.textMuted)),
                             const SizedBox(height: 4),
-                            const Text('Say hello! 👋', style: TextStyle(fontSize: 12, color: AppColors.textDisabled)),
+                            Text(tr('Say hello! 👋'), style: TextStyle(fontSize: 12, color: AppColors.textDisabled)),
                           ],
                         ),
                       )
@@ -337,8 +338,8 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
               color: Colors.white,
               child: Text(
                 _group?['blocked_by_me'] == true
-                    ? 'You blocked this player. Unblock them in chat info to send a message.'
-                    : 'You cannot reply in this chat.',
+                    ? tr('You blocked this player. Unblock them in chat info to send a message.')
+                    : tr('You cannot reply in this chat.'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
               ),
@@ -371,8 +372,8 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                       maxLines: null,
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _sendMessage(),
-                      decoration: const InputDecoration(
-                        hintText: 'Type a message...',
+                      decoration: InputDecoration(
+                        hintText: tr('Type a message...'),
                         filled: false,
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
@@ -584,7 +585,7 @@ class _MessageBubble extends StatelessWidget {
             const Divider(height: 1),
             ListTile(
               leading: const Icon(Icons.reply_rounded),
-              title: const Text('Reply'),
+              title: Text(tr('Reply')),
               onTap: () {
                 Navigator.pop(context);
                 onReply();
@@ -593,7 +594,7 @@ class _MessageBubble extends StatelessWidget {
             if (message['content']?.toString().isNotEmpty == true)
               ListTile(
                 leading: const Icon(Icons.copy_rounded),
-                title: const Text('Copy text'),
+                title: Text(tr('Copy text')),
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: plainText(message['content'])));
                   Navigator.pop(context);

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import 'core/lang.dart';
 import 'core/push.dart';
 import 'core/router.dart';
 import 'screens/onboarding/onboarding_screen.dart' show onboardingSeenKey;
@@ -16,6 +17,7 @@ void main() async {
   ));
 
   await Api().init();
+  await loadPlayerLanguage();
 
   final authProvider = AuthProvider();
   // Resolve persisted identity before the router evaluates role-protected

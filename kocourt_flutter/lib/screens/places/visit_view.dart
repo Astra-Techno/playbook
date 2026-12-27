@@ -8,6 +8,7 @@ import '../court_details/venue_contact.dart';
 import 'appointment_logic.dart' show durationWord;
 import 'visit_logic.dart';
 import 'visit_pin_screen.dart';
+import '../../core/lang.dart';
 
 /// The last look before booking a visit: the jobs, the day and window, the address and the
 /// spot (where the customer chose on Home, or their GPS now), and a note. The spot must be
@@ -76,7 +77,7 @@ class _VisitConfirmSheetState extends State<VisitConfirmSheet> {
       if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
       if (!mounted) return;
       if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
-        context.toastError('Allow location for KoCourt in your phone settings, or book from Home with your area chosen.');
+        context.toastError(tr('Allow location for KoCourt in your phone settings, or book from Home with your area chosen.'));
         setState(() => _locating = false);
         return;
       }
@@ -92,7 +93,7 @@ class _VisitConfirmSheetState extends State<VisitConfirmSheet> {
       });
     } catch (e) {
       if (!mounted) return;
-      context.toastError('Could not find where you are. Try again outside, or near a window.');
+      context.toastError(tr('Could not find where you are. Try again outside, or near a window.'));
       setState(() => _locating = false);
     }
   }
@@ -125,7 +126,7 @@ class _VisitConfirmSheetState extends State<VisitConfirmSheet> {
       return;
     }
     if (_lat == null || _lng == null) {
-      context.toastError(mapsOn ? 'Pin your spot on the map so they can find you.' : 'Tap "Use my current location" so they can find you.');
+      context.toastError(mapsOn ? tr('Pin your spot on the map so they can find you.') : tr('Tap "Use my current location" so they can find you.'));
       return;
     }
     setState(() => _busy = true);
@@ -148,7 +149,7 @@ class _VisitConfirmSheetState extends State<VisitConfirmSheet> {
       Navigator.pop(context, ((res.data['visit'] as Map?)?['id'] as num?)?.toInt());
     } catch (e) {
       if (!mounted) return;
-      context.toastError(Api.failureMessage(e, fallback: 'Could not book. Try another window.'));
+      context.toastError(Api.failureMessage(e, fallback: tr('Could not book. Try another window.')));
       setState(() => _busy = false);
     }
   }
@@ -158,17 +159,17 @@ class _VisitConfirmSheetState extends State<VisitConfirmSheet> {
     final r = reach(fromLat: widget.placeLat, fromLng: widget.placeLng, lat: _lat, lng: _lng, areaKm: widget.areaKm);
     final line = reachLine(r, widget.areaKm);
     return FormSheet(
-      title: 'Book this visit?',
-      subtitle: '${widget.place['name']}\n${friendlyDay(widget.day)}, arriving ${clockRange(widget.from, widget.to)}',
-      submitLabel: _busy ? 'Booking…' : 'Book visit',
+      title: tr('Book this visit?'),
+      subtitle: '${widget.place['name']}\n${trDay(widget.day)}, arriving ${clockRange(widget.from, widget.to)}',
+      submitLabel: _busy ? tr('Booking…') : tr('Book visit'),
       onSubmit: _busy || !r.inArea ? null : _send,
       children: [
         Text(widget.services, style: const TextStyle(fontWeight: FontWeight.w700)),
         Text(
-          '${rupees(widget.total)} to pay after the work. Nothing to pay now. Extra parts or work are agreed with you first.',
+          trf('{0} to pay after the work. Nothing to pay now. Extra parts or work are agreed with you first.', [rupees(widget.total)]),
           style: const TextStyle(color: AppColors.textSecondary),
         ),
-        AppTextField(controller: _address, label: 'Address', hint: 'House number, street, area, landmark', maxLength: 200, maxLines: 2),
+        AppTextField(controller: _address, label: tr('Address'), hint: tr('House number, street, area, landmark'), maxLength: 200, maxLines: 2),
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
@@ -197,21 +198,21 @@ class _VisitConfirmSheetState extends State<VisitConfirmSheet> {
                 TextButton.icon(
                   onPressed: _pin,
                   icon: const Icon(Icons.map_outlined, size: 18),
-                  label: Text(_source == 'map' ? 'Move the pin' : 'Set the spot on a map'),
+                  label: Text(_source == 'map' ? tr('Move the pin') : tr('Set the spot on a map')),
                 ),
               if (!_gps)
                 TextButton.icon(
                   onPressed: _locating ? null : _useGps,
                   icon: const Icon(Icons.my_location, size: 18),
-                  label: Text(_locating ? 'Finding you…' : 'Use my current location'),
+                  label: Text(_locating ? tr('Finding you…') : tr('Use my current location')),
                 ),
-              if (!_gps) const Text('Best when you are at the address now.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+              if (!_gps) Text(tr('Best when you are at the address now.'), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
             ],
           ),
         ),
-        AppTextField(controller: _note, label: 'Note for them (optional)', hint: 'AC make, floor, what is wrong…', maxLength: 300, maxLines: 2),
-        const Text(
-          'Plans change? Cancel from Bookings before the window starts, so it goes to someone else.',
+        AppTextField(controller: _note, label: tr('Note for them (optional)'), hint: tr('AC make, floor, what is wrong…'), maxLength: 300, maxLines: 2),
+        Text(
+          tr('Plans change? Cancel from Bookings before the window starts, so it goes to someone else.'),
           style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
         ),
       ],
@@ -249,7 +250,7 @@ class _VisitScreenState extends State<VisitScreen> {
         _error = null;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = Api.failureMessage(e, fallback: 'This visit could not be loaded.'));
+      if (mounted) setState(() => _error = Api.failureMessage(e, fallback: tr('This visit could not be loaded.')));
     }
   }
 
@@ -257,11 +258,11 @@ class _VisitScreenState extends State<VisitScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        title: const Text('Cancel this visit?'),
-        content: const Text('They are told, and the window goes to someone else. Nothing was paid, so there is nothing to refund.'),
+        title: Text(tr('Cancel this visit?')),
+        content: Text(tr('They are told, and the window goes to someone else. Nothing was paid, so there is nothing to refund.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Keep it')),
-          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Cancel it')),
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Keep it'))),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('Cancel it'))),
         ],
       ),
     );
@@ -277,7 +278,7 @@ class _VisitScreenState extends State<VisitScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      context.toastError(Api.failureMessage(e, fallback: 'Could not cancel it.'));
+      context.toastError(Api.failureMessage(e, fallback: tr('Could not cancel it.')));
       setState(() => _busy = false);
     }
   }
@@ -288,7 +289,7 @@ class _VisitScreenState extends State<VisitScreen> {
     final brand = context.brand;
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: AppBar(title: const Text('Visit'), backgroundColor: Colors.white, surfaceTintColor: Colors.transparent),
+      appBar: AppBar(title: Text(tr('Visit')), backgroundColor: Colors.white, surfaceTintColor: Colors.transparent),
       body: _error != null
           ? LoadError(message: _error!, onRetry: _load)
           : v == null
@@ -311,7 +312,7 @@ class _VisitScreenState extends State<VisitScreen> {
                         VisitStateBadge(state: visitState(v)),
                         const SizedBox(height: 10),
                         Text(visitWhen(v), style: AppFonts.display(fontSize: 22, color: brand.ink)),
-                        const Text('They arrive in this window.', style: TextStyle(color: AppColors.textSecondary)),
+                        Text(tr('They arrive in this window.'), style: TextStyle(color: AppColors.textSecondary)),
                         const SizedBox(height: 6),
                         InkWell(
                           onTap: v['place_id'] == null ? null : () => context.push('/places/${v['place_id']}'),
@@ -347,22 +348,22 @@ class _VisitScreenState extends State<VisitScreen> {
                         Row(
                           children: [
                             Expanded(
-                              child: Text(v['status'] == 'cancelled' ? 'Total' : 'To pay after the work', style: const TextStyle(fontWeight: FontWeight.w800)),
+                              child: Text(v['status'] == 'cancelled' ? tr('Total') : tr('To pay after the work'), style: const TextStyle(fontWeight: FontWeight.w800)),
                             ),
                             Text(rupees(v['total']), style: const TextStyle(fontWeight: FontWeight.w800)),
                           ],
                         ),
                         if (v['status'] == 'confirmed')
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.only(top: 6),
                             child: Text(
-                              'Extra parts or work are agreed with you before they start.',
+                              tr('Extra parts or work are agreed with you before they start.'),
                               style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                             ),
                           ),
                         if ('${v['note'] ?? ''}'.trim().isNotEmpty) ...[
                           const SizedBox(height: 10),
-                          Text('Your note: ${v['note']}', style: const TextStyle(color: AppColors.textSecondary)),
+                          Text(trf('Your note: {0}', [v['note']]), style: const TextStyle(color: AppColors.textSecondary)),
                         ],
                       ],
                     ),
@@ -374,10 +375,10 @@ class _VisitScreenState extends State<VisitScreen> {
                     OutlinedButton(
                       onPressed: _busy ? null : _cancel,
                       style: OutlinedButton.styleFrom(foregroundColor: AppColors.error),
-                      child: Text(_busy ? 'Cancelling…' : 'Cancel visit'),
+                      child: Text(_busy ? tr('Cancelling…') : tr('Cancel visit')),
                     ),
                   if (v['status'] != 'confirmed' && v['place_id'] != null)
-                    FilledButton(onPressed: () => context.push('/places/${v['place_id']}'), child: const Text('Book again')),
+                    FilledButton(onPressed: () => context.push('/places/${v['place_id']}'), child: Text(tr('Book again'))),
                 ],
               ),
             ),
@@ -391,11 +392,13 @@ class VisitStateBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (state) {
-      'Cancelled' || 'Missed' => AppColors.error,
-      'Booked' || 'On the way' || 'Done' => AppColors.secondary,
-      _ => AppColors.textSecondary,
-    };
+    // The state arrives in the chosen language, so compare it with the same words.
+    bool isOneOf(List<String> english) => english.map(tr).contains(state);
+    final color = isOneOf(['Cancelled', 'Missed'])
+        ? AppColors.error
+        : isOneOf(['Booked', 'On the way', 'Done'])
+            ? AppColors.secondary
+            : AppColors.textSecondary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),

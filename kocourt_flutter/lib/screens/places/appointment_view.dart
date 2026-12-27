@@ -9,6 +9,7 @@ import 'licence_badge.dart';
 import 'places_logic.dart' show detailLines, travelLine;
 import 'visit_logic.dart';
 import 'visit_view.dart';
+import '../../core/lang.dart';
 
 /// A salon, garage or similar: its hours and menu, then services, a day and a free time.
 /// Booking is straight away and paid at the shop. A home service (AC, plumbing, cleaning)
@@ -77,7 +78,7 @@ class _AppointmentViewState extends State<AppointmentView> {
     } catch (e) {
       if (!mounted || request != _request) return;
       setState(() {
-        _timesError = Api.failureMessage(e, fallback: _visit ? 'The windows could not be loaded.' : 'The times could not be loaded.');
+        _timesError = Api.failureMessage(e, fallback: _visit ? tr('The windows could not be loaded.') : tr('The times could not be loaded.'));
         _loadingTimes = false;
       });
     }
@@ -85,7 +86,7 @@ class _AppointmentViewState extends State<AppointmentView> {
 
   void _toggle(int id) {
     if (!_picked.contains(id) && _picked.length >= maxServices) {
-      context.toastError(_visit ? 'Up to $maxServices jobs in one visit.' : 'Up to $maxServices services in one booking.');
+      context.toastError(_visit ? trf('Up to {0} jobs in one visit.', [maxServices]) : trf('Up to {0} services in one booking.', [maxServices]));
       return;
     }
     HapticFeedback.selectionClick();
@@ -107,16 +108,16 @@ class _AppointmentViewState extends State<AppointmentView> {
       context: context,
       initialDate: _day,
       firstDate: DateTime(now.year, now.month, now.day),
-      lastDate: now.add(const Duration(days: daysAhead)),
+      lastDate: now.add(Duration(days: daysAhead)),
       selectableDayPredicate: (d) => !closedOn(d, _closed),
-      helpText: 'Which day?',
+      helpText: tr('Which day?'),
     );
     if (picked != null && mounted) _pickDay(picked);
   }
 
   Future<void> _book() async {
     if (!context.read<AuthProvider>().isLoggedIn) {
-      context.push(Uri(path: '/login', queryParameters: {'return': '1', 'reason': _visit ? 'Sign in to book your visit' : 'Sign in to book your appointment'}).toString());
+      context.push(Uri(path: '/login', queryParameters: {'return': '1', 'reason': _visit ? tr('Sign in to book your visit') : tr('Sign in to book your appointment')}).toString());
       return;
     }
     if (_visit) return _bookVisit();
@@ -221,7 +222,7 @@ class _AppointmentViewState extends State<AppointmentView> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${_category['label'] ?? ''}'.toUpperCase(),
+                    trLabel(_category).toUpperCase(),
                     style: TextStyle(fontSize: 12, letterSpacing: 0.6, fontWeight: FontWeight.w800, color: brand.primary),
                   ),
                   const SizedBox(height: 4),
@@ -235,14 +236,14 @@ class _AppointmentViewState extends State<AppointmentView> {
                     ),
                   if (_visit)
                     Text(
-                      ['Comes to your address', ?travel].join(' · '),
+                      [tr('Comes to your address'), ?travel].join(' · '),
                       style: TextStyle(fontWeight: FontWeight.w800, color: brand.ink),
                     ),
-                  Text(_visit ? 'Works ${hoursLine(_appointment)}' : hoursLine(_appointment), style: const TextStyle(color: AppColors.textSecondary)),
+                  Text(_visit ? trf('Works {0}', [hoursLine(_appointment)]) : hoursLine(_appointment), style: const TextStyle(color: AppColors.textSecondary)),
                   if (details.isNotEmpty) Text(details.join(' · '), style: const TextStyle(color: AppColors.textSecondary)),
                   const SizedBox(height: 4),
                   Text(
-                    _visit ? 'Pick a day and when they should arrive. Pay after the work.' : 'Book a time, and pay at the shop.',
+                    _visit ? tr('Pick a day and when they should arrive. Pay after the work.') : tr('Book a time, and pay at the shop.'),
                     style: const TextStyle(color: AppColors.textSecondary),
                   ),
                   if ('${_place['description'] ?? ''}'.trim().isNotEmpty) ...[const SizedBox(height: 10), Text('${_place['description']}')],
@@ -256,19 +257,19 @@ class _AppointmentViewState extends State<AppointmentView> {
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(color: AppColors.warningLight, borderRadius: BorderRadius.circular(14)),
                       child: Text(
-                        !accepting ? 'Not taking bookings in the app right now. Call them instead.' : 'Their menu is not ready yet. Call them to book.',
+                        !accepting ? tr('Not taking bookings in the app right now. Call them instead.') : tr('Their menu is not ready yet. Call them to book.'),
                       ),
                     )
                   else ...[
-                    Text(_visit ? 'Choose jobs' : 'Choose services', style: AppFonts.display(fontSize: 18, color: brand.ink)),
+                    Text(_visit ? tr('Choose jobs') : tr('Choose services'), style: AppFonts.display(fontSize: 18, color: brand.ink)),
                     const SizedBox(height: 8),
                     for (final m in menu) _serviceRow(m),
                     const SizedBox(height: 20),
-                    Text('Choose a day', style: AppFonts.display(fontSize: 18, color: brand.ink)),
+                    Text(tr('Choose a day'), style: AppFonts.display(fontSize: 18, color: brand.ink)),
                     const SizedBox(height: 8),
                     _dayStrip(),
                     const SizedBox(height: 20),
-                    Text(_visit ? 'When should they arrive?' : 'Choose a time', style: AppFonts.display(fontSize: 18, color: brand.ink)),
+                    Text(_visit ? tr('When should they arrive?') : tr('Choose a time'), style: AppFonts.display(fontSize: 18, color: brand.ink)),
                     const SizedBox(height: 8),
                     _visit ? _windows() : _times(),
                   ],
@@ -288,7 +289,7 @@ class _AppointmentViewState extends State<AppointmentView> {
     final on = _picked.contains(id);
     final brand = context.brand;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.only(bottom: 8),
       // One item for screen readers: the name, time and price, checked or not.
       child: MergeSemantics(
         child: Material(
@@ -298,7 +299,7 @@ class _AppointmentViewState extends State<AppointmentView> {
             borderRadius: BorderRadius.circular(14),
             onTap: () => _toggle(id),
             child: Container(
-              padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+              padding: EdgeInsets.fromLTRB(14, 12, 10, 12),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: on ? brand.primary : AppColors.border),
@@ -309,12 +310,12 @@ class _AppointmentViewState extends State<AppointmentView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('${m['name']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                        Text(durationWord(m['minutes']), style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                        Text('${m['name']}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                        Text(durationWord(m['minutes']), style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                       ],
                     ),
                   ),
-                  Text(rupees(m['price']), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text(rupees(m['price']), style: TextStyle(fontWeight: FontWeight.w800)),
                   Checkbox(value: on, onChanged: (_) => _toggle(id)),
                 ],
               ),
@@ -326,7 +327,7 @@ class _AppointmentViewState extends State<AppointmentView> {
   }
 
   Widget _dayStrip() {
-    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final names = [tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('Sat'), tr('Sun')];
     final brand = context.brand;
     final days = bookingDays(_closed);
     final inStrip = days.any((d) => DateUtils.isSameDay(d.day, _day));
@@ -341,7 +342,7 @@ class _AppointmentViewState extends State<AppointmentView> {
               child: Semantics(
                 button: true,
                 selected: DateUtils.isSameDay(d.day, _day),
-                label: '${friendlyDay(d.day)}${d.closed ? ', closed' : ''}',
+                label: '${trDay(d.day)}${d.closed ? ', closed' : ''}',
                 child: InkWell(
                   borderRadius: BorderRadius.circular(14),
                   onTap: d.closed ? null : () => _pickDay(d.day),
@@ -368,7 +369,7 @@ class _AppointmentViewState extends State<AppointmentView> {
                               color: DateUtils.isSameDay(d.day, _day) ? Colors.white : (d.closed ? AppColors.textDisabled : AppColors.textPrimary),
                             ),
                           ),
-                          if (d.closed) const Text('Closed', style: TextStyle(fontSize: 10, color: AppColors.textMuted)),
+                          if (d.closed) Text(tr('Closed'), style: TextStyle(fontSize: 10, color: AppColors.textMuted)),
                         ],
                       ),
                     ),
@@ -381,7 +382,7 @@ class _AppointmentViewState extends State<AppointmentView> {
             child: OutlinedButton.icon(
               onPressed: _moreDays,
               icon: const Icon(Icons.calendar_month_outlined, size: 18),
-              label: Text(inStrip ? 'Later' : friendlyDay(_day)),
+              label: Text(inStrip ? tr('Later') : trDay(_day)),
             ),
           ),
         ],
@@ -391,7 +392,7 @@ class _AppointmentViewState extends State<AppointmentView> {
 
   Widget _times() {
     const note = TextStyle(color: AppColors.textSecondary);
-    if (_picked.isEmpty) return const Text('Choose a service first, to see the free times.', style: note);
+    if (_picked.isEmpty) return Text(tr('Choose a service first, to see the free times.'), style: note);
     if (_loadingTimes && _slots == null) return const LinearProgressIndicator();
     if (_timesError != null) return LoadError(message: _timesError!, onRetry: _loadTimes);
     final reason = noTimesReason(_slots);
@@ -429,7 +430,7 @@ class _AppointmentViewState extends State<AppointmentView> {
 
   Widget _windows() {
     const note = TextStyle(color: AppColors.textSecondary);
-    if (_picked.isEmpty) return const Text('Choose a job first, to see when they can come.', style: note);
+    if (_picked.isEmpty) return Text(tr('Choose a job first, to see when they can come.'), style: note);
     if (_loadingTimes && _slots == null) return const LinearProgressIndicator();
     if (_timesError != null) return LoadError(message: _timesError!, onRetry: _loadTimes);
     final reason = noWindowsReason(_slots);
@@ -473,14 +474,14 @@ class _AppointmentViewState extends State<AppointmentView> {
                   Text(_visit ? rupees(choice.total) : '${rupees(choice.total)} · ${durationWord(choice.minutes)}', style: const TextStyle(fontWeight: FontWeight.w800)),
                   Text(
                     _time == null
-                        ? (_visit ? 'Now choose when they arrive' : 'Now choose a time')
-                        : (window != null ? '${friendlyDay(_day)}, ${clockRange(window.from, window.to)}' : '${friendlyDay(_day)}, ${clock(_time)}'),
+                        ? (_visit ? tr('Now choose when they arrive') : tr('Now choose a time'))
+                        : (window != null ? '${trDay(_day)}, ${clockRange(window.from, window.to)}' : '${trDay(_day)}, ${clock(_time)}'),
                     style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                   ),
                 ],
               ),
             ),
-            FilledButton(onPressed: _time == null ? null : _book, child: const Text('Book')),
+            FilledButton(onPressed: _time == null ? null : _book, child: Text(tr('Book'))),
           ],
         ),
       ),
@@ -537,7 +538,7 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
       Navigator.pop(context, ((res.data['appointment'] as Map?)?['id'] as num?)?.toInt());
     } catch (e) {
       if (!mounted) return;
-      context.toastError(Api.failureMessage(e, fallback: 'Could not book. Try another time.'));
+      context.toastError(Api.failureMessage(e, fallback: tr('Could not book. Try another time.')));
       setState(() => _busy = false);
     }
   }
@@ -545,15 +546,15 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
   @override
   Widget build(BuildContext context) {
     return FormSheet(
-      title: 'Book this time?',
-      subtitle: '${widget.place}\n${friendlyDay(widget.day)}, ${clock(widget.time)} · ${durationWord(widget.minutes)}',
-      submitLabel: _busy ? 'Booking…' : 'Book appointment',
+      title: tr('Book this time?'),
+      subtitle: '${widget.place}\n${trDay(widget.day)}, ${clock(widget.time)} · ${durationWord(widget.minutes)}',
+      submitLabel: _busy ? tr('Booking…') : tr('Book appointment'),
       onSubmit: _busy ? null : _send,
       children: [
         Text(widget.services, style: const TextStyle(fontWeight: FontWeight.w700)),
-        Text('${rupees(widget.total)} to pay at the shop. Nothing to pay now.', style: const TextStyle(color: AppColors.textSecondary)),
-        AppTextField(controller: _note, label: 'Note for them (optional)', hint: 'Vehicle number, the style you want…', maxLength: 300, maxLines: 2),
-        const Text('Plans change? Cancel from Bookings, so the time goes to someone else.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        Text(trf('{0} to pay at the shop. Nothing to pay now.', [rupees(widget.total)]), style: const TextStyle(color: AppColors.textSecondary)),
+        AppTextField(controller: _note, label: tr('Note for them (optional)'), hint: tr('Vehicle number, the style you want…'), maxLength: 300, maxLines: 2),
+        Text(tr('Plans change? Cancel from Bookings, so the time goes to someone else.'), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
       ],
     );
   }
@@ -588,7 +589,7 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
         _error = null;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = Api.failureMessage(e, fallback: 'This appointment could not be loaded.'));
+      if (mounted) setState(() => _error = Api.failureMessage(e, fallback: tr('This appointment could not be loaded.')));
     }
   }
 
@@ -596,11 +597,11 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        title: const Text('Cancel this appointment?'),
-        content: const Text('The shop is told, and the time goes to someone else. Nothing was paid, so there is nothing to refund.'),
+        title: Text(tr('Cancel this appointment?')),
+        content: Text(tr('The shop is told, and the time goes to someone else. Nothing was paid, so there is nothing to refund.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Keep it')),
-          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Cancel it')),
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Keep it'))),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('Cancel it'))),
         ],
       ),
     );
@@ -616,7 +617,7 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      context.toastError(Api.failureMessage(e, fallback: 'Could not cancel it.'));
+      context.toastError(Api.failureMessage(e, fallback: tr('Could not cancel it.')));
       setState(() => _busy = false);
     }
   }
@@ -627,7 +628,7 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
     final brand = context.brand;
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: AppBar(title: const Text('Appointment'), backgroundColor: Colors.white, surfaceTintColor: Colors.transparent),
+      appBar: AppBar(title: Text(tr('Appointment')), backgroundColor: Colors.white, surfaceTintColor: Colors.transparent),
       body: _error != null
           ? LoadError(message: _error!, onRetry: _load)
           : a == null
@@ -672,18 +673,18 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: Text(a['status'] == 'cancelled' ? 'Total' : 'To pay at the shop', style: const TextStyle(fontWeight: FontWeight.w800)),
+                            child: Text(a['status'] == 'cancelled' ? tr('Total') : tr('To pay at the shop'), style: const TextStyle(fontWeight: FontWeight.w800)),
                           ),
                           Text(rupees(a['total']), style: const TextStyle(fontWeight: FontWeight.w800)),
                         ],
                       ),
                       if ('${a['note'] ?? ''}'.trim().isNotEmpty) ...[
                         const SizedBox(height: 10),
-                        Text('Your note: ${a['note']}', style: const TextStyle(color: AppColors.textSecondary)),
+                        Text(trf('Your note: {0}', [a['note']]), style: const TextStyle(color: AppColors.textSecondary)),
                       ],
                       if ('${a['cancel_reason'] ?? ''}'.trim().isNotEmpty) ...[
                         const SizedBox(height: 10),
-                        Text('Reason: ${a['cancel_reason']}', style: const TextStyle(color: AppColors.textSecondary)),
+                        Text(trf('Reason: {0}', [a['cancel_reason']]), style: const TextStyle(color: AppColors.textSecondary)),
                       ],
                     ],
                   ),
@@ -694,10 +695,10 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                   OutlinedButton(
                     onPressed: _busy ? null : _cancel,
                     style: OutlinedButton.styleFrom(foregroundColor: AppColors.error),
-                    child: Text(_busy ? 'Cancelling…' : 'Cancel appointment'),
+                    child: Text(_busy ? tr('Cancelling…') : tr('Cancel appointment')),
                   ),
                 if (a['status'] != 'confirmed' && a['place_id'] != null)
-                  FilledButton(onPressed: () => context.push('/places/${a['place_id']}'), child: const Text('Book again')),
+                  FilledButton(onPressed: () => context.push('/places/${a['place_id']}'), child: Text(tr('Book again'))),
               ],
             ),
     );
@@ -710,11 +711,13 @@ class _StateBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (state) {
-      'Cancelled' || 'Missed' => AppColors.error,
-      'Booked' || 'Checked in' || 'Done' => AppColors.secondary,
-      _ => AppColors.textSecondary,
-    };
+    // The state arrives in the chosen language, so compare it with the same words.
+    bool isOneOf(List<String> english) => english.map(tr).contains(state);
+    final color = isOneOf(['Cancelled', 'Missed'])
+        ? AppColors.error
+        : isOneOf(['Booked', 'Checked in', 'Done'])
+            ? AppColors.secondary
+            : AppColors.textSecondary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),

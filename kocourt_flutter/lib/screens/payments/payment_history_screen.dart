@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:intl/intl.dart';
+import '../../core/lang.dart';
 
 class PaymentHistoryScreen extends StatefulWidget {
   const PaymentHistoryScreen({super.key});
@@ -30,7 +31,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
       );
       _error = null;
     } catch (error) {
-      _error = Api.failureMessage(error, fallback: 'Could not load. Check your connection.');
+      _error = Api.failureMessage(error, fallback: tr('Could not load. Check your connection.'));
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -62,19 +63,19 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
   }
 
   StatusTag _tagForStatus(String status) => switch (status) {
-        'paid' => const StatusTag('Paid', tone: TagTone.free),
-        'demo' => const StatusTag('Demo', tone: TagTone.brand),
+        'paid' => StatusTag(tr('Paid'), tone: TagTone.free),
+        'demo' => StatusTag(tr('Demo'), tone: TagTone.brand),
         // Checkout opened but never confirmed: nothing was booked.
-        'created' => const StatusTag('Not completed', tone: TagTone.muted),
-        'refund_pending' => const StatusTag('Refund', tone: TagTone.ending),
-        'failed' => const StatusTag('Failed', tone: TagTone.due),
-        _ => StatusTag.forBooking(status),
+        'created' => StatusTag(tr('Not completed'), tone: TagTone.muted),
+        'refund_pending' => StatusTag(tr('Refund'), tone: TagTone.ending),
+        'failed' => StatusTag(tr('Failed'), tone: TagTone.due),
+        _ => StatusTag.forBooking(status, label: tr(StatusTag.bookingStatusText(status))),
       };
 
   String _formatDate(String? dateStr) {
     final dt = DateTime.tryParse((dateStr ?? '').replaceFirst(' ', 'T'));
     if (dt == null) return dateStr ?? '';
-    return '${friendlyDay(dt)} · ${clock(dt)}';
+    return '${trDay(dt)} · ${clock(dt)}';
   }
 
   /// "November 2026" style header for a payment's month.
@@ -97,8 +98,8 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: KoCard(
-        kicker: 'This month',
-        title: count == 0 ? 'No payments yet this month' : '$count payment${count == 1 ? '' : 's'}',
+        kicker: tr('This month'),
+        title: count == 0 ? tr('No payments yet this month') : '$count payment${count == 1 ? '' : 's'}',
         badge: rupees(spent),
       ),
     );
@@ -109,7 +110,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const Text('Payments and refunds'),
+        title: Text(tr('Payments and refunds')),
       ),
       body: _loading
           ? const AppLoader()
@@ -125,9 +126,9 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                     children: [
                       Icon(AppIcons.wallet, size: 48, color: AppColors.textDisabled),
                       const SizedBox(height: 16),
-                      Text('No payments yet', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+                      Text(tr('No payments yet'), style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
                       const SizedBox(height: 8),
-                      Text('Your payment history will appear here', style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+                      Text(tr('Your payment history will appear here'), style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
                     ],
                   ),
                 )
@@ -179,7 +180,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                                     children: [
                                       Expanded(
                                         child: Text(
-                                          switch (type) { 'subscription' => 'Membership', 'tournament' => 'Event entry', _ => 'Court booking' },
+                                          switch (type) { 'subscription' => tr('Membership'), 'tournament' => tr('Event entry'), _ => tr('Court booking') },
                                           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                                         ),
                                       ),
@@ -200,7 +201,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                                   if (p['refund_status'] != null) ...[
                                     const SizedBox(height: 4),
                                     Text(
-                                      'Refund ${p['refund_status'].toString().replaceAll('_', ' ')} · ${rupees(p['refund_requested_amount'] ?? 0)}',
+                                      trf('Refund {0} · {1}', [p['refund_status'].toString().replaceAll('_', ' '), rupees(p['refund_requested_amount'] ?? 0)]),
                                       style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
                                     ),
                                   ],
@@ -221,7 +222,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                                   if (p['cf_order_id'] != null) ...[
                                     const SizedBox(height: 4),
                                     Text(
-                                      'Order ${p['cf_order_id']}',
+                                      trf('Order {0}', [p['cf_order_id']]),
                                       style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -253,7 +254,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
   static String? _whatFor(Map<String, dynamic> p) {
     final venue = '${p['court_name'] ?? ''}'.trim();
     final start = DateTime.tryParse('${p['booking_start'] ?? ''}'.replaceFirst(' ', 'T'));
-    final when = start == null ? '' : '${friendlyDay(start)}, ${clock(start)}';
+    final when = start == null ? '' : '${trDay(start)}, ${clock(start)}';
     final parts = [if (venue.isNotEmpty) venue, if (when.isNotEmpty) when];
     return parts.isEmpty ? null : parts.join(' · ');
   }

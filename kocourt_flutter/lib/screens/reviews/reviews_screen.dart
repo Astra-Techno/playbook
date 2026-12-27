@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../../core/lang.dart';
 
 class ReviewsScreen extends StatefulWidget {
   final int? courtId; // null = my reviews
@@ -29,7 +30,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
         if (mounted) {
           setState(() {
             _loading = false;
-            _error = 'Sign in to see your reviews.';
+            _error = tr('Sign in to see your reviews.');
           });
         }
         return;
@@ -43,7 +44,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
       _error = null;
     } catch (e) {
       final message = Api.failureMessage(e);
-      _error = message == 'court_id required' ? 'Sign in to see your reviews.' : message;
+      _error = message == 'court_id required' ? tr('Sign in to see your reviews.') : message;
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -57,7 +58,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
       existing: r,
     );
     if (saved == true) {
-      if (mounted) context.toastSuccess('Review updated');
+      if (mounted) context.toastSuccess(tr('Review updated'));
       _load();
     }
   }
@@ -65,20 +66,20 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
   Future<void> _delete(Map<String, dynamic> r) async {
     final ok = await AppConfirmDialog.show(
       context,
-      title: 'Delete this review?',
-      body: 'It is removed from ${r['court_name'] ?? 'the venue'} and its rating.',
-      cancelLabel: 'Keep',
-      confirmLabel: 'Delete',
+      title: tr('Delete this review?'),
+      body: trf('It is removed from {0} and its rating.', [r['court_name'] ?? 'the venue']),
+      cancelLabel: tr('Keep'),
+      confirmLabel: tr('Delete'),
       destructive: true,
       icon: Icons.delete_outline_rounded,
     );
     if (ok != true || !mounted) return;
     try {
       await Api().delete('/reviews/${r['id']}');
-      if (mounted) context.toastSuccess('Review deleted');
+      if (mounted) context.toastSuccess(tr('Review deleted'));
       _load();
     } catch (error) {
-      if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Could not delete the review.'));
+      if (mounted) context.toastError(Api.failureMessage(error, fallback: tr('Could not delete the review.')));
     }
   }
 
@@ -86,7 +87,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(title: Text(widget.courtId != null && widget.courtId! > 0 ? 'Reviews' : 'Your reviews', style: const TextStyle(fontWeight: FontWeight.w800))),
+      appBar: AppBar(title: Text(widget.courtId != null && widget.courtId! > 0 ? tr('Reviews') : tr('Your reviews'), style: const TextStyle(fontWeight: FontWeight.w800))),
       body: _loading
           ? const AppLoader()
           : _error != null && _reviews.isEmpty
@@ -95,12 +96,12 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(_error!, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      TextButton(onPressed: _load, child: const Text('Try again')),
+                      TextButton(onPressed: _load, child: Text(tr('Try again'))),
                     ],
                   ),
                 )
               : _reviews.isEmpty
-              ? Center(child: Text('No reviews yet', style: TextStyle(color: AppColors.textMuted)))
+              ? Center(child: Text(tr('No reviews yet'), style: TextStyle(color: AppColors.textMuted)))
               : RefreshIndicator(
                   onRefresh: _load,
                   color: AppColors.primary,
@@ -152,7 +153,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text('Owner Reply', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                                    Text(tr('Owner Reply'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                                     const SizedBox(height: 4),
                                     Text(plainText(r['reply']), style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
                                   ],
@@ -163,11 +164,11 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
-                                  TextButton(onPressed: () => _edit(r), child: const Text('Edit')),
+                                  TextButton(onPressed: () => _edit(r), child: Text(tr('Edit'))),
                                   TextButton(
                                     onPressed: () => _delete(r),
                                     style: TextButton.styleFrom(foregroundColor: AppColors.error),
-                                    child: const Text('Delete'),
+                                    child: Text(tr('Delete')),
                                   ),
                                 ],
                               ),

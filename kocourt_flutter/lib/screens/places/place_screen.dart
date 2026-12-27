@@ -11,6 +11,7 @@ import 'class_view.dart' show ClassPlaceView;
 import 'appointment_view.dart';
 import 'places_logic.dart';
 import 'service_view.dart';
+import '../../core/lang.dart';
 
 /// A hall, farm house or studio: what it offers, how to reach it, and a month of sessions.
 /// The player picks sessions and sends an enquiry, or books and pays the advance when the
@@ -69,7 +70,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
       // A service loads its own month (dates, not sessions).
       if (data['service'] == null && data['appointment'] == null && data['visit'] == null && data['class'] == null) _loadMonth();
     } catch (e) {
-      if (mounted) setState(() => _error = Api.failureMessage(e, fallback: 'This place could not be loaded.'));
+      if (mounted) setState(() => _error = Api.failureMessage(e, fallback: tr('This place could not be loaded.')));
     }
   }
 
@@ -89,7 +90,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
     } catch (e) {
       if (!mounted || month != _month) return;
       setState(() {
-        _monthError = Api.failureMessage(e, fallback: 'The calendar could not be loaded.');
+        _monthError = Api.failureMessage(e, fallback: tr('The calendar could not be loaded.'));
         _monthLoading = false;
       });
     }
@@ -150,7 +151,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${_category['label'] ?? ''}'.toUpperCase(),
+                    trLabel(_category).toUpperCase(),
                     style: TextStyle(fontSize: 12, letterSpacing: 0.6, fontWeight: FontWeight.w800, color: brand.primary),
                   ),
                   const SizedBox(height: 4),
@@ -162,7 +163,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
                   VenueContact(court: Map<String, dynamic>.from(_place)),
                   if (details.isNotEmpty) ...[
                     const SizedBox(height: 20),
-                    Text('What it has', style: AppFonts.display(fontSize: 18, color: brand.ink)),
+                    Text(tr('What it has'), style: AppFonts.display(fontSize: 18, color: brand.ink)),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -182,16 +183,16 @@ class _PlaceScreenState extends State<PlaceScreen> {
                     ),
                   ],
                   const SizedBox(height: 24),
-                  Text('Pick your dates', style: AppFonts.display(fontSize: 18, color: brand.ink)),
+                  Text(tr('Pick your dates'), style: AppFonts.display(fontSize: 18, color: brand.ink)),
                   const SizedBox(height: 2),
                   Text(
                     _instant
-                        ? 'Tap a date, choose sessions, then book or ask the place first.'
-                        : 'Tap a date and choose sessions. The place replies with its price.',
+                        ? tr('Tap a date, choose sessions, then book or ask the place first.')
+                        : tr('Tap a date and choose sessions. The place replies with its price.'),
                     style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
                   ),
                   if (_spaces.length > 1) ...[
-                    const SizedBox(height: 10),
+                    SizedBox(height: 10),
                     Wrap(
                       spacing: 8,
                       children: [
@@ -211,10 +212,10 @@ class _PlaceScreenState extends State<PlaceScreen> {
                       ],
                     ),
                   ],
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   _calendar(),
                   if (_openDate != null) _sessionsOf(_openDate!),
-                  const SizedBox(height: 120),
+                  SizedBox(height: 120),
                 ],
               ),
             ),
@@ -229,7 +230,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
     final brand = context.brand;
     final now = DateTime.now();
     final canGoBack = _month.isAfter(DateTime(now.year, now.month));
-    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    final months = [tr('January'), tr('February'), tr('March'), tr('April'), tr('May'), tr('June'), tr('July'), tr('August'), tr('September'), tr('October'), tr('November'), tr('December')];
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
       decoration: BoxDecoration(
@@ -241,7 +242,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
         children: [
           Row(
             children: [
-              IconButton(onPressed: canGoBack ? () => _shiftMonth(-1) : null, icon: const Icon(Icons.chevron_left_rounded), tooltip: 'Previous month'),
+              IconButton(onPressed: canGoBack ? () => _shiftMonth(-1) : null, icon: const Icon(Icons.chevron_left_rounded), tooltip: tr('Previous month')),
               Expanded(
                 child: Text(
                   '${months[_month.month - 1]} ${_month.year}',
@@ -249,7 +250,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                 ),
               ),
-              IconButton(onPressed: () => _shiftMonth(1), icon: const Icon(Icons.chevron_right_rounded), tooltip: 'Next month'),
+              IconButton(onPressed: () => _shiftMonth(1), icon: const Icon(Icons.chevron_right_rounded), tooltip: tr('Next month')),
             ],
           ),
           Row(
@@ -288,15 +289,15 @@ class _PlaceScreenState extends State<PlaceScreen> {
             runSpacing: 4,
             alignment: WrapAlignment.center,
             children: [
-              _legend(AppColors.secondary, 'All free'),
-              _legend(AppColors.accentDark, 'Some free'),
-              _legend(AppColors.textMuted, 'Booked'),
-              const Row(
+              _legend(AppColors.secondary, tr('All free')),
+              _legend(AppColors.accentDark, tr('Some free')),
+              _legend(AppColors.textMuted, tr('Booked')),
+              Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.star_rounded, size: 14, color: AppColors.accentDark),
                   SizedBox(width: 4),
-                  Text('Special day', style: TextStyle(fontSize: 12)),
+                  Text(tr('Special day'), style: TextStyle(fontSize: 12)),
                 ],
               ),
             ],
@@ -338,7 +339,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
       child: Semantics(
         button: enabled,
         label:
-            '${friendlyDay(d)}, ${switch (state) {
+            '${trDay(d)}, ${switch (state) {
               'free' => 'all sessions free',
               'some' => 'some sessions free',
               'full' => 'booked',
@@ -400,7 +401,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(friendlyDay(DateTime.parse(date)), style: AppFonts.display(fontSize: 17, color: brand.ink)),
+          Text(trDay(DateTime.parse(date)), style: AppFonts.display(fontSize: 17, color: brand.ink)),
           if (dayLabel(_days[date]) != null)
             Text(
               dayLabel(_days[date])!,
@@ -451,13 +452,13 @@ class _PlaceScreenState extends State<PlaceScreen> {
                 children: [
                   Text('${picked.length == 1 ? '1 session' : '${picked.length} sessions'} · ${rupees(total)}', style: const TextStyle(fontWeight: FontWeight.w800)),
                   Text(
-                    _instant ? 'Listed price' : 'The place confirms the price',
+                    _instant ? tr('Listed price') : tr('The place confirms the price'),
                     style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                   ),
                 ],
               ),
             ),
-            FilledButton(onPressed: _openEnquiry, child: Text(_instant ? 'Continue' : 'Send enquiry')),
+            FilledButton(onPressed: _openEnquiry, child: Text(_instant ? tr('Continue') : tr('Send enquiry'))),
           ],
         ),
       ),
@@ -526,11 +527,11 @@ class _EventSheetState extends State<_EventSheet> {
     try {
       await Api().post('/places/${widget.placeId}/enquiries', data: r.body);
       if (!mounted) return;
-      context.toastSuccess('Enquiry sent. The place will reply with a price.');
+      context.toastSuccess(tr('Enquiry sent. The place will reply with a price.'));
       Navigator.pop(context, 'sent');
     } catch (e) {
       if (mounted) {
-        context.toastError(Api.failureMessage(e, fallback: 'The enquiry could not be sent.'));
+        context.toastError(Api.failureMessage(e, fallback: tr('The enquiry could not be sent.')));
         setState(() => _busy = false);
       }
     }
@@ -562,10 +563,10 @@ class _EventSheetState extends State<_EventSheet> {
     if (!mounted) return;
     if (result.success) {
       HapticFeedback.heavyImpact();
-      context.toastSuccess('Booked. Your advance is paid.');
+      context.toastSuccess(tr('Booked. Your advance is paid.'));
       Navigator.pop(context, 'paid');
     } else {
-      if (result.error != 'Payment cancelled') context.toastError(result.error ?? 'Payment did not go through. Nothing was booked.');
+      if (result.error != 'Payment cancelled') context.toastError(result.error ?? tr('Payment did not go through. Nothing was booked.'));
       setState(() => _busy = false);
     }
   }
@@ -573,13 +574,13 @@ class _EventSheetState extends State<_EventSheet> {
   @override
   Widget build(BuildContext context) {
     return FormSheet(
-      title: 'Your event',
+      title: tr('Your event'),
       subtitle: enquiryLines({
         'sessions': [
           for (final s in widget.sessions) {'date': '${s['start']}'.substring(0, 10), 'name': s['name']},
         ],
       }).join('\n'),
-      submitLabel: _busy ? 'Please wait…' : (widget.instant ? 'Ask the place first' : 'Send enquiry'),
+      submitLabel: _busy ? tr('Please wait…') : (widget.instant ? tr('Ask the place first') : tr('Send enquiry')),
       onSubmit: _busy ? null : _send,
       children: [
         Wrap(
@@ -587,18 +588,18 @@ class _EventSheetState extends State<_EventSheet> {
           runSpacing: 4,
           children: [for (final t in eventTypes) ChoiceChip(label: Text(t), selected: _event.text == t, onSelected: (_) => setState(() => _event.text = t))],
         ),
-        AppTextField(controller: _event, label: 'Event', hint: 'Wedding, birthday, shoot…', maxLength: 60, onChanged: (_) => setState(() {})),
+        AppTextField(controller: _event, label: tr('Event'), hint: tr('Wedding, birthday, shoot…'), maxLength: 60, onChanged: (_) => setState(() {})),
         AppTextField(
           controller: _guests,
-          label: 'Guests (optional)',
+          label: tr('Guests (optional)'),
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         ),
-        AppTextField(controller: _message, label: 'Message to the place (optional)', hint: 'Parking, food, decoration…', maxLines: 3, maxLength: 500),
+        AppTextField(controller: _message, label: tr('Message to the place (optional)'), hint: tr('Parking, food, decoration…'), maxLines: 3, maxLength: 500),
         if (widget.instant)
           SizedBox(
             height: 50,
-            child: FilledButton(onPressed: _busy ? null : _pay, child: const Text('Book and pay advance')),
+            child: FilledButton(onPressed: _busy ? null : _pay, child: Text(tr('Book and pay advance'))),
           ),
       ],
     );

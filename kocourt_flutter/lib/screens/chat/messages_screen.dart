@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../../core/lang.dart';
 
 import 'chat_list_screen.dart';
 import 'chat_threads_screen.dart';
@@ -20,16 +21,16 @@ class MessagesScreen extends StatelessWidget {
       child: Scaffold(
         backgroundColor: AppColors.surface,
         appBar: AppBar(
-          title: const Text('Messages'),
+          title: Text(tr('Messages')),
           centerTitle: false,
           bottom: TabBar(
-            labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            labelStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
             indicatorColor: context.brand.primary,
             labelColor: context.brand.primary,
             unselectedLabelColor: AppColors.textSecondary,
-            tabs: const [
-              Tab(text: 'People'),
-              Tab(text: 'Venues'),
+            tabs: [
+              Tab(text: tr('People')),
+              Tab(text: tr('Venues')),
             ],
           ),
         ),

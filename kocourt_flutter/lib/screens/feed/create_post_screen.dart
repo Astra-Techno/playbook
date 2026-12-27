@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:dio/dio.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../../core/lang.dart';
 
 class CreatePostScreen extends StatefulWidget {
   const CreatePostScreen({super.key, this.initialText, this.courtId, this.bookingId});
@@ -36,7 +37,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       final res = await Api().dio.post('${Api.baseUrl}/upload', data: formData);
       if (mounted) setState(() => _imageUrl = res.data['url']);
     } catch (error) {
-      if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Photo could not be added.'));
+      if (mounted) context.toastError(Api.failureMessage(error, fallback: tr('Photo could not be added.')));
     }
   }
 
@@ -59,7 +60,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       final data = res.data;
       Navigator.pop(context, data is Map ? Map<String, dynamic>.from(data) : true);
     } catch (error) {
-      if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Failed to post'));
+      if (mounted) context.toastError(Api.failureMessage(error, fallback: tr('Failed to post')));
     }
     if (mounted) setState(() => _posting = false);
   }
@@ -69,13 +70,13 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('New Post', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('New Post'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           TextButton(
             onPressed: _posting ? null : _post,
             child: _posting
                 ? const AppSpinner(size: 18)
-                : const Text('Post', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
+                : Text(tr('Post'), style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
           ),
         ],
       ),
@@ -121,7 +122,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(AppIcons.camera, color: AppColors.textSecondary),
-              title: const Text('Add Photo', style: TextStyle(fontWeight: FontWeight.w600)),
+              title: Text(tr('Add Photo'), style: TextStyle(fontWeight: FontWeight.w600)),
               onTap: _pickImage,
             ),
           ],

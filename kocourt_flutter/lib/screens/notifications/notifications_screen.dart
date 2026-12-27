@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'notification_groups.dart';
+import '../../core/lang.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -30,7 +31,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       );
       _error = null;
     } catch (error) {
-      _error = Api.failureMessage(error, fallback: 'Could not load. Check your connection.');
+      _error = Api.failureMessage(error, fallback: tr('Could not load. Check your connection.'));
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -67,7 +68,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final groups = groupNotifications(_notifications);
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: AppBar(title: const Text('Notifications')),
+      appBar: AppBar(title: Text(tr('Notifications'))),
       body: _loading
           ? const AppLoader()
           : _error != null && _notifications.isEmpty
@@ -82,9 +83,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     children: [
                       Icon(AppIcons.bell, size: 48, color: AppColors.textDisabled),
                       const SizedBox(height: 16),
-                      Text('No notifications', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+                      Text(tr('No notifications'), style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
                       const SizedBox(height: 6),
-                      Text('You\'re all caught up', style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+                      Text(tr('You\'re all caught up'), style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
                     ],
                   ),
                 )
@@ -106,7 +107,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         padding: const EdgeInsets.only(bottom: 8),
                         child: KoCard(
                           kicker: groupDayLabel(g.day, DateTime.now()),
-                          title: g.courtName ?? 'Updates',
+                          title: g.courtName ?? tr('Updates'),
                           meta: '${g.items.length} updates',
                           badge: unread > 0 ? '$unread new' : null,
                           middle: Column(
@@ -207,7 +208,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 ],
               ),
             ),
-            if (!isRead) const StatusTag('New'),
+            if (!isRead) StatusTag(tr('New')),
           ],
         ),
       ),

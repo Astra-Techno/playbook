@@ -3,16 +3,17 @@
 library;
 
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../../core/lang.dart';
 
 /// Kinds of place booked by the session (the server's BusinessCategory "session" model).
-const sessionKinds = ['hall', 'farmhouse', 'studio', 'community_hall', 'temple_hall'];
+final sessionKinds = ['hall', 'farmhouse', 'studio', 'community_hall', 'temple_hall'];
 
 bool isSessionPlace(Object? category) => sessionKinds.contains('$category');
 
 /// Category entries from GET /places/categories that are booked by the session.
 List<Map<String, dynamic>> placeKinds(Object? reply) {
   final list = reply is Map ? reply['categories'] : null;
-  if (list is! List) return const [];
+  if (list is! List) return [];
   return [
     for (final c in list)
       if (c is Map && c['model'] == 'session') Map<String, dynamic>.from(c),
@@ -21,63 +22,64 @@ List<Map<String, dynamic>> placeKinds(Object? reply) {
 
 /// Short tab labels for the kinds of place.
 String kindTab(String key) =>
-    const {'hall': 'Halls', 'farmhouse': 'Farm houses', 'studio': 'Studios', 'community_hall': 'Community halls', 'temple_hall': 'Temple halls'}[key] ?? key;
+    {'hall': tr('Halls'), 'farmhouse': tr('Farm houses'), 'studio': tr('Studios'), 'community_hall': tr('Community halls'), 'temple_hall': tr('Temple halls')}[key] ?? key;
 
 /// "Seats 600", "Up to 40 guests", "Up to 10 people", from the category's capacity label.
 String? capacityLine(Object? capacity, Object? label) {
   final n = int.tryParse('${capacity ?? ''}');
   if (n == null || n <= 0) return null;
   return switch ('$label') {
-    'Seating' => 'Seats $n',
-    'Guests' => 'Up to $n guests',
-    'People' => 'Up to $n people',
-    'Guests served' => 'Serves up to $n guests',
-    _ => 'For $n',
+    'Seating' => trf('Seats {0}', [n]),
+    'Guests' => trf('Up to {0} guests', [n]),
+    'People' => trf('Up to {0} people', [n]),
+    'Guests served' => trf('Serves up to {0} guests', [n]),
+    _ => trf('For {0}', [n]),
   };
 }
 
 /// What a card says about a place: "Seats 600 · AC · 8 rooms · Veg only".
 String placeFacts(Map place, {Object? capacityLabel}) {
-  final d = place['details'] is Map ? place['details'] as Map : const {};
+  final d = place['details'] is Map ? place['details'] as Map : {};
   final rooms = int.tryParse('${d['rooms'] ?? ''}') ?? 0;
   return [
     ?capacityLine(place['capacity'], capacityLabel ?? _defaultLabel('${place['category']}')),
     if (d['ac'] == 'full' || d['ac'] == true) 'AC',
-    if (d['ac'] == 'partial') 'Part AC',
-    if (rooms > 0) rooms == 1 ? '1 room' : '$rooms rooms',
-    if (d['pool'] == true) 'Pool',
-    if (d['veg_only'] == true) 'Veg only',
+    if (d['ac'] == 'partial') tr('Part AC'),
+    if (rooms > 0) rooms == 1 ? tr('1 room') : trf('{0} rooms', [rooms]),
+    if (d['pool'] == true) tr('Pool'),
+    if (d['veg_only'] == true) tr('Veg only'),
   ].join(' · ');
 }
 
 String _defaultLabel(String category) =>
+    // English on purpose: capacityLine matches it, like the server's capacity_label.
     const {'hall': 'Seating', 'farmhouse': 'Guests', 'studio': 'People', 'community_hall': 'Seating', 'temple_hall': 'Seating'}[category] ?? '';
 
 /// "From ₹40,000 / session", or null when the place has no prices yet.
 String? fromPrice(Object? price) {
   final n = num.tryParse('${price ?? ''}');
-  return n == null || n <= 0 ? null : 'From ${rupees(n)} / session';
+  return n == null || n <= 0 ? null : trf('From {0} / session', [rupees(n)]);
 }
 
 /// Quick filters for a kind of place, from its details marked `filter`: (label, query key, value).
 List<(String, String, String)> quickFilters(Map? kind) {
   final out = <(String, String, String)>[];
-  for (final f in (kind?['details'] as List? ?? const [])) {
+  for (final f in (kind?['details'] as List? ?? [])) {
     if (f is! Map || f['filter'] != true) continue;
     final key = '${f['key']}';
     switch ('${f['type']}') {
       case 'bool':
-        out.add((_filterLabel(key, '${f['label']}'), key, '1'));
+        out.add((_filterLabel(key, tr('${f['label']}')), key, '1'));
       case 'enum':
-        if (key == 'ac') out.add(('Full AC', key, 'full'));
+        if (key == 'ac') out.add((tr('Full AC'), key, 'full'));
       case 'number':
-        if (key == 'rooms') out.add(('5+ rooms', key, '5'));
+        if (key == 'rooms') out.add((tr('5+ rooms'), key, '5'));
     }
   }
   return out;
 }
 
-String _filterLabel(String key, String label) => const {'veg_only': 'Veg only', 'pool': 'Pool', 'ac': 'AC'}[key] ?? label;
+String _filterLabel(String key, String label) => {'veg_only': tr('Veg only'), 'pool': tr('Pool'), 'ac': 'AC'}[key] ?? label;
 
 /// Query for GET /places.
 Map<String, dynamic> placesQuery({required String category, DateTime? date, int? guests, Map<String, String> filters = const {}, double? lat, double? lng}) => {
@@ -106,7 +108,7 @@ List<List<DateTime?>> monthWeeks(DateTime month) {
 /// Calendar days from GET /places/:id/calendar, by date.
 Map<String, Map<String, dynamic>> calendarDays(Object? reply) {
   final days = reply is Map ? reply['days'] : null;
-  if (days is! List) return const {};
+  if (days is! List) return {};
   return {
     for (final d in days)
       if (d is Map) '${d['date']}': Map<String, dynamic>.from(d),
@@ -115,7 +117,7 @@ Map<String, Map<String, dynamic>> calendarDays(Object? reply) {
 
 /// A date's state for the grid: free (all sessions), some, full, past, or none (no sessions).
 String dayState(Map? day) {
-  final sessions = (day?['sessions'] as List? ?? const []).whereType<Map>().toList();
+  final sessions = (day?['sessions'] as List? ?? []).whereType<Map>().toList();
   if (sessions.isEmpty) return 'none';
   if (sessions.every((s) => s['status'] == 'past')) return 'past';
   final free = sessions.where((s) => s['status'] == 'free').length;
@@ -125,14 +127,14 @@ String dayState(Map? day) {
 
 /// A special label on a date (a muhurtham day), from any of its sessions.
 String? dayLabel(Map? day) {
-  for (final s in (day?['sessions'] as List? ?? const [])) {
+  for (final s in (day?['sessions'] as List? ?? [])) {
     if (s is Map && '${s['label'] ?? ''}'.trim().isNotEmpty) return '${s['label']}';
   }
   return null;
 }
 
 /// What the player sees for a session's status.
-String sessionWord(String status) => const {'free': 'Free', 'booked': 'Booked', 'held': 'Taken', 'blocked': 'Not available', 'past': 'Past'}[status] ?? status;
+String sessionWord(String status) => {'free': tr('Free'), 'booked': tr('Booked'), 'held': tr('Taken'), 'blocked': tr('Not available'), 'past': tr('Past')}[status] ?? status;
 
 /// The sum of the listed prices of the chosen sessions.
 num listedTotal(List<Map> sessions) => sessions.fold<num>(0, (sum, s) => sum + (num.tryParse('${s['price'] ?? ''}') ?? 0));
@@ -145,14 +147,14 @@ num listedTotal(List<Map> sessions) => sessions.fold<num>(0, (sum, s) => sum + (
   required String message,
   int? spaceId,
 }) {
-  if (sessions.isEmpty) return (body: null, error: 'Choose at least one session');
+  if (sessions.isEmpty) return (body: null, error: tr('Choose at least one session'));
   final event = eventType.trim();
-  if (event.length < 2) return (body: null, error: 'Say what the event is');
-  if (event.length > 60) return (body: null, error: 'Keep the event under 60 characters');
+  if (event.length < 2) return (body: null, error: tr('Say what the event is'));
+  if (event.length > 60) return (body: null, error: tr('Keep the event under 60 characters'));
   final g = guests.trim();
   final n = g.isEmpty ? null : int.tryParse(g);
-  if (g.isNotEmpty && (n == null || n <= 0 || n > 100000)) return (body: null, error: 'Enter the number of guests');
-  if (message.trim().length > 500) return (body: null, error: 'Keep the message under 500 characters');
+  if (g.isNotEmpty && (n == null || n <= 0 || n > 100000)) return (body: null, error: tr('Enter the number of guests'));
+  if (message.trim().length > 500) return (body: null, error: tr('Keep the message under 500 characters'));
   return (
     body: {
       'sub_court_id': ?spaceId,
@@ -168,12 +170,13 @@ num listedTotal(List<Map> sessions) => sessions.fold<num>(0, (sum, s) => sum + (
 }
 
 /// Common events, offered as chips on the enquiry form.
-const eventTypes = ['Wedding', 'Reception', 'Engagement', 'Birthday', 'Party', 'Meeting'];
+// A getter, so the chips follow the chosen language.
+List<String> get eventTypes => [tr('Wedding'), tr('Reception'), tr('Engagement'), tr('Birthday'), tr('Party'), tr('Meeting')];
 
 /// Enquiries from GET /enquiries/mine.
 List<Map<String, dynamic>> myEnquiries(Object? reply) {
   final list = reply is Map ? reply['enquiries'] : null;
-  if (list is! List) return const [];
+  if (list is! List) return [];
   return [
     for (final e in list)
       if (e is Map) Map<String, dynamic>.from(e),
@@ -182,13 +185,13 @@ List<Map<String, dynamic>> myEnquiries(Object? reply) {
 
 /// What the player sees for an enquiry's state.
 String enquiryWord(String status) =>
-    const {
-      'new': 'Waiting for the place',
-      'quoted': 'Price ready',
-      'booked': 'Booked',
-      'declined': 'Not available',
-      'expired': 'Expired',
-      'withdrawn': 'Withdrawn',
+    {
+      'new': tr('Waiting for the place'),
+      'quoted': tr('Price ready'),
+      'booked': tr('Booked'),
+      'declined': tr('Not available'),
+      'expired': tr('Expired'),
+      'withdrawn': tr('Withdrawn'),
     }[status] ??
     status;
 
@@ -214,23 +217,23 @@ DateTime? firstStart(Map e) {
 /// Dates and sessions of an enquiry, one line per date: "Sat 20 Mar 2027 · Morning, Evening".
 List<String> enquiryLines(Map e, {DateTime? now}) {
   final byDate = <String, List<String>>{};
-  for (final s in (e['sessions'] as List? ?? const [])) {
+  for (final s in (e['sessions'] as List? ?? [])) {
     if (s is Map) (byDate['${s['date']}'] ??= []).add('${s['name'] ?? ''}');
   }
-  return [for (final MapEntry(:key, :value) in byDate.entries) '${friendlyDay(DateTime.parse(key), now: now)} · ${value.join(', ')}'];
+  return [for (final MapEntry(:key, :value) in byDate.entries) '${trDay(DateTime.parse(key), now: now)} · ${value.join(', ')}'];
 }
 
 /// A place's details as plain lines, using the category's field list for labels.
 List<String> detailLines(Object? details, List? fields) {
   // A business with no details used to come as an empty list; anything but a map is none.
-  final d = details is Map ? details : const {};
+  final d = details is Map ? details : {};
   final out = <String>[];
-  for (final f in (fields ?? const [])) {
+  for (final f in (fields ?? [])) {
     if (f is! Map) continue;
     final key = '${f['key']}';
     final v = d[key];
     if (v == null || v == '') continue;
-    final label = '${f['label']}';
+    final label = tr('${f['label']}');
     switch ('${f['type']}') {
       case 'bool':
         if (v == true) out.add(label);
@@ -246,18 +249,18 @@ List<String> detailLines(Object? details, List? fields) {
 }
 
 /// An option of a detail as a full phrase, or null when it says nothing worth showing.
-String? optionLine(String key, String option) => const {
-  'ac.none': 'No air conditioning',
-  'ac.partial': 'Partly air-conditioned',
-  'ac.full': 'Fully air-conditioned',
-  'own_catering.optional': 'Hall catering available',
-  'own_catering.mandatory': 'Hall catering only',
-  'decoration.allowed': 'Your own decoration allowed',
-  'decoration.in_house': 'Decoration by the hall only',
-  'decoration.not_allowed': 'No decoration',
-  'food.veg': 'Veg',
-  'food.non_veg': 'Non-veg',
-  'food.both': 'Veg and non-veg',
+String? optionLine(String key, String option) => {
+  'ac.none': tr('No air conditioning'),
+  'ac.partial': tr('Partly air-conditioned'),
+  'ac.full': tr('Fully air-conditioned'),
+  'own_catering.optional': tr('Hall catering available'),
+  'own_catering.mandatory': tr('Hall catering only'),
+  'decoration.allowed': tr('Your own decoration allowed'),
+  'decoration.in_house': tr('Decoration by the hall only'),
+  'decoration.not_allowed': tr('No decoration'),
+  'food.veg': tr('Veg'),
+  'food.non_veg': tr('Non-veg'),
+  'food.both': tr('Veg and non-veg'),
 }['$key.$option'];
 
 /// "25% advance to book · balance 7 days before".
@@ -265,9 +268,9 @@ String termsLine(Map? profile) {
   final pct = num.tryParse('${profile?['advance_percent'] ?? ''}');
   final days = int.tryParse('${profile?['balance_due_days'] ?? ''}');
   if (pct == null) return '';
-  if (pct >= 100) return 'Pay in full to book';
-  final due = days == null ? '' : (days == 0 ? ' · balance on the day' : ' · balance $days ${days == 1 ? 'day' : 'days'} before');
-  return '${pct.round()}% advance to book$due';
+  if (pct >= 100) return tr('Pay in full to book');
+  final due = days == null ? '' : (days == 0 ? tr(' · balance on the day') : (days == 1 ? tr(' · balance 1 day before') : trf(' · balance {0} days before', [days])));
+  return trf('{0}% advance to book{1}', [pct.round(), due]);
 }
 
 // ── Hall bookings in the player's list and ticket (PR 6b) ─────────────────
@@ -326,9 +329,9 @@ num paidSoFar(Map order) => [
   if (b == null || b['status'] != 'due') return null;
   final due = DateTime.tryParse('${b['due_at'] ?? ''}'.replaceFirst(' ', 'T'));
   final amount = rupees(b['amount']);
-  if (due == null) return ('$amount balance due', false);
+  if (due == null) return (trf('{0} balance due', [amount]), false);
   final late = DateTime(due.year, due.month, due.day).isBefore(DateTime(now.year, now.month, now.day));
-  return (late ? '$amount balance was due ${friendlyDay(due, now: now)}' : '$amount due by ${friendlyDay(due, now: now)}', late);
+  return (late ? trf('{0} balance was due {1}', [amount, trDay(due, now: now)]) : trf('{0} due by {1}', [amount, trDay(due, now: now)]), late);
 }
 
 /// The player can pay the balance in the app when the place allows it and it is still due.
@@ -353,8 +356,8 @@ List<String> orderSessionLines(Map order, {DateTime? now}) => [
       () {
         final a = DateTime.parse('${s['start']}'.replaceFirst(' ', 'T'));
         final b = DateTime.parse('${s['end']}'.replaceFirst(' ', 'T'));
-        final next = b.day != a.day || b.month != a.month ? ' (ends next day)' : '';
-        return '${friendlyDay(a, now: now)} · ${clockRange(a, b)}$next';
+        final next = b.day != a.day || b.month != a.month ? tr(' (ends next day)') : '';
+        return '${trDay(a, now: now)} · ${clockRange(a, b)}$next';
       }(),
 ];
 
@@ -398,13 +401,13 @@ List<Map<String, dynamic>> serviceKindsOf(Object? reply) {
 /// "From ₹250", the starting price a service shows.
 String? serviceFromPrice(Object? price) {
   final n = num.tryParse('${price ?? ''}');
-  return n == null || n <= 0 ? null : 'From ${rupees(n)}';
+  return n == null || n <= 0 ? null : trf('From {0}', [rupees(n)]);
 }
 
 /// "Travels up to 60 km".
 String? travelLine(Object? km) {
   final n = int.tryParse('${km ?? ''}');
-  return n == null || n <= 0 ? null : 'Travels up to $n km';
+  return n == null || n <= 0 ? null : trf('Travels up to {0} km', [n]);
 }
 
 /// One word for a service's date: 'free' (room left), 'full' (booked, held or not working), 'past'.
@@ -466,18 +469,18 @@ List<({int placeId, String name, List<String> dates})> bookedHalls(List<Map<Stri
   int? venueCourtId,
   String venueText = '',
 }) {
-  if (dates.isEmpty) return (body: null, error: 'Choose at least one date');
-  if (dates.length > 7) return (body: null, error: 'Choose up to 7 dates');
+  if (dates.isEmpty) return (body: null, error: tr('Choose at least one date'));
+  if (dates.length > 7) return (body: null, error: tr('Choose up to 7 dates'));
   final event = eventType.trim();
-  if (event.length < 2) return (body: null, error: 'Say what the event is');
-  if (event.length > 60) return (body: null, error: 'Keep the event under 60 characters');
+  if (event.length < 2) return (body: null, error: tr('Say what the event is'));
+  if (event.length > 60) return (body: null, error: tr('Keep the event under 60 characters'));
   final g = guests.trim();
   final n = g.isEmpty ? null : int.tryParse(g);
-  if (g.isNotEmpty && (n == null || n <= 0 || n > 100000)) return (body: null, error: 'Enter the number of guests');
+  if (g.isNotEmpty && (n == null || n <= 0 || n > 100000)) return (body: null, error: tr('Enter the number of guests'));
   final where = venueText.trim();
-  if (venueCourtId == null && where.length < 3) return (body: null, error: 'Say where the event is: your hall, or an address');
-  if (where.length > 200) return (body: null, error: 'Keep the address under 200 characters');
-  if (message.trim().length > 500) return (body: null, error: 'Keep the message under 500 characters');
+  if (venueCourtId == null && where.length < 3) return (body: null, error: tr('Say where the event is: your hall, or an address'));
+  if (where.length > 200) return (body: null, error: tr('Keep the address under 200 characters'));
+  if (message.trim().length > 500) return (body: null, error: tr('Keep the message under 500 characters'));
   final sorted = [...dates]..sort((a, b) => a.date.compareTo(b.date));
   return (
     body: {
@@ -535,7 +538,7 @@ int? cheapestQuote(List<Map> group) {
 String enquiryWordAmong(Map e, List<Map> all) {
   final key = '${e['request_key'] ?? ''}';
   if (e['status'] == 'withdrawn' && key.isNotEmpty && all.any((o) => o['id'] != e['id'] && o['request_key'] == key && o['status'] == 'booked')) {
-    return 'You chose another';
+    return tr('You chose another');
   }
   return enquiryWord('${e['status']}');
 }

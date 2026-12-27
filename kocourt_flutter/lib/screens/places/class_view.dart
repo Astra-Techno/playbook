@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../court_details/venue_contact.dart';
 import 'class_logic.dart';
 import 'places_logic.dart' show detailLines;
+import '../../core/lang.dart';
 
 /// A class business's page: what it teaches, Call and Directions, and its batches, each with
 /// its days, time, fee and seats left, and Join.
@@ -67,7 +68,7 @@ class ClassPlaceView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${_category['label'] ?? ''}'.toUpperCase(),
+                    trLabel(_category).toUpperCase(),
                     style: TextStyle(fontSize: 12, letterSpacing: 0.6, fontWeight: FontWeight.w800, color: brand.primary),
                   ),
                   const SizedBox(height: 4),
@@ -75,11 +76,11 @@ class ClassPlaceView extends StatelessWidget {
                   if ('${place['location'] ?? ''}'.isNotEmpty) Text('${place['location']}', style: const TextStyle(color: AppColors.textSecondary)),
                   if (details.isNotEmpty) ...[const SizedBox(height: 6), Text(details.join(' · '), style: const TextStyle(color: AppColors.textSecondary))],
                   const SizedBox(height: 6),
-                  const Text('Join a batch, and pay the fee at the class each month.', style: TextStyle(color: AppColors.textSecondary)),
+                  Text(tr('Join a batch, and pay the fee at the class each month.'), style: TextStyle(color: AppColors.textSecondary)),
                   if ('${place['description'] ?? ''}'.trim().isNotEmpty) ...[const SizedBox(height: 10), Text('${place['description']}')],
                   VenueContact(court: place),
                   const SizedBox(height: 24),
-                  Text('Batches', style: AppFonts.display(fontSize: 18, color: brand.ink)),
+                  Text(tr('Batches'), style: AppFonts.display(fontSize: 18, color: brand.ink)),
                   const SizedBox(height: 8),
                   if (!accepting || batches.isEmpty)
                     Container(
@@ -87,8 +88,8 @@ class ClassPlaceView extends StatelessWidget {
                       decoration: BoxDecoration(color: AppColors.warningLight, borderRadius: BorderRadius.circular(14)),
                       child: Text(
                         !accepting
-                            ? 'Not taking students in the app right now. Call them instead.'
-                            : 'No batches are taking students right now. Call them to ask.',
+                            ? tr('Not taking students in the app right now. Call them instead.')
+                            : tr('No batches are taking students right now. Call them to ask.'),
                       ),
                     )
                   else
@@ -113,7 +114,7 @@ class _BatchCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final brand = context.brand;
     final b = batch;
-    final full = seatsLeft(b) == 'Full';
+    final full = seatsLeft(b) == tr('Full');
     final next = nextClassLine(b);
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -135,7 +136,7 @@ class _BatchCard extends StatelessWidget {
                   style: TextStyle(fontWeight: FontWeight.w700, color: brand.ink),
                 ),
                 Text(batchFacts(b), style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-                if (next.isNotEmpty) Text('Next class $next', style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                if (next.isNotEmpty) Text(trf('Next class {0}', [next]), style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                 const SizedBox(height: 4),
                 Text(
                   monthlyFee(b['fee']),
@@ -145,7 +146,7 @@ class _BatchCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          FilledButton(onPressed: full ? null : onJoin, child: Text(full ? 'Full' : 'Join')),
+          FilledButton(onPressed: full ? null : onJoin, child: Text(full ? tr('Full') : tr('Join'))),
         ],
       ),
     );
@@ -190,7 +191,7 @@ class _JoinBatchSheetState extends State<JoinBatchSheet> {
       Navigator.pop(context, (res.data['student'] as Map?)?['id'] as int?);
     } catch (e) {
       if (!mounted) return;
-      context.toastError(Api.failureMessage(e, fallback: 'Could not join the batch.'));
+      context.toastError(Api.failureMessage(e, fallback: tr('Could not join the batch.')));
       setState(() => _busy = false);
     }
   }
@@ -199,22 +200,22 @@ class _JoinBatchSheetState extends State<JoinBatchSheet> {
   Widget build(BuildContext context) {
     final b = widget.batch;
     return FormSheet(
-      title: 'Join ${b['name']}',
+      title: trf('Join {0}', [b['name']]),
       subtitle: '${widget.place} · ${b['when'] ?? ''}',
-      submitLabel: _busy ? 'Joining…' : 'Join the batch',
+      submitLabel: _busy ? tr('Joining…') : tr('Join the batch'),
       onSubmit: _busy ? null : _save,
-      cancelLabel: 'Cancel',
+      cancelLabel: tr('Cancel'),
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               flex: 3,
-              child: AppTextField(controller: _student, label: "Student's name", hint: 'Who will attend', maxLength: 60),
+              child: AppTextField(controller: _student, label: "Student's name", hint: tr('Who will attend'), maxLength: 60),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: AppTextField(controller: _age, label: 'Age', keyboardType: TextInputType.number),
+              child: AppTextField(controller: _age, label: tr('Age'), keyboardType: TextInputType.number),
             ),
           ],
         ),
@@ -223,7 +224,7 @@ class _JoinBatchSheetState extends State<JoinBatchSheet> {
           decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(12)),
           child: Text(joinFeeLine(b), style: const TextStyle(fontWeight: FontWeight.w600)),
         ),
-        const Text('Your seat is held at once. You can leave the batch at any time.', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+        Text(tr('Your seat is held at once. You can leave the batch at any time.'), style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
       ],
     );
   }
@@ -259,7 +260,7 @@ class _ClassScreenState extends State<ClassScreen> {
         _error = null;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = Api.failureMessage(e, fallback: 'This class could not be loaded.'));
+      if (mounted) setState(() => _error = Api.failureMessage(e, fallback: tr('This class could not be loaded.')));
     }
   }
 
@@ -268,11 +269,11 @@ class _ClassScreenState extends State<ClassScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        title: Text('Take ${s['student']} out of ${s['batch']}?'),
-        content: const Text('The class is told, and the seat goes to someone else. Nothing was paid online, so there is nothing to refund.'),
+        title: Text(trf('Take {0} out of {1}?', [s['student'], s['batch']])),
+        content: Text(tr('The class is told, and the seat goes to someone else. Nothing was paid online, so there is nothing to refund.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Stay')),
-          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Leave')),
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Stay'))),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('Leave'))),
         ],
       ),
     );
@@ -288,7 +289,7 @@ class _ClassScreenState extends State<ClassScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      context.toastError(Api.failureMessage(e, fallback: 'Could not leave the batch.'));
+      context.toastError(Api.failureMessage(e, fallback: tr('Could not leave the batch.')));
       setState(() => _busy = false);
     }
   }
@@ -299,7 +300,7 @@ class _ClassScreenState extends State<ClassScreen> {
     final brand = context.brand;
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: AppBar(title: const Text('Class'), backgroundColor: Colors.white, surfaceTintColor: Colors.transparent),
+      appBar: AppBar(title: Text(tr('Class')), backgroundColor: Colors.white, surfaceTintColor: Colors.transparent),
       body: _error != null
           ? LoadError(message: _error!, onRetry: _load)
           : s == null
@@ -333,8 +334,8 @@ class _ClassScreenState extends State<ClassScreen> {
                         ),
                         if ('${s['location'] ?? ''}'.isNotEmpty) Text('${s['location']}', style: const TextStyle(color: AppColors.textSecondary)),
                         const Divider(height: 28),
-                        Text([s['when'], s['mode'] == 'online' ? 'Online' : 'At the class'].join(' · '), style: const TextStyle(fontWeight: FontWeight.w700)),
-                        if (nextClassLine(s).isNotEmpty) Text('Next class ${nextClassLine(s)}', style: const TextStyle(color: AppColors.textSecondary)),
+                        Text([s['when'], s['mode'] == 'online' ? tr('Online') : tr('At the class')].join(' · '), style: const TextStyle(fontWeight: FontWeight.w700)),
+                        if (nextClassLine(s).isNotEmpty) Text(trf('Next class {0}', [nextClassLine(s)]), style: const TextStyle(color: AppColors.textSecondary)),
                         const SizedBox(height: 10),
                         // Once the student has left, there is no fee to show.
                         if (s['state'] == 'active')
@@ -342,7 +343,7 @@ class _ClassScreenState extends State<ClassScreen> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  feeLine(s).isEmpty ? 'Fee' : feeLine(s),
+                                  feeLine(s).isEmpty ? tr('Fee') : feeLine(s),
                                   style: TextStyle(fontWeight: FontWeight.w800, color: s['fee_state'] == 'overdue' ? AppColors.error : AppColors.textPrimary),
                                 ),
                               ),
@@ -350,10 +351,10 @@ class _ClassScreenState extends State<ClassScreen> {
                             ],
                           ),
                         if (s['state'] == 'active')
-                          const Text('Pay at the class. They mark it paid.', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                          Text(tr('Pay at the class. They mark it paid.'), style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                         if ('${s['reason'] ?? ''}'.trim().isNotEmpty) ...[
                           const SizedBox(height: 10),
-                          Text('Reason: ${s['reason']}', style: const TextStyle(color: AppColors.textSecondary)),
+                          Text(trf('Reason: {0}', [s['reason']]), style: const TextStyle(color: AppColors.textSecondary)),
                         ],
                       ],
                     ),
@@ -372,10 +373,10 @@ class _ClassScreenState extends State<ClassScreen> {
                     OutlinedButton(
                       onPressed: _busy ? null : _leave,
                       style: OutlinedButton.styleFrom(foregroundColor: AppColors.error),
-                      child: Text(_busy ? 'Leaving…' : 'Leave the batch'),
+                      child: Text(_busy ? tr('Leaving…') : tr('Leave the batch')),
                     )
                   else if (s['place_id'] != null)
-                    FilledButton(onPressed: () => context.push('/places/${s['place_id']}'), child: const Text('See their batches')),
+                    FilledButton(onPressed: () => context.push('/places/${s['place_id']}'), child: Text(tr('See their batches'))),
                 ],
               ),
             ),
@@ -389,12 +390,15 @@ class ClassStateBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (state) {
-      'Fee overdue' || 'Removed' => AppColors.error,
-      'Fee due' => AppColors.accentDark,
-      'In the batch' => AppColors.secondary,
-      _ => AppColors.textSecondary,
-    };
+    // The state arrives in the chosen language, so compare it with the same words.
+    bool isOneOf(List<String> english) => english.map(tr).contains(state);
+    final color = isOneOf(['Fee overdue', 'Removed'])
+        ? AppColors.error
+        : isOneOf(['Fee due'])
+            ? AppColors.accentDark
+            : isOneOf(['In the batch'])
+                ? AppColors.secondary
+                : AppColors.textSecondary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
@@ -441,7 +445,7 @@ class ClassCard extends StatelessWidget {
                     children: [
                       Text('${s['batch']} · ${s['student']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                       Text('${s['place'] ?? ''}', style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-                      if (next.isNotEmpty) Text('Next class $next', style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                      if (next.isNotEmpty) Text(trf('Next class {0}', [next]), style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                       if (fee.isNotEmpty && s['state'] == 'active') Text(fee, style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                     ],
                   ),

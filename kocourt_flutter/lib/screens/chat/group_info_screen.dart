@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'new_chat_screen.dart';
+import '../../core/lang.dart';
 
 class GroupInfoScreen extends StatefulWidget {
   final int groupId;
@@ -47,7 +48,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = Api.failureMessage(error, fallback: 'Chat info could not be loaded.');
+          _error = Api.failureMessage(error, fallback: tr('Chat info could not be loaded.'));
         });
       }
     }
@@ -69,10 +70,10 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     if (!_blockedByMe) {
       final ok = await AppConfirmDialog.show(
         context,
-        title: 'Block $name?',
-        body: 'Neither of you can send messages in this chat, and $name will not find you in chat search. You can unblock them here later.',
-        confirmLabel: 'Block',
-        cancelLabel: 'Keep chatting',
+        title: trf('Block {0}?', [name]),
+        body: trf('Neither of you can send messages in this chat, and {0} will not find you in chat search. You can unblock them here later.', [name]),
+        confirmLabel: tr('Block'),
+        cancelLabel: tr('Keep chatting'),
         destructive: true,
         icon: Icons.block_rounded,
       );
@@ -94,12 +95,12 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     final partner = _partner;
     final id = int.tryParse('${partner?['id']}');
     if (id == null) return;
-    const reasons = {
-      'spam': 'Spam or ads',
-      'abuse': 'Abusive language',
-      'harassment': 'Harassment or threats',
-      'fake': 'Fake profile',
-      'other': 'Something else',
+    final reasons = {
+      'spam': tr('Spam or ads'),
+      'abuse': tr('Abusive language'),
+      'harassment': tr('Harassment or threats'),
+      'fake': tr('Fake profile'),
+      'other': tr('Something else'),
     };
     var reason = 'spam';
     var alsoBlock = true;
@@ -112,9 +113,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Report ${partner?['name'] ?? 'player'}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text(trf('Report {0}', [partner?['name'] ?? 'player']), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
-            const Text('The KoCourt team reads every report. The player is not told who reported them.',
+            Text(tr('The KoCourt team reads every report. The player is not told who reported them.'),
                 style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.35)),
             const SizedBox(height: 8),
             RadioGroup<String>(
@@ -131,12 +132,12 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               controller: details,
               maxLength: 500,
               maxLines: 3,
-              decoration: const InputDecoration(labelText: 'What happened? (optional)'),
+              decoration: InputDecoration(labelText: tr('What happened? (optional)')),
             ),
             CheckboxListTile(
               value: alsoBlock,
               onChanged: (v) => setSheet(() => alsoBlock = v ?? alsoBlock),
-              title: const Text('Also block this player'),
+              title: Text(tr('Also block this player')),
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
             ),
@@ -162,7 +163,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                       }
                     },
               style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-              child: Text(sending ? 'Sending...' : 'Send report'),
+              child: Text(sending ? tr('Sending...') : tr('Send report')),
             ),
           ],
         ),
@@ -185,13 +186,13 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       context: context,
       builder: (ctx) => FormGap(
         children: [
-          Text('Edit group', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ctx.brand.ink)),
-          AppTextField(controller: nameCtrl, label: 'Group name'),
-          AppTextField(controller: descCtrl, label: 'Description', maxLines: 3),
+          Text(tr('Edit group'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ctx.brand.ink)),
+          AppTextField(controller: nameCtrl, label: tr('Group name')),
+          AppTextField(controller: descCtrl, label: tr('Description'), maxLines: 3),
           Row(
             children: [
               Expanded(
-                child: OutlinedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                child: OutlinedButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -200,7 +201,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                     'name': nameCtrl.text.trim(),
                     'description': descCtrl.text.trim(),
                   }),
-                  child: const Text('Save'),
+                  child: Text(tr('Save')),
                 ),
               ),
             ],
@@ -239,9 +240,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   Future<void> _removeMember(int userId, String name) async {
     final confirm = await AppConfirmDialog.show(
       context,
-      title: 'Remove member',
-      body: 'Remove $name from this group?',
-      confirmLabel: 'Remove',
+      title: tr('Remove member'),
+      body: trf('Remove {0} from this group?', [name]),
+      confirmLabel: tr('Remove'),
       destructive: true,
       icon: Icons.person_remove_rounded,
     );
@@ -259,9 +260,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     final userId = context.read<AuthProvider>().userId;
     final confirm = await AppConfirmDialog.show(
       context,
-      title: 'Leave group',
-      body: 'Are you sure you want to leave this group?',
-      confirmLabel: 'Leave',
+      title: tr('Leave group'),
+      body: tr('Are you sure you want to leave this group?'),
+      confirmLabel: tr('Leave'),
       destructive: true,
       icon: Icons.logout_rounded,
     );
@@ -291,9 +292,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   Future<void> _deleteGroup() async {
     final confirm = await AppConfirmDialog.show(
       context,
-      title: 'Delete group',
-      body: 'This will permanently delete the group and all messages.',
-      confirmLabel: 'Delete',
+      title: tr('Delete group'),
+      body: tr('This will permanently delete the group and all messages.'),
+      confirmLabel: tr('Delete'),
       destructive: true,
       icon: Icons.delete_forever_rounded,
     );
@@ -319,19 +320,19 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: Text(isDm ? 'Chat Info' : 'Group Info', style: const TextStyle(fontWeight: FontWeight.w700)),
+        title: Text(isDm ? tr('Chat Info') : tr('Group Info'), style: const TextStyle(fontWeight: FontWeight.w700)),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         actions: [
           if (isAdmin && !isDm)
             IconButton(
-              tooltip: 'Edit group',icon: const Icon(Icons.edit_rounded, size: 20), onPressed: _editGroup),
+              tooltip: tr('Edit group'),icon: const Icon(Icons.edit_rounded, size: 20), onPressed: _editGroup),
         ],
       ),
       body: _loading
           ? const AppLoader()
           : _group == null
-              ? LoadError(message: _error ?? 'Chat info could not be loaded.', onRetry: () {
+              ? LoadError(message: _error ?? tr('Chat info could not be loaded.'), onRetry: () {
                   setState(() => _loading = true);
                   _load();
                 })
@@ -352,7 +353,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        _group?['name'] ?? (isDm ? (_members.where((m) => m['id'] != auth.userId).firstOrNull?['name'] ?? 'Chat') : 'Group'),
+                        _group?['name'] ?? (isDm ? (_members.where((m) => m['id'] != auth.userId).firstOrNull?['name'] ?? tr('Chat')) : tr('Group')),
                         style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
                         textAlign: TextAlign.center,
                       ),
@@ -363,7 +364,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                         ),
                       const SizedBox(height: 4),
                       Text(
-                        isDm ? 'Only the two of you see this chat' : '${_members.length} members',
+                        isDm ? tr('Only the two of you see this chat') : '${_members.length} members',
                         style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
                       ),
                     ],
@@ -374,7 +375,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 Divider(color: AppColors.surfaceDim, height: 1),
                 ListTile(
                   leading: Icon(_isMuted ? Icons.notifications_off_rounded : Icons.notifications_rounded, color: AppColors.textSecondary),
-                  title: Text(_isMuted ? 'Unmute notifications' : 'Mute notifications'),
+                  title: Text(_isMuted ? tr('Unmute notifications') : tr('Mute notifications')),
                   onTap: _toggleMute,
                 ),
                 if (!isDm) ...[
@@ -385,7 +386,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                     padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
                     child: Row(
                       children: [
-                        Text('Members', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+                        Text(tr('Members'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
                         const Spacer(),
                         if (isAdmin)
                           GestureDetector(
@@ -394,7 +395,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                               children: [
                                 const Icon(Icons.person_add_rounded, size: 16, color: AppColors.primary),
                                 const SizedBox(width: 4),
-                                const Text('Add', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600, fontSize: 13)),
+                                Text(tr('Add'), style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600, fontSize: 13)),
                               ],
                             ),
                           ),
@@ -419,22 +420,22 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                       ),
                       title: Row(
                         children: [
-                          Flexible(child: Text(isMe ? 'You' : (m['name'] ?? 'User'), style: const TextStyle(fontWeight: FontWeight.w600))),
+                          Flexible(child: Text(isMe ? tr('You') : (m['name'] ?? tr('User')), style: const TextStyle(fontWeight: FontWeight.w600))),
                           if (memberIsAdmin) ...[
                             const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                               decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
-                              child: const Text('Admin', style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w700)),
+                              child: Text(tr('Admin'), style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w700)),
                             ),
                           ],
                         ],
                       ),
                       trailing: isAdmin && !isMe
                           ? IconButton(
-                            tooltip: 'Remove member',
+                            tooltip: tr('Remove member'),
                               icon: Icon(Icons.remove_circle_outline_rounded, color: AppColors.error, size: 20),
-                              onPressed: () => _removeMember(m['id'], m['name'] ?? 'User'),
+                              onPressed: () => _removeMember(m['id'], m['name'] ?? tr('User')),
                             )
                           : null,
                     );
@@ -447,28 +448,28 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 if (!isDm)
                   ListTile(
                     leading: const Icon(Icons.exit_to_app_rounded, color: AppColors.error),
-                    title: const Text('Leave group', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
+                    title: Text(tr('Leave group'), style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
                     onTap: _leaveGroup,
                   ),
                 if (isDm) ...[
                   ListTile(
                     leading: Icon(_blockedByMe ? Icons.check_circle_outline_rounded : Icons.block_rounded, color: AppColors.error),
-                    title: Text(_blockedByMe ? 'Unblock this player' : 'Block this player',
+                    title: Text(_blockedByMe ? tr('Unblock this player') : tr('Block this player'),
                         style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
-                    subtitle: Text(_blockedByMe ? 'You blocked them. Neither of you can message here.' : 'Stop messages both ways'),
+                    subtitle: Text(_blockedByMe ? tr('You blocked them. Neither of you can message here.') : tr('Stop messages both ways')),
                     onTap: _toggleBlock,
                   ),
                   ListTile(
                     leading: const Icon(Icons.flag_outlined, color: AppColors.error),
-                    title: const Text('Report this player', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
-                    subtitle: const Text('Sent to the KoCourt team'),
+                    title: Text(tr('Report this player'), style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
+                    subtitle: Text(tr('Sent to the KoCourt team')),
                     onTap: _report,
                   ),
                 ],
                 if (isAdmin && !isDm)
                   ListTile(
                     leading: const Icon(Icons.delete_rounded, color: AppColors.error),
-                    title: const Text('Delete group', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
+                    title: Text(tr('Delete group'), style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
                     onTap: _deleteGroup,
                   ),
                 const SizedBox(height: 32),

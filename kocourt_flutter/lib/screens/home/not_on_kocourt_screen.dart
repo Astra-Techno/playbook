@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
+import '../../core/lang.dart';
 
 import 'ghost_places.dart';
 import 'home_sections.dart' show fetchSectionPlaces;
@@ -41,18 +42,18 @@ class _NotOnKoCourtScreenState extends State<NotOnKoCourtScreen> {
   Widget build(BuildContext context) {
     final venues = context.watch<VenueProvider>();
     if (!_sports && _found == null) {
-      return Scaffold(appBar: AppBar(title: const Text('Not on KoCourt yet')), body: const Center(child: CircularProgressIndicator()));
+      return Scaffold(appBar: AppBar(title: Text(tr('Not on KoCourt yet'))), body: const Center(child: CircularProgressIndicator()));
     }
     final places = placesToShow(_sports ? venues.ghostPlaces : _found!, venues.userLat, venues.userLng);
     return Scaffold(
       backgroundColor: AppColors.surfaceDim,
-      appBar: AppBar(title: const Text('Not on KoCourt yet')),
+      appBar: AppBar(title: Text(tr('Not on KoCourt yet'))),
       body: places.isEmpty
-          ? const Center(
+          ? Center(
               child: Padding(
                 padding: EdgeInsets.all(32),
                 child: Text(
-                  'No other places nearby.',
+                  tr('No other places nearby.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AppColors.textSecondary),
                 ),

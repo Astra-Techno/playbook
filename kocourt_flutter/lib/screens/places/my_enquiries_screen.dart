@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'places_logic.dart';
+import '../../core/lang.dart';
 
 /// The player's enquiries to halls, farm houses and studios: waiting, priced (pay the
 /// advance to book), booked, or closed. A priced quote holds the dates until it runs out.
@@ -37,7 +38,7 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = Api.failureMessage(e, fallback: 'Your enquiries could not be loaded.');
+          _error = Api.failureMessage(e, fallback: tr('Your enquiries could not be loaded.'));
           _loading = false;
         });
       }
@@ -50,7 +51,7 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
     final closed = _rows.where((e) => !enquiryOpen(e)).toList();
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: AppBar(title: const Text('My enquiries')),
+      appBar: AppBar(title: Text(tr('My enquiries'))),
       body: _error != null
           ? LoadError(message: _error!, onRetry: _load)
           : _loading
@@ -61,20 +62,20 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
                 children: [
                   if (_rows.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.all(32),
                       child: Text(
-                        'No enquiries yet. Find a hall, farm house or studio on Home, pick dates and send an enquiry.',
+                        tr('No enquiries yet. Find a hall, farm house or studio on Home, pick dates and send an enquiry.'),
                         textAlign: TextAlign.center,
                         style: TextStyle(color: AppColors.textSecondary),
                       ),
                     ),
                   for (final g in enquiryGroups(open)) g.length == 1 ? _card(g.first) : _group(g),
                   if (closed.isNotEmpty) ...[
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.fromLTRB(4, 16, 4, 8),
                       child: Text(
-                        'Earlier',
+                        tr('Earlier'),
                         style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.textSecondary),
                       ),
                     ),
@@ -102,11 +103,11 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Compare ${g.length} prices', style: AppFonts.display(fontSize: 17, color: context.brand.ink)),
+                Text(trf('Compare {0} prices', [g.length]), style: AppFonts.display(fontSize: 17, color: context.brand.ink)),
                 Text(
                   [
-                    quoted == 0 ? 'Waiting for prices' : '$quoted of ${g.length} have replied',
-                    'Paying one withdraws the others',
+                    quoted == 0 ? tr('Waiting for prices') : trf('{0} of {1} have replied', [quoted, g.length]),
+                    tr('Paying one withdraws the others'),
                   ].join(' · '),
                   style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
                 ),
@@ -151,32 +152,37 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
                   child: Text('${e['place']}', style: AppFonts.display(fontSize: 17, color: brand.ink)),
                 ),
               ),
-              Text(
-                enquiryWordAmong(e, _rows),
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: color),
+              const SizedBox(width: 8),
+              // Flexible: a long state (in Tamil) wraps instead of squeezing the name.
+              Flexible(
+                child: Text(
+                  enquiryWordAmong(e, _rows),
+                  textAlign: TextAlign.end,
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: color),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 4),
-          Text([e['event_type'], if (e['guests'] != null) '${e['guests']} guests'].join(' · '), style: const TextStyle(color: AppColors.textSecondary)),
+          Text([e['event_type'], if (e['guests'] != null) trf('{0} guests', [e['guests']])].join(' · '), style: const TextStyle(color: AppColors.textSecondary)),
           const SizedBox(height: 6),
           for (final line in enquiryLines(e)) Text(line, style: const TextStyle(fontWeight: FontWeight.w600)),
           // A service comes to the family's event: where.
-          if ('${e['venue'] ?? ''}'.trim().isNotEmpty) Text('At ${e['venue']}', style: const TextStyle(color: AppColors.textSecondary)),
+          if ('${e['venue'] ?? ''}'.trim().isNotEmpty) Text(trf('At {0}', [e['venue']]), style: const TextStyle(color: AppColors.textSecondary)),
           if (quote != null && status != 'withdrawn' && status != 'declined') ...[
             const SizedBox(height: 10),
             Row(
               children: [
                 Flexible(
-                  child: Text('Price for everything: ${rupees(quote['price'])}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  child: Text(trf('Price for everything: {0}', [rupees(quote['price'])]), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                 ),
                 if (cheapest) ...[
                   const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(color: AppColors.secondary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(99)),
-                    child: const Text(
-                      'Lowest',
+                    child: Text(
+                      tr('Lowest'),
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.secondary),
                     ),
                   ),
@@ -190,7 +196,7 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
               ),
             if (payable && expires != null)
               Text(
-                'Your dates are held until ${friendlyDay(expires)}, ${clock(expires)}',
+                trf('Your dates are held until {0}, {1}', [trDay(expires), clock(expires)]),
                 style: TextStyle(fontSize: 13, color: brand.primary, fontWeight: FontWeight.w600),
               ),
           ],
@@ -200,30 +206,31 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
               child: TextButton.icon(
                 onPressed: () => context.push('/hall-booking/${bookedPaymentId(e)}'),
                 icon: const Icon(Icons.confirmation_number_outlined, size: 18),
-                label: const Text('View booking'),
+                label: Text(tr('View booking')),
               ),
             ),
           if (status == 'new')
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 8),
               child: Text(
-                'The place will reply with a price. Your dates are not held until then.',
+                tr('The place will reply with a price. Your dates are not held until then.'),
                 style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
               ),
             ),
           if (enquiryOpen(e)) ...[
             const SizedBox(height: 12),
-            Row(
+            // Wrap: in Tamil the two buttons may not fit side by side.
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (payable)
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: _busy == null ? () => _pay(e) : null,
-                      child: Text(_busy == e['id'] ? 'Please wait…' : 'Pay advance to book'),
-                    ),
+                  FilledButton(
+                    onPressed: _busy == null ? () => _pay(e) : null,
+                    child: Text(_busy == e['id'] ? tr('Please wait…') : tr('Pay advance to book')),
                   ),
-                if (payable) const SizedBox(width: 8),
-                TextButton(onPressed: _busy == null ? () => _withdraw(e) : null, child: const Text('Withdraw')),
+                TextButton(onPressed: _busy == null ? () => _withdraw(e) : null, child: Text(tr('Withdraw'))),
               ],
             ),
           ],
@@ -239,17 +246,17 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
       amount: 0,
       type: 'day',
       payload: {'court_id': e['place_id'], 'enquiry_id': e['id']},
-      summary: ['${e['place']}', ...enquiryLines(e), if (_siblings(e) > 0) 'Your ${_siblings(e) == 1 ? 'other enquiry is' : '${_siblings(e)} other enquiries are'} withdrawn when this is paid'],
+      summary: ['${e['place']}', ...enquiryLines(e), if (_siblings(e) > 0) _siblings(e) == 1 ? tr('Your other enquiry is withdrawn when this is paid') : trf('Your {0} other enquiries are withdrawn when this is paid', [_siblings(e)])],
       eventStart: firstStart(e),
     );
     if (!mounted) return;
     setState(() => _busy = null);
     if (result.success) {
       HapticFeedback.heavyImpact();
-      context.toastSuccess('Booked. Your advance is paid.');
+      context.toastSuccess(tr('Booked. Your advance is paid.'));
       _load();
     } else if (result.error != 'Payment cancelled') {
-      context.toastError(result.error ?? 'Payment did not go through. Nothing was booked.');
+      context.toastError(result.error ?? tr('Payment did not go through. Nothing was booked.'));
     }
   }
 
@@ -262,13 +269,13 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        title: const Text('Withdraw this enquiry?'),
+        title: Text(tr('Withdraw this enquiry?')),
         content: Text(
-          e['status'] == 'quoted' ? 'The place’s price is dropped and your dates are freed for others.' : 'The place is told you no longer need it.',
+          e['status'] == 'quoted' ? tr('The place’s price is dropped and your dates are freed for others.') : tr('The place is told you no longer need it.'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Keep')),
-          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Withdraw')),
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Keep'))),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('Withdraw'))),
         ],
       ),
     );
@@ -277,10 +284,10 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
     try {
       await Api().post('/enquiries/${e['id']}/withdraw');
       if (!mounted) return;
-      context.toastSuccess('Enquiry withdrawn.');
+      context.toastSuccess(tr('Enquiry withdrawn.'));
       _load();
     } catch (err) {
-      if (mounted) context.toastError(Api.failureMessage(err, fallback: 'The enquiry could not be withdrawn.'));
+      if (mounted) context.toastError(Api.failureMessage(err, fallback: tr('The enquiry could not be withdrawn.')));
     } finally {
       if (mounted) setState(() => _busy = null);
     }

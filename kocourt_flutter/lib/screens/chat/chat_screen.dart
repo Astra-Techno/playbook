@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../../core/lang.dart';
 
 class ChatScreen extends StatefulWidget {
   final int bookingId;
@@ -97,7 +98,7 @@ class _ChatScreenState extends State<ChatScreen> {
       setState(() {
         final name = '${booking['court_name'] ?? ''}'.trim();
         if (name.isNotEmpty) _venueTitle = name;
-        if (start != null) _slotLine = '${friendlyDay(start)} · ${end == null ? clock(start) : clockRange(start, end)}';
+        if (start != null) _slotLine = '${trDay(start)} · ${end == null ? clock(start) : clockRange(start, end)}';
       });
     } catch (_) {
       // The header falls back to the booking number.
@@ -132,7 +133,7 @@ class _ChatScreenState extends State<ChatScreen> {
     // Resolve receiver if not known yet
     await _resolveReceiver();
     if (_receiverId == null) {
-      if (mounted) context.toastError('Could not reach the venue right now. Try again.');
+      if (mounted) context.toastError(tr('Could not reach the venue right now. Try again.'));
       return;
     }
 
@@ -152,7 +153,7 @@ class _ChatScreenState extends State<ChatScreen> {
       // Give the message back so a failed send never loses what they typed.
       if (mounted) {
         if (_controller.text.isEmpty) _controller.text = text;
-        context.toastError(Api.failureMessage(error, fallback: 'Message not sent. Try again.'));
+        context.toastError(Api.failureMessage(error, fallback: tr('Message not sent. Try again.')));
       }
     }
 
@@ -174,13 +175,13 @@ class _ChatScreenState extends State<ChatScreen> {
   String _formatTime(String? dateStr) {
     final date = DateTime.tryParse((dateStr ?? '').replaceFirst(' ', 'T'));
     if (date == null) return dateStr ?? '';
-    return friendlyDay(date) == 'Today' ? clock(date) : friendlyDay(date);
+    return friendlyDay(date) == 'Today' ? clock(date) : trDay(date);
   }
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    final title = widget.courtName ?? _venueTitle ?? widget.otherUserName ?? 'Booking #${widget.bookingId}';
+    final title = widget.courtName ?? _venueTitle ?? widget.otherUserName ?? trf('Booking #{0}', [widget.bookingId]);
     final subtitle = [
       ?_slotLine,
       if (widget.otherUserName != null && title != widget.otherUserName) widget.otherUserName!,
@@ -212,10 +213,10 @@ class _ChatScreenState extends State<ChatScreen> {
                           children: [
                             Icon(Icons.chat_bubble_outline_rounded, size: 48, color: AppColors.textDisabled),
                             const SizedBox(height: 12),
-                            const Text('No messages yet', style: TextStyle(color: AppColors.textMuted)),
+                            Text(tr('No messages yet'), style: TextStyle(color: AppColors.textMuted)),
                             const SizedBox(height: 4),
-                            const Text(
-                              'Start a conversation about this booking',
+                            Text(
+                              tr('Start a conversation about this booking'),
                               style: TextStyle(fontSize: 12, color: AppColors.textDisabled),
                             ),
                           ],
@@ -270,8 +271,8 @@ class _ChatScreenState extends State<ChatScreen> {
                       maxLines: null,
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _sendMessage(),
-                      decoration: const InputDecoration(
-                        hintText: 'Type a message...',
+                      decoration: InputDecoration(
+                        hintText: tr('Type a message...'),
                         filled: false,
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
@@ -313,7 +314,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   String _dateBadge(String? dateStr) {
     final date = DateTime.tryParse((dateStr ?? '').replaceFirst(' ', 'T'));
-    return date == null ? (dateStr ?? '') : friendlyDay(date);
+    return date == null ? (dateStr ?? '') : trDay(date);
   }
 }
 

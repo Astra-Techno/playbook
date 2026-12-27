@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../../core/lang.dart';
 
 class SubscriptionsScreen extends StatefulWidget {
   const SubscriptionsScreen({super.key});
@@ -35,7 +36,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
       );
       _error = null;
     } catch (error) {
-      _error = Api.failureMessage(error, fallback: 'Could not load. Check your connection.');
+      _error = Api.failureMessage(error, fallback: tr('Could not load. Check your connection.'));
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -47,9 +48,9 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
       try {
         await Api().post('/subscriptions/renew', data: {'subscription_id': sub['id']});
         _load();
-        if (mounted) context.toastSuccess('Renewed!');
+        if (mounted) context.toastSuccess(tr('Renewed!'));
       } catch (error) {
-        if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Renewal failed'));
+        if (mounted) context.toastError(Api.failureMessage(error, fallback: tr('Renewal failed')));
       }
       return;
     }
@@ -66,17 +67,17 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
       },
       summary: [
         '${sub['plan_name'] ?? 'Membership'}${'${sub['court_name'] ?? ''}'.isEmpty ? '' : ' · ${sub['court_name']}'}',
-        'Renews for ${sub['duration_days'] ?? 30} days',
+        trf('Renews for {0} days', [sub['duration_days'] ?? 30]),
       ],
     );
 
     if (!mounted) return;
 
     if (result.success) {
-      context.toastSuccess('Subscription renewed!');
+      context.toastSuccess(tr('Subscription renewed!'));
       _load();
     } else {
-      context.toastError(result.error ?? 'Renewal failed');
+      context.toastError(result.error ?? tr('Renewal failed'));
     }
   }
 
@@ -84,7 +85,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(title: const Text('My Memberships', style: TextStyle(fontWeight: FontWeight.w800))),
+      appBar: AppBar(title: Text(tr('My Memberships'), style: TextStyle(fontWeight: FontWeight.w800))),
       body: _loading
           ? const AppLoader()
           : _error != null && _subs.isEmpty
@@ -99,9 +100,9 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                     children: [
                       Icon(AppIcons.award, size: 48, color: AppColors.textDisabled),
                       const SizedBox(height: 16),
-                      Text('No memberships', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+                      Text(tr('No memberships'), style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
                       const SizedBox(height: 8),
-                      Text('Subscribe to a venue plan to get started', style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+                      Text(tr('Subscribe to a venue plan to get started'), style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
                     ],
                   ),
                 )
@@ -121,31 +122,31 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 12),
                         child: KoCard(
-                          kicker: isActive ? 'Membership' : 'Membership ended',
+                          kicker: isActive ? tr('Membership') : tr('Membership ended'),
                           title: '${s['court_name'] ?? ''}',
                           meta: '${s['plan_name'] ?? ''}',
                           badge: isActive && s['days_remaining'] != null ? '${daysRemaining}d' : null,
                           stats: [
-                            if (isActive && s['days_remaining'] != null) KoStat('$daysRemaining', 'days left'),
-                            if (ends != null) KoStat('${ends.day} ${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][ends.month - 1]}', isActive ? 'renews or ends' : 'ended'),
+                            if (isActive && s['days_remaining'] != null) KoStat('$daysRemaining', tr('days left')),
+                            if (ends != null) KoStat('${ends.day} ${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][ends.month - 1]}', isActive ? tr('renews or ends') : 'ended'),
                           ],
                           middle: Row(
                             children: [
                               pausedUntil != null
-                                  ? StatusTag('Frozen until ${friendlyDay(pausedUntil)}', tone: TagTone.brand)
+                                  ? StatusTag(trf('Frozen until {0}', [trDay(pausedUntil)]), tone: TagTone.brand)
                                   : isActive
-                                      ? const StatusTag('Active', tone: TagTone.free)
-                                      : const StatusTag('Expired', tone: TagTone.due),
+                                      ? StatusTag(tr('Active'), tone: TagTone.free)
+                                      : StatusTag(tr('Expired'), tone: TagTone.due),
                               if (isExpiring && isActive) ...[
                                 const SizedBox(width: 8),
                                 Flexible(
-                                  child: Text('Expiring in $daysRemaining days',
+                                  child: Text(trf('Expiring in {0} days', [daysRemaining]),
                                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.warningDark)),
                                 ),
                               ],
                             ],
                           ),
-                          actionLabel: !isActive || isExpiring ? 'Renew' : 'Show pass',
+                          actionLabel: !isActive || isExpiring ? tr('Renew') : tr('Show pass'),
                           onAction: () => !isActive || isExpiring ? _renew(s) : showMemberPass(context, s),
                           onTap: isActive ? () => showMemberPass(context, s) : null,
                         ),
@@ -164,7 +165,7 @@ Future<void> showMemberPass(BuildContext context, Map<String, dynamic> sub) asyn
     final res = await Api().get('/subscriptions/${sub['id']}/check-in-code');
     pass = Map<String, dynamic>.from(res.data as Map);
   } catch (error) {
-    if (context.mounted) context.toastError(Api.failureMessage(error, fallback: 'Could not load your pass.'));
+    if (context.mounted) context.toastError(Api.failureMessage(error, fallback: tr('Could not load your pass.')));
     return;
   }
   final payload = '${pass['payload'] ?? ''}';
@@ -188,9 +189,9 @@ Future<void> showMemberPass(BuildContext context, Map<String, dynamic> sub) asyn
             const SizedBox(height: 14),
             Text('${pass['code'] ?? ''}', style: AppFonts.score(fontSize: 28, letterSpacing: 4)),
             const SizedBox(height: 6),
-            Text('Show this at the door', style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
+            Text(tr('Show this at the door'), style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
             const SizedBox(height: 14),
-            Text('$visits ${visits == 1 ? 'visit' : 'visits'} this month', style: AppFonts.score(fontSize: 20, color: AppColors.primary)),
+            Text(trf('{0} {1} this month', [visits, visits == 1 ? 'visit' : 'visits']), style: AppFonts.score(fontSize: 20, color: AppColors.primary)),
           ],
         ),
       ),

@@ -3,6 +3,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'day_strip.dart';
 import '../home_logic.dart';
+import '../../../core/lang.dart';
 
 /// Shared with CourtDetailsScreen so the photo flies from card to header.
 String venuePhotoHeroTag(Object? courtId) => 'venue-photo-$courtId';
@@ -93,8 +94,8 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
     final sportType = '${widget.venue['type'] ?? widget.venue['sport_type'] ?? ''}';
     final openNow = isOpenNow(widget.venue, DateTime.now());
     final statusText = openNow
-        ? 'Open now · till ${clockLabel(widget.venue['close_time'] ?? '22:00:00')}'
-        : 'Closed · opens ${clockLabel(widget.venue['open_time'] ?? '06:00:00')}';
+        ? trf('Open now · till {0}', [clockLabel(widget.venue['close_time'] ?? '22:00:00')])
+        : trf('Closed · opens {0}', [clockLabel(widget.venue['open_time'] ?? '06:00:00')]);
     final category = sportCategories.firstWhere(
       (c) => c.id == sportType,
       orElse: () => sportCategories.first,
@@ -188,7 +189,7 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                           children: [
                             if (sportType.isNotEmpty)
                               slanted(_AnimatedBadge(
-                                text: category.label.toUpperCase(),
+                                text: tr(category.label).toUpperCase(),
                                 leading: SportIcon(sportType, size: 13, tint: Colors.white, fallback: category.icon),
                                 color: sportTint(sportType).bg,
                                 textColor: sportTint(sportType).fg,
@@ -343,8 +344,8 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                             Flexible(
                               child: Text(
                                 widget.venue['distance_km'] != null
-                                    ? '${widget.venue['distance_km']} km away'
-                                    : widget.venue['location'] ?? 'Nearby',
+                                    ? trf('{0} km away', [widget.venue['distance_km']])
+                                    : widget.venue['location'] ?? tr('Nearby'),
                                 style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w500,
@@ -361,7 +362,7 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                           Row(
                             children: [
                               Text(
-                                widget.venue['free_from'] == null ? 'No free hour left' : freeLabel(widget.venue),
+                                widget.venue['free_from'] == null ? tr('No free hour left') : freeLabel(widget.venue),
                                 style: AppFonts.score(fontSize: 14, color: widget.venue['free_from'] == null ? AppColors.textMuted : sportTint(widget.venue['type']).fg),
                               ),
                             ],
@@ -431,7 +432,7 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                                   Icon(Icons.chat_bubble_outline_rounded, size: 13, color: AppColors.textMuted),
                                   const SizedBox(width: 4),
                                   Text(
-                                    '$reviewCount ${reviewCount == 1 ? 'review' : 'reviews'}',
+                                    reviewCount == 1 ? tr('1 review') : trf('{0} reviews', [reviewCount]),
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,

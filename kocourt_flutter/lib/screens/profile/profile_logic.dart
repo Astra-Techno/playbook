@@ -1,4 +1,5 @@
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../../core/lang.dart';
 
 /// Player card tiles from GET /players/stats: hours this season, show-up rate
 /// (games played until a venue has marked one), squad mates. Empty before the first game.
@@ -10,8 +11,8 @@ List<KoStat> playerCardStats(Map<String, dynamic>? stats) {
   final rate = (stats['show_up_rate'] as num?)?.toInt();
   final mates = (stats['squad_mates'] as num?)?.toInt() ?? 0;
   return [
-    KoStat(hours == hours.roundToDouble() ? '${hours.round()}' : hours.toStringAsFixed(1), 'hours this year'),
-    rate == null ? KoStat('$games', games == 1 ? 'game played' : 'games played') : KoStat('$rate%', 'show-up rate'),
-    KoStat('$mates', 'played with'),
+    KoStat(hours == hours.roundToDouble() ? '${hours.round()}' : hours.toStringAsFixed(1), tr('hours this year')),
+    rate == null ? KoStat('$games', games == 1 ? tr('game played') : tr('games played')) : KoStat('$rate%', tr('show-up rate')),
+    KoStat('$mates', tr('played with')),
   ];
 }

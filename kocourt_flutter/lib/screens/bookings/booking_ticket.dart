@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../core/lang.dart';
 
 import 'package:kocourt_shared/kocourt_shared.dart' show PaymentService, rupees;
 import '../home/home_logic.dart' show kickoffIn;
@@ -6,9 +7,9 @@ import '../home/home_logic.dart' show kickoffIn;
 /// Countdown line on the pass: before, during and after the game.
 String passCountdown(DateTime? start, DateTime? end, DateTime now) {
   if (start == null) return '';
-  if (now.isBefore(start)) return 'Starts in ${kickoffIn(start.difference(now))}';
-  if (end != null && now.isBefore(end)) return 'Live now · ends in ${kickoffIn(end.difference(now))}';
-  return 'Finished';
+  if (now.isBefore(start)) return trf('Starts in {0}', [kickoffIn(start.difference(now))]);
+  if (end != null && now.isBefore(end)) return trf('Live now · ends in {0}', [kickoffIn(end.difference(now))]);
+  return tr('Finished');
 }
 
 class BookingTicket {
@@ -51,7 +52,7 @@ String? skippedSlotsNotice(Map<String, dynamic>? data) {
   if (raw is! List || raw.isEmpty) return null;
   // "2026-12-05 18:00:00 (members only)" reads "6:00 PM (members only)".
   final items = [for (final s in raw) '$s'.replaceFirstMapped(RegExp(r'^\d{4}-\d{2}-\d{2} (\d{2}:\d{2}):\d{2}'), (m) => _clock(m[1]!))];
-  return 'Not booked: ${items.join(', ')}. That part of your payment is being refunded.';
+  return trf('Not booked: {0}. That part of your payment is being refunded.', [items.join(', ')]);
 }
 
 /// A pay-at-the-venue booking the desk has not collected yet (it is then marked cash or UPI).
@@ -60,7 +61,7 @@ bool paysAtVenue(Map<String, dynamic>? booking) => '${booking?['collection_metho
 /// "to pay" at the venue, "paid" once paid, else "pending": never "paid" for money not received.
 /// Used by Home's next game and the Bookings list, so the two never disagree.
 String bookingPriceLabel(Map<String, dynamic> booking) {
-  if (paysAtVenue(booking)) return 'to pay';
+  if (paysAtVenue(booking)) return tr('to pay');
   final status = '${booking['payment_status'] ?? ''}';
   return status == 'paid' || status == 'demo' || status.isEmpty ? 'paid' : 'pending';
 }
@@ -110,21 +111,21 @@ int? cancelRefundPaise(Map<String, dynamic> booking, {DateTime? now}) {
 String? cancelTermsBody(Map<String, dynamic> booking, {DateTime? now}) {
   final policy = bookingPolicy(booking);
   if (policy != null && policy['cancellation.enabled'] != true) return null;
-  if (paysAtVenue(booking)) return 'Nothing has been paid yet, so there is no refund.';
+  if (paysAtVenue(booking)) return tr('Nothing has been paid yet, so there is no refund.');
   if (policy == null) {
     final unpaid = '${booking['payment_status'] ?? ''}' == 'pending' && '${booking['payment_id'] ?? ''}'.isEmpty;
-    return unpaid ? 'Nothing has been paid yet, so there is no refund.' : 'Any refund is reviewed after you cancel.';
+    return unpaid ? tr('Nothing has been paid yet, so there is no refund.') : tr('Any refund is reviewed after you cancel.');
   }
   final back = cancelRefundPaise(booking, now: now);
   final headline = back == null
       ? null
       : back > 0
-          ? 'If you cancel now, ${rupees(back / 100)} comes back to you.'
-          : 'If you cancel now, nothing is refunded.';
+          ? trf('If you cancel now, {0} comes back to you.', [rupees(back / 100)])
+          : tr('If you cancel now, nothing is refunded.');
   return [
     ?headline,
     if (headline != null) '',
-    'Refunds follow the terms you accepted:',
+    tr('Refunds follow the terms you accepted:'),
     ...PaymentService.refundTermLines(policy),
   ].join('\n');
 }
@@ -133,10 +134,10 @@ String? cancelTermsBody(Map<String, dynamic> booking, {DateTime? now}) {
 /// Pay-at-venue rows are stored with payment_status "paid", so collection_method decides first.
 String bookingPaymentLine(Map<String, dynamic> booking) {
   final amount = rupees(booking['total_price']);
-  if (paysAtVenue(booking)) return amount.isEmpty ? 'Pay at the venue' : 'Pay $amount at the venue';
+  if (paysAtVenue(booking)) return amount.isEmpty ? tr('Pay at the venue') : trf('Pay {0} at the venue', [amount]);
   final status = '${booking['payment_status'] ?? 'paid'}';
-  if (status == 'paid' || status == 'demo') return amount.isEmpty ? 'Paid' : 'Paid $amount';
-  return amount.isEmpty ? 'Payment pending' : '$amount · payment pending';
+  if (status == 'paid' || status == 'demo') return amount.isEmpty ? tr('Paid') : trf('Paid {0}', [amount]);
+  return amount.isEmpty ? tr('Payment pending') : trf('{0} · payment pending', [amount]);
 }
 
 String _clock(String raw) {
@@ -153,7 +154,7 @@ String _clock(String raw) {
 String _day(String raw) {
   final match = RegExp(r'(\d{4})-(\d{2})-(\d{2})').firstMatch(raw);
   if (match == null) return raw;
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  final months = [tr('Jan'), tr('Feb'), tr('Mar'), tr('Apr'), tr('May'), tr('Jun'), tr('Jul'), tr('Aug'), tr('Sep'), tr('Oct'), tr('Nov'), tr('Dec')];
   final month = int.tryParse(match.group(2)!) ?? 1;
   final day = int.tryParse(match.group(3)!) ?? 1;
   return '$day ${months[month - 1]} ${match.group(1)}';
@@ -192,14 +193,14 @@ String squadInviteText(BookingTicket t, {required int players, int? perHead, Obj
   final where = [t.venue, t.place].where((s) => s.isNotEmpty).join(', ');
   final map = Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': where});
   return [
-    'Game on: ${t.venue}${t.space.isNotEmpty ? ' (${t.space})' : ''}',
+    trf('Game on: {0}{1}', [t.venue, t.space.isNotEmpty ? ' (${t.space})' : '']),
     '${t.date} · ${t.time}',
     [
       '$players in${open > 0 ? ', $open spot${open == 1 ? '' : 's'} open' : ''}',
       if (perHead != null) '₹$perHead each',
     ].join(' · '),
-    'Map: $map',
-    if (payLink != null && perHead != null) 'Pay me ₹$perHead on UPI: $payLink',
+    trf('Map: {0}', [map]),
+    if (payLink != null && perHead != null) trf('Pay me ₹{0} on UPI: {1}', [perHead, payLink]),
     if (courtId != null) 'Join on KoCourt: https://www.kocourt.com/courts/$courtId',
   ].join('\n');
 }
@@ -207,11 +208,11 @@ String squadInviteText(BookingTicket t, {required int players, int? perHead, Obj
 /// Default text for an opt-in game recap post (the player edits it before posting).
 String recapText(BookingTicket t, {required int players, int? minutes}) {
   final parts = [
-    'Played at ${t.venue}${t.space.isNotEmpty ? ' (${t.space})' : ''}',
+    trf('Played at {0}{1}', [t.venue, t.space.isNotEmpty ? ' (${t.space})' : '']),
     if (minutes != null && minutes > 0) '$minutes min',
-    if (players > 1) 'squad of $players',
+    if (players > 1) trf('squad of {0}', [players]),
   ];
-  return '${parts.join(' · ')}. Good game!';
+  return trf('{0}. Good game!', [parts.join(' · ')]);
 }
 
 /// True for a UPI ID like "arjun@okaxis" or "98765.43210@ybl".
@@ -222,9 +223,9 @@ String? upiPayLink(String? upiId, {required String payee, int? amount}) {
   if (upiId == null || !isUpiId(upiId) || amount == null || amount <= 0) return null;
   return Uri(scheme: 'upi', host: 'pay', queryParameters: {
     'pa': upiId.trim(),
-    'pn': payee.trim().isEmpty ? 'KoCourt player' : payee.trim(),
+    'pn': payee.trim().isEmpty ? tr('KoCourt player') : payee.trim(),
     'am': '$amount',
     'cu': 'INR',
-    'tn': 'KoCourt game share',
+    'tn': tr('KoCourt game share'),
   }).toString();
 }

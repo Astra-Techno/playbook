@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../../core/lang.dart';
 
 /// Upcoming coaching classes at venues; join or give the spot back.
 class ClassesScreen extends StatefulWidget {
@@ -31,7 +32,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
         _error = null;
       });
     } catch (error) {
-      if (mounted) setState(() => _error = Api.failureMessage(error, fallback: 'Could not load classes.'));
+      if (mounted) setState(() => _error = Api.failureMessage(error, fallback: tr('Could not load classes.')));
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -41,7 +42,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
     if (id == null) return;
     final joined = c['joined'] == true;
     if (joined) {
-      final ok = await AppConfirmDialog.show(context, title: 'Give your spot back?', body: 'Someone else can take it.', confirmLabel: 'Give back', cancelLabel: 'Keep');
+      final ok = await AppConfirmDialog.show(context, title: tr('Give your spot back?'), body: tr('Someone else can take it.'), confirmLabel: tr('Give back'), cancelLabel: tr('Keep'));
       if (ok != true || !mounted) return;
     }
     setState(() => _busyId = id);
@@ -67,7 +68,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
           if (_error == null && _classes.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 80),
-              child: Text('No classes coming up yet.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
+              child: Text(tr('No classes coming up yet.'), textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
             ),
           for (final c in _classes) _card(c),
         ],
@@ -85,15 +86,15 @@ class _ClassesScreenState extends State<ClassesScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: KoCard(
         sport: c['sport'],
-        kicker: ['Class', if (start != null) '${friendlyDay(start)} ${end == null ? clock(start) : clockRange(start, end)}'].join(' · '),
+        kicker: [tr('Class'), if (start != null) '${trDay(start)} ${end == null ? clock(start) : clockRange(start, end)}'].join(' · '),
         title: '${c['title'] ?? ''}',
         meta: [
           c['venue_name'],
-          if ('${c['instructor_name'] ?? ''}'.isNotEmpty) 'Coach ${c['instructor_name']}',
-          (num.tryParse('${c['fee'] ?? 0}') ?? 0) > 0 ? '${eventFeeLabel(c['fee'])} · pay at the class' : 'Free',
+          if ('${c['instructor_name'] ?? ''}'.isNotEmpty) trf('Coach {0}', [c['instructor_name']]),
+          (num.tryParse('${c['fee'] ?? 0}') ?? 0) > 0 ? trf('{0} · pay at the class', [eventFeeLabel(c['fee'])]) : tr('Free'),
         ].where((v) => '${v ?? ''}'.isNotEmpty).join(' · '),
-        badge: joined ? "You're in" : (left ?? 'Open'),
-        actionLabel: _busyId == int.tryParse('${c['id']}') ? '…' : (joined ? 'Give spot back' : (full ? null : 'Join class')),
+        badge: joined ? "You're in" : (left ?? tr('Open')),
+        actionLabel: _busyId == int.tryParse('${c['id']}') ? '…' : (joined ? tr('Give spot back') : (full ? null : tr('Join class'))),
         secondaryAction: joined,
         onAction: () => _toggle(c),
       ),
