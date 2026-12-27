@@ -6,7 +6,7 @@ import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import { useAuthStore } from '../stores/auth'
 import {
-    LayoutDashboard, Store, BadgeCheck, Wrench, Settings, CalendarCheck, Wallet, Users, Flag, ShieldCheck, History, Menu, X, Search, LogOut, ArrowLeft, ChevronRight,
+    LayoutDashboard, Store, BadgeCheck, Settings, HandCoins, FileCheck2, MapPinned, CalendarCheck, Wallet, Users, Flag, ShieldCheck, History, Menu, X, Search, LogOut, ArrowLeft, ChevronRight,
 } from 'lucide-vue-next'
 
 const auth = useAuthStore()
@@ -26,6 +26,9 @@ const nav = [
         { to: '/admin/licences', label: 'Licence checks', icon: BadgeCheck, badge: 'licences' },
         { to: '/admin/bookings', label: 'Bookings', icon: CalendarCheck },
         { to: '/admin/money', label: 'Money', icon: Wallet, badge: 'refunds' },
+        { to: '/admin/payouts', label: 'Owner payouts', icon: HandCoins, badge: 'payouts' },
+        { to: '/admin/claims', label: 'Ownership claims', icon: FileCheck2, badge: 'claims' },
+        { to: '/admin/demand', label: 'Demand', icon: MapPinned },
     ] },
     { group: 'People', items: [
         { to: '/admin/users', label: 'Users', icon: Users },
@@ -33,9 +36,8 @@ const nav = [
         { to: '/admin/team', label: 'Admin team', icon: ShieldCheck, need: 'staff' },
         { to: '/admin/log', label: 'Admin log', icon: History },
     ] },
-    // These pages still use calls only full admins may make.
+    // Fees, taxes and policies: still calls only full admins may make.
     { group: 'More', items: [
-        { to: '/admin/tools', label: 'Tools', icon: Wrench, hint: 'Claims, payouts, demand', need: 'staff' },
         { to: '/admin/settings', label: 'Commercial settings', icon: Settings, need: 'staff' },
     ] },
 ]
