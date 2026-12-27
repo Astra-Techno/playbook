@@ -3,6 +3,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import '../events/events_screen.dart';
 import '../matches/matches_screen.dart';
 import 'classes_screen.dart';
+import '../../core/lang.dart';
 
 /// One tab for playing with others: open games (Matches), events (runs, camps, trials, tournaments) and coaching classes.
 class PlayScreen extends StatelessWidget {
@@ -15,12 +16,12 @@ class PlayScreen extends StatelessWidget {
       child: Scaffold(
         backgroundColor: AppColors.surface,
         appBar: AppBar(
-          title: const Text('Play'),
+          title: Text(tr('Play')),
           centerTitle: false,
-          bottom: const TabBar(
+          bottom: TabBar(
             labelColor: AppColors.primary,
             indicatorColor: AppColors.primary,
-            tabs: [Tab(text: 'Games'), Tab(text: 'Events'), Tab(text: 'Classes')],
+            tabs: [Tab(text: tr('Games')), Tab(text: tr('Events')), Tab(text: tr('Classes'))],
           ),
         ),
         body: const TabBarView(

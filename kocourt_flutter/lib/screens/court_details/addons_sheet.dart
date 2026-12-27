@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../../core/lang.dart';
 
 /// Checkout payload lines for the chosen add-ons (zero counts dropped).
 List<Map<String, int>> addonsPayload(Map<int, int> counts) => [
@@ -51,9 +52,9 @@ class _AddonsSheetState extends State<AddonsSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Add kit?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          Text(tr('Add kit?'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
           const SizedBox(height: 4),
-          const Text('Rent from the venue. Paid now with your slot; any deposit is taken at the counter.',
+          Text(tr('Rent from the venue. Paid now with your slot; any deposit is taken at the counter.'),
               style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.textMuted)),
           const SizedBox(height: 12),
           for (final a in widget.addons) _row(a),
@@ -62,7 +63,7 @@ class _AddonsSheetState extends State<AddonsSheet> {
             height: 52,
             child: ElevatedButton(
               onPressed: () => Navigator.pop(context, Map<int, int>.from(_counts)),
-              child: Text(total > 0 ? 'Continue · +₹$total' : 'Continue without kit',
+              child: Text(total > 0 ? trf('Continue · +₹{0}', [total]) : tr('Continue without kit'),
                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
             ),
           ),
@@ -92,13 +93,13 @@ class _AddonsSheetState extends State<AddonsSheet> {
             ),
           ),
           IconButton(
-            tooltip: 'Remove one ${a['name']}',
+            tooltip: trf('Remove one {0}', [a['name']]),
             onPressed: count == 0 ? null : () => setState(() => _counts[id] = count - 1),
             icon: const Icon(Icons.remove_circle_outline),
           ),
           SizedBox(width: 24, child: Text('$count', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800))),
           IconButton(
-            tooltip: 'Add one ${a['name']}',
+            tooltip: trf('Add one {0}', [a['name']]),
             onPressed: count >= 20 ? null : () => setState(() => _counts[id] = count + 1),
             icon: const Icon(Icons.add_circle_outline, color: AppColors.primary),
           ),

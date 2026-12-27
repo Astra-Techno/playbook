@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../../../core/lang.dart';
 
 import '../home_logic.dart';
 import 'day_strip.dart';
@@ -141,7 +142,7 @@ class _VenueCard extends StatelessWidget {
     final strip = venue['strip'] is String ? venue['strip'] as String : null;
     final hour = freeHour(venue);
     final meta = [
-      'Open till ${clockLabel(venue['close_time'] ?? '22:00:00')}',
+      trf('Open till {0}', [clockLabel(venue['close_time'] ?? '22:00:00')]),
       if (venueRateLabel(venue).isNotEmpty) venueRateLabel(venue),
       if (km != null) '$km km',
     ].join(' · ');
@@ -209,7 +210,7 @@ class _VenueCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Positioned(right: 12, top: 12, child: StatusTag.sport(venue['type'])),
+                      Positioned(right: 12, top: 12, child: (sportLabel(venue['type']).isEmpty ? const SizedBox.shrink() : StatusTag(tr(sportLabel(venue['type'])).toUpperCase(), tint: sportTint(venue['type'])))),
                     ],
                   ),
                 ),
@@ -243,7 +244,7 @@ class _VenueCard extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 18),
                           shape: const StadiumBorder(),
                         ),
-                        child: Text(hour == null ? 'Book' : 'Book ${hourLabel(hour)}'),
+                        child: Text(hour == null ? tr('Book') : trf('Book {0}', [hourLabel(hour)])),
                       ),
                     ],
                   ),

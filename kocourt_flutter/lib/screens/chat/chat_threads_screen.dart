@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'chat_screen.dart';
+import '../../core/lang.dart';
 
 class ChatThreadsScreen extends StatefulWidget {
   const ChatThreadsScreen({super.key, this.embedded = false});
@@ -32,7 +33,7 @@ class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
       );
       _error = null;
     } catch (error) {
-      _error = Api.failureMessage(error, fallback: 'Could not load. Check your connection.');
+      _error = Api.failureMessage(error, fallback: tr('Could not load. Check your connection.'));
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -46,7 +47,7 @@ class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
       appBar: widget.embedded
           ? null
           : AppBar(
-              title: const Text('Chats with venues', style: TextStyle(fontWeight: FontWeight.w800)),
+              title: Text(tr('Chats with venues'), style: TextStyle(fontWeight: FontWeight.w800)),
               centerTitle: false,
               backgroundColor: Colors.white,
               surfaceTintColor: Colors.transparent,
@@ -66,12 +67,12 @@ class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
                       Icon(AppIcons.messageCircle, size: 48, color: AppColors.textDisabled),
                       const SizedBox(height: 16),
                       Text(
-                        'No conversations yet',
+                        tr('No conversations yet'),
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textSecondary),
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Messages from bookings will appear here',
+                        tr('Messages from bookings will appear here'),
                         style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                       ),
                     ],
@@ -96,7 +97,7 @@ class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
   Widget _buildThread(Map<String, dynamic> thread) {
     final unread = int.tryParse('${thread['unread_count'] ?? 0}') ?? 0;
     final hasUnread = unread > 0;
-    final otherName = thread['other_user_name'] ?? 'Player';
+    final otherName = thread['other_user_name'] ?? tr('Player');
     final otherAvatar = thread['other_user_avatar'];
     final courtName = thread['court_name'] ?? '';
     final lastMessage = plainText(thread['last_message']);

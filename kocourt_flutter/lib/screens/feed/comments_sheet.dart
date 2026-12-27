@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../../core/lang.dart';
 
 /// Comments in a bottom sheet, so reading or replying never leaves the feed.
 /// Returns the new comment count when closed.
@@ -62,7 +63,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = Api.failureMessage(caught, fallback: 'Comments could not be loaded.');
+          _error = Api.failureMessage(caught, fallback: tr('Comments could not be loaded.'));
         });
       }
     }
@@ -77,7 +78,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
       _ctrl.clear();
       await _load();
     } catch (caught) {
-      if (mounted) context.toastError(Api.failureMessage(caught, fallback: 'Could not post your comment.'));
+      if (mounted) context.toastError(Api.failureMessage(caught, fallback: tr('Could not post your comment.')));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -101,7 +102,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                 child: Row(
                   children: [
-                    Text('Comments', style: AppFonts.display(fontSize: 18)),
+                    Text(tr('Comments'), style: AppFonts.display(fontSize: 18)),
                     const SizedBox(width: 8),
                     if (!_loading) Text('${_comments.length}', style: AppFonts.score(fontSize: 16, color: AppColors.textMuted)),
                   ],
@@ -112,9 +113,9 @@ class _CommentsSheetState extends State<CommentsSheet> {
                 child: _loading
                     ? const AppLoader()
                     : _error != null
-                        ? Center(child: TextButton(onPressed: _load, child: Text('$_error Try again')))
+                        ? Center(child: TextButton(onPressed: _load, child: Text(trf('{0} Try again', [_error]))))
                         : _comments.isEmpty
-                            ? const Center(child: Text('No comments yet. Start the conversation.', style: TextStyle(color: AppColors.textSecondary)))
+                            ? Center(child: Text(tr('No comments yet. Start the conversation.'), style: TextStyle(color: AppColors.textSecondary)))
                             : ListView.separated(
                                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
                                 itemCount: _comments.length,
@@ -162,12 +163,12 @@ class _CommentsSheetState extends State<CommentsSheet> {
                           minLines: 1,
                           maxLines: 4,
                           textCapitalization: TextCapitalization.sentences,
-                          decoration: const InputDecoration(hintText: 'Add a comment…', isDense: true),
+                          decoration: InputDecoration(hintText: tr('Add a comment…'), isDense: true),
                           onSubmitted: (_) => _send(),
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Send comment',
+                        tooltip: tr('Send comment'),
                         onPressed: _sending ? null : _send,
                         icon: _sending
                             ? const AppSpinner(size: 18)

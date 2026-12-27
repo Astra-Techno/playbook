@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../../core/lang.dart';
 
 /// Helpers for places that are near the player but not on KoCourt yet
 /// (Google Places results the server keeps in the `places` table).
@@ -11,7 +12,7 @@ const _hiddenTypes = {'gym'};
 /// short ones such as "MJ" or "HAP" stay as they are.
 String tidyPlaceName(Object? raw) {
   final name = '${raw ?? ''}'.trim();
-  if (name.isEmpty) return 'Nearby place';
+  if (name.isEmpty) return tr('Nearby place');
   return name.replaceAllMapped(RegExp(r"\b[A-Z][A-Z']{3,}\b"), (m) {
     final w = m[0]!;
     return w[0] + w.substring(1).toLowerCase();
@@ -45,13 +46,13 @@ String askedLabel(Map<String, dynamic> place) {
   final mine = place['user_requested'] == true;
   if (mine) {
     final others = n - 1;
-    if (others <= 0) return 'You asked them to join';
-    return 'You and $others ${others == 1 ? 'other' : 'others'} asked';
+    if (others <= 0) return tr('You asked them to join');
+    return trf('You and {0} {1} asked', [others, others == 1 ? 'other' : 'others']);
   }
-  if (n == 0) return 'No one has asked yet';
+  if (n == 0) return tr('No one has asked yet');
   // Places from the other sections of Home (caterers, salons…) are asked for by customers, not players.
   final people = place['kind_label'] != null;
-  return '$n ${n == 1 ? (people ? 'person' : 'player') : (people ? 'people' : 'players')} asked for it';
+  return trf('{0} {1} asked for it', [n, n == 1 ? (people ? 'person' : 'player') : (people ? 'people' : 'players')]);
 }
 
 /// Places worth showing: no gyms, the most asked-for first, then the nearest.

@@ -2,28 +2,30 @@
 // widgets, so it is unit-tested. Replies come from GET /explore/sections and
 // GET /explore/upcoming (backend/src/Controllers/ExploreController.php).
 
-import 'package:kocourt_shared/kocourt_shared.dart' show rupees, friendlyDay, clockRange;
+import 'package:kocourt_shared/kocourt_shared.dart' show rupees, clockRange;
 import '../places/class_logic.dart' show dayInLine;
+import '../../core/lang.dart';
 
 /// The sections the menu shows before the server answers, or when it can't: sports always.
-const fallbackSections = [
-  {'key': 'sports', 'label': 'Sports and fitness', 'count': 0, 'kinds': []},
+// A getter, so the labels follow the chosen language.
+List<Map<String, dynamic>> get fallbackSections => [
+  {'key': 'sports', 'label': tr('Sports and fitness'), 'count': 0, 'kinds': []},
 ];
 
 /// Short menu words for the sections (the server's labels are longer, for headings).
 String sectionTab(String key) =>
-    const {
-      'sports': 'Sports',
-      'venues': 'Halls',
-      'events': 'Wedding services',
-      'vehicles': 'Vehicles',
-      'home': 'Home services',
-      'beauty': 'Beauty',
-      'health': 'Health',
-      'learning': 'Classes',
-      'repairs': 'Repairs',
-      'everyday': 'Everyday',
-      'pets': 'Pets',
+    {
+      'sports': tr('Sports'),
+      'venues': tr('Halls'),
+      'events': tr('Wedding services'),
+      'vehicles': tr('Vehicles'),
+      'home': tr('Home services'),
+      'beauty': tr('Beauty'),
+      'health': tr('Health'),
+      'learning': tr('Classes'),
+      'repairs': tr('Repairs'),
+      'everyday': tr('Everyday'),
+      'pets': tr('Pets'),
     }[key] ??
     key;
 
@@ -68,14 +70,14 @@ DateTime? _at(Object? v) => DateTime.tryParse('${v ?? ''}'.replaceFirst(' ', 'T'
   final start = _at(item['start']);
   final end = _at(item['end']);
   final venue = '${item['venue'] ?? ''}';
-  String when() => start == null ? '' : friendlyDay(start, now: n);
+  String when() => start == null ? '' : trDay(start, now: n);
   switch ('${item['kind']}') {
     case 'quote':
       final until = _at(item['expires_at']);
       return (
-        top: 'Price ready · pay to book',
+        top: tr('Price ready · pay to book'),
         title: venue,
-        line: [if (item['price'] != null) rupees(item['price']), if (until != null) 'held until ${friendlyDay(until, now: n)}'].join(' · '),
+        line: [if (item['price'] != null) rupees(item['price']), if (until != null) trf('held until {0}', [trDay(until, now: n)])].join(' · '),
         urgent: true,
         route: '/enquiries',
       );
@@ -88,7 +90,7 @@ DateTime? _at(Object? v) => DateTime.tryParse('${v ?? ''}'.replaceFirst(' ', 'T'
       final service = item['model'] == 'quote';
       final unit = service ? (sessions == 1 ? 'date' : 'dates') : (sessions == 1 ? 'session' : 'sessions');
       return (
-        top: balance != null && dueSoon ? (due.isBefore(n) ? 'Balance overdue' : 'Balance due ${friendlyDay(due, now: n)}') : when(),
+        top: balance != null && dueSoon ? (due.isBefore(n) ? tr('Balance overdue') : trf('Balance due {0}', [trDay(due, now: n)])) : when(),
         title: venue,
         line: [
           if (event.isNotEmpty) event,
@@ -105,7 +107,7 @@ DateTime? _at(Object? v) => DateTime.tryParse('${v ?? ''}'.replaceFirst(' ', 'T'
         line: [
           if (start != null && end != null) clockRange(start, end),
           if ('${item['services'] ?? ''}'.isNotEmpty) '${item['services']}',
-          if (item['total'] != null) '${rupees(item['total'])} at the shop',
+          if (item['total'] != null) trf('{0} at the shop', [rupees(item['total'])]),
         ].join(' · '),
         urgent: false,
         route: item['appointment_id'] != null ? '/appointments/${item['appointment_id']}' : '/bookings',
@@ -113,12 +115,12 @@ DateTime? _at(Object? v) => DateTime.tryParse('${v ?? ''}'.replaceFirst(' ', 'T'
     case 'visit':
       // A home service coming to the customer: the arrival window leads.
       return (
-        top: item['attendance'] == 'on_the_way' ? 'On the way now' : when(),
+        top: item['attendance'] == 'on_the_way' ? tr('On the way now') : when(),
         title: venue,
         line: [
-          if (start != null && end != null) 'arrives ${clockRange(start, end)}',
+          if (start != null && end != null) trf('arrives {0}', [clockRange(start, end)]),
           if ('${item['services'] ?? ''}'.isNotEmpty) '${item['services']}',
-          if (item['total'] != null) '${rupees(item['total'])} after the work',
+          if (item['total'] != null) trf('{0} after the work', [rupees(item['total'])]),
         ].join(' · '),
         urgent: item['attendance'] == 'on_the_way',
         route: item['visit_id'] != null ? '/visits/${item['visit_id']}' : '/bookings',
@@ -129,12 +131,12 @@ DateTime? _at(Object? v) => DateTime.tryParse('${v ?? ''}'.replaceFirst(' ', 'T'
       final fee = '${item['fee_state']}';
       final owing = fee == 'due' || fee == 'overdue' || (due != null && due.difference(n).inDays < 2 && fee != 'paid');
       return (
-        top: fee == 'overdue' ? 'Fee overdue' : (owing && due != null ? 'Fee due ${dayInLine(due, now: n)}' : when()),
+        top: fee == 'overdue' ? tr('Fee overdue') : (owing && due != null ? trf('Fee due {0}', [dayInLine(due, now: n)]) : when()),
         title: venue,
         line: [
           if ('${item['batch'] ?? ''}'.isNotEmpty) '${item['batch']}',
           if ('${item['student'] ?? ''}'.isNotEmpty) '${item['student']}',
-          if (owing && item['fee'] != null) '${rupees(item['fee'])} at the class' else if (start != null && end != null) clockRange(start, end),
+          if (owing && item['fee'] != null) trf('{0} at the class', [rupees(item['fee'])]) else if (start != null && end != null) clockRange(start, end),
         ].join(' · '),
         urgent: fee == 'overdue',
         route: item['student_id'] != null ? '/classes/${item['student_id']}' : '/bookings',

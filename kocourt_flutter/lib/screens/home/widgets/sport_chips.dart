@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../../core/lang.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 
 /// v5 sport tiles: each sport in its own tint; the selected one fills with its ink.
@@ -30,7 +31,7 @@ class SportChips extends StatelessWidget {
                 return Semantics(
                   button: true,
                   selected: selected,
-                  label: cat.label,
+                  label: tr(cat.label),
                   child: GestureDetector(
                     onTap: () {
                       HapticFeedback.selectionClick();
@@ -51,7 +52,7 @@ class SportChips extends StatelessWidget {
                         children: [
                           // Matchday icon: white fill on the tint, sport fill when selected.
                           SportIcon(cat.id, size: 24, tone: fg, tint: selected ? tint.fg : Colors.white, fallback: cat.icon),
-                          Text(cat.label,
+                          Text(tr(cat.label),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: fg)),

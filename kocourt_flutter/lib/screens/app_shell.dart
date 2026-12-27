@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'bookings/bookings_screen.dart';
 import 'chat/messages_screen.dart';
 import 'profile/profile_screen.dart';
+import '../core/lang.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -21,12 +22,13 @@ class _AppShellState extends State<AppShell> {
   bool _navVisible = true;
   Timer? _navTimer;
 
-  static const _navItems = [
+  // A getter, so the tab names follow the chosen language.
+  List<AppNavItem> get _navItems => [
     // Home keeps the id 'explore' so tests that tap nav_explore still find it.
-    AppNavItem(icon: AppIcons.compass, label: 'Home', id: 'explore'),
-    AppNavItem(icon: AppIcons.calendarDays, label: 'Bookings'),
-    AppNavItem(icon: AppIcons.messageCircle, label: 'Chats'),
-    AppNavItem(icon: AppIcons.user, label: 'Profile'),
+    AppNavItem(icon: AppIcons.compass, label: tr('Home'), id: 'explore'),
+    AppNavItem(icon: AppIcons.calendarDays, label: tr('Bookings')),
+    AppNavItem(icon: AppIcons.messageCircle, label: tr('Chats')),
+    AppNavItem(icon: AppIcons.user, label: tr('Profile')),
   ];
 
   void _setNav(bool visible) {
@@ -62,6 +64,14 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    // A new language redraws the shell, and the open tab with it (its key changes).
+    return ValueListenableBuilder<String>(
+      valueListenable: playerLanguage,
+      builder: (context, language, _) => _shell(context, language),
+    );
+  }
+
+  Widget _shell(BuildContext context, String language) {
     final tabMotion = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 180);
@@ -77,7 +87,7 @@ class _AppShellState extends State<AppShell> {
             children: [...previous, ?current],
           ),
           child: KeyedSubtree(
-            key: ValueKey(_currentIndex),
+            key: ValueKey('$_currentIndex-$language'),
             child: [
               const HomeScreen(),
               const BookingsScreen(),
@@ -113,7 +123,7 @@ class _SignInToChat extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: AppBar(title: const Text('Chats'), centerTitle: false),
+      appBar: AppBar(title: Text(tr('Chats')), centerTitle: false),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -122,13 +132,13 @@ class _SignInToChat extends StatelessWidget {
             children: [
               const Icon(AppIcons.messageCircle, size: 40, color: AppColors.textDisabled),
               const SizedBox(height: 12),
-              const Text(
-                'Sign in to chat with your game groups and the places you book',
+              Text(
+                tr('Sign in to chat with your game groups and the places you book'),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 20),
-              SizedBox(height: 48, child: ElevatedButton(onPressed: () => context.push('/login'), child: const Text('Sign in'))),
+              SizedBox(height: 48, child: ElevatedButton(onPressed: () => context.push('/login'), child: Text(tr('Sign in')))),
             ],
           ),
         ),

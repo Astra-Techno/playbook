@@ -4,6 +4,7 @@
 
 import 'package:kocourt_shared/kocourt_shared.dart' show rupees, friendlyDay, clockRange;
 import 'package:flutter/material.dart' show IconData, Icons;
+import '../../core/lang.dart';
 
 /// Class kinds. Must match the class kinds in backend/src/BusinessCategory.php.
 const classKinds = {'tuition', 'abacus', 'spoken_english', 'bharatanatyam', 'carnatic_music', 'silambam', //
@@ -56,21 +57,21 @@ int _int(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
 /// "12 seats left", "1 seat left" or "Full".
 String seatsLeft(Map b) {
   final left = _int(b['left']);
-  return left <= 0 ? 'Full' : (left == 1 ? '1 seat left' : '$left seats left');
+  return left <= 0 ? tr('Full') : (left == 1 ? tr('1 seat left') : trf('{0} seats left', [left]));
 }
 
 /// "Class 10, state board · At the class · 12 seats left".
 String batchFacts(Map b) =>
-    [if ('${b['for_whom'] ?? ''}'.trim().isNotEmpty) '${b['for_whom']}'.trim(), b['mode'] == 'online' ? 'Online' : 'At the class', seatsLeft(b)].join(' · ');
+    [if ('${b['for_whom'] ?? ''}'.trim().isNotEmpty) '${b['for_whom']}'.trim(), b['mode'] == 'online' ? tr('Online') : tr('At the class'), seatsLeft(b)].join(' · ');
 
 /// "₹1,300 a month", or "Free" for a fee of nothing.
-String monthlyFee(Object? fee) => (fee is num ? fee : num.tryParse('${fee ?? ''}') ?? 0) <= 0 ? 'Free' : '${rupees(fee)} a month';
+String monthlyFee(Object? fee) => (fee is num ? fee : num.tryParse('${fee ?? ''}') ?? 0) <= 0 ? tr('Free') : '${rupees(fee)} a month';
 
 /// The list card's price: "From ₹800 a month".
 String? classFromPrice(Object? fee) {
   final n = fee is num ? fee : num.tryParse('${fee ?? ''}');
   if (n == null) return null;
-  return n <= 0 ? 'Free classes' : 'From ${rupees(n)} a month';
+  return n <= 0 ? tr('Free classes') : trf('From {0} a month', [rupees(n)]);
 }
 
 /// The list card's seats line: "2 batches with seats", or "All batches full".
@@ -78,8 +79,8 @@ String classSeatsLine(Map place) {
   final batches = _int(place['batches']);
   final withSeats = _int(place['with_seats']);
   if (batches == 0) return '';
-  if (withSeats == 0) return 'All batches full';
-  return withSeats == 1 ? '1 batch with seats' : '$withSeats batches with seats';
+  if (withSeats == 0) return tr('All batches full');
+  return withSeats == 1 ? tr('1 batch with seats') : trf('{0} batches with seats', [withSeats]);
 }
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
@@ -106,12 +107,12 @@ String _ordinal(int n) {
 /// of each month."
 String joinFeeLine(Map b, {DateTime? today}) {
   final fee = b['fee'] is num ? b['fee'] as num : num.tryParse('${b['fee'] ?? ''}') ?? 0;
-  if (fee <= 0) return 'There is no fee for this batch.';
+  if (fee <= 0) return tr('There is no fee for this batch.');
   final t = _day(today ?? DateTime.now());
   final first = firstFeeDay(b, today: t);
-  final when = first == t ? 'today' : 'on ${friendlyDay(first, now: t)}';
+  final when = first == t ? tr('today') : trf('on {0}', [trDay(first, now: t)]);
   final day = first.day > 28 ? 28 : first.day;
-  return 'Pay ${rupees(fee)} at the class $when, then on the ${_ordinal(day)} of each month.';
+  return trf('Pay {0} at the class {1}, then on the {2} of each month.', [rupees(fee), when, _ordinal(day)]);
 }
 
 /// The body for POST /batches/:id/join, or what is wrong with it.
@@ -120,7 +121,7 @@ String joinFeeLine(Map b, {DateTime? today}) {
   if (s.length < 2 || s.length > 60) return (body: null, error: "Enter the student's name");
   final a = age.trim();
   final n = a.isEmpty ? null : int.tryParse(a);
-  if (a.isNotEmpty && (n == null || n < 2 || n > 99)) return (body: null, error: 'Age: 2 to 99, or leave it out');
+  if (a.isNotEmpty && (n == null || n < 2 || n > 99)) return (body: null, error: tr('Age: 2 to 99, or leave it out'));
   return (body: {'student_name': s, 'student_age': n}, error: null);
 }
 
@@ -131,11 +132,12 @@ String nextClassLine(Map row, {DateTime? now}) {
   final next = row['next'] is Map ? row['next'] as Map : const {};
   final start = _at(next['start']), end = _at(next['end']);
   if (start == null || end == null) return '';
-  return '${friendlyDay(start, now: now)}, ${clockRange(start, end)}';
+  return '${trDay(start, now: now)}, ${clockRange(start, end)}';
 }
 
 /// "today" and "tomorrow" in the middle of a line; other days as they are ("Sun 10 Jan").
 String dayInLine(DateTime d, {DateTime? now}) {
+  if (inTamil) return trDay(d, now: now);
   final w = friendlyDay(d, now: now);
   return w == 'Today' || w == 'Tomorrow' ? w.toLowerCase() : w;
 }
@@ -145,22 +147,22 @@ String feeLine(Map s, {DateTime? now}) {
   final due = DateTime.tryParse('${s['due_on'] ?? ''}');
   final on = due == null ? '' : dayInLine(due, now: now);
   return switch ('${s['fee_state']}') {
-    'paid' => due == null ? 'Fee paid' : 'Fee paid until $on',
-    'first' => 'First fee ${rupees(s['fee'])} due $on',
-    'due' => 'Fee ${rupees(s['fee'])} due $on',
-    'overdue' => 'Fee ${rupees(s['fee'])} overdue since $on',
+    'paid' => due == null ? tr('Fee paid') : trf('Fee paid until {0}', [on]),
+    'first' => trf('First fee {0} due {1}', [rupees(s['fee']), on]),
+    'due' => trf('Fee {0} due {1}', [rupees(s['fee']), on]),
+    'overdue' => trf('Fee {0} overdue since {1}', [rupees(s['fee']), on]),
     _ => '',
   };
 }
 
 /// A student's place in a class, as a badge: In the batch / Fee due / Left / Removed.
 String classState(Map s) => switch ('${s['state']}') {
-  'left' => 'Left',
-  'removed' => 'Removed',
+  'left' => tr('Left'),
+  'removed' => tr('Removed'),
   _ => switch ('${s['fee_state']}') {
-    'due' => 'Fee due',
-    'overdue' => 'Fee overdue',
-    _ => 'In the batch',
+    'due' => tr('Fee due'),
+    'overdue' => tr('Fee overdue'),
+    _ => tr('In the batch'),
   },
 };
 

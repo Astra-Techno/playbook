@@ -9,6 +9,7 @@ import '../static/terms_screen.dart';
 import '../static/privacy_screen.dart';
 import '../payments/payment_history_screen.dart';
 import 'profile_logic.dart';
+import '../../core/lang.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -60,8 +61,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: const Icon(AppIcons.user, size: 36, color: AppColors.textDisabled),
                     ),
                     const SizedBox(height: 20),
-                    const Text(
-                      'Login to view your profile',
+                    Text(
+                      tr('Login to view your profile'),
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
@@ -69,8 +70,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Track bookings, manage venues & more',
+                    Text(
+                      tr('Track bookings, manage venues & more'),
                       style: TextStyle(fontSize: 13, color: AppColors.textMuted),
                     ),
                     const SizedBox(height: 24),
@@ -79,7 +80,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       height: 52,
                       child: ElevatedButton(
                         onPressed: () => context.push('/login'),
-                        child: const Text('Login / Sign Up'),
+                        child: Text(tr('Login / Sign Up')),
                       ),
                     ),
                   ],
@@ -111,7 +112,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         phone: auth.userPhone.isEmpty ? '' : '+91 ${auth.userPhone}',
                         initial: auth.userName.isNotEmpty ? auth.userName[0].toUpperCase() : '?',
                         avatarUrl: auth.avatarUrl,
-                        role: 'Player',
+                        role: tr('Player'),
                         stats: playerCardStats(_stats),
                       ),
                     ),
@@ -120,43 +121,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                     // Bookings, Explore and the notification bell already have their own places,
                     // so Profile only lists what lives here.
-                    const _SectionLabel('Your account'),
+                    _SectionLabel(tr('Language')),
+                    const _LanguageChoice(),
+                    _SectionLabel(tr('Your account')),
                     _MenuSection(
                       children: [
-                        _MenuItem(icon: AppIcons.user, label: 'Edit profile', onTap: () => ProfileEditSheet.show(context)),
-                        _MenuItem(icon: AppIcons.rss, label: 'Community feed', onTap: () => context.push('/feed')),
+                        _MenuItem(icon: AppIcons.user, label: tr('Edit profile'), onTap: () => ProfileEditSheet.show(context)),
+                        _MenuItem(icon: AppIcons.rss, label: tr('Community feed'), onTap: () => context.push('/feed')),
                         _MenuItem(
                           icon: AppIcons.award,
-                          label: 'Memberships',
+                          label: tr('Memberships'),
                           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SubscriptionsScreen())),
                         ),
                         _MenuItem(
                           icon: AppIcons.wallet,
-                          label: 'Payments and refunds',
+                          label: tr('Payments and refunds'),
                           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentHistoryScreen())),
                         ),
                         _MenuItem(
                           icon: AppIcons.star,
-                          label: 'Your reviews',
+                          label: tr('Your reviews'),
                           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReviewsScreen())),
                         ),
                         _MenuItem(
                           icon: AppIcons.messageCircle,
-                          label: 'Messages',
+                          label: tr('Messages'),
                           onTap: () => context.push('/chats'),
                         ),
                       ],
                     ),
-                    const _SectionLabel('Help'),
+                    _SectionLabel(tr('Help')),
                     _MenuSection(
                       children: [
                         _MenuItem(
                           icon: AppIcons.helpCircle,
-                          label: 'Help and FAQ',
+                          label: tr('Help and FAQ'),
                           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FaqScreen())),
                         ),
-                        _MenuItem(icon: AppIcons.phone, label: 'Contact support', onTap: () => context.push('/contact')),
-                        _MenuItem(icon: AppIcons.fileText, label: 'Terms and policies', onTap: () => _showPolicies(context)),
+                        _MenuItem(icon: AppIcons.phone, label: tr('Contact support'), onTap: () => context.push('/contact')),
+                        _MenuItem(icon: AppIcons.fileText, label: tr('Terms and policies'), onTap: () => _showPolicies(context)),
                       ],
                     ),
                     const SizedBox(height: 16),
@@ -164,16 +167,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       children: [
                         _MenuItem(
                           icon: AppIcons.logOut,
-                          label: 'Log out',
+                          label: tr('Log out'),
                           color: AppColors.error,
                           showChevron: false,
                           onTap: () async {
                             final ok = await AppConfirmDialog.show(
                               context,
-                              title: 'Log out?',
-                              body: 'You can sign in again with your mobile number.',
-                              cancelLabel: 'Stay',
-                              confirmLabel: 'Log out',
+                              title: tr('Log out?'),
+                              body: tr('You can sign in again with your mobile number.'),
+                              cancelLabel: tr('Stay'),
+                              confirmLabel: tr('Log out'),
                               destructive: true,
                               icon: AppIcons.logOut,
                             );
@@ -182,7 +185,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         _MenuItem(
                           icon: Icons.delete_forever_rounded,
-                          label: 'Delete account',
+                          label: tr('Delete account'),
                           color: AppColors.error,
                           showChevron: false,
                           onTap: () => _deleteAccount(context, auth),
@@ -212,12 +215,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
 Future<void> _deleteAccount(BuildContext context, AuthProvider auth) async {
   final ok = await AppConfirmDialog.show(
     context,
-    title: 'Delete your account?',
+    title: tr('Delete your account?'),
     body: 'Your name, number, photo and profile are removed and you are signed out. '
         'Past bookings and payments stay with the venues for their records. This cannot be undone.\n\n'
         'Cancel any upcoming bookings first: an account with games still to play cannot be deleted.',
-    cancelLabel: 'Keep',
-    confirmLabel: 'Delete',
+    cancelLabel: tr('Keep'),
+    confirmLabel: tr('Delete'),
     destructive: true,
     icon: Icons.delete_forever_rounded,
   );
@@ -227,7 +230,7 @@ Future<void> _deleteAccount(BuildContext context, AuthProvider auth) async {
     if (context.mounted) context.toastSuccess('${res.data['message'] ?? 'Your account has been deleted.'}');
     await auth.logout(revoke: false);
   } catch (error) {
-    if (context.mounted) context.toastError(Api.failureMessage(error, fallback: 'Could not delete the account.'));
+    if (context.mounted) context.toastError(Api.failureMessage(error, fallback: tr('Could not delete the account.')));
   }
 }
 
@@ -242,7 +245,7 @@ void _showPolicies(BuildContext context) {
         children: [
           ListTile(
             leading: const Icon(AppIcons.fileText),
-            title: const Text('Terms and conditions'),
+            title: Text(tr('Terms and conditions')),
             onTap: () {
               Navigator.pop(sheet);
               Navigator.push(context, MaterialPageRoute(builder: (_) => const TermsScreen()));
@@ -250,7 +253,7 @@ void _showPolicies(BuildContext context) {
           ),
           ListTile(
             leading: const Icon(AppIcons.shield),
-            title: const Text('Privacy policy'),
+            title: Text(tr('Privacy policy')),
             onTap: () {
               Navigator.pop(sheet);
               Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacyScreen()));
@@ -258,7 +261,7 @@ void _showPolicies(BuildContext context) {
           ),
           ListTile(
             leading: const Icon(AppIcons.wallet),
-            title: const Text('Refunds and cancellations'),
+            title: Text(tr('Refunds and cancellations')),
             onTap: () {
               Navigator.pop(sheet);
               context.push('/refund-policy');
@@ -269,6 +272,47 @@ void _showPolicies(BuildContext context) {
       ),
     ),
   );
+}
+
+/// English or Tamil. Each name is written in its own script, so either reader finds theirs.
+class _LanguageChoice extends StatelessWidget {
+  const _LanguageChoice();
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<String>(
+      valueListenable: playerLanguage,
+      builder: (context, language, _) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Row(
+          children: [
+            for (final (code, name) in [('en', 'English'), ('ta', 'தமிழ்')]) ...[
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: language == code,
+                  child: OutlinedButton(
+                    key: ValueKey('language_$code'),
+                    onPressed: language == code ? null : () => choosePlayerLanguage(code),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      backgroundColor: language == code ? AppColors.primary.withValues(alpha: 0.08) : Colors.white,
+                      disabledForegroundColor: AppColors.primary,
+                      foregroundColor: AppColors.textPrimary,
+                      side: BorderSide(color: language == code ? AppColors.primary : AppColors.border, width: language == code ? 1.5 : 1),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
+                    ),
+                    child: Text(name, style: TextStyle(fontSize: 15, fontWeight: language == code ? FontWeight.w800 : FontWeight.w600)),
+                  ),
+                ),
+              ),
+              if (code == 'en') const SizedBox(width: 12),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _SectionLabel extends StatelessWidget {

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'slot_chat_screen.dart';
+import '../../core/lang.dart';
 
 class SlotGroupsScreen extends StatefulWidget {
   const SlotGroupsScreen({super.key});
@@ -30,7 +31,7 @@ class _SlotGroupsScreenState extends State<SlotGroupsScreen> {
       );
       _error = null;
     } catch (error) {
-      _error = Api.failureMessage(error, fallback: 'Could not load. Check your connection.');
+      _error = Api.failureMessage(error, fallback: tr('Could not load. Check your connection.'));
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -51,7 +52,7 @@ class _SlotGroupsScreenState extends State<SlotGroupsScreen> {
 
   String _formatDate(String? dateStr) {
     final date = DateTime.tryParse((dateStr ?? '').replaceFirst(' ', 'T'));
-    return date == null ? (dateStr ?? '') : friendlyDay(date);
+    return date == null ? (dateStr ?? '') : trDay(date);
   }
 
   @override
@@ -61,13 +62,13 @@ class _SlotGroupsScreenState extends State<SlotGroupsScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const Text('Slot Groups', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Slot Groups'), style: TextStyle(fontWeight: FontWeight.w800)),
         centerTitle: false,
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
       ),
       body: !auth.isLoggedIn
-          ? const Center(child: Text('Login to see your slot groups'))
+          ? Center(child: Text(tr('Login to see your slot groups')))
           : _loading
               ? const AppLoader()
               : _error != null && _groups.isEmpty
@@ -83,12 +84,12 @@ class _SlotGroupsScreenState extends State<SlotGroupsScreen> {
                           Icon(Icons.forum_rounded, size: 48, color: AppColors.textDisabled),
                           const SizedBox(height: 16),
                           Text(
-                            'No active slot groups',
+                            tr('No active slot groups'),
                             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textSecondary),
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Book a court to join a group chat with\nother players in your time slot',
+                            tr('Book a court to join a group chat with\nother players in your time slot'),
                             textAlign: TextAlign.center,
                             style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                           ),
@@ -111,7 +112,7 @@ class _SlotGroupsScreenState extends State<SlotGroupsScreen> {
   }
 
   Widget _buildGroupCard(Map<String, dynamic> group) {
-    final courtName = group['court_name'] ?? 'Court';
+    final courtName = group['court_name'] ?? tr('Court');
     final slotDate = group['slot_date'] ?? '';
     final slotTime = group['slot_time'] ?? '';
     final slotEndTime = group['slot_end_time'] ?? '';

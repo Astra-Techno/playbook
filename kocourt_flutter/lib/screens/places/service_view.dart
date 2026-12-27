@@ -5,6 +5,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
 import '../court_details/venue_contact.dart';
 import 'places_logic.dart';
+import '../../core/lang.dart';
 
 /// A wedding or event service (a caterer, a photographer…): what it offers, how far it
 /// travels, and a month showing which dates still have room. The family picks dates and the
@@ -56,7 +57,7 @@ class _ServiceViewState extends State<ServiceView> {
     } catch (e) {
       if (!mounted || month != _month) return;
       setState(() {
-        _monthError = Api.failureMessage(e, fallback: 'The calendar could not be loaded.');
+        _monthError = Api.failureMessage(e, fallback: tr('The calendar could not be loaded.'));
         _monthLoading = false;
       });
     }
@@ -71,7 +72,7 @@ class _ServiceViewState extends State<ServiceView> {
     setState(() {
       if (_picked.remove(date) != null) return;
       if (_picked.length >= 7) {
-        context.toastError('Choose up to 7 dates');
+        context.toastError(tr('Choose up to 7 dates'));
         return;
       }
       // A new date starts with the hours of the last one chosen: most events keep the same times.
@@ -85,7 +86,7 @@ class _ServiceViewState extends State<ServiceView> {
     final t = await showTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: int.parse(now[0]), minute: int.parse(now[1])),
-      helpText: start ? 'Event starts' : 'Event ends',
+      helpText: start ? tr('Event starts') : tr('Event ends'),
     );
     if (t == null || !mounted) return;
     final value = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
@@ -129,7 +130,7 @@ class _ServiceViewState extends State<ServiceView> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${_category['label'] ?? ''}'.toUpperCase(),
+                    trLabel(_category).toUpperCase(),
                     style: TextStyle(fontSize: 12, letterSpacing: 0.6, fontWeight: FontWeight.w800, color: brand.primary),
                   ),
                   const SizedBox(height: 4),
@@ -148,7 +149,7 @@ class _ServiceViewState extends State<ServiceView> {
                   VenueContact(court: Map<String, dynamic>.from(_place)),
                   if (details.isNotEmpty) ...[
                     const SizedBox(height: 20),
-                    Text('What they offer', style: AppFonts.display(fontSize: 18, color: brand.ink)),
+                    Text(tr('What they offer'), style: AppFonts.display(fontSize: 18, color: brand.ink)),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -156,28 +157,28 @@ class _ServiceViewState extends State<ServiceView> {
                       children: [
                         for (final d in details)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(color: AppColors.border),
                             ),
-                            child: Text(d, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                            child: Text(d, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                           ),
                       ],
                     ),
                   ],
-                  const SizedBox(height: 24),
-                  Text('Pick your dates', style: AppFonts.display(fontSize: 18, color: brand.ink)),
-                  const SizedBox(height: 2),
-                  const Text(
-                    'Tap the dates of your event, set the hours, then send one enquiry. They reply with a price.',
+                  SizedBox(height: 24),
+                  Text(tr('Pick your dates'), style: AppFonts.display(fontSize: 18, color: brand.ink)),
+                  SizedBox(height: 2),
+                  Text(
+                    tr('Tap the dates of your event, set the hours, then send one enquiry. They reply with a price.'),
                     style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   _calendar(),
                   for (final d in (_picked.values.toList()..sort((a, b) => a.date.compareTo(b.date)))) _dateRow(d),
-                  const SizedBox(height: 120),
+                  SizedBox(height: 120),
                 ],
               ),
             ),
@@ -192,7 +193,7 @@ class _ServiceViewState extends State<ServiceView> {
     final brand = context.brand;
     final now = DateTime.now();
     final canGoBack = _month.isAfter(DateTime(now.year, now.month));
-    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    final months = [tr('January'), tr('February'), tr('March'), tr('April'), tr('May'), tr('June'), tr('July'), tr('August'), tr('September'), tr('October'), tr('November'), tr('December')];
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
       decoration: BoxDecoration(
@@ -204,7 +205,7 @@ class _ServiceViewState extends State<ServiceView> {
         children: [
           Row(
             children: [
-              IconButton(onPressed: canGoBack ? () => _shiftMonth(-1) : null, icon: const Icon(Icons.chevron_left_rounded), tooltip: 'Previous month'),
+              IconButton(onPressed: canGoBack ? () => _shiftMonth(-1) : null, icon: const Icon(Icons.chevron_left_rounded), tooltip: tr('Previous month')),
               Expanded(
                 child: Text(
                   '${months[_month.month - 1]} ${_month.year}',
@@ -212,7 +213,7 @@ class _ServiceViewState extends State<ServiceView> {
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                 ),
               ),
-              IconButton(onPressed: () => _shiftMonth(1), icon: const Icon(Icons.chevron_right_rounded), tooltip: 'Next month'),
+              IconButton(onPressed: () => _shiftMonth(1), icon: const Icon(Icons.chevron_right_rounded), tooltip: tr('Next month')),
             ],
           ),
           Row(
@@ -250,7 +251,7 @@ class _ServiceViewState extends State<ServiceView> {
             spacing: 14,
             alignment: WrapAlignment.center,
             children: [
-              for (final (c, label) in [(AppColors.secondary, 'Free'), (AppColors.textMuted, 'Booked')])
+              for (final (c, label) in [(AppColors.secondary, tr('Free')), (AppColors.textMuted, tr('Booked'))])
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -281,7 +282,7 @@ class _ServiceViewState extends State<ServiceView> {
         button: enabled || picked,
         selected: picked,
         label:
-            '${friendlyDay(d)}, ${switch (state) {
+            '${trDay(d)}, ${switch (state) {
               'free' => 'free',
               'full' => 'booked',
               _ => 'not open',
@@ -333,20 +334,20 @@ class _ServiceViewState extends State<ServiceView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(friendlyDay(DateTime.parse(d.date)), style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(trDay(DateTime.parse(d.date)), style: const TextStyle(fontWeight: FontWeight.w800)),
                 Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     TextButton(onPressed: () => _pickTime(d, true), child: Text(hoursLine(d.from, d.from).split(' – ').first)),
-                    const Text('to'),
+                    Text(tr('to')),
                     TextButton(onPressed: () => _pickTime(d, false), child: Text(hoursLine(d.to, d.to).split(' – ').first)),
-                    if (d.nextDay) const Text('(next day)', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    if (d.nextDay) Text(tr('(next day)'), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                   ],
                 ),
               ],
             ),
           ),
-          IconButton(tooltip: 'Remove this date', onPressed: () => _toggle(d.date), icon: const Icon(Icons.close_rounded)),
+          IconButton(tooltip: tr('Remove this date'), onPressed: () => _toggle(d.date), icon: const Icon(Icons.close_rounded)),
         ],
       ),
     );
@@ -369,11 +370,11 @@ class _ServiceViewState extends State<ServiceView> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(n == 1 ? '1 date' : '$n dates', style: const TextStyle(fontWeight: FontWeight.w800)),
-                  const Text('They reply with a price', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  Text(tr('They reply with a price'), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                 ],
               ),
             ),
-            FilledButton(onPressed: _openEnquiry, child: const Text('Send enquiry')),
+            FilledButton(onPressed: _openEnquiry, child: Text(tr('Send enquiry'))),
           ],
         ),
       ),
@@ -392,7 +393,7 @@ class _ServiceViewState extends State<ServiceView> {
         placeId: widget.placeId,
         dates: dates,
         kind: '${_category['key'] ?? ''}',
-        kindLabel: '${_category['label'] ?? ''}',
+        kindLabel: trLabel(_category),
         lat: double.tryParse('${_place['lat'] ?? ''}'),
         lng: double.tryParse('${_place['lng'] ?? ''}'),
       ),
@@ -539,11 +540,11 @@ class _ServiceEnquirySheetState extends State<_ServiceEnquirySheet> {
       }
       if (!mounted) return;
       HapticFeedback.mediumImpact();
-      context.toastSuccess('Enquiry sent. They will reply with a price.');
+      context.toastSuccess(tr('Enquiry sent. They will reply with a price.'));
       Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
-        context.toastError(Api.failureMessage(e, fallback: 'The enquiry could not be sent.'));
+        context.toastError(Api.failureMessage(e, fallback: tr('The enquiry could not be sent.')));
         setState(() => _busy = false);
       }
     }
@@ -552,9 +553,9 @@ class _ServiceEnquirySheetState extends State<_ServiceEnquirySheet> {
   @override
   Widget build(BuildContext context) {
     return FormSheet(
-      title: 'Your event',
-      subtitle: [for (final d in widget.dates) '${friendlyDay(DateTime.parse(d.date))} · ${hoursLine(d.from, d.to)}'].join('\n'),
-      submitLabel: _busy ? 'Please wait…' : (_also.isEmpty ? 'Send enquiry' : 'Send to ${_also.length + 1}'),
+      title: tr('Your event'),
+      subtitle: [for (final d in widget.dates) '${trDay(DateTime.parse(d.date))} · ${hoursLine(d.from, d.to)}'].join('\n'),
+      submitLabel: _busy ? tr('Please wait…') : (_also.isEmpty ? tr('Send enquiry') : trf('Send to {0}', [_also.length + 1])),
       onSubmit: _busy ? null : _send,
       children: [
         Wrap(
@@ -562,31 +563,31 @@ class _ServiceEnquirySheetState extends State<_ServiceEnquirySheet> {
           runSpacing: 4,
           children: [for (final t in eventTypes) ChoiceChip(label: Text(t), selected: _event.text == t, onSelected: (_) => setState(() => _event.text = t))],
         ),
-        AppTextField(controller: _event, label: 'Event', hint: 'Wedding, engagement, puja…', maxLength: 60, onChanged: (_) => setState(() {})),
+        AppTextField(controller: _event, label: tr('Event'), hint: tr('Wedding, engagement, puja…'), maxLength: 60, onChanged: (_) => setState(() {})),
         AppTextField(
           controller: _guests,
-          label: 'Guests (optional)',
+          label: tr('Guests (optional)'),
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         ),
-        const Text('Where is the event?', style: TextStyle(fontWeight: FontWeight.w700)),
+        Text(tr('Where is the event?'), style: TextStyle(fontWeight: FontWeight.w700)),
         Wrap(
           spacing: 8,
           runSpacing: 4,
           children: [
             for (final h in _halls) ChoiceChip(label: Text(h.name), selected: _hall == h.placeId, onSelected: (_) => setState(() => _hall = h.placeId)),
-            ChoiceChip(label: const Text('Another place'), selected: _hall == null, onSelected: (_) => setState(() => _hall = null)),
+            ChoiceChip(label: Text(tr('Another place')), selected: _hall == null, onSelected: (_) => setState(() => _hall = null)),
           ],
         ),
-        if (_hall == null) AppTextField(controller: _where, label: 'Address of the event', hint: 'Hall name or house address, town', maxLength: 200),
-        AppTextField(controller: _message, label: 'Message (optional)', hint: 'Menu, style, anything they should know…', maxLines: 3, maxLength: 500),
+        if (_hall == null) AppTextField(controller: _where, label: tr('Address of the event'), hint: tr('Hall name or house address, town'), maxLength: 200),
+        AppTextField(controller: _message, label: tr('Message (optional)'), hint: tr('Menu, style, anything they should know…'), maxLines: 3, maxLength: 500),
         if (_others.isNotEmpty) ...[
           Text(
-            'Also ask ${widget.kindLabel.isEmpty ? 'others' : widget.kindLabel.toLowerCase()} near you (optional)',
+            trf('Also ask {0} near you (optional)', [widget.kindLabel.isEmpty ? 'others' : widget.kindLabel.toLowerCase()]),
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           Text(
-            'Compare prices: up to ${maxSeveral - 1} more get the same enquiry. When you pay one, the others are told and your dates there are freed.',
+            trf('Compare prices: up to {0} more get the same enquiry. When you pay one, the others are told and your dates there are freed.', [maxSeveral - 1]),
             style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
           ),
           Wrap(

@@ -2,9 +2,10 @@
 // customer sees and sends. Plain logic, no widgets, so it is unit-tested. See docs/services/VISITS.md.
 
 import 'dart:math' as math;
+import '../../core/lang.dart';
 
 import 'package:flutter/material.dart' show IconData, Icons;
-import 'package:kocourt_shared/kocourt_shared.dart' show rupees, clockRange, friendlyDay;
+import 'package:kocourt_shared/kocourt_shared.dart' show rupees, clockRange;
 
 /// Visit kinds. Must match the visit kinds in backend/src/BusinessCategory.php. The server lists
 /// an electrician or pest control only once its licence is checked.
@@ -26,11 +27,11 @@ List<Map<String, dynamic>> visitKindsOf(Object? reply) {
 /// Where the visit's spot came from, in the confirm sheet: the area chosen on Home, the
 /// phone's location now, or a pin on the map.
 String spotWord(String source, {required bool set}) {
-  if (!set) return 'Where are you? Use your current location.';
+  if (!set) return tr('Where are you? Use your current location.');
   return switch (source) {
-    'map' => 'The spot you pinned on the map',
-    'gps' => 'Your current location',
-    _ => 'The area you chose on Home',
+    'map' => tr('The spot you pinned on the map'),
+    'gps' => tr('Your current location'),
+    _ => tr('The area you chose on Home'),
   };
 }
 
@@ -72,13 +73,13 @@ List<({String from, String to, bool free})> windowsOf(Object? reply) {
 String? noWindowsReason(Object? reply) {
   if (reply is! Map) return null;
   final why = switch ('${reply['closed']}') {
-    'closed' => 'They do not work on this day of the week. Pick another day.',
-    'not_taking' => 'Not taking bookings on this date. Pick another day.',
-    'too_late' => 'No window left today. Try tomorrow.',
+    'closed' => tr('They do not work on this day of the week. Pick another day.'),
+    'not_taking' => tr('Not taking bookings on this date. Pick another day.'),
+    'too_late' => tr('No window left today. Try tomorrow.'),
     _ => null,
   };
   if (why != null) return why;
-  return windowsOf(reply).any((w) => w.free) ? null : 'Fully booked on this day. Pick another day.';
+  return windowsOf(reply).any((w) => w.free) ? null : tr('Fully booked on this day. Pick another day.');
 }
 
 /// Straight-line km between two spots, as the server measures the travel distance.
@@ -102,14 +103,14 @@ double kmBetween(double lat1, double lng1, double lat2, double lng2) {
 String reachLine(({double? km, bool inArea}) r, Object? areaKm) {
   if (r.km == null) return '';
   final km = r.km! % 1 == 0 ? r.km!.toInt() : r.km;
-  return r.inArea ? '$km km from them' : '$km km away. They travel up to $areaKm km.';
+  return r.inArea ? trf('{0} km from them', [km]) : trf('{0} km away. They travel up to {1} km.', [km, areaKm]);
 }
 
 /// What is wrong with the address, or null when it will do.
 String? addressError(String address) {
   final a = address.trim().replaceAll(RegExp(r'\s+'), ' ');
-  if (a.length < 8) return 'Enter the address: house, street and area';
-  if (a.length > 200) return 'Keep the address under 200 characters';
+  if (a.length < 8) return tr('Enter the address: house, street and area');
+  if (a.length > 200) return tr('Keep the address under 200 characters');
   return null;
 }
 
@@ -137,12 +138,12 @@ DateTime? _at(Object? v) => DateTime.tryParse('${v ?? ''}'.replaceFirst(' ', 'T'
 /// Where a visit stands, in a word, for its card and page.
 String visitState(Map v, {DateTime? now}) {
   final n = now ?? DateTime.now();
-  if (v['status'] == 'cancelled') return 'Cancelled';
+  if (v['status'] == 'cancelled') return tr('Cancelled');
   return switch ('${v['attendance']}') {
-    'done' => 'Done',
-    'no_access' => 'Missed',
-    'on_the_way' => 'On the way',
-    _ => (_at(v['end'])?.isBefore(n) ?? false) ? 'Past' : 'Booked',
+    'done' => tr('Done'),
+    'no_access' => tr('Missed'),
+    'on_the_way' => tr('On the way'),
+    _ => (_at(v['end'])?.isBefore(n) ?? false) ? tr('Past') : tr('Booked'),
   };
 }
 
@@ -150,14 +151,14 @@ String visitState(Map v, {DateTime? now}) {
 String visitWhen(Map v, {DateTime? now}) {
   final start = _at(v['start']), end = _at(v['end']);
   if (start == null) return '';
-  return '${friendlyDay(start, now: now)} · ${end == null ? '' : clockRange(start, end)}';
+  return '${trDay(start, now: now)} · ${end == null ? '' : clockRange(start, end)}';
 }
 
 /// "AC service · ₹599 · pay after the work".
 String visitLine(Map v) => [
   if ('${v['services'] ?? ''}'.isNotEmpty) '${v['services']}',
   if (v['total'] != null) rupees(v['total']),
-  if (v['status'] == 'confirmed' && v['attendance'] != 'done') 'pay after the work',
+  if (v['status'] == 'confirmed' && v['attendance'] != 'done') tr('pay after the work'),
 ].join(' · ');
 
 /// A booking row of GET /bookings that is a visit, shaped like GET /visits/mine.

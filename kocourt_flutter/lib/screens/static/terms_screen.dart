@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../../core/lang.dart';
 
 class TermsScreen extends StatelessWidget {
   const TermsScreen({super.key});
@@ -8,7 +9,7 @@ class TermsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(title: const Text('Terms of Service', style: TextStyle(fontWeight: FontWeight.w800))),
+      appBar: AppBar(title: Text(tr('Terms of Service'), style: TextStyle(fontWeight: FontWeight.w800))),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Text(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../../core/lang.dart';
 
 /// One event as a KoCard: kind and time, title, where, fee.
 class EventCard extends StatelessWidget {
@@ -20,7 +21,7 @@ class EventCard extends StatelessWidget {
     final where = [event['place'], event['venue_name']].where((v) => '${v ?? ''}'.isNotEmpty).join(' · ');
     return KoCard(
       sport: event['sport'],
-      kicker: [eventKindLabel(event['kind']), if (start != null) '${friendlyDay(start)} ${clock(start)}'].join(' · '),
+      kicker: [tr(eventKindLabel(event['kind'])), if (start != null) '${trDay(start)} ${clock(start)}'].join(' · '),
       title: '${event['title'] ?? ''}',
       meta: where,
       badge: badge ?? eventFeeLabel(event['min_fee']),
@@ -35,10 +36,10 @@ class EventCard extends StatelessWidget {
 /// Short label for the player's own entry on an event card.
 String entryBadge(Object? state) => switch ('${state ?? ''}') {
       'confirmed' => "You're in",
-      'waitlisted' => 'Waitlist',
-      'pending' => 'Payment due', // seat held until the entry fee is paid on the event page
-      'pending_approval' => 'Awaiting approval',
-      _ => 'Pending',
+      'waitlisted' => tr('Waitlist'),
+      'pending' => tr('Payment due'), // seat held until the entry fee is paid on the event page
+      'pending_approval' => tr('Awaiting approval'),
+      _ => tr('Pending'),
     };
 
 Future<List<Map<String, dynamic>>> fetchEvents({String? kind, bool mine = false}) async {
@@ -78,8 +79,8 @@ class _EventsStripState extends State<EventsStrip> {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
               children: [
-                Expanded(child: Text('Events near you', style: AppFonts.display(fontSize: 18))),
-                TextButton(onPressed: () => context.push('/events'), child: const Text('See all')),
+                Expanded(child: Text(tr('Events near you'), style: AppFonts.display(fontSize: 18))),
+                TextButton(onPressed: () => context.push('/events'), child: Text(tr('See all'))),
               ],
             ),
           ),
@@ -139,7 +140,7 @@ class _EventsScreenState extends State<EventsScreen> {
         });
       }
     } catch (error) {
-      if (mounted) setState(() => _error = Api.failureMessage(error, fallback: 'Could not load events.'));
+      if (mounted) setState(() => _error = Api.failureMessage(error, fallback: tr('Could not load events.')));
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -153,25 +154,25 @@ class _EventsScreenState extends State<EventsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: widget.embedded ? null : AppBar(title: const Text('Events')),
+      appBar: widget.embedded ? null : AppBar(title: Text(tr('Events'))),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
             if (_mine.isNotEmpty) ...[
-              Text('Your entries', style: AppFonts.display(fontSize: 18)),
+              Text(tr('Your entries'), style: AppFonts.display(fontSize: 18)),
               const SizedBox(height: 10),
               for (final e in _mine)
-                Padding(padding: const EdgeInsets.only(bottom: 12), child: EventCard(event: e, badge: eventTakenDown(e) ? 'Taken down' : entryBadge(e['my_state']), onReturn: _load)),
+                Padding(padding: const EdgeInsets.only(bottom: 12), child: EventCard(event: e, badge: eventTakenDown(e) ? tr('Taken down') : entryBadge(e['my_state']), onReturn: _load)),
               const SizedBox(height: 8),
-              Text('All events', style: AppFonts.display(fontSize: 18)),
+              Text(tr('All events'), style: AppFonts.display(fontSize: 18)),
               const SizedBox(height: 10),
             ],
             Wrap(spacing: 8, runSpacing: 8, children: [
-              ChoiceChip(label: const Text('All'), selected: _kind == null, onSelected: (_) => _pick(null)),
+              ChoiceChip(label: Text(tr('All')), selected: _kind == null, onSelected: (_) => _pick(null)),
               for (final k in eventKinds.entries)
-                ChoiceChip(label: Text(k.value), selected: _kind == k.key, onSelected: (_) => _pick(k.key)),
+                ChoiceChip(label: Text(tr(k.value)), selected: _kind == k.key, onSelected: (_) => _pick(k.key)),
             ]),
             const SizedBox(height: 16),
             if (_loading)
@@ -181,7 +182,7 @@ class _EventsScreenState extends State<EventsScreen> {
             else if (_events.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 60),
-                child: Text('No events coming up. Check back soon.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
+                child: Text(tr('No events coming up. Check back soon.'), textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
               )
             else
               for (final e in _events) Padding(padding: const EdgeInsets.only(bottom: 12), child: EventCard(event: e, onReturn: _load)),

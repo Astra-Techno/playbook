@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'group_chat_screen.dart';
 import 'new_chat_screen.dart';
+import '../../core/lang.dart';
 
 class ChatListScreen extends StatefulWidget {
   const ChatListScreen({super.key, this.embedded = false});
@@ -33,7 +34,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
       );
       _error = null;
     } catch (error) {
-      _error = Api.failureMessage(error, fallback: 'Could not load. Check your connection.');
+      _error = Api.failureMessage(error, fallback: tr('Could not load. Check your connection.'));
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -61,7 +62,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
       appBar: widget.embedded
           ? null
           : AppBar(
-              title: const Text('Chats'),
+              title: Text(tr('Chats')),
               centerTitle: false,
             ),
       floatingActionButton: FloatingActionButton(
@@ -98,11 +99,11 @@ class _ChatListScreenState extends State<ChatListScreen> {
         children: [
           Icon(Icons.chat_bubble_outline_rounded, size: 48, color: AppColors.textDisabled),
           const SizedBox(height: 16),
-          Text('No conversations yet', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+          Text(tr('No conversations yet'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
           const SizedBox(height: 6),
-          Text('Message players you have played or posted with', style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
+          Text(tr('Message players you have played or posted with'), style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
           const SizedBox(height: 16),
-          FilledButton.icon(onPressed: _openNewChat, icon: const Icon(Icons.edit_rounded, size: 18), label: const Text('Start a chat')),
+          FilledButton.icon(onPressed: _openNewChat, icon: const Icon(Icons.edit_rounded, size: 18), label: Text(tr('Start a chat'))),
         ],
       ),
     );
@@ -118,10 +119,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
     String name;
     String? avatarUrl;
     if (isDm && group['dm_user'] != null) {
-      name = group['dm_user']['name'] ?? 'User';
+      name = group['dm_user']['name'] ?? tr('User');
       avatarUrl = group['dm_user']['avatar_url'];
     } else {
-      name = group['name'] ?? 'Group';
+      name = group['name'] ?? tr('Group');
       avatarUrl = group['icon_url'];
     }
 
@@ -134,9 +135,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
     if (lastMsg.toString().isNotEmpty) {
       subtitle = isDm ? lastMsg : '$lastSender: $lastMsg';
     } else if (lastImage != null && lastImage.toString().isNotEmpty) {
-      subtitle = isDm ? '📷 Photo' : '$lastSender: 📷 Photo';
+      subtitle = isDm ? tr('📷 Photo') : trf('{0}: 📷 Photo', [lastSender]);
     } else {
-      subtitle = isDm ? 'Start chatting' : 'No messages yet';
+      subtitle = isDm ? tr('Start chatting') : tr('No messages yet');
     }
 
     return InkWell(
@@ -185,7 +186,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                             ),
                             if (!isDm) ...[
                               const SizedBox(width: 6),
-                              StatusTag('Squad $memberCount', tone: TagTone.muted),
+                              StatusTag(trf('Squad {0}', [memberCount]), tone: TagTone.muted),
                             ],
                           ],
                         ),

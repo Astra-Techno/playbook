@@ -19,6 +19,7 @@ import '../places/visit_view.dart' show VisitCard;
 import '../places/class_logic.dart' show classRows, isClassRow;
 import '../places/class_view.dart' show ClassCard;
 import '../places/places_logic.dart' show foldHallBookings, isHallRow;
+import '../../core/lang.dart';
 
 class BookingsScreen extends StatefulWidget {
   final bool standalone;
@@ -141,7 +142,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
       backgroundColor: AppColors.surface,
       appBar: widget.standalone
           ? AppBar(
-              title: const Text('My Bookings'),
+              title: Text(tr('My Bookings')),
               backgroundColor: Colors.white,
               surfaceTintColor: Colors.transparent,
             )
@@ -179,7 +180,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  'Your games',
+                                  tr('Your games'),
                                   style: AppFonts.display(fontSize: 30, fontWeight: FontWeight.w900),
                                 ),
                               ),
@@ -194,12 +195,12 @@ class _BookingsScreenState extends State<BookingsScreen> {
                                     color: AppColors.secondary.withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
-                                  child: const Row(
+                                  child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(Icons.forum_rounded, size: 16, color: AppColors.secondary),
                                       SizedBox(width: 5),
-                                      Text('Slot Chat', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.secondary)),
+                                      Text(tr('Slot Chat'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.secondary)),
                                     ],
                                   ),
                                 ),
@@ -226,12 +227,12 @@ class _BookingsScreenState extends State<BookingsScreen> {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
-                                        _showPast ? 'No past games yet' : 'Nothing coming up.',
+                                        _showPast ? tr('No past games yet') : tr('Nothing coming up.'),
                                         style: const TextStyle(color: AppColors.textSecondary),
                                       ),
                                       if (!_showPast) ...[
                                         const SizedBox(height: 16),
-                                        FilledButton(onPressed: () => context.go('/'), child: const Text('Find a court')),
+                                        FilledButton(onPressed: () => context.go('/'), child: Text(tr('Find a court'))),
                                       ],
                                     ],
                                   ),
@@ -279,8 +280,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
             child: const Icon(AppIcons.calendarDays, size: 32, color: AppColors.textDisabled),
           ),
           const SizedBox(height: 16),
-          const Text(
-            'Login to see your bookings',
+          Text(
+            tr('Login to see your bookings'),
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
           ),
           const SizedBox(height: 20),
@@ -288,7 +289,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
             height: 48,
             child: ElevatedButton(
               onPressed: () => context.push('/login'),
-              child: const Text('Login'),
+              child: Text(tr('Login')),
             ),
           ),
         ],
@@ -303,9 +304,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(_error ?? 'Could not load bookings', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(_error ?? tr('Could not load bookings'), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
-            TextButton(onPressed: _loadBookings, child: const Text('Try again')),
+            TextButton(onPressed: _loadBookings, child: Text(tr('Try again'))),
           ],
         ),
       ),
@@ -328,17 +329,17 @@ class _BookingsScreenState extends State<BookingsScreen> {
             child: const Icon(AppIcons.calendarDays, size: 32, color: AppColors.textDisabled),
           ),
           const SizedBox(height: 16),
-          const Text(
-            'No bookings yet',
+          Text(
+            tr('No bookings yet'),
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Book a court to get started',
+          Text(
+            tr('Book a court to get started'),
             style: TextStyle(fontSize: 13, color: AppColors.textMuted),
           ),
           const SizedBox(height: 20),
-          FilledButton(onPressed: () => context.go('/'), child: const Text('Find a court')),
+          FilledButton(onPressed: () => context.go('/'), child: Text(tr('Find a court'))),
         ],
       ),
     );
@@ -365,11 +366,11 @@ class _BookingsScreenState extends State<BookingsScreen> {
               decoration: BoxDecoration(color: AppColors.textDisabled, borderRadius: BorderRadius.circular(2)),
             ),
             const SizedBox(height: 16),
-            Text(booking['court_name'] ?? 'Booking', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text(booking['court_name'] ?? tr('Booking'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 16),
             ListTile(
               leading: const Icon(Icons.chat_bubble_outline_rounded),
-              title: const Text('Chat with the venue', style: TextStyle(fontWeight: FontWeight.w600)),
+              title: Text(tr('Chat with the venue'), style: TextStyle(fontWeight: FontWeight.w600)),
               onTap: () {
                 Navigator.pop(context);
                 Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(bookingId: booking['id'])));
@@ -377,8 +378,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.forum_rounded, color: AppColors.secondary),
-              title: const Text('Slot group chat', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.secondary)),
-              subtitle: const Text('Chat with players in your time slot', style: TextStyle(fontSize: 12)),
+              title: Text(tr('Slot group chat'), style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.secondary)),
+              subtitle: Text(tr('Chat with players in your time slot'), style: TextStyle(fontSize: 12)),
               onTap: () {
                 Navigator.pop(context);
                 _openSlotChat(booking);
@@ -386,7 +387,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.cancel_outlined, color: AppColors.error),
-              title: const Text('Cancel booking', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.error)),
+              title: Text(tr('Cancel booking'), style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.error)),
               onTap: () {
                 Navigator.pop(context);
                 _cancelBooking(booking);
@@ -403,15 +404,15 @@ class _BookingsScreenState extends State<BookingsScreen> {
     if (bookingId < 1) return;
     final terms = cancelTermsBody(booking);
     if (terms == null) {
-      context.read<ToastProvider>().info('This venue does not allow cancellations by players. Contact the venue to change this booking.');
+      context.read<ToastProvider>().info(tr('This venue does not allow cancellations by players. Contact the venue to change this booking.'));
       return;
     }
     final confirmed = await AppConfirmDialog.show(
       context,
-      title: 'Cancel booking?',
+      title: tr('Cancel booking?'),
       body: terms,
-      cancelLabel: 'Keep',
-      confirmLabel: 'Cancel it',
+      cancelLabel: tr('Keep'),
+      confirmLabel: tr('Cancel it'),
       destructive: true,
       icon: Icons.event_busy_rounded,
     );
@@ -419,10 +420,10 @@ class _BookingsScreenState extends State<BookingsScreen> {
 
     try {
       final response = await Api().delete('/bookings/$bookingId');
-      if (mounted) context.read<ToastProvider>().success(response.data['message'] ?? 'Booking cancelled');
+      if (mounted) context.read<ToastProvider>().success(response.data['message'] ?? tr('Booking cancelled'));
       _loadBookings();
     } catch (error) {
-      if (mounted) context.read<ToastProvider>().error(Api.failureMessage(error, fallback: 'Failed to cancel booking'));
+      if (mounted) context.read<ToastProvider>().error(Api.failureMessage(error, fallback: tr('Failed to cancel booking')));
     }
   }
 
@@ -447,7 +448,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
   }
 
   Widget _buildReviewPrompt(Map<String, dynamic> booking) {
-    final courtName = booking['court_name'] ?? 'your venue';
+    final courtName = booking['court_name'] ?? tr('your venue');
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
@@ -469,7 +470,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'How was $courtName?',
+                  trf('How was {0}?', [courtName]),
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -481,8 +482,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Your review helps other players find great venues',
+          Text(
+            tr('Your review helps other players find great venues'),
             style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 12),
@@ -505,7 +506,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 );
                 if (result == true) {
                   _dismissReview('${booking['id']}');
-                  if (mounted) context.read<ToastProvider>().success('Review submitted!');
+                  if (mounted) context.read<ToastProvider>().success(tr('Review submitted!'));
                 }
               },
               style: ElevatedButton.styleFrom(
@@ -515,7 +516,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(horizontal: 20),
               ),
-              child: const Text('Write a Review', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+              child: Text(tr('Write a Review'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
             ),
           ),
         ],
@@ -563,7 +564,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
   Widget _buildBookingCard(Map<String, dynamic> booking) {
     final rawStart = booking['start_time'] ?? '';
     final rawEnd = booking['end_time'] ?? '';
-    final courtName = booking['court_name'] ?? 'Court';
+    final courtName = booking['court_name'] ?? tr('Court');
     final status = booking['status'] ?? 'confirmed';
     final courtId = booking['court_id'];
 
@@ -575,15 +576,15 @@ class _BookingsScreenState extends State<BookingsScreen> {
     String formattedDate = date;
     String dayLabel = '';
     if (startDt != null) {
-      formattedDate = friendlyDay(startDt);
+      formattedDate = trDay(startDt);
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
       final tomorrow = today.add(const Duration(days: 1));
       final bookingDay = DateTime(startDt.year, startDt.month, startDt.day);
       if (bookingDay == today) {
-        dayLabel = 'Today';
+        dayLabel = tr('Today');
       } else if (bookingDay == tomorrow) {
-        dayLabel = 'Tomorrow';
+        dayLabel = tr('Tomorrow');
       } else {
         dayLabel = DateFormat('EEEE').format(startDt);
       }
@@ -609,7 +610,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
       child: KoCard(
         // Cancelled games lose their sport colour so live ones stand out.
         sport: isCancelled ? null : booking['court_type'],
-        kicker: isPast && isConfirmed ? 'Played' : (dayLabel.isNotEmpty ? dayLabel : formattedDate),
+        kicker: isPast && isConfirmed ? tr('Played') : (dayLabel.isNotEmpty ? dayLabel : formattedDate),
         title: '$courtName',
         meta: '$formattedDate · $timeRange',
         badge: startDt == null ? null : DateFormat('h a').format(startDt),
@@ -624,7 +625,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
           children: [
             Row(
               children: [
-                isPast && isConfirmed ? const StatusTag('Played', tone: TagTone.muted) : StatusTag.forBooking('$status'),
+                isPast && isConfirmed ? StatusTag(tr('Played'), tone: TagTone.muted) : StatusTag.forBooking('$status', label: tr(StatusTag.bookingStatusText('$status'))),
                 if (countdown.isNotEmpty) ...[
                   const SizedBox(width: 8),
                   // One line: shrinks instead of wrapping "Starts in 3h 12m" under itself.
@@ -642,20 +643,20 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   TextButton(
                     onPressed: () => _showBookingActions(booking),
                     style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                    child: const Text('Manage'),
+                    child: Text(tr('Manage')),
                   ),
               ],
             ),
             if (booking['refund_status'] != null) ...[
               const SizedBox(height: 4),
               Text(
-                'Refund ${booking['refund_status'].toString().replaceAll('_', ' ')} · ${rupees((num.tryParse(booking['refund_amount_paise'].toString()) ?? 0) / 100)}',
+                trf('Refund {0} · {1}', [booking['refund_status'].toString().replaceAll('_', ' '), rupees((num.tryParse(booking['refund_amount_paise'].toString()) ?? 0) / 100)]),
                 style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
               ),
             ],
           ],
         ),
-        actionLabel: upcoming ? 'Show pass' : (isPast && isConfirmed ? 'Book again' : null),
+        actionLabel: upcoming ? tr('Show pass') : (isPast && isConfirmed ? tr('Book again') : null),
         onAction: upcoming ? () => context.push('/booking-confirmation/${booking['id']}') : () => _bookAgain(booking),
         onTap: courtId != null ? openVenue : null,
         onLongPress: upcoming ? () => _showBookingActions(booking) : null,
@@ -693,7 +694,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(color: const Color(0xFFECEEF4), borderRadius: BorderRadius.circular(22)),
-      child: Row(children: [tab(count > 0 ? 'Upcoming · $count' : 'Upcoming', false), const SizedBox(width: 4), tab('Past', true)]),
+      child: Row(children: [tab(count > 0 ? trf('Upcoming · {0}', [count]) : tr('Upcoming'), false), const SizedBox(width: 4), tab(tr('Past'), true)]),
     );
   }
 
@@ -711,13 +712,13 @@ class _BookingsScreenState extends State<BookingsScreen> {
       padding: const EdgeInsets.only(bottom: 14),
       child: KoCard(
         sport: booking['court_type'],
-        kicker: 'Next up',
+        kicker: tr('Next up'),
         title: '${booking['court_name'] ?? 'Your game'}',
         // Same day words as the cards below ("Today", "Tomorrow", "Sat 19 Dec").
-        meta: start == null || end == null ? null : '${friendlyDay(start)} · ${DateFormat('h:mm').format(start)} – ${DateFormat('h:mm a').format(end)}',
+        meta: start == null || end == null ? null : '${trDay(start)} · ${DateFormat('h:mm').format(start)} – ${DateFormat('h:mm a').format(end)}',
         badge: start == null ? null : DateFormat('h a').format(start),
         stats: [
-          if (left != null && !left.isNegative) KoStat(kickoffIn(left), 'to start'),
+          if (left != null && !left.isNegative) KoStat(kickoffIn(left), tr('to start')),
           if (minutes > 0) KoStat('$minutes', 'minutes'),
           if (price > 0) KoStat('₹${price.round()}', bookingPriceLabel(booking)),
         ],
@@ -727,10 +728,10 @@ class _BookingsScreenState extends State<BookingsScreen> {
           child: TextButton(
             onPressed: () => _showBookingActions(booking),
             style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-            child: const Text('Manage'),
+            child: Text(tr('Manage')),
           ),
         ),
-        actionLabel: 'Show pass',
+        actionLabel: tr('Show pass'),
         onAction: showPass,
         onLongPress: () => _showBookingActions(booking),
         onTap: courtId == null ? showPass : () => Navigator.push(context, MaterialPageRoute(builder: (_) => CourtDetailsScreen(courtId: courtIdFrom(courtId)))),

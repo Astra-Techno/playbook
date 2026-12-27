@@ -23,6 +23,7 @@ import 'widgets/day_strip.dart' show DayStripLegend;
 import 'home_logic.dart';
 import '../events/events_screen.dart';
 import 'home_sections.dart';
+import '../../core/lang.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -138,7 +139,7 @@ class _HomeScreenState extends State<HomeScreen> {
           setState(() => _locationLabel = area.isNotEmpty ? '$area, $city' : city);
         }
       } catch (_) {
-        if (mounted) setState(() => _locationLabel = 'Near You');
+        if (mounted) setState(() => _locationLabel = tr('Near You'));
       }
       if (!mounted) return;
       venues.fetchVenues();
@@ -242,13 +243,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    const Text('Change Location', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                    Text(tr('Change Location'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 16),
                     TextField(
                       controller: controller,
                       autofocus: true,
                       decoration: InputDecoration(
-                        hintText: 'Search city or area...',
+                        hintText: tr('Search city or area...'),
                         prefixIcon: const Icon(Icons.search, size: 20),
                         suffixIcon: searching
                             ? const Padding(
@@ -301,13 +302,13 @@ class _HomeScreenState extends State<HomeScreen> {
                               child: const Icon(Icons.my_location, size: 18, color: AppColors.primary),
                             ),
                             const SizedBox(width: 12),
-                            const Expanded(
+                            Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Use current location', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                                  Text(tr('Use current location'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                                   SizedBox(height: 2),
-                                  Text('Detect via GPS', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                                  Text(tr('Detect via GPS'), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
                                 ],
                               ),
                             ),
@@ -423,29 +424,29 @@ class _HomeScreenState extends State<HomeScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Filters', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                        Text(tr('Filters'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
                         GestureDetector(
                           onTap: () {
                             setSheetState(() {
                               minPrice = 0; maxPrice = 10000; minRating = 0; sortBy = 'distance'; radius = 25;
                             });
                           },
-                          child: const Text('Reset', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                          child: Text(tr('Reset'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.primary)),
                         ),
                       ],
                     ),
                     const SizedBox(height: 24),
 
                     // Sort by
-                    const Text('SORT BY', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.textMuted, letterSpacing: 1.5)),
+                    Text(tr('SORT BY'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.textMuted, letterSpacing: 1.5)),
                     const SizedBox(height: 10),
                     Wrap(
                       spacing: 8,
                       children: [
-                        ('distance', 'Nearest'),
-                        ('price_low', 'Price: Low'),
-                        ('price_high', 'Price: High'),
-                        ('rating', 'Top Rated'),
+                        ('distance', tr('Nearest')),
+                        ('price_low', tr('Price: Low')),
+                        ('price_high', tr('Price: High')),
+                        ('rating', tr('Top Rated')),
                       ].map((e) {
                         final selected = sortBy == e.$1;
                         return GestureDetector(
@@ -488,7 +489,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       runSpacing: 8,
                       children: [0.0, 3.0, 3.5, 4.0, 4.5].map((r) {
                         final selected = minRating == r;
-                        final label = r == 0 ? 'Any' : '${r.toStringAsFixed(r == r.roundToDouble() ? 0 : 1)}+';
+                        final label = r == 0 ? tr('Any') : '${r.toStringAsFixed(r == r.roundToDouble() ? 0 : 1)}+';
                         return Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: GestureDetector(
@@ -548,7 +549,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                           elevation: 0,
                         ),
-                        child: const Text('Apply Filters', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
+                        child: Text(tr('Apply Filters'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
                       ),
                     ),
                   ],
@@ -650,7 +651,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           const SizedBox(width: 3),
                           Flexible(
                             child: Text(
-                              _locating ? 'Detecting...' : _locationLabel,
+                              _locating ? tr('Detecting...') : tr(_locationLabel),
                               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -665,7 +666,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          first.isNotEmpty ? 'Game on, $first' : 'Find your game',
+                          first.isNotEmpty ? trf('Game on, {0}', [first]) : tr('Find your game'),
                           maxLines: 1,
                           style: AppFonts.display(fontSize: 26, fontWeight: FontWeight.w900, height: 1.05, color: AppColors.textPrimary),
                         ),
@@ -676,7 +677,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               Semantics(
                 button: true,
-                label: 'Open notifications',
+                label: tr('Open notifications'),
                 child: GestureDetector(
                   onTap: () {
                     // Guests have no notifications: send them to sign in instead of an error screen.
@@ -730,12 +731,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
                     ),
-                    child: const Text('Sign in', style: TextStyle(fontWeight: FontWeight.w700)),
+                    child: Text(tr('Sign in'), style: TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 )
               else
               Semantics(
-                label: 'Signed in as ${auth.userName}',
+                label: trf('Signed in as {0}', [auth.userName]),
                 child: GestureDetector(
                   onTap: auth.isLoggedIn ? null : () => context.push('/login'),
                   child: Slanted(
@@ -775,9 +776,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final loaded = candidates.every((v) => _strips[target.date]?.containsKey('${v['id']}') ?? false);
     final free = withStrips(candidates, loaded ? _strips[target.date] : null, target, firstHours: _stripFirst[target.date]).take(5).toList();
     final title = switch (choice) {
-      PlayTime.now => 'Free right now',
-      PlayTime.tonight => 'Free tonight',
-      PlayTime.tomorrowMorning => 'Free tomorrow morning',
+      PlayTime.now => tr('Free right now'),
+      PlayTime.tonight => tr('Free tonight'),
+      PlayTime.tomorrowMorning => tr('Free tomorrow morning'),
     };
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
@@ -791,7 +792,7 @@ class _HomeScreenState extends State<HomeScreen> {
           if (free.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(loaded ? 'Nothing free nearby at this time. Try another time.' : 'Checking free hours…',
+              child: Text(loaded ? tr('Nothing free nearby at this time. Try another time.') : tr('Checking free hours…'),
                   style: const TextStyle(color: AppColors.textSecondary)),
             )
           else
@@ -824,7 +825,7 @@ class _HomeScreenState extends State<HomeScreen> {
           selected: venues.sortBy == sort,
           onSelected: (_) {
             if (sort == 'distance' && venues.userLat == null) {
-              context.toastError('Turn on location to sort venues that are nearby.');
+              context.toastError(tr('Turn on location to sort venues that are nearby.'));
             }
             venues.setFilters(sortBy: sort);
           },
@@ -836,8 +837,8 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
       child: Wrap(
         children: [
-          chip('Nearby', 'distance'),
-          chip('Best review', 'rating'),
+          chip(tr('Nearby'), 'distance'),
+          chip(tr('Best review'), 'rating'),
         ],
       ),
     );
@@ -867,7 +868,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       controller: _searchController,
                       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
                       decoration: InputDecoration(
-                        hintText: 'Search courts, sports, gyms...',
+                        hintText: tr('Search courts, sports, gyms...'),
                         hintStyle: TextStyle(
                           color: AppColors.textDisabled,
                           fontWeight: FontWeight.w500,
@@ -891,7 +892,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(width: 10),
           Semantics(
             button: true,
-            label: 'Open search filters',
+            label: tr('Open search filters'),
             child: GestureDetector(
             onTap: _showFilterSheet,
             child: Stack(
@@ -953,8 +954,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Icon(AppIcons.map, size: 32, color: AppColors.textDisabled),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'No venues found',
+                  Text(
+                    tr('No venues found'),
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
@@ -962,8 +963,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'Try a different location or sport',
+                  Text(
+                    tr('Try a different location or sport'),
                     style: TextStyle(fontSize: 13, color: AppColors.textMuted),
                   ),
                 ],
@@ -987,7 +988,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Venues near you',
+                          tr('Venues near you'),
                           style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w900,
@@ -995,8 +996,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                         ),
                         const SizedBox(height: 2),
-                        const Text(
-                          'Pick a court and lock in your game',
+                        Text(
+                          tr('Pick a court and lock in your game'),
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
@@ -1015,11 +1016,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: AppColors.primary.withValues(alpha: 0.06),
                           borderRadius: BorderRadius.circular(AppRadius.full),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'View all',
+                              tr('View all'),
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
@@ -1104,7 +1105,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Not on KoCourt yet', style: AppFonts.display(fontSize: 18)),
+                Text(tr('Not on KoCourt yet'), style: AppFonts.display(fontSize: 18)),
                 const SizedBox(height: 2),
                 const Text(
                   "You can't book these here. Call them, or ask them to join so you can book next time.",
@@ -1116,7 +1117,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   TextButton(
                     onPressed: () => context.push('/not-on-kocourt'),
                     style: TextButton.styleFrom(minimumSize: const Size(0, 44), padding: EdgeInsets.zero),
-                    child: Text('See all ${all.length} places', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    child: Text(trf('See all {0} places', [all.length]), style: const TextStyle(fontWeight: FontWeight.w700)),
                   ),
               ],
             ),

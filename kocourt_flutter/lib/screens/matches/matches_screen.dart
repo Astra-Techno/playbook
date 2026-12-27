@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'create_match_sheet.dart';
 import 'match_roster.dart';
+import '../../core/lang.dart';
 
 
 class MatchesScreen extends StatefulWidget {
@@ -43,7 +44,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = Api.failureMessage(error, fallback: 'Could not load games. Check your connection.');
+          _error = Api.failureMessage(error, fallback: tr('Could not load games. Check your connection.'));
         });
       }
     }
@@ -53,10 +54,10 @@ class _MatchesScreenState extends State<MatchesScreen> {
     try {
       await Api().post('/match-requests/$matchId/join');
       HapticFeedback.mediumImpact();
-      if (mounted) context.read<ToastProvider>().success('Joined match!');
+      if (mounted) context.read<ToastProvider>().success(tr('Joined match!'));
       _loadMatches();
     } catch (e) {
-      if (mounted) context.read<ToastProvider>().error(Api.failureMessage(e, fallback: 'Could not join match'));
+      if (mounted) context.read<ToastProvider>().error(Api.failureMessage(e, fallback: tr('Could not join match')));
     }
   }
 
@@ -64,20 +65,20 @@ class _MatchesScreenState extends State<MatchesScreen> {
     try {
       await Api().delete('/match-requests/$matchId/leave');
       HapticFeedback.lightImpact();
-      if (mounted) context.read<ToastProvider>().show('Left match', type: ToastType.info);
+      if (mounted) context.read<ToastProvider>().show(tr('Left match'), type: ToastType.info);
       _loadMatches();
     } catch (e) {
-      if (mounted) context.read<ToastProvider>().error(Api.failureMessage(e, fallback: 'Could not leave match'));
+      if (mounted) context.read<ToastProvider>().error(Api.failureMessage(e, fallback: tr('Could not leave match')));
     }
   }
 
   Future<void> _cancelMatch(int matchId) async {
     final confirmed = await AppConfirmDialog.show(
       context,
-      title: 'Cancel match?',
-      body: 'This will cancel the match for all participants.',
-      cancelLabel: 'No',
-      confirmLabel: 'Yes, cancel',
+      title: tr('Cancel match?'),
+      body: tr('This will cancel the match for all participants.'),
+      cancelLabel: tr('No'),
+      confirmLabel: tr('Yes, cancel'),
       destructive: true,
       icon: Icons.cancel_rounded,
     );
@@ -85,17 +86,17 @@ class _MatchesScreenState extends State<MatchesScreen> {
     try {
       await Api().delete('/match-requests/$matchId');
       HapticFeedback.lightImpact();
-      if (mounted) context.read<ToastProvider>().show('Match cancelled', type: ToastType.info);
+      if (mounted) context.read<ToastProvider>().show(tr('Match cancelled'), type: ToastType.info);
       _loadMatches();
     } catch (e) {
-      if (mounted) context.read<ToastProvider>().error(Api.failureMessage(e, fallback: 'Could not cancel match'));
+      if (mounted) context.read<ToastProvider>().error(Api.failureMessage(e, fallback: tr('Could not cancel match')));
     }
   }
 
   void _showCreateSheet() {
     final auth = context.read<AuthProvider>();
     if (!auth.isLoggedIn) {
-      context.read<ToastProvider>().error('Please log in first');
+      context.read<ToastProvider>().error(tr('Please log in first'));
       return;
     }
     showModalBottomSheet(
@@ -126,19 +127,19 @@ class _MatchesScreenState extends State<MatchesScreen> {
                       Icon(AppIcons.users, size: 48, color: AppColors.textDisabled),
                       const SizedBox(height: 16),
                       Text(
-                        'No open games yet',
+                        tr('No open games yet'),
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textSecondary),
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Post a game and players nearby can join',
+                        tr('Post a game and players nearby can join'),
                         style: TextStyle(color: AppColors.textMuted),
                       ),
                       const SizedBox(height: 24),
                       ElevatedButton.icon(
                         onPressed: _showCreateSheet,
                         icon: const Icon(AppIcons.plus, size: 16),
-                        label: const Text('Create a game', style: TextStyle(fontWeight: FontWeight.w700)),
+                        label: Text(tr('Create a game'), style: TextStyle(fontWeight: FontWeight.w700)),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
@@ -170,12 +171,12 @@ class _MatchesScreenState extends State<MatchesScreen> {
                 color: AppColors.primary,
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(AppIcons.plus, size: 14, color: Colors.white),
                   SizedBox(width: 4),
-                  Text('Create', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
+                  Text(tr('Create'), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
                 ],
               ),
             ),
@@ -190,7 +191,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
       appBar: widget.embedded
           ? null
           : AppBar(
-        title: const Text('Find a game'),
+        title: Text(tr('Find a game')),
         centerTitle: false,
         actions: [
           _createPill(),
@@ -201,7 +202,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 12, 4, 0),
                 child: Row(children: [
-                  Expanded(child: Text('Open games near you', style: AppFonts.display(fontSize: 17))),
+                  Expanded(child: Text(tr('Open games near you'), style: AppFonts.display(fontSize: 17))),
                   _createPill(),
                 ]),
               ),
@@ -230,14 +231,14 @@ class _MatchesScreenState extends State<MatchesScreen> {
     final day = DateTime.tryParse('${match['date'] ?? ''}');
     final venue = '${match['court_name'] ?? ''}'.trim();
     final custom = '${match['title'] ?? ''}'.trim();
-    final title = venue.isNotEmpty ? venue : (custom.isNotEmpty ? custom : 'Open game');
+    final title = venue.isNotEmpty ? venue : (custom.isNotEmpty ? custom : tr('Open game'));
     final hostName = '${match['creator_name'] ?? 'a player'}'.split(' ').first;
-    final host = isCreator ? "You're hosting" : 'Hosted by $hostName';
+    final host = isCreator ? tr("You're hosting") : trf('Hosted by {0}', [hostName]);
     // Host is a participant too; show each player once.
     final seen = <String>{};
     final names = [
       for (final p in participants)
-        if (seen.add('${p['user_id']}')) sameUser(p['user_id'], auth.userId) ? 'You' : '${p['name'] ?? 'Player'}',
+        if (seen.add('${p['user_id']}')) sameUser(p['user_id'], auth.userId) ? tr('You') : '${p['name'] ?? 'Player'}',
     ];
     final notes = '${match['notes'] ?? ''}'.trim();
     final hasCustomTitle = custom.isNotEmpty && custom != 'Looking for players' && !custom.startsWith('Need ');
@@ -252,7 +253,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
       secondary = true;
       onAction = () => _leaveMatch(id);
     } else if (!isCreator && !isFull && auth.isLoggedIn && id != null) {
-      action = spotsLeft == 1 ? 'Join · last spot' : 'Join game';
+      action = spotsLeft == 1 ? tr('Join · last spot') : tr('Join game');
       onAction = () => _joinMatch(id);
     }
 
@@ -260,10 +261,10 @@ class _MatchesScreenState extends State<MatchesScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: KoCard(
         sport: sport,
-        kicker: sport.isEmpty ? 'Open game' : sportLabel(sport),
+        kicker: sport.isEmpty ? tr('Open game') : tr(sportLabel(sport)),
         title: title,
-        meta: [if (day != null) friendlyDay(day), clockRange(match['start_time'], match['end_time']), host].where((t) => t.isNotEmpty).join(' · '),
-        badge: expired ? 'Expired' : (isFull ? 'Full' : 'Need $spotsLeft'),
+        meta: [if (day != null) trDay(day), clockRange(match['start_time'], match['end_time']), host].where((t) => t.isNotEmpty).join(' · '),
+        badge: expired ? tr('Expired') : (isFull ? tr('Full') : trf('Need {0}', [spotsLeft])),
         middle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -275,7 +276,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
               names: names,
               open: expired ? 0 : spotsLeft,
               tone: sportTint(sport).fg,
-              note: expired ? 'This game has passed' : isFull ? 'Game is full' : '$spotsLeft spot${spotsLeft == 1 ? '' : 's'} left',
+              note: expired ? tr('This game has passed') : isFull ? tr('Game is full') : trf('{0} spot{1} left', [spotsLeft, spotsLeft == 1 ? '' : 's']),
             ),
             if (notes.isNotEmpty) ...[
               const SizedBox(height: 8),
@@ -287,7 +288,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                 child: TextButton(
                   onPressed: () => _cancelMatch(id),
                   style: TextButton.styleFrom(foregroundColor: AppColors.error, padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
-                  child: const Text('Cancel game'),
+                  child: Text(tr('Cancel game')),
                 ),
               ),
           ],

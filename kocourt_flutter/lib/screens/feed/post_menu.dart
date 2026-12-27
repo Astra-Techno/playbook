@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../../core/lang.dart';
 
-const _reasons = {
-  'spam': 'Spam or advertising',
-  'abuse': 'Abusive or harassing',
-  'inappropriate': 'Inappropriate content',
-  'other': 'Something else',
+Map<String, String> get _reasons => {
+  'spam': tr('Spam or advertising'),
+  'abuse': tr('Abusive or harassing'),
+  'inappropriate': tr('Inappropriate content'),
+  'other': tr('Something else'),
 };
 
 /// The ⋯ on a post: delete your own, report someone else's. [onRemoved] runs when the
@@ -22,13 +23,13 @@ class PostMenu extends StatelessWidget {
     if (!auth.isLoggedIn) return const SizedBox.shrink();
     final mine = '${post['user_id']}' == '${auth.userId}';
     return PopupMenuButton<String>(
-      tooltip: 'Post options',
+      tooltip: tr('Post options'),
       icon: const Icon(Icons.more_horiz_rounded, color: AppColors.textMuted),
       onSelected: (choice) => choice == 'delete' ? _delete(context) : _report(context),
       itemBuilder: (_) => [
         mine
-            ? const PopupMenuItem(value: 'delete', child: Text('Delete post'))
-            : const PopupMenuItem(value: 'report', child: Text('Report post')),
+            ? PopupMenuItem(value: 'delete', child: Text(tr('Delete post')))
+            : PopupMenuItem(value: 'report', child: Text(tr('Report post'))),
       ],
     );
   }
@@ -36,20 +37,20 @@ class PostMenu extends StatelessWidget {
   Future<void> _delete(BuildContext context) async {
     final ok = await AppConfirmDialog.show(
       context,
-      title: 'Delete this post?',
-      body: 'It is removed for everyone, with its likes and comments.',
-      cancelLabel: 'Keep',
-      confirmLabel: 'Delete',
+      title: tr('Delete this post?'),
+      body: tr('It is removed for everyone, with its likes and comments.'),
+      cancelLabel: tr('Keep'),
+      confirmLabel: tr('Delete'),
       destructive: true,
       icon: Icons.delete_outline_rounded,
     );
     if (ok != true || !context.mounted) return;
     try {
       await Api().delete('/posts/${post['id']}');
-      if (context.mounted) context.toastSuccess('Post deleted');
+      if (context.mounted) context.toastSuccess(tr('Post deleted'));
       onRemoved();
     } catch (error) {
-      if (context.mounted) context.toastError(Api.failureMessage(error, fallback: 'Could not delete the post.'));
+      if (context.mounted) context.toastError(Api.failureMessage(error, fallback: tr('Could not delete the post.')));
     }
   }
 
@@ -62,9 +63,9 @@ class PostMenu extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text('Why are you reporting this post?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              child: Text(tr('Why are you reporting this post?'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
             ),
             for (final r in _reasons.entries)
               ListTile(title: Text(r.value), onTap: () => Navigator.pop(sheet, r.key)),
@@ -78,7 +79,7 @@ class PostMenu extends StatelessWidget {
       if (context.mounted) context.toastSuccess('${res.data['message'] ?? 'Thanks for reporting.'}');
       onRemoved();
     } catch (error) {
-      if (context.mounted) context.toastError(Api.failureMessage(error, fallback: 'Could not send the report.'));
+      if (context.mounted) context.toastError(Api.failureMessage(error, fallback: tr('Could not send the report.')));
     }
   }
 }

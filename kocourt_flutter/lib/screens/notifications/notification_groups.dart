@@ -1,3 +1,5 @@
+import '../../core/lang.dart';
+
 /// Matchday: notifications grouped per venue and day ("Kick Arena · Today · 3 updates").
 /// Notifications without a venue (chat, account) stay on their own. Order follows the
 /// newest notification in each group.
@@ -35,10 +37,10 @@ String groupDayLabel(String day, DateTime now) {
   if (d == null) return '';
   final today = DateTime(now.year, now.month, now.day);
   final diff = today.difference(DateTime(d.year, d.month, d.day)).inDays;
-  if (diff == 0) return 'Today';
-  if (diff == 1) return 'Yesterday';
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  if (diff == 0) return tr('Today');
+  if (diff == 1) return tr('Yesterday');
+  final days = [tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('Sat'), tr('Sun')];
+  final months = [tr('Jan'), tr('Feb'), tr('Mar'), tr('Apr'), tr('May'), tr('Jun'), tr('Jul'), tr('Aug'), tr('Sep'), tr('Oct'), tr('Nov'), tr('Dec')];
   return '${days[d.weekday - 1]} ${d.day} ${months[d.month - 1]}';
 }
 

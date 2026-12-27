@@ -1,6 +1,7 @@
 // Pure helpers behind the Home "next game" card and open-now labels.
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import '../matches/match_roster.dart' show matchExpired, matchSpotsLeft;
+import '../../core/lang.dart';
 
 /// Earliest confirmed booking that has not started yet, or null.
 Map<String, dynamic>? nextUpcomingBooking(List<Map<String, dynamic>> rows, DateTime now) {
@@ -74,7 +75,7 @@ int? freeHour(Map<String, dynamic> venue) {
 /// Badge text for a venue in the stack: "Free 7 PM" when known, else "Open now".
 String freeLabel(Map<String, dynamic> venue) {
   final from = '${venue['free_from'] ?? ''}';
-  return from.length >= 19 ? 'Free ${clockLabel(from.substring(11))}' : 'Open now';
+  return from.length >= 19 ? trf('Free {0}', [clockLabel(from.substring(11))]) : tr('Open now');
 }
 
 // ── Matchday phase 1: "When are you playing?" chips and the day strip ──
@@ -83,9 +84,9 @@ String freeLabel(Map<String, dynamic> venue) {
 enum PlayTime { now, tonight, tomorrowMorning }
 
 String playTimeLabel(PlayTime t) => switch (t) {
-      PlayTime.now => 'Now',
-      PlayTime.tonight => 'Tonight',
-      PlayTime.tomorrowMorning => 'Tomorrow 7 AM',
+      PlayTime.now => tr('Now'),
+      PlayTime.tonight => tr('Tonight'),
+      PlayTime.tomorrowMorning => tr('Tomorrow 7 AM'),
     };
 
 /// The chosen time, shared by every screen that shows the chips (kept for the session).
@@ -145,7 +146,7 @@ List<Map<String, dynamic>> withStrips(List<Map<String, dynamic>> venues, Map<Str
 
 /// "Wed 7 PM" for a slot start; "7:30 PM" style when not on the hour.
 String slotDayLabel(DateTime start) {
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  final days = [tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('Sat'), tr('Sun')];
   final time = start.minute == 0 ? hourLabel(start.hour) : '${start.hour % 12 == 0 ? 12 : start.hour % 12}:${start.minute.toString().padLeft(2, '0')} ${start.hour < 12 ? 'AM' : 'PM'}';
   return '${days[start.weekday - 1]} $time';
 }

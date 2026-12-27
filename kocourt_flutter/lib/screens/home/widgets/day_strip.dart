@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../../../core/lang.dart';
 
 import '../home_logic.dart';
 
@@ -26,7 +27,7 @@ class DayStrip extends StatelessWidget {
     final today = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
     final pastBefore = date == today ? now.hour + 1 : (date != null && date!.compareTo(today) < 0 ? 99 : 0);
     final free = [for (var i = 0; i < strip.length; i++) if ((strip[i] == 'f' || strip[i] == 'p') && firstHour + i >= pastBefore) firstHour + i];
-    final summary = free.isEmpty ? 'No free hours' : 'Free at ${free.take(4).map(hourLabel).join(', ')}${free.length > 4 ? ' and more' : ''}';
+    final summary = free.isEmpty ? tr('No free hours') : trf('Free at {0}{1}', [free.take(4).map(hourLabel).join(', '), free.length > 4 ? tr(' and more') : '']);
 
     return Semantics(
       label: summary,
@@ -104,10 +105,10 @@ class DayStripLegend extends StatelessWidget {
       spacing: 12,
       runSpacing: 4,
       children: [
-        item(AppColors.secondary, 'Free'),
-        item(DayStrip._peak, 'Peak price'),
-        item(DayStrip._taken, 'Taken', short: true),
-        item(DayStrip._taken.withValues(alpha: 0.4), 'Closed or past', short: true),
+        item(AppColors.secondary, tr('Free')),
+        item(DayStrip._peak, tr('Peak price')),
+        item(DayStrip._taken, tr('Taken'), short: true),
+        item(DayStrip._taken.withValues(alpha: 0.4), tr('Closed or past'), short: true),
       ],
     );
   }

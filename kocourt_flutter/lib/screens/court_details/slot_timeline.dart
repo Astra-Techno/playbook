@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../../core/lang.dart';
 
 // ── Pure helpers (tested in test/slot_timeline_test.dart) ───────────────────
 
@@ -95,11 +96,11 @@ String confirmationPath(Object id, int split) =>
 /// The line on the sign-in screen when a guest taps Continue to pay:
 /// "Sign in to book HAP Sports Trust, today 10–11 AM."
 String bookSignInReason(String venue, DateTime day, String selection, DateTime now) {
-  final name = venue.trim().isEmpty ? 'this court' : venue.trim();
+  final name = venue.trim().isEmpty ? tr('this court') : venue.trim();
   final today = DateTime(now.year, now.month, now.day);
   final diff = DateTime(day.year, day.month, day.day).difference(today).inDays;
-  const week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  final week = [tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('Sat'), tr('Sun')];
+  final months = [tr('Jan'), tr('Feb'), tr('Mar'), tr('Apr'), tr('May'), tr('Jun'), tr('Jul'), tr('Aug'), tr('Sep'), tr('Oct'), tr('Nov'), tr('Dec')];
   final dayWord = diff == 0
       ? 'today'
       : diff == 1
@@ -107,7 +108,7 @@ String bookSignInReason(String venue, DateTime day, String selection, DateTime n
           : '${week[day.weekday - 1]} ${day.day} ${months[day.month - 1]}';
   final time = selection.split(' · ').first.replaceAll(' – ', '–');
   final when = selection.contains(' – ') ? '$dayWord $time' : dayWord;
-  return 'Sign in to book $name, $when.';
+  return trf('Sign in to book {0}, {1}.', [name, when]);
 }
 
 // ── Widget ──────────────────────────────────────────────────────────────────
@@ -219,9 +220,9 @@ class _SlotTimelineState extends State<SlotTimeline> {
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                'PICK YOUR TIME',
+                tr('PICK YOUR TIME'),
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.textMuted, letterSpacing: 1.5),
               ),
             ),
@@ -233,8 +234,8 @@ class _SlotTimelineState extends State<SlotTimeline> {
           ],
         ),
         const SizedBox(height: 4),
-        const Text(
-          'Tap a time to book it. Drag across to add more hours.',
+        Text(
+          tr('Tap a time to book it. Drag across to add more hours.'),
           style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 12),
@@ -356,7 +357,7 @@ class _SlotTimelineState extends State<SlotTimeline> {
     final prevPicked = i > 0 && widget.selected.contains(widget.slots[i - 1]['key']);
     final nextPicked = i < widget.slots.length - 1 && widget.selected.contains(widget.slots[i + 1]['key']);
     final turf = slotHour(slot).isEven ? const Color(0xFFE7F8F0) : const Color(0xFFD6F2E4);
-    final label = slot['past'] == true ? 'Past' : slot['booked'] == true ? 'Booked' : 'Closed';
+    final label = slot['past'] == true ? tr('Past') : slot['booked'] == true ? tr('Booked') : tr('Closed');
 
     return Semantics(
       button: free,
@@ -459,7 +460,7 @@ class _TickPainter extends CustomPainter {
 
 /// "You pay ₹300 now; split 4 ways, that's ₹75 each." Says plainly who pays what.
 String splitLine(double total, int players) =>
-    'You pay ${rupees(total)} now. Split $players ways, that\'s ${rupees((total / players).ceilToDouble())} each.';
+    trf('You pay {0} now. Split {1} ways, that\'s {2} each.', [rupees(total), players, rupees((total / players).ceilToDouble())]);
 
 /// Booking touch: what each player's share would be. The booker still pays the full amount.
 class SquadSplit extends StatelessWidget {
@@ -487,13 +488,13 @@ class SquadSplit extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Sharing the cost?', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                Text(tr('Sharing the cost?'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
                 Text(splitLine(total, players), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
               ],
             ),
           ),
           IconButton(
-            tooltip: 'Fewer players',
+            tooltip: tr('Fewer players'),
             onPressed: players > 2 ? () => onPlayers(players - 1) : null,
             icon: const Icon(Icons.remove_circle_outline_rounded),
           ),
@@ -502,7 +503,7 @@ class SquadSplit extends StatelessWidget {
             style: AppFonts.score(fontSize: 15, fontWeight: FontWeight.w900, color: brand),
           ),
           IconButton(
-            tooltip: 'More players',
+            tooltip: tr('More players'),
             onPressed: players < 22 ? () => onPlayers(players + 1) : null,
             icon: const Icon(Icons.add_circle_outline_rounded),
           ),

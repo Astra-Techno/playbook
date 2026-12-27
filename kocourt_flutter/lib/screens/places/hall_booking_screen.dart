@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../court_details/venue_contact.dart';
 import 'places_logic.dart';
+import '../../core/lang.dart';
 
 /// The ticket for a hall, farm house or studio booking: the sessions, what was paid,
 /// the balance and when it is due (paid here when the place allows it), the cancellation
@@ -36,7 +37,7 @@ class _HallBookingScreenState extends State<HallBookingScreen> {
         _error = null;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = Api.failureMessage(e, fallback: 'This booking could not be loaded.'));
+      if (mounted) setState(() => _error = Api.failureMessage(e, fallback: tr('This booking could not be loaded.')));
     }
   }
 
@@ -61,7 +62,7 @@ class _HallBookingScreenState extends State<HallBookingScreen> {
     final past = first != null && first.isBefore(now);
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: AppBar(title: const Text('Your booking')),
+      appBar: AppBar(title: Text(tr('Your booking'))),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
@@ -112,7 +113,7 @@ class _HallBookingScreenState extends State<HallBookingScreen> {
                           Icon(Icons.place_outlined, size: 18, color: brand.primary),
                           const SizedBox(width: 6),
                           Expanded(
-                            child: Text('They come to ${o['event_venue']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                            child: Text(trf('They come to {0}', [o['event_venue']]), style: const TextStyle(fontWeight: FontWeight.w700)),
                           ),
                         ],
                       ),
@@ -152,14 +153,14 @@ class _HallBookingScreenState extends State<HallBookingScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      canPayBalance(o) ? 'Pay it here, or at the place.' : 'Pay it at the place. They mark it paid here.',
+                      canPayBalance(o) ? tr('Pay it here, or at the place.') : tr('Pay it at the place. They mark it paid here.'),
                       style: const TextStyle(color: AppColors.textSecondary),
                     ),
                     if (canPayBalance(o)) ...[
                       const SizedBox(height: 12),
                       FilledButton(
                         onPressed: _busy ? null : () => _payBalance(balance!),
-                        child: Text(_busy ? 'Please wait…' : 'Pay balance ${rupees(balance!['amount'])}'),
+                        child: Text(_busy ? tr('Please wait…') : trf('Pay balance {0}', [rupees(balance!['amount'])])),
                       ),
                     ],
                   ],
@@ -167,22 +168,22 @@ class _HallBookingScreenState extends State<HallBookingScreen> {
               ),
             ],
             const SizedBox(height: 16),
-            Text('Payments', style: AppFonts.display(fontSize: 18, color: brand.ink)),
+            Text(tr('Payments'), style: AppFonts.display(fontSize: 18, color: brand.ink)),
             const SizedBox(height: 8),
-            _money('Booking price', o['total']),
+            _money(tr('Booking price'), o['total']),
             if (advance != null)
-              _money(advance['status'] == 'paid' ? 'Advance paid' : 'Advance', advance['amount'], note: advance['paid_online'] == true ? 'in the app' : null),
+              _money(advance['status'] == 'paid' ? tr('Advance paid') : tr('Advance'), advance['amount'], note: advance['paid_online'] == true ? tr('in the app') : null),
             if (balance != null)
               _money(
-                balance['status'] == 'paid' ? 'Balance paid' : (balance['status'] == 'cancelled' ? 'Balance (not due)' : 'Balance due'),
+                balance['status'] == 'paid' ? tr('Balance paid') : (balance['status'] == 'cancelled' ? tr('Balance (not due)') : tr('Balance due')),
                 balance['amount'],
-                note: balance['status'] == 'paid' ? (balance['paid_online'] == true ? 'in the app' : 'at the place') : null,
+                note: balance['status'] == 'paid' ? (balance['paid_online'] == true ? tr('in the app') : tr('at the place')) : null,
               ),
             const Divider(height: 24),
-            _money('Paid so far', paidSoFar(o), bold: true),
+            _money(tr('Paid so far'), paidSoFar(o), bold: true),
             if (terms != null && first != null && !cancelled && !past) ...[
               const SizedBox(height: 20),
-              Text('If plans change', style: AppFonts.display(fontSize: 18, color: brand.ink)),
+              Text(tr('If plans change'), style: AppFonts.display(fontSize: 18, color: brand.ink)),
               const SizedBox(height: 8),
               for (final line in PaymentService.dayTermLines(terms, first, now: now))
                 Padding(
@@ -206,7 +207,7 @@ class _HallBookingScreenState extends State<HallBookingScreen> {
                     foregroundColor: AppColors.error,
                     side: BorderSide(color: AppColors.error.withValues(alpha: 0.4)),
                   ),
-                  child: const Text('Cancel booking'),
+                  child: Text(tr('Cancel booking')),
                 ),
               ],
             ],
@@ -258,10 +259,10 @@ class _HallBookingScreenState extends State<HallBookingScreen> {
     setState(() => _busy = false);
     if (result.success) {
       HapticFeedback.heavyImpact();
-      context.toastSuccess('Balance paid. You are all set.');
+      context.toastSuccess(tr('Balance paid. You are all set.'));
       _load();
     } else if (result.error != 'Payment cancelled') {
-      context.toastError(result.error ?? 'Payment did not go through. Your balance is still due.');
+      context.toastError(result.error ?? tr('Payment did not go through. Your balance is still due.'));
     }
   }
 
@@ -271,15 +272,15 @@ class _HallBookingScreenState extends State<HallBookingScreen> {
     final back = (advance * pct / 100).round();
     final ok = await AppConfirmDialog.show(
       context,
-      title: 'Cancel this booking?',
+      title: tr('Cancel this booking?'),
       body: [
-        'Every session of it is cancelled and the dates go back on sale.',
-        pct > 0 ? 'By the terms, you get back $pct% of the advance: about ${rupees(back)}.' : 'By the terms, the advance is not refunded now.',
+        tr('Every session of it is cancelled and the dates go back on sale.'),
+        pct > 0 ? trf('By the terms, you get back {0}% of the advance: about {1}.', [pct, rupees(back)]) : tr('By the terms, the advance is not refunded now.'),
         if (installment(o, 'balance')?['status'] == 'paid' && installment(o, 'balance')?['paid_online'] != true)
-          'A balance paid at the place is returned by the place.',
+          tr('A balance paid at the place is returned by the place.'),
       ].join('\n\n'),
-      cancelLabel: 'Keep',
-      confirmLabel: 'Cancel it',
+      cancelLabel: tr('Keep'),
+      confirmLabel: tr('Cancel it'),
       destructive: true,
       icon: Icons.event_busy_rounded,
     );
@@ -292,7 +293,7 @@ class _HallBookingScreenState extends State<HallBookingScreen> {
       context.toastSuccess('${res.data['message'] ?? 'Booking cancelled'}');
       _load();
     } catch (e) {
-      if (mounted) context.toastError(Api.failureMessage(e, fallback: 'The booking could not be cancelled.'));
+      if (mounted) context.toastError(Api.failureMessage(e, fallback: tr('The booking could not be cancelled.')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -342,7 +343,7 @@ class HallBookingCard extends StatelessWidget {
                       Text(
                         [
                           if ('${booking['event_type'] ?? ''}'.isNotEmpty) '${booking['event_type']}',
-                          if (start != null) friendlyDay(start),
+                          if (start != null) trDay(start),
                           n == 1 ? '1 session' : '$n sessions',
                         ].join(' · '),
                         style: const TextStyle(color: AppColors.textSecondary),
@@ -351,8 +352,8 @@ class HallBookingCard extends StatelessWidget {
                   ),
                 ),
                 if (cancelled)
-                  const Text(
-                    'Cancelled',
+                  Text(
+                    tr('Cancelled'),
                     style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w700),
                   )
                 else if (paymentId != null)

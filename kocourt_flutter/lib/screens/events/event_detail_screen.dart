@@ -1,4 +1,5 @@
 import 'dart:math';
+import '../../core/lang.dart';
 
 import 'package:flutter/material.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
@@ -41,7 +42,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         _categoryId ??= open.isEmpty ? null : int.tryParse('${open.first['id']}');
       });
     } catch (error) {
-      if (mounted) setState(() => _error = Api.failureMessage(error, fallback: 'Could not load this event.'));
+      if (mounted) setState(() => _error = Api.failureMessage(error, fallback: tr('Could not load this event.')));
     }
   }
 
@@ -60,8 +61,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       context: context,
       builder: (sheet) => StatefulBuilder(
         builder: (sheet, setSheet) => FormSheet(
-          title: format == 'doubles' ? 'Your partner' : 'Your team',
-          submitLabel: 'Continue',
+          title: format == 'doubles' ? tr('Your partner') : tr('Your team'),
+          submitLabel: tr('Continue'),
           onSubmit: () {
             final partners = entryPartners(players.text);
             final issue = entryProblem(format, partners);
@@ -72,15 +73,15 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             });
           },
           children: [
-            if (format == 'team') AppTextField(controller: teamName, label: 'Team name (optional)'),
+            if (format == 'team') AppTextField(controller: teamName, label: tr('Team name (optional)')),
             TextField(
               controller: players,
               autofocus: true,
               textCapitalization: TextCapitalization.words,
               maxLines: format == 'doubles' ? 1 : 6,
               decoration: InputDecoration(
-                labelText: format == 'doubles' ? "Partner's name" : 'Players besides you',
-                hintText: format == 'doubles' ? null : 'One name per line',
+                labelText: format == 'doubles' ? "Partner's name" : tr('Players besides you'),
+                hintText: format == 'doubles' ? null : tr('One name per line'),
                 errorText: problem,
               ),
             ),
@@ -113,7 +114,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       final data = res.data is Map ? res.data as Map : const {};
       final message = eventEntryMessage(data['state'], fee: category['fee'], payAtEvent: '${category['pay_at_event']}' == '1');
       // Only a reply that names the entry's state means it was saved.
-      if (message.isEmpty) throw const FormatException('Your entry was not saved. Try again.');
+      if (message.isEmpty) throw FormatException(tr('Your entry was not saved. Try again.'));
       if (data['state'] == 'pending') {
         await _pay(int.tryParse('${data['id']}'));
       } else if (mounted) {
@@ -123,7 +124,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     } on FormatException catch (error) {
       if (mounted) context.toastError(error.message);
     } catch (error) {
-      if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Could not register.'));
+      if (mounted) context.toastError(Api.failureMessage(error, fallback: tr('Could not register.')));
     }
     if (mounted) setState(() => _saving = false);
   }
@@ -138,7 +139,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       // With organiser approval on, a paid entry still waits ("Payment received. The organizer still needs to approve...").
       context.toastSuccess('${result.verifyData?['message'] ?? "Paid. You're in."}');
     } else {
-      context.toastError('${result.error ?? 'Payment failed'}. Your spot is held for a short while: tap Pay to try again.');
+      context.toastError(trf('{0}. Your spot is held for a short while: tap Pay to try again.', [result.error ?? 'Payment failed']));
     }
     await _load();
     if (mounted) setState(() => _saving = false);
@@ -181,10 +182,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    Text(eventKindLabel(event['kind']).toUpperCase(), style: AppFonts.score(fontSize: 13, letterSpacing: 1.2, color: Colors.white70)),
+                    Text(tr(eventKindLabel(event['kind'])).toUpperCase(), style: AppFonts.score(fontSize: 13, letterSpacing: 1.2, color: Colors.white70)),
                     Text('${event['title'] ?? ''}', style: AppFonts.display(fontSize: 24, color: Colors.white), maxLines: 2),
                     if (start != null)
-                      Text('${friendlyDay(start)} · ${end == null ? clock(start) : clockRange(start, end)}',
+                      Text('${trDay(start)} · ${end == null ? clock(start) : clockRange(start, end)}',
                           style: AppFonts.score(fontSize: 22, color: Colors.white)),
                   ],
                 ),
@@ -211,7 +212,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 ),
               // 3. Organiser
               if ('${event['organizer_name'] ?? ''}'.isNotEmpty)
-                _box(child: Text('Organised by ${event['organizer_name']}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                _box(child: Text(trf('Organised by {0}', [event['organizer_name']]), style: const TextStyle(fontWeight: FontWeight.w700))),
               if ('${event['prize'] ?? ''}'.isNotEmpty)
                 _box(
                   color: const Color(0xFFFFF4E5),
@@ -228,16 +229,16 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               if (mine == null && _categories.isNotEmpty)
                 _box(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(_categories.length == 1 ? 'Entry' : 'Pick your entry', style: AppFonts.display(fontSize: 16)),
+                    Text(_categories.length == 1 ? tr('Entry') : tr('Pick your entry'), style: AppFonts.display(fontSize: 16)),
                     for (final c in _categories)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: Icon(_categoryId == int.tryParse('${c['id']}') ? Icons.radio_button_checked : Icons.radio_button_off, color: AppColors.primary),
                         title: Text('${c['name'] ?? 'Entry'}'),
                         subtitle: Text([
-                          if ('${c['format']}' == 'doubles') 'Pairs' else if ('${c['format']}' == 'team') 'Teams',
+                          if ('${c['format']}' == 'doubles') tr('Pairs') else if ('${c['format']}' == 'team') tr('Teams'),
                           eventFeeLabel(c['fee']),
-                          if ('${c['pay_at_event']}' == '1' && (num.tryParse('${c['fee']}') ?? 0) > 0) 'pay at the event',
+                          if ('${c['pay_at_event']}' == '1' && (num.tryParse('${c['fee']}') ?? 0) > 0) tr('pay at the event'),
                           ?eventSpotsLeft(c['capacity'], c['taken']),
                         ].join(' · ')),
                         enabled: eventSpotsLeft(c['capacity'], c['taken']) != 'Full',
@@ -255,9 +256,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF04603F)),
                     ),
                     if (eventTakenDown(event))
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.only(top: 6),
-                        child: Text('The organiser has taken this event down for now. Your entry is kept; contact them for details.',
+                        child: Text(tr('The organiser has taken this event down for now. Your entry is kept; contact them for details.'),
                             style: TextStyle(fontSize: 12, color: AppColors.error, height: 1.35)),
                       ),
                     if (mine['state'] == 'pending' && !eventTakenDown(event)) ...[
@@ -265,18 +266,18 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       FilledButton(
                         onPressed: _saving ? null : () => _pay(int.tryParse('${mine['id']}')),
                         style: FilledButton.styleFrom(backgroundColor: tint.fg, minimumSize: const Size.fromHeight(48)),
-                        child: Text(_saving ? 'Paying…' : 'Pay ${eventFeeLabel(mine['fee_amount'])}'),
+                        child: Text(_saving ? tr('Paying…') : trf('Pay {0}', [eventFeeLabel(mine['fee_amount'])])),
                       ),
                     ],
                     if ('${mine['check_in_code'] ?? ''}'.length == 8) ...[
                       const SizedBox(height: 10),
-                      const Text('Entry code', style: TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
+                      Text(tr('Entry code'), style: TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
                       SelectableText(
                         '${'${mine['check_in_code']}'.substring(0, 4)} ${'${mine['check_in_code']}'.substring(4)}',
                         style: AppFonts.display(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 1.5),
                       ),
                       Text(
-                        mine['state'] == 'confirmed' ? 'Show this to the organiser when you arrive.' : 'You can check in with it once the organiser confirms you.',
+                        mine['state'] == 'confirmed' ? tr('Show this to the organiser when you arrive.') : tr('You can check in with it once the organiser confirms you.'),
                         style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.35),
                       ),
                     ],
@@ -305,7 +306,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                     child: FilledButton(
                       onPressed: _saving || _categoryId == null || closed != null ? null : _register,
                       style: FilledButton.styleFrom(backgroundColor: tint.fg, minimumSize: const Size.fromHeight(52)),
-                      child: Text(closed ?? (_saving ? 'Registering…' : 'Register')),
+                      child: Text(closed ?? (_saving ? tr('Registering…') : tr('Register'))),
                     ),
                   ),
                 ]),

@@ -4,6 +4,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'post_images.dart';
 import 'post_menu.dart';
+import '../../core/lang.dart';
 
 class PostDetailScreen extends StatefulWidget {
   final int postId;
@@ -35,7 +36,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       );
       _error = null;
     } catch (error) {
-      _error = Api.failureMessage(error, fallback: 'Post could not be loaded.');
+      _error = Api.failureMessage(error, fallback: tr('Post could not be loaded.'));
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -51,7 +52,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       _commentCtrl.clear();
       _load();
     } catch (error) {
-      if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Comment not posted. Try again.'));
+      if (mounted) context.toastError(Api.failureMessage(error, fallback: tr('Comment not posted. Try again.')));
     }
   }
 
@@ -64,19 +65,19 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       await Api().post('/posts/${widget.postId}/like', data: {'user_id': auth.userId});
       _load();
     } catch (error) {
-      if (mounted) context.toastError(Api.failureMessage(error, fallback: 'Could not update your like.'));
+      if (mounted) context.toastError(Api.failureMessage(error, fallback: tr('Could not update your like.')));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     if (_loading) return const Scaffold(body: AppLoader());
-    if (_post == null) return Scaffold(appBar: AppBar(), body: Center(child: Text(_error ?? 'Post not found', textAlign: TextAlign.center)));
+    if (_post == null) return Scaffold(appBar: AppBar(), body: Center(child: Text(_error ?? tr('Post not found'), textAlign: TextAlign.center)));
 
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Post', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Post'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [PostMenu(post: _post!, onRemoved: () => Navigator.of(context).maybePop())],
       ),
       body: Column(
@@ -181,7 +182,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   child: TextField(
                     controller: _commentCtrl,
                     decoration: InputDecoration(
-                      hintText: 'Add a comment...',
+                      hintText: tr('Add a comment...'),
                       filled: true,
                       fillColor: AppColors.surfaceDim,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
@@ -190,7 +191,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Send comment',onPressed: _comment, icon: const Icon(Icons.send_rounded, color: AppColors.primary)),
+                  tooltip: tr('Send comment'),onPressed: _comment, icon: const Icon(Icons.send_rounded, color: AppColors.primary)),
               ],
             ),
           ),

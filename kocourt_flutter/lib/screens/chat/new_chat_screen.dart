@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../../core/lang.dart';
 
 /// Used for:
 /// 1. Creating a new DM or group (default)
@@ -63,7 +64,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = Api.failureMessage(error, fallback: 'Could not load your connections.');
+          _error = Api.failureMessage(error, fallback: tr('Could not load your connections.'));
         });
       }
     }
@@ -116,7 +117,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
       } catch (error) {
         if (mounted) {
           setState(() => _creating = false);
-          context.toastError(Api.failureMessage(error, fallback: 'Could not start the chat.'));
+          context.toastError(Api.failureMessage(error, fallback: tr('Could not start the chat.')));
         }
       }
       return;
@@ -124,7 +125,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
 
     // Group
     if (_nameCtrl.text.trim().isEmpty) {
-      context.toastError('Enter a group name');
+      context.toastError(tr('Enter a group name'));
       return;
     }
 
@@ -140,14 +141,14 @@ class _NewChatScreenState extends State<NewChatScreen> {
     } catch (error) {
       if (mounted) {
         setState(() => _creating = false);
-        context.toastError(Api.failureMessage(error, fallback: 'Could not create the group.'));
+        context.toastError(Api.failureMessage(error, fallback: tr('Could not create the group.')));
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final title = widget.pickOnly ? 'Add Members' : (_isGroup ? 'New Group' : 'New Chat');
+    final title = widget.pickOnly ? tr('Add Members') : (_isGroup ? tr('New Group') : tr('New Chat'));
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -162,7 +163,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
               child: _creating
                   ? const AppSpinner()
                   : Text(
-                      widget.pickOnly ? 'Add (${_selected.length})' : (_isGroup ? 'Create' : 'Chat'),
+                      widget.pickOnly ? trf('Add ({0})', [_selected.length]) : (_isGroup ? tr('Create') : tr('Chat')),
                       style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
                     ),
             ),
@@ -177,7 +178,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
               child: TextField(
                 controller: _nameCtrl,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Group name'),
+                decoration: InputDecoration(labelText: tr('Group name')),
               ),
             ),
 
@@ -190,7 +191,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 children: _selected.map((id) {
                   final user = _allConnected.where((u) => u['id'] == id).firstOrNull;
-                  final name = user?['name'] ?? 'User';
+                  final name = user?['name'] ?? tr('User');
                   return Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: Chip(
@@ -212,7 +213,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
               controller: _searchCtrl,
               onChanged: _onSearchChanged,
               decoration: InputDecoration(
-                hintText: 'Search by name',
+                hintText: tr('Search by name'),
                 prefixIcon: const Icon(Icons.search_rounded, size: 20),
                 filled: true,
                 fillColor: AppColors.surface,
@@ -233,7 +234,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
                     onChanged: (v) => setState(() => _isGroup = v ?? false),
                     activeColor: AppColors.primary,
                   ),
-                  const Text('Create group chat', style: TextStyle(fontSize: 14)),
+                  Text(tr('Create group chat'), style: TextStyle(fontSize: 14)),
                 ],
               ),
             ),
@@ -256,11 +257,11 @@ class _NewChatScreenState extends State<NewChatScreen> {
                             children: [
                               Icon(Icons.people_outline_rounded, size: 56, color: AppColors.textDisabled),
                               const SizedBox(height: 16),
-                              Text('No connections yet',
+                              Text(tr('No connections yet'),
                                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: AppColors.textSecondary)),
                               const SizedBox(height: 8),
                               Text(
-                                'You can chat with people you\'ve played with, share a venue membership, or interacted with on posts.',
+                                tr('You can chat with people you\'ve played with, share a venue membership, or interacted with on posts.'),
                                 textAlign: TextAlign.center,
                                 style: TextStyle(fontSize: 13, color: AppColors.textMuted, height: 1.4),
                               ),
@@ -270,7 +271,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
                       )
                     : _filtered.isEmpty
                         ? Center(
-                            child: Text('No matches', style: TextStyle(color: AppColors.textSecondary)),
+                            child: Text(tr('No matches'), style: TextStyle(color: AppColors.textSecondary)),
                           )
                         : ListView.builder(
                             itemCount: _filtered.length,
@@ -289,7 +290,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
                                         )
                                       : null,
                                 ),
-                                title: Text(user['name'] ?? 'User', style: const TextStyle(fontWeight: FontWeight.w600)),
+                                title: Text(user['name'] ?? tr('User'), style: const TextStyle(fontWeight: FontWeight.w600)),
                                 trailing: isSelected
                                     ? const Icon(Icons.check_circle_rounded, color: AppColors.primary)
                                     : Icon(Icons.circle_outlined, color: AppColors.textDisabled),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'visit_logic.dart';
+import '../../core/lang.dart';
 
 /// Google Maps is built into the Android and iOS apps only when CI has a Maps key
 /// (`--dart-define=MAPS_ON=true`). Without one, the visit sheet keeps "Use my current location".
@@ -43,7 +44,7 @@ class _VisitPinScreenState extends State<VisitPinScreen> {
     final line = reachLine(r, widget.areaKm);
     final brand = context.brand;
     return Scaffold(
-      appBar: AppBar(title: const Text('Where should they come?'), backgroundColor: Colors.white, surfaceTintColor: Colors.transparent),
+      appBar: AppBar(title: Text(tr('Where should they come?')), backgroundColor: Colors.white, surfaceTintColor: Colors.transparent),
       body: Stack(
         children: [
           GoogleMap(
@@ -82,7 +83,7 @@ class _VisitPinScreenState extends State<VisitPinScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Move the map so the pin is on your door or gate.', style: TextStyle(fontWeight: FontWeight.w700)),
+              Text(tr('Move the map so the pin is on your door or gate.'), style: TextStyle(fontWeight: FontWeight.w700)),
               if (line.isNotEmpty) Text(line, style: TextStyle(color: r.inArea ? AppColors.textSecondary : AppColors.error)),
               const SizedBox(height: 10),
               FilledButton(

@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../court_details/court_details_screen.dart';
 import 'court_list_params.dart';
 import '../home/home_logic.dart' show isOpenNow;
+import '../../core/lang.dart';
 
 class FindCourtsScreen extends StatefulWidget {
   const FindCourtsScreen({super.key});
@@ -48,7 +49,7 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
       );
     } catch (caught) {
       _results = [];
-      _error = Api.failureMessage(caught, fallback: 'Could not load venues.');
+      _error = Api.failureMessage(caught, fallback: tr('Could not load venues.'));
     }
     if (mounted) {
       setState(() {
@@ -62,7 +63,7 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: AppBar(title: const Text('All venues')),
+      appBar: AppBar(title: Text(tr('All venues'))),
       body: Column(
         children: [
           // Search bar
@@ -72,9 +73,9 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
               controller: _searchCtrl,
               onSubmitted: (_) => _search(),
               decoration: InputDecoration(
-                hintText: 'Search venues or areas',
+                hintText: tr('Search venues or areas'),
                 prefixIcon: const Icon(AppIcons.search, size: 18),
-                suffixIcon: IconButton(tooltip: 'Search', onPressed: _search, icon: const Icon(Icons.arrow_forward_rounded, size: 18)),
+                suffixIcon: IconButton(tooltip: tr('Search'), onPressed: _search, icon: const Icon(Icons.arrow_forward_rounded, size: 18)),
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none),
@@ -108,7 +109,7 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         SportIcon(c.id, size: 18, tone: sel ? Colors.white : null, tint: sel ? sportTint(c.id).fg : null, fallback: c.icon),
                         const SizedBox(width: 6),
-                        Text(c.label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: sel ? Colors.white : AppColors.textPrimary)),
+                        Text(tr(c.label), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: sel ? Colors.white : AppColors.textPrimary)),
                       ]),
                     ),
                   ),
@@ -130,13 +131,13 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(_error!, textAlign: TextAlign.center),
-                              TextButton(onPressed: _search, child: const Text('Try again')),
+                              TextButton(onPressed: _search, child: Text(tr('Try again'))),
                             ],
                           ),
                         ),
                       )
                     : _results.isEmpty
-                    ? Center(child: Text(_searched ? 'No venues found' : 'Loading venues', style: TextStyle(color: AppColors.textMuted)))
+                    ? Center(child: Text(_searched ? tr('No venues found') : tr('Loading venues'), style: TextStyle(color: AppColors.textMuted)))
                     : ListView.builder(
                         padding: const EdgeInsets.all(16),
                         itemCount: _results.length,
@@ -181,7 +182,7 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
                                             Row(children: [
                                               SportIcon(c['type'], size: 15, tint: Colors.white),
                                               const SizedBox(width: 5),
-                                              Flexible(child: Text(sportLabel(c['type']).toUpperCase(), style: AppFonts.score(fontSize: 12, letterSpacing: 1, color: tint.fg))),
+                                              Flexible(child: Text(tr(sportLabel(c['type'])).toUpperCase(), style: AppFonts.score(fontSize: 12, letterSpacing: 1, color: tint.fg))),
                                             ]),
                                             const SizedBox(height: 3),
                                             Text('${c['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppFonts.display(fontSize: 16)),
@@ -190,9 +191,9 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
                                             const SizedBox(height: 6),
                                             Row(children: [
                                               if (venueListRate(c) != null) ...[
-                                                if (venueRateVaries(c)) const Text('from ', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                                                if (venueRateVaries(c)) Text(tr('from '), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
                                                 Text(rupees(venueListRate(c)), style: AppFonts.score(fontSize: 16, color: AppColors.textPrimary)),
-                                                const Text('/hr', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                                                Text(tr('/hr'), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
                                                 const SizedBox(width: 10),
                                               ],
                                               if (rating != null && rating > 0) ...[
@@ -201,7 +202,7 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
                                                 const SizedBox(width: 10),
                                               ],
                                               Flexible(
-                                                child: Text(open ? 'Open now' : 'Closed', maxLines: 1,
+                                                child: Text(open ? tr('Open now') : tr('Closed'), maxLines: 1,
                                                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: open ? AppColors.secondary : AppColors.textMuted)),
                                               ),
                                             ]),

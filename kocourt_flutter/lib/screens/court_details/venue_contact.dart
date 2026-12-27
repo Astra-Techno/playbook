@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/lang.dart';
 
 /// tel: link for a venue's 10-digit phone, or null when there is none.
 Uri? venueCallUri(Object? phone) {
@@ -12,7 +13,7 @@ Uri? venueCallUri(Object? phone) {
 Uri? venueWhatsAppUri(Object? phone, String venueName) {
   final digits = '${phone ?? ''}'.replaceAll(RegExp(r'\D'), '');
   if (digits.length != 10) return null;
-  final text = Uri.encodeComponent('Hi, I found $venueName on KoCourt.');
+  final text = Uri.encodeComponent(trf('Hi, I found {0} on KoCourt.', [venueName]));
   return Uri.parse('https://wa.me/91$digits?text=$text');
 }
 
@@ -40,9 +41,9 @@ class VenueContact extends StatelessWidget {
     final chat = venueWhatsAppUri(court['contact_phone'], name);
     final route = venueDirectionsUri(court['lat'], court['lng'], '${court['location'] ?? ''}');
     final buttons = [
-      if (call != null) (Icons.call_rounded, 'Call', call, AppColors.secondary),
+      if (call != null) (Icons.call_rounded, tr('Call'), call, AppColors.secondary),
       if (chat != null) (Icons.chat_rounded, 'WhatsApp', chat, const Color(0xFF047857)),
-      if (route != null) (Icons.directions_rounded, 'Directions', route, const Color(0xFF1D4ED8)),
+      if (route != null) (Icons.directions_rounded, tr('Directions'), route, const Color(0xFF1D4ED8)),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

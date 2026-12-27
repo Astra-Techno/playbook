@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../../core/lang.dart';
 
 class SlotChatScreen extends StatefulWidget {
   final int courtId;
@@ -111,7 +112,7 @@ class _SlotChatScreenState extends State<SlotChatScreen> {
       // Give the message back so a failed send never loses what they typed.
       if (mounted) {
         if (_controller.text.isEmpty) _controller.text = text;
-        context.toastError(Api.failureMessage(error, fallback: 'Message not sent. Try again.'));
+        context.toastError(Api.failureMessage(error, fallback: tr('Message not sent. Try again.')));
       }
     }
 
@@ -152,7 +153,7 @@ class _SlotChatScreenState extends State<SlotChatScreen> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Players in this slot',
+              tr('Players in this slot'),
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             Text(
@@ -183,7 +184,7 @@ class _SlotChatScreenState extends State<SlotChatScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          m['name'] ?? 'Unknown',
+                          m['name'] ?? tr('Unknown'),
                           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                         ),
                         if (m['skill_level'] != null && m['skill_level'].toString().isNotEmpty)
@@ -201,8 +202,8 @@ class _SlotChatScreenState extends State<SlotChatScreen> {
                         color: AppColors.accent.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Text(
-                        'Host',
+                      child: Text(
+                        tr('Host'),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.accent),
                       ),
                     ),
@@ -237,7 +238,7 @@ class _SlotChatScreenState extends State<SlotChatScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    final title = widget.courtName ?? 'Slot Chat';
+    final title = widget.courtName ?? tr('Slot Chat');
     final subtitle = widget.slotLabel ?? '${widget.date} ${widget.time}';
 
     return Scaffold(
@@ -329,10 +330,10 @@ class _SlotChatScreenState extends State<SlotChatScreen> {
                           children: [
                             Icon(Icons.forum_rounded, size: 48, color: AppColors.textDisabled),
                             const SizedBox(height: 12),
-                            const Text('No messages yet', style: TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w600)),
+                            Text(tr('No messages yet'), style: TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w600)),
                             const SizedBox(height: 4),
-                            const Text(
-                              'Say hi to your fellow players!',
+                            Text(
+                              tr('Say hi to your fellow players!'),
                               style: TextStyle(fontSize: 12, color: AppColors.textDisabled),
                             ),
                           ],
@@ -396,8 +397,8 @@ class _SlotChatScreenState extends State<SlotChatScreen> {
                       maxLines: null,
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _sendMessage(),
-                      decoration: const InputDecoration(
-                        hintText: 'Message the group...',
+                      decoration: InputDecoration(
+                        hintText: tr('Message the group...'),
                         filled: false,
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
@@ -431,7 +432,7 @@ class _SlotChatScreenState extends State<SlotChatScreen> {
 
   String _dateBadge(String? dateStr) {
     final date = DateTime.tryParse((dateStr ?? '').replaceFirst(' ', 'T'));
-    return date == null ? (dateStr ?? '') : friendlyDay(date);
+    return date == null ? (dateStr ?? '') : trDay(date);
   }
 }
 
@@ -466,7 +467,7 @@ class _GroupMessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final senderName = message['sender_name'] ?? 'Unknown';
+    final senderName = message['sender_name'] ?? tr('Unknown');
     final color = _senderColor(senderName);
 
     return Align(

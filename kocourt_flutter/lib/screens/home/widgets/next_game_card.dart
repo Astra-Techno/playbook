@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/lang.dart';
 
 import 'package:flutter/material.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
@@ -42,11 +43,11 @@ class _PlayersWantedTileState extends State<PlayersWantedTile> {
     if (count == null || count == 0) return const SizedBox.shrink();
     void open() => Navigator.push(context, MaterialPageRoute(builder: (_) => const MatchesScreen()));
     return KoCard(
-      kicker: 'Players wanted',
-      title: count == 1 ? '1 open game needs players' : '$count open games need players',
-      meta: 'Join a game near you',
+      kicker: tr('Players wanted'),
+      title: count == 1 ? tr('1 open game needs players') : trf('{0} open games need players', [count]),
+      meta: tr('Join a game near you'),
       badge: '$count',
-      actionLabel: 'See open games',
+      actionLabel: tr('See open games'),
       secondaryAction: true,
       onAction: open,
       onTap: open,

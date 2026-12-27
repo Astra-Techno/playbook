@@ -2,11 +2,12 @@
 // Plain logic, no widgets, so it is unit-tested. See docs/services/APPOINTMENTS.md.
 
 import 'package:flutter/material.dart' show IconData, Icons;
-import 'package:kocourt_shared/kocourt_shared.dart' show rupees, clock, clockRange, friendlyDay;
+import 'package:kocourt_shared/kocourt_shared.dart' show rupees, clock, clockRange;
+import '../../core/lang.dart';
 
 /// Appointment kinds. Must match the appointment kinds in backend/src/BusinessCategory.php.
 /// The server lists a clinic or dentist only once its registration is checked.
-const appointmentKinds = [
+final appointmentKinds = [
   'salon', 'barber', 'beauty_parlour', 'car_service', 'bike_service', 'vehicle_wash', 'tyres', 'astrologer',
   'clinic', 'dentist', 'lab_test', 'siddha', 'physiotherapy', //
   'mobile_repair', 'laptop_repair', 'wheel_alignment', 'car_ac', 'puc_test', 'auto_service', 'spa', 'eye_clinic', 'vet_clinic', 'pet_grooming', 'tailor', 'esevai', 'accountant',
@@ -15,112 +16,112 @@ const appointmentKinds = [
 bool isAppointmentBusiness(Object? category) => appointmentKinds.contains('$category');
 
 /// The most services in one booking, and how far ahead a customer can book (as the server).
-const maxServices = 5;
-const daysAhead = 30;
+final maxServices = 5;
+final daysAhead = 30;
 
 /// The bookable appointment kinds in GET /places/categories.
 List<Map<String, dynamic>> appointmentKindsOf(Object? reply) {
   final list = reply is Map ? reply['categories'] : null;
   return [
-    for (final c in (list is List ? list : const []))
+    for (final c in (list is List ? list : []))
       if (c is Map && c['model'] == 'appointment' && c['bookable'] == true) Map<String, dynamic>.from(c),
   ];
 }
 
 /// Short tab words for the kinds, before the server's labels arrive.
 String appointmentTab(String key) =>
-    const {
-      'salon': 'Salons',
-      'barber': 'Barber shops',
-      'beauty_parlour': 'Beauty parlours',
-      'car_service': 'Car service',
-      'bike_service': 'Bike service',
-      'vehicle_wash': 'Wash',
-      'tyres': 'Tyres',
-      'astrologer': 'Astrologers',
+    {
+      'salon': tr('Salons'),
+      'barber': tr('Barber shops'),
+      'beauty_parlour': tr('Beauty parlours'),
+      'car_service': tr('Car service'),
+      'bike_service': tr('Bike service'),
+      'vehicle_wash': tr('Wash'),
+      'tyres': tr('Tyres'),
+      'astrologer': tr('Astrologers'),
       // Home services (visit_logic.dart) share the same tabs.
       'ac_service': 'AC service',
-      'plumber': 'Plumbers',
+      'plumber': tr('Plumbers'),
       'ro_service': 'RO service',
-      'tank_cleaning': 'Tank cleaning',
-      'deep_cleaning': 'Deep cleaning',
-      'tuition': 'Tuition',
-      'abacus': 'Abacus',
-      'spoken_english': 'Spoken English',
-      'bharatanatyam': 'Bharatanatyam',
-      'carnatic_music': 'Carnatic music',
-      'silambam': 'Silambam',
-      'vehicle_battery': 'Batteries',
+      'tank_cleaning': tr('Tank cleaning'),
+      'deep_cleaning': tr('Deep cleaning'),
+      'tuition': tr('Tuition'),
+      'abacus': tr('Abacus'),
+      'spoken_english': tr('Spoken English'),
+      'bharatanatyam': tr('Bharatanatyam'),
+      'carnatic_music': tr('Carnatic music'),
+      'silambam': tr('Silambam'),
+      'vehicle_battery': tr('Batteries'),
       // Wedding services, licensed trades and health care
-      'caterer': 'Caterers',
-      'flower_decoration': 'Flowers',
-      'decorator': 'Stage decoration',
-      'photographer': 'Photo and video',
-      'nadaswaram': 'Nadaswaram',
-      'pandal': 'Pandal',
-      'sound_light': 'Sound and lights',
-      'invitation_print': 'Invitations',
-      'priest': 'Priests',
-      'bridal_makeup': 'Bridal makeup',
-      'mehendi': 'Mehendi',
-      'return_gifts': 'Return gifts',
-      'sweets_bulk': 'Sweets',
-      'electrician': 'Electricians',
-      'pest_control': 'Pest control',
-      'clinic': 'Doctors',
-      'dentist': 'Dentists',
-      'lab_test': 'Lab tests',
-      'siddha': 'Siddha',
-      'physiotherapy': 'Physiotherapy',
+      'caterer': tr('Caterers'),
+      'flower_decoration': tr('Flowers'),
+      'decorator': tr('Stage decoration'),
+      'photographer': tr('Photo and video'),
+      'nadaswaram': tr('Nadaswaram'),
+      'pandal': tr('Pandal'),
+      'sound_light': tr('Sound and lights'),
+      'invitation_print': tr('Invitations'),
+      'priest': tr('Priests'),
+      'bridal_makeup': tr('Bridal makeup'),
+      'mehendi': tr('Mehendi'),
+      'return_gifts': tr('Return gifts'),
+      'sweets_bulk': tr('Sweets'),
+      'electrician': tr('Electricians'),
+      'pest_control': tr('Pest control'),
+      'clinic': tr('Doctors'),
+      'dentist': tr('Dentists'),
+      'lab_test': tr('Lab tests'),
+      'siddha': tr('Siddha'),
+      'physiotherapy': tr('Physiotherapy'),
       // Second batch of kinds
-      'carpenter': 'Carpenters',
-      'fridge_repair': 'Fridge repair',
-      'washing_machine': 'Washing machines',
+      'carpenter': tr('Carpenters'),
+      'fridge_repair': tr('Fridge repair'),
+      'washing_machine': tr('Washing machines'),
       'tv_repair': 'TV repair',
-      'inverter_service': 'Inverters',
-      'gas_stove_repair': 'Gas stoves',
-      'motor_pump_repair': 'Motor pumps',
-      'locksmith': 'Locksmiths',
-      'mobile_repair': 'Mobile repair',
-      'laptop_repair': 'Laptop repair',
-      'painter': 'Painters',
-      'mason': 'Masons',
-      'waterproofing': 'Waterproofing',
-      'welding': 'Welding',
+      'inverter_service': tr('Inverters'),
+      'gas_stove_repair': tr('Gas stoves'),
+      'motor_pump_repair': tr('Motor pumps'),
+      'locksmith': tr('Locksmiths'),
+      'mobile_repair': tr('Mobile repair'),
+      'laptop_repair': tr('Laptop repair'),
+      'painter': tr('Painters'),
+      'mason': tr('Masons'),
+      'waterproofing': tr('Waterproofing'),
+      'welding': tr('Welding'),
       'cctv': 'CCTV',
-      'solar': 'Solar',
-      'borewell_drilling': 'Borewells',
-      'sofa_cleaning': 'Sofa cleaning',
-      'termite_control': 'Termites',
-      'laundry': 'Laundry',
-      'towing': 'Towing',
-      'wheel_alignment': 'Wheel alignment',
-      'car_ac': 'Car AC',
+      'solar': tr('Solar'),
+      'borewell_drilling': tr('Borewells'),
+      'sofa_cleaning': tr('Sofa cleaning'),
+      'termite_control': tr('Termites'),
+      'laundry': tr('Laundry'),
+      'towing': tr('Towing'),
+      'wheel_alignment': tr('Wheel alignment'),
+      'car_ac': tr('Car AC'),
       'puc_test': 'PUC test',
-      'auto_service': 'Auto service',
-      'spa': 'Spa',
-      'eye_clinic': 'Eye clinics',
-      'vet_clinic': 'Vets',
-      'pet_grooming': 'Grooming',
-      'tailor': 'Tailors',
-      'esevai': 'e-Sevai',
-      'accountant': 'Tax and accounts',
-      'packers_movers': 'Packers and movers',
-      'interior_designer': 'Interiors',
-      'wedding_planner': 'Planners',
-      'band': 'Bands',
-      'anchor': 'Anchors',
-      'cake_order': 'Cakes',
-      'fitness_gym': 'Gyms',
-      'yoga_class': 'Yoga',
-      'martial_arts': 'Karate',
-      'dance_class': 'Dance',
-      'music_lessons': 'Instruments',
-      'drawing_class': 'Drawing',
-      'chess_class': 'Chess',
-      'computer_course': 'Computers',
-      'exam_coaching': 'Exam coaching',
-      'driving_school': 'Driving',
+      'auto_service': tr('Auto service'),
+      'spa': tr('Spa'),
+      'eye_clinic': tr('Eye clinics'),
+      'vet_clinic': tr('Vets'),
+      'pet_grooming': tr('Grooming'),
+      'tailor': tr('Tailors'),
+      'esevai': tr('e-Sevai'),
+      'accountant': tr('Tax and accounts'),
+      'packers_movers': tr('Packers and movers'),
+      'interior_designer': tr('Interiors'),
+      'wedding_planner': tr('Planners'),
+      'band': tr('Bands'),
+      'anchor': tr('Anchors'),
+      'cake_order': tr('Cakes'),
+      'fitness_gym': tr('Gyms'),
+      'yoga_class': tr('Yoga'),
+      'martial_arts': tr('Karate'),
+      'dance_class': tr('Dance'),
+      'music_lessons': tr('Instruments'),
+      'drawing_class': tr('Drawing'),
+      'chess_class': tr('Chess'),
+      'computer_course': tr('Computers'),
+      'exam_coaching': tr('Exam coaching'),
+      'driving_school': tr('Driving'),
     }[key] ??
     key;
 
@@ -161,27 +162,27 @@ String durationWord(Object? minutes) {
 /// "From ₹60" on a card, from the cheapest service.
 String? appointmentFromPrice(Object? price) {
   final p = num.tryParse('${price ?? ''}');
-  return p == null ? null : (p == 0 ? 'Free' : 'From ${rupees(p)}');
+  return p == null ? null : (p == 0 ? tr('Free') : trf('From {0}', [rupees(p)]));
 }
 
 /// The shown services on the menu.
 List<Map<String, dynamic>> menuOf(Object? appointment) {
   final menu = appointment is Map ? appointment['menu'] : null;
   return [
-    for (final m in (menu is List ? menu : const []))
+    for (final m in (menu is List ? menu : []))
       if (m is Map && m['active'] != false) Map<String, dynamic>.from(m),
   ];
 }
 
 /// The weekdays a business is closed, Sunday = 0 as the server counts.
 Set<int> closedDaysOf(Object? hours) => {
-  for (final d in (hours is Map && hours['closed_days'] is List ? hours['closed_days'] as List : const []))
+  for (final d in (hours is Map && hours['closed_days'] is List ? hours['closed_days'] as List : []))
     if (d is num) d.toInt(),
 };
 
 bool closedOn(DateTime day, Set<int> closed) => closed.contains(day.weekday % 7);
 
-const _dayNames = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
+List<String> get _dayNames => [tr('Sundays'), tr('Mondays'), tr('Tuesdays'), tr('Wednesdays'), tr('Thursdays'), tr('Fridays'), tr('Saturdays')];
 
 /// The business's hours today, for a card or the page: "Open now · till 9 PM", "Opens 9 AM",
 /// "Closed for today", "Closed today · shut on Tuesdays".
@@ -189,7 +190,7 @@ String hoursToday(Object? hours, {DateTime? now}) {
   if (hours is! Map) return '';
   final n = now ?? DateTime.now();
   final closed = closedDaysOf(hours);
-  if (closedOn(n, closed)) return 'Closed today · shut on ${[for (final d in closed.toList()..sort()) _dayNames[d]].join(', ')}';
+  if (closedOn(n, closed)) return trf('Closed today · shut on {0}', [[for (final d in closed.toList()..sort()) _dayNames[d]].join(', ')]);
   int at(Object? hhmm) {
     final p = '${hhmm ?? ''}'.split(':');
     return p.length < 2 ? -1 : (int.tryParse(p[0]) ?? 0) * 60 + (int.tryParse(p[1]) ?? 0);
@@ -198,9 +199,9 @@ String hoursToday(Object? hours, {DateTime? now}) {
   final open = at(hours['open_time']), close = at(hours['close_time']);
   if (open < 0 || close < 0) return '';
   final minute = n.hour * 60 + n.minute;
-  if (minute < open) return 'Opens ${clock(hours['open_time'])} today';
-  if (minute < close) return 'Open now · till ${clock(hours['close_time'])}';
-  return 'Closed for today';
+  if (minute < open) return trf('Opens {0} today', [clock(hours['open_time'])]);
+  if (minute < close) return trf('Open now · till {0}', [clock(hours['close_time'])]);
+  return tr('Closed for today');
 }
 
 /// "9 AM – 9 PM · shut on Tuesdays", for the page.
@@ -209,7 +210,7 @@ String hoursLine(Object? hours) {
   final closed = closedDaysOf(hours);
   return [
     '${clock(hours['open_time'])} – ${clock(hours['close_time'])}',
-    if (closed.isNotEmpty) 'shut on ${[for (final d in closed.toList()..sort()) _dayNames[d]].join(', ')}',
+    if (closed.isNotEmpty) trf('shut on {0}', [[for (final d in closed.toList()..sort()) _dayNames[d]].join(', ')]),
   ].join(' · ');
 }
 
@@ -255,21 +256,21 @@ List<(String, List<String>)> timeGroups(List<String> times) {
   int hour(String t) => int.tryParse(t.split(':').first) ?? 0;
   final parts = [
     (
-      'Morning',
+      tr('Morning'),
       [
         for (final t in times)
           if (hour(t) < 12) t,
       ],
     ),
     (
-      'Afternoon',
+      tr('Afternoon'),
       [
         for (final t in times)
           if (hour(t) >= 12 && hour(t) < 17) t,
       ],
     ),
     (
-      'Evening',
+      tr('Evening'),
       [
         for (final t in times)
           if (hour(t) >= 17) t,
@@ -286,14 +287,14 @@ List<(String, List<String>)> timeGroups(List<String> times) {
 String? noTimesReason(Object? reply) {
   if (reply is! Map) return null;
   final why = switch ('${reply['closed']}') {
-    'closed' => 'Closed on this day of the week. Pick another day.',
-    'not_taking' => 'Not taking bookings on this date. Pick another day.',
-    'too_late' => 'No time left today. Try tomorrow.',
-    'too_long' => 'These services together take longer than they are open. Choose fewer.',
+    'closed' => tr('Closed on this day of the week. Pick another day.'),
+    'not_taking' => tr('Not taking bookings on this date. Pick another day.'),
+    'too_late' => tr('No time left today. Try tomorrow.'),
+    'too_long' => tr('These services together take longer than they are open. Choose fewer.'),
     _ => null,
   };
   if (why != null) return why;
-  return freeTimes(reply).isEmpty ? 'Fully booked on this day. Pick another day.' : null;
+  return freeTimes(reply).isEmpty ? tr('Fully booked on this day. Pick another day.') : null;
 }
 
 /// The body for POST /places/:id/appointments.
@@ -309,12 +310,12 @@ DateTime? _at(Object? v) => DateTime.tryParse('${v ?? ''}'.replaceFirst(' ', 'T'
 /// Where an appointment stands, in a word, for its card and page.
 String appointmentState(Map a, {DateTime? now}) {
   final n = now ?? DateTime.now();
-  if (a['status'] == 'cancelled') return 'Cancelled';
+  if (a['status'] == 'cancelled') return tr('Cancelled');
   return switch ('${a['attendance']}') {
-    'done' => 'Done',
-    'no_show' => 'Missed',
-    'arrived' => 'Checked in',
-    _ => (_at(a['end'])?.isBefore(n) ?? false) ? 'Past' : 'Booked',
+    'done' => tr('Done'),
+    'no_show' => tr('Missed'),
+    'arrived' => tr('Checked in'),
+    _ => (_at(a['end'])?.isBefore(n) ?? false) ? tr('Past') : tr('Booked'),
   };
 }
 
@@ -322,14 +323,14 @@ String appointmentState(Map a, {DateTime? now}) {
 String appointmentWhen(Map a, {DateTime? now}) {
   final start = _at(a['start']), end = _at(a['end']);
   if (start == null) return '';
-  return '${friendlyDay(start, now: now)} · ${end == null ? clock(start) : clockRange(start, end)}';
+  return '${trDay(start, now: now)} · ${end == null ? clock(start) : clockRange(start, end)}';
 }
 
 /// "Haircut, Shave · ₹210 · pay at the shop".
 String appointmentLine(Map a) => [
   if ('${a['services'] ?? ''}'.isNotEmpty) '${a['services']}',
   if (a['total'] != null) rupees(a['total']),
-  if (a['status'] == 'confirmed') 'pay at the shop',
+  if (a['status'] == 'confirmed') tr('pay at the shop'),
 ].join(' · ');
 
 /// A booking row of GET /bookings that is an appointment, shaped like GET /appointments/mine.
