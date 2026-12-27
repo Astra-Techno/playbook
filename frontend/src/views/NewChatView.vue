@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
@@ -73,17 +74,17 @@ const create = async () => {
     <!-- Header -->
     <div class="sticky top-0 z-10 bg-white border-b border-gray-100 px-4 py-3 flex items-center gap-3">
       <button @click="router.back()" class="text-on-surface-variant"><ChevronLeft :size="24" /></button>
-      <p class="font-bold flex-1">{{ isGroup ? 'New Group' : 'New Chat' }}</p>
+      <p class="font-bold flex-1">{{ isGroup ? t('New Group') : t('New Chat') }}</p>
       <button v-if="selected.size > 0" @click="create" :disabled="creating"
         class="text-primary font-bold text-sm disabled:opacity-50">
-        {{ creating ? '...' : (isGroup ? 'Create' : 'Chat') }}
+        {{ creating ? '...' : (isGroup ? t('Create') : t('Chat')) }}
       </button>
     </div>
 
     <div class="page-gutter">
       <!-- Group name -->
       <div v-if="isGroup" class="mb-3 mt-2">
-        <input v-model="groupName" type="text" placeholder="Group name" class="input-field" />
+        <input v-model="groupName" type="text" :placeholder="t('Group name')" class="input-field" />
       </div>
 
       <!-- Selected chips -->
@@ -91,7 +92,7 @@ const create = async () => {
         <span v-for="id in selected" :key="id"
           @click="toggle(id)"
           class="bg-primary/10 text-primary text-sm font-semibold px-3 py-1 rounded-full cursor-pointer">
-          {{ (allConnected.find(u => u.id === id))?.name || 'User' }} ×
+          {{ (allConnected.find(u => u.id === id))?.name || t('User') }} ×
         </span>
       </div>
 
@@ -99,29 +100,29 @@ const create = async () => {
       <div class="relative mb-4">
         <Search :size="16" class="absolute left-3 top-1/2 -translate-y-1/2 text-outline" />
         <input v-model="searchQuery" type="text"
-          placeholder="Filter by name or phone..." class="input-field !pl-10" />
+          :placeholder="t('Filter by name or phone...')" class="input-field !pl-10" />
       </div>
 
       <!-- Group checkbox -->
       <label v-if="selected.size <= 1" class="flex items-center gap-2 mb-4 cursor-pointer text-sm">
         <input type="checkbox" v-model="isGroup" class="accent-primary" />
-        Create group chat
+        {{ t('Create group chat') }}
       </label>
 
       <!-- Loading -->
-      <p v-if="loading" class="text-center text-outline text-sm py-8">Loading connections...</p>
+      <p v-if="loading" class="text-center text-outline text-sm py-8">{{ t('Loading connections...') }}</p>
 
       <!-- Empty state -->
       <div v-else-if="allConnected.length === 0" class="text-center py-16">
         <Users :size="48" class="mx-auto text-gray-200 mb-4" />
-        <p class="font-bold text-on-surface-variant mb-2">No connections yet</p>
+        <p class="font-bold text-on-surface-variant mb-2">{{ t('No connections yet') }}</p>
         <p class="text-outline text-sm leading-relaxed max-w-xs mx-auto">
-          You can chat with people you've played with, share a venue membership, or interacted with on posts.
+          {{ t('You can chat with people you\'ve played with, share a venue membership, or interacted with on posts.') }}
         </p>
       </div>
 
       <!-- No filter results -->
-      <p v-else-if="filtered.length === 0" class="text-center text-outline text-sm py-8">No matches</p>
+      <p v-else-if="filtered.length === 0" class="text-center text-outline text-sm py-8">{{ t('No matches') }}</p>
 
       <!-- User list -->
       <div v-else class="space-y-1">

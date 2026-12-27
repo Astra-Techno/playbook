@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, watch } from 'vue'
 import axios from 'axios'
 import { useAuthStore } from '../stores/auth'
@@ -104,9 +105,9 @@ const submit = async () => {
                         <!-- Header -->
                         <div class="flex items-center justify-between px-5 py-3 shrink-0 border-b border-gray-100">
                             <div>
-                                <p class="text-[10px] font-black text-on-surface uppercase tracking-wider">Claim this Venue</p>
+                                <p class="text-[10px] font-black text-on-surface uppercase tracking-wider">{{ t('Claim this Venue') }}</p>
                                 <h3 class="text-base font-extrabold text-on-surface leading-tight">
-                                    {{ submitted ? 'Claim Submitted!' : 'List on KoCourt' }}
+                                    {{ submitted ? t('Claim Submitted!') : t('List on KoCourt') }}
                                 </h3>
                             </div>
                             <button @click="close" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
@@ -120,10 +121,10 @@ const submit = async () => {
                                 <Clock :size="36" class="text-ending" />
                             </div>
                             <div>
-                                <p class="text-xl font-extrabold text-on-surface">Under Review</p>
+                                <p class="text-xl font-extrabold text-on-surface">{{ t('Under Review') }}</p>
                                 <p class="text-sm text-on-surface-variant mt-1 leading-relaxed">
-                                    Your claim for <strong>{{ place.name }}</strong> has been submitted.<br>
-                                    Our team will verify your proof and approve within <strong>24–48 hours</strong>.
+                                    {{ t('Your claim for') }} <strong>{{ place.name }}</strong> {{ t('has been submitted.') }}<br>
+                                    {{ t('Our team will verify your proof and approve within') }} <strong>{{ t('24–48 hours') }}</strong>.
                                 </p>
                             </div>
                             <div class="w-full bg-white rounded-2xl p-4 space-y-2 text-left">
@@ -138,13 +139,13 @@ const submit = async () => {
                                         <span v-else class="text-[9px] font-black text-outline">{{ i + 1 }}</span>
                                     </div>
                                     <p class="text-xs font-medium" :class="step.done ? 'text-free' : 'text-on-surface-variant'">
-                                        {{ step.label }}
+                                        {{ t(step.label) }}
                                     </p>
                                 </div>
                             </div>
                             <button @click="close"
                                 class="w-full bg-primary text-white font-extrabold py-4 rounded-2xl text-sm">
-                                Got it
+                                {{ t('Got it') }}
                             </button>
                         </div>
 
@@ -177,7 +178,7 @@ const submit = async () => {
                                     <div v-if="place.request_count > 0" class="flex items-center gap-1.5 mt-2">
                                         <Users :size="12" class="text-on-surface" />
                                         <span class="text-[11px] font-bold text-on-surface">
-                                            {{ place.request_count }} {{ place.request_count === 1 ? 'person' : 'people' }} waiting for this venue
+                                            {{ place.request_count }} {{ place.request_count === 1 ? t('person waiting for this venue') : t('people waiting for this venue') }}
                                         </span>
                                     </div>
                                 </div>
@@ -188,17 +189,17 @@ const submit = async () => {
                                 class="flex items-start gap-3 bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3">
                                 <BadgeCheck :size="18" class="text-ending shrink-0 mt-0.5" />
                                 <p class="text-xs text-amber-800 font-medium leading-relaxed">
-                                    You'll be able to manage this venue once your claim is approved.
+                                    {{ t('You\'ll be able to manage this venue once your claim is approved.') }}
                                 </p>
                             </div>
 
                             <!-- Proof of ownership (required) -->
                             <div>
                                 <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">
-                                    Proof of Ownership <span class="text-due">*</span>
+                                    {{ t('Proof of Ownership') }} <span class="text-due">*</span>
                                 </label>
                                 <p class="text-[11px] text-outline mb-3">
-                                    Upload a photo of your <strong>GST certificate</strong>, <strong>shop/establishment license</strong>, or a <strong>selfie inside the venue</strong>.
+                                    {{ t('Upload a photo of your') }} <strong>{{ t('GST certificate') }}</strong>, <strong>{{ t('shop/establishment license') }}</strong>{{ t(', or a') }} <strong>{{ t('selfie inside the venue') }}</strong>.
                                 </p>
                                 <div class="relative rounded-2xl overflow-hidden border-2 border-dashed border-gray-200 bg-white"
                                     :class="proofPreview ? 'border-solid border-emerald-200 bg-emerald-50/30' : ''">
@@ -208,8 +209,8 @@ const submit = async () => {
                                     <!-- Placeholder -->
                                     <div v-else class="flex flex-col items-center gap-2 py-8 pointer-events-none">
                                         <Camera :size="28" class="text-gray-300" />
-                                        <p class="text-sm font-medium text-outline">Tap to upload proof</p>
-                                        <p class="text-[11px] text-outline">JPG, PNG · Max 5 MB</p>
+                                        <p class="text-sm font-medium text-outline">{{ t('Tap to upload proof') }}</p>
+                                        <p class="text-[11px] text-outline">{{ t('JPG, PNG · Max 5 MB') }}</p>
                                     </div>
                                     <!-- Uploading spinner -->
                                     <div v-if="uploadLoading" class="absolute inset-0 bg-white/80 flex items-center justify-center rounded-2xl">
@@ -226,35 +227,35 @@ const submit = async () => {
                                         class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
                                 </div>
                                 <p v-if="proofUrl && !uploadLoading" class="text-[11px] text-free font-semibold mt-1.5">
-                                    ✓ Proof uploaded successfully
+                                    {{ t('✓ Proof uploaded successfully') }}
                                 </p>
                             </div>
 
                             <!-- Hourly rate -->
                             <div>
                                 <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">
-                                    Hourly Rate <span class="text-due">*</span>
+                                    {{ t('Hourly Rate') }} <span class="text-due">*</span>
                                 </label>
                                 <div class="flex items-center gap-2 ring-1 ring-slate-200 rounded-xl px-4 h-12 bg-white focus-within:border border-black transition-all">
                                     <IndianRupee :size="16" class="text-outline shrink-0" />
                                     <input v-model="hourlyRate" type="number" min="1" placeholder="e.g. 500"
                                         class="flex-1 text-sm font-bold bg-transparent border-none focus:ring-0 placeholder:text-gray-300" />
-                                    <span class="text-xs text-outline font-medium shrink-0">/ hr</span>
+                                    <span class="text-xs text-outline font-medium shrink-0">{{ t('/ hr') }}</span>
                                 </div>
                             </div>
 
                             <!-- Description (optional) -->
                             <div>
                                 <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">
-                                    Description <span class="text-outline font-normal normal-case">(optional)</span>
+                                    {{ t('Description') }} <span class="text-outline font-normal normal-case">{{ t('(optional)') }}</span>
                                 </label>
-                                <textarea v-model="description" rows="3" placeholder="Facilities, courts available, parking..."
+                                <textarea v-model="description" rows="3" :placeholder="t('Facilities, courts available, parking...')"
                                     class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-3 text-sm bg-white focus:border border-black focus:outline-none resize-none placeholder:text-gray-300 transition-all" />
                             </div>
 
                             <!-- What happens next -->
                             <div class="bg-white rounded-2xl px-4 py-4 space-y-2.5">
-                                <p class="text-[11px] font-black text-outline uppercase tracking-wider">What happens next</p>
+                                <p class="text-[11px] font-black text-outline uppercase tracking-wider">{{ t('What happens next') }}</p>
                                 <div v-for="(step, i) in [
                                     'Our team reviews your proof (24–48 hrs)',
                                     'Court goes live once approved',
@@ -271,7 +272,7 @@ const submit = async () => {
                                 <Loader2 v-if="loading" :size="16" class="animate-spin" />
                                 <template v-else>
                                     <Upload :size="15" />
-                                    Submit Claim for Review
+                                    {{ t('Submit Claim for Review') }}
                                 </template>
                             </button>
 

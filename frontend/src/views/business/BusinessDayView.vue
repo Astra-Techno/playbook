@@ -1,4 +1,5 @@
 <script setup>
+import { t, lang } from '../../i18n'
 // The business's day (/my-venues/:id/day): a salon's or garage's appointments, or a home
 // service's visits, for a chosen date. The team marks each one (arrived, done, no-show; on the
 // way, done, no one home), cancels, and adds bookings taken by phone or at the door. Same as the
@@ -109,38 +110,38 @@ const twelve = (hhmm) => clockOf(`2000-01-01 ${hhmm}:00`)
 
         <template v-else-if="kind">
             <div class="flex items-center justify-between">
-                <h1 class="text-[22px] font-bold text-on-surface">{{ visits ? 'Visits' : 'Appointments' }}</h1>
-                <button type="button" class="bd-btn" @click="openAdd"><Plus :size="15" />{{ visits ? 'Add a visit' : 'Add a booking' }}</button>
+                <h1 class="text-[22px] font-bold text-on-surface">{{ visits ? t('Visits') : t('Appointments') }}</h1>
+                <button type="button" class="bd-btn" @click="openAdd"><Plus :size="15" />{{ visits ? t('Add a visit') : t('Add a booking') }}</button>
             </div>
-            <div class="-mx-5 mt-3 flex gap-1.5 overflow-x-auto px-5 pb-1" role="listbox" aria-label="Day">
+            <div class="-mx-5 mt-3 flex gap-1.5 overflow-x-auto px-5 pb-1" role="listbox" :aria-label="t('Day')">
                 <button v-for="d in days" :key="ymd(d)" type="button" role="option" :aria-selected="date === ymd(d)"
                     class="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl border text-[12px]" :class="date === ymd(d) ? 'border-on-surface bg-on-surface text-white' : 'border-surface-variant/70 text-on-surface'"
-                    @click="date = ymd(d)"><span class="font-semibold">{{ dayWord(d) }}</span><span class="text-[16px] font-bold">{{ d.getDate() }}</span></button>
+                    @click="date = ymd(d)"><span class="font-semibold">{{ t(dayWord(d)) }}</span><span class="text-[16px] font-bold">{{ d.getDate() }}</span></button>
             </div>
 
             <div v-if="!reply" class="mt-4 space-y-2"><div v-for="i in 3" :key="i" class="h-24 animate-pulse rounded-2xl bg-surface-container" /></div>
             <template v-else>
                 <p class="mt-3 text-[13.5px] text-on-surface-variant">
-                    <template v-if="reply.closed">Closed on this day.</template>
-                    <template v-else-if="reply.blocked">Not taking bookings on this day.</template>
-                    <template v-else>{{ reply.count }} {{ reply.count === 1 ? 'booking' : 'bookings' }}<template v-if="reply.count"> · {{ rupees(reply.total) }} · {{ reply.done }} done</template></template>
+                    <template v-if="reply.closed">{{ t('Closed on this day.') }}</template>
+                    <template v-else-if="reply.blocked">{{ t('Not taking bookings on this day.') }}</template>
+                    <template v-else>{{ reply.count }} {{ reply.count === 1 ? t('booking') : t('bookings') }}<template v-if="reply.count"> · {{ rupees(reply.total) }} · {{ t('done') }}: {{ reply.done }}</template></template>
                 </p>
-                <p v-if="!rows.length" class="mt-3 rounded-2xl bg-surface-container-low p-6 text-center text-[14px] text-on-surface-variant">Nothing booked on this day.</p>
+                <p v-if="!rows.length" class="mt-3 rounded-2xl bg-surface-container-low p-6 text-center text-[14px] text-on-surface-variant">{{ t('Nothing booked on this day.') }}</p>
                 <ul v-else class="mt-3 space-y-2.5">
                     <li v-for="r in rows" :key="r.id" class="rounded-2xl border border-surface-variant/50 p-3.5 text-[13.5px]" :class="r.status === 'cancelled' && 'opacity-60'">
                         <div class="flex items-start justify-between gap-3">
                             <p class="text-[15px] font-bold text-on-surface">{{ visits ? r.window?.split(', ').pop() : `${clockOf(r.start)} – ${clockOf(r.end)}` }}</p>
-                            <span class="shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-bold" :class="tone(r)">{{ statusWord(r) }}</span>
+                            <span class="shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-bold" :class="tone(r)">{{ t(statusWord(r)) }}</span>
                         </div>
-                        <p class="font-semibold text-on-surface">{{ r.customer?.name || 'Customer' }}<template v-if="r.source && r.source !== 'app'"> · taken by the team</template></p>
+                        <p class="font-semibold text-on-surface">{{ r.customer?.name || t('Customer') }}<template v-if="r.source && r.source !== 'app'"> {{ t('· taken by the team') }}</template></p>
                         <p class="text-on-surface-variant">{{ r.services }}<template v-if="r.total != null"> · {{ rupees(r.total) }}</template></p>
                         <p v-if="visits && r.address" class="text-on-surface-variant">{{ r.address }}</p>
                         <p v-if="r.note" class="mt-1 italic text-on-surface-variant">“{{ r.note }}”</p>
                         <div class="mt-2 flex flex-wrap gap-2">
-                            <a v-if="r.customer?.phone" :href="`tel:${r.customer.phone}`" class="bd-btn"><Phone :size="14" />Call</a>
-                            <a v-if="visits && r.status === 'confirmed'" :href="visitMapLink(r)" target="_blank" rel="noopener" class="bd-btn"><MapPin :size="14" />Map</a>
-                            <button v-for="m in marks(r)" :key="m" type="button" class="bd-btn" :class="m === 'done' && 'border-on-surface bg-on-surface text-white'" :disabled="busy" @click="mark(r, m)">{{ markWord(m) }}</button>
-                            <button v-if="r.status === 'confirmed' && r.attendance !== 'done'" type="button" class="bd-btn text-error" :disabled="busy" @click="cancel(r)">Cancel</button>
+                            <a v-if="r.customer?.phone" :href="`tel:${r.customer.phone}`" class="bd-btn"><Phone :size="14" />{{ t('Call') }}</a>
+                            <a v-if="visits && r.status === 'confirmed'" :href="visitMapLink(r)" target="_blank" rel="noopener" class="bd-btn"><MapPin :size="14" />{{ t('Map') }}</a>
+                            <button v-for="m in marks(r)" :key="m" type="button" class="bd-btn" :class="m === 'done' && 'border-on-surface bg-on-surface text-white'" :disabled="busy" @click="mark(r, m)">{{ t(markWord(m)) }}</button>
+                            <button v-if="r.status === 'confirmed' && r.attendance !== 'done'" type="button" class="bd-btn text-error" :disabled="busy" @click="cancel(r)">{{ t('Cancel') }}</button>
                         </div>
                     </li>
                 </ul>
@@ -151,35 +152,35 @@ const twelve = (hhmm) => clockOf(`2000-01-01 ${hhmm}:00`)
             <div v-if="sheet" class="fixed inset-0 z-[300] flex items-end justify-center bg-black/50 sm:items-center" @click.self="sheet = false">
                 <form role="dialog" aria-modal="true" aria-labelledby="bd-h" class="max-h-[92vh] w-full max-w-[430px] overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl" @submit.prevent="saveEntry">
                     <div class="flex items-start justify-between">
-                        <h2 id="bd-h" class="text-[20px] font-bold text-on-surface">{{ visits ? 'Add a visit' : 'Add a booking' }}</h2>
-                        <button type="button" class="-mr-1 rounded-full p-1.5 hover:bg-surface-container" aria-label="Close" @click="sheet = false"><X :size="20" /></button>
+                        <h2 id="bd-h" class="text-[20px] font-bold text-on-surface">{{ visits ? t('Add a visit') : t('Add a booking') }}</h2>
+                        <button type="button" class="-mr-1 rounded-full p-1.5 hover:bg-surface-container" :aria-label="t('Close')" @click="sheet = false"><X :size="20" /></button>
                     </div>
-                    <p class="text-[13px] text-on-surface-variant">For {{ new Date(`${date}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }) }}, taken by phone or at the door.</p>
-                    <p class="bd-l mt-3">{{ visits ? 'Jobs' : 'Services' }}</p>
-                    <p v-if="!menu.length" class="mt-1 text-[13px] text-on-surface-variant">Add services to your menu first.</p>
+                    <p class="text-[13px] text-on-surface-variant">{{ new Date(`${date}T00:00:00`).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', { weekday: 'long', day: 'numeric', month: 'long' }) }} · {{ t('Taken by phone or at the door.') }}</p>
+                    <p class="bd-l mt-3">{{ visits ? t('Jobs') : t('Services') }}</p>
+                    <p v-if="!menu.length" class="mt-1 text-[13px] text-on-surface-variant">{{ t('Add services to your menu first.') }}</p>
                     <div class="mt-1 flex flex-wrap gap-1.5">
-                        <button v-for="m in menu" :key="m.id" type="button" :aria-pressed="picks.includes(m.id)" class="bd-chip" :class="picks.includes(m.id) && 'bd-chip-on'" @click="togglePick(m.id)">{{ m.name }} · {{ durationWord(m.minutes) }}</button>
+                        <button v-for="m in menu" :key="m.id" type="button" :aria-pressed="picks.includes(m.id)" class="bd-chip" :class="picks.includes(m.id) && 'bd-chip-on'" @click="togglePick(m.id)">{{ m.name }} · {{ t(durationWord(m.minutes)) }}</button>
                     </div>
                     <template v-if="times">
-                        <p class="bd-l mt-3">{{ visits ? 'Arrival window' : 'Time' }}</p>
-                        <p v-if="visits ? !windows.length : !groups.length" class="mt-1 text-[13px] text-on-surface-variant">{{ noneReason || 'No free time left on this day.' }}</p>
+                        <p class="bd-l mt-3">{{ visits ? t('Arrival window') : t('Time') }}</p>
+                        <p v-if="visits ? !windows.length : !groups.length" class="mt-1 text-[13px] text-on-surface-variant">{{ noneReason || t('No free time left on this day.') }}</p>
                         <div v-if="visits" class="mt-1 flex flex-wrap gap-1.5">
                             <button v-for="w in windows" :key="w.from" type="button" :aria-pressed="entry.window === w.from" class="bd-chip" :class="entry.window === w.from && 'bd-chip-on'" @click="entry.window = w.from">{{ twelve(w.from) }} – {{ twelve(w.to) }}</button>
                         </div>
                         <div v-else class="mt-1 space-y-1.5">
                             <div v-for="[label, list] in groups" :key="label" class="flex flex-wrap items-center gap-1.5">
                                 <span class="w-[4.5rem] text-[12px] text-on-surface-variant">{{ label }}</span>
-                                <button v-for="t in list" :key="t" type="button" :aria-pressed="entry.time === t" class="bd-chip" :class="entry.time === t && 'bd-chip-on'" @click="entry.time = t">{{ twelve(t) }}</button>
+                                <button v-for="tb in list" :key="tb" type="button" :aria-pressed="entry.time === tb" class="bd-chip" :class="entry.time === tb && 'bd-chip-on'" @click="entry.time = tb">{{ twelve(tb) }}</button>
                             </div>
                         </div>
                     </template>
                     <div class="mt-3 grid grid-cols-2 gap-3">
-                        <label class="bd-l">Customer's name<input v-model="entry.name" class="input-field mt-1" maxlength="60" /></label>
-                        <label class="bd-l">Mobile (optional)<input v-model="entry.phone" class="input-field mt-1" inputmode="tel" maxlength="14" /></label>
+                        <label class="bd-l">{{ t('Customer\'s name') }}<input v-model="entry.name" class="input-field mt-1" maxlength="60" /></label>
+                        <label class="bd-l">{{ t('Mobile (optional)') }}<input v-model="entry.phone" class="input-field mt-1" inputmode="tel" maxlength="14" /></label>
                     </div>
-                    <label v-if="visits" class="bd-l mt-3 block">Address<input v-model="entry.address" class="input-field mt-1" maxlength="200" placeholder="House, street and area" /></label>
-                    <label class="bd-l mt-3 block">Note (optional)<input v-model="entry.note" class="input-field mt-1" maxlength="300" /></label>
-                    <button type="submit" class="btn-primary mt-5 w-full" :disabled="busy">{{ busy ? 'Adding…' : 'Add' }}</button>
+                    <label v-if="visits" class="bd-l mt-3 block">{{ t('Address') }}<input v-model="entry.address" class="input-field mt-1" maxlength="200" :placeholder="t('House, street and area')" /></label>
+                    <label class="bd-l mt-3 block">{{ t('Note (optional)') }}<input v-model="entry.note" class="input-field mt-1" maxlength="300" /></label>
+                    <button type="submit" class="btn-primary mt-5 w-full" :disabled="busy">{{ busy ? t('Adding…') : t('Add') }}</button>
                 </form>
             </div>
         </Teleport>

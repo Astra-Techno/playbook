@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref } from 'vue'
 import { ChevronDown } from 'lucide-vue-next'
 
@@ -86,7 +87,7 @@ const toggle = (key) => {
         <!-- Intro -->
         <div class="bg-white px-5 py-6 border-b border-gray-100">
             <p class="text-sm text-on-surface-variant leading-relaxed">
-                Find answers to common questions about booking courts, memberships, and managing your account.
+                {{ t('Find answers to common questions about booking courts, memberships, and managing your account.') }}
             </p>
         </div>
 
@@ -122,8 +123,8 @@ const toggle = (key) => {
 
         <!-- Contact -->
         <div class="mx-4 mt-6 mb-4 bg-gray-50 rounded-2xl px-5 py-5 text-center">
-            <p class="text-sm font-black text-on-surface mb-1">Still have questions?</p>
-            <p class="text-xs text-on-surface-variant">Reach us at <span class="text-on-surface font-bold">support@kocourt.com</span></p>
+            <p class="text-sm font-black text-on-surface mb-1">{{ t('Still have questions?') }}</p>
+            <p class="text-xs text-on-surface-variant">{{ t('Reach us at') }} <span class="text-on-surface font-bold">support@kocourt.com</span></p>
         </div>
 
     </div>

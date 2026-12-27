@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, watch } from 'vue'
 import axios from 'axios'
 import { useAuthStore } from '../stores/auth'
@@ -88,7 +89,7 @@ const removeSubCourt = async (sc) => {
                             <div class="flex items-center justify-between px-5 pb-4 border-b border-gray-100">
                                 <div>
                                     <p class="text-[10px] font-black text-on-surface uppercase tracking-wider">{{ court.name }}</p>
-                                    <h3 class="text-base font-extrabold text-on-surface">Spaces</h3>
+                                    <h3 class="text-base font-extrabold text-on-surface">{{ t('Spaces') }}</h3>
                                 </div>
                                 <button @click="close" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
                                     <X :size="16" class="text-on-surface-variant" />
@@ -100,7 +101,7 @@ const removeSubCourt = async (sc) => {
 
                             <!-- Info banner -->
                             <div class="bg-blue-50 rounded-xl px-4 py-3 text-xs text-blue-700 leading-relaxed">
-                                Add individual bookable spaces inside this venue — e.g. Court A/B, Lane 1/2, Table 1, Dance Room. Players can pick a specific space when booking.
+                                {{ t('Add individual bookable spaces inside this venue — e.g. Court A/B, Lane 1/2, Table 1, Dance Room. Players can pick a specific space when booking.') }}
                             </div>
 
                             <!-- Sub-court list -->
@@ -114,7 +115,7 @@ const removeSubCourt = async (sc) => {
                                     <div class="flex-1 min-w-0">
                                         <p class="text-sm font-bold text-on-surface">{{ sc.name }}</p>
                                         <p class="text-[11px] text-outline">
-                                            {{ sc.hourly_rate ? `₹${sc.hourly_rate}/hr` : 'Inherits venue rate' }}
+                                            {{ sc.hourly_rate ? `₹${sc.hourly_rate}/hr` : t('Inherits venue rate') }}
                                             <span v-if="sc.description"> · {{ sc.description }}</span>
                                         </p>
                                     </div>
@@ -125,26 +126,26 @@ const removeSubCourt = async (sc) => {
                                     </button>
                                 </div>
                             </div>
-                            <p v-else class="text-center text-outline text-sm py-4">No spaces added yet</p>
+                            <p v-else class="text-center text-outline text-sm py-4">{{ t('No spaces added yet') }}</p>
 
                             <!-- Add form -->
                             <div v-if="adding" class="bg-white rounded-2xl p-4 space-y-3">
-                                <p class="text-[11px] font-black text-outline uppercase tracking-wider">New Space</p>
-                                <input v-model="newName" type="text" placeholder="Name (e.g. Court A, Lane 1, Table 2) *"
+                                <p class="text-[11px] font-black text-outline uppercase tracking-wider">{{ t('New Space') }}</p>
+                                <input v-model="newName" type="text" :placeholder="t('Name (e.g. Court A, Lane 1, Table 2) *')"
                                     class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-2.5 text-sm focus:border border-black focus:outline-none bg-white" />
-                                <input v-model="newRate" type="number" placeholder="Hourly rate (leave blank to use venue rate)"
+                                <input v-model="newRate" type="number" :placeholder="t('Hourly rate (leave blank to use venue rate)')"
                                     class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-2.5 text-sm focus:border border-black focus:outline-none bg-white" />
-                                <input v-model="newDesc" type="text" placeholder="Description (optional)"
+                                <input v-model="newDesc" type="text" :placeholder="t('Description (optional)')"
                                     class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-2.5 text-sm focus:border border-black focus:outline-none bg-white" />
                                 <div class="flex gap-2">
                                     <button @click="adding = false"
                                         class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-white ring-1 ring-slate-200 text-on-surface-variant">
-                                        Cancel
+                                        {{ t('Cancel') }}
                                     </button>
                                     <button @click="addSubCourt" :disabled="saving"
                                         class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-primary text-white flex items-center justify-center gap-1.5 disabled:opacity-50">
                                         <Loader2 v-if="saving" :size="13" class="animate-spin" />
-                                        <span>Add</span>
+                                        <span>{{ t('Add') }}</span>
                                     </button>
                                 </div>
                             </div>
@@ -152,7 +153,7 @@ const removeSubCourt = async (sc) => {
                             <button v-else @click="adding = true"
                                 class="w-full py-3 rounded-2xl text-sm font-bold border-2 border-dashed border-gray-200 text-on-surface-variant flex items-center justify-center gap-2 hover:border-black hover:text-on-surface transition-all">
                                 <Plus :size="14" />
-                                Add Space
+                                {{ t('Add Space') }}
                             </button>
 
                         </div>

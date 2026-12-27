@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../../i18n'
 // The menu of services (/my-venues/:id/menu): what customers of a salon, garage or home
 // service choose when they book. Each has a name, how long it takes and a price; a service can
 // be hidden without removing it. Same as the Partner app's menu screen (/places/:id/menu).
@@ -70,21 +71,21 @@ async function remove(m) {
     <div class="page-gutter pb-28 pt-3">
         <Teleport to="#header-subject"><span v-if="placeName">{{ placeName }}</span></Teleport>
         <div class="flex items-center justify-between">
-            <h1 class="text-[22px] font-bold text-on-surface">Menu of services</h1>
-            <button v-if="menu" type="button" class="bmn-btn" @click="openForm()"><Plus :size="15" />Add</button>
+            <h1 class="text-[22px] font-bold text-on-surface">{{ t('Menu of services') }}</h1>
+            <button v-if="menu" type="button" class="bmn-btn" @click="openForm()"><Plus :size="15" />{{ t('Add') }}</button>
         </div>
-        <p class="text-[13px] text-on-surface-variant">Customers choose from these when they book. The time decides how long they're booked for.</p>
+        <p class="text-[13px] text-on-surface-variant">{{ t('Customers choose from these when they book. The time decides how long they\'re booked for.') }}</p>
 
         <div v-if="failed" class="mt-4 rounded-2xl bg-surface-container-low p-6 text-center">
             <p class="text-[15px] font-semibold text-on-surface">{{ failed }}</p>
         </div>
         <div v-else-if="!menu" class="mt-4 space-y-2"><div v-for="i in 4" :key="i" class="h-16 animate-pulse rounded-2xl bg-surface-container" /></div>
-        <p v-else-if="!menu.length" class="mt-4 rounded-2xl bg-surface-container-low p-6 text-center text-[14px] text-on-surface-variant">No services yet. Add the first one, so customers can book.</p>
+        <p v-else-if="!menu.length" class="mt-4 rounded-2xl bg-surface-container-low p-6 text-center text-[14px] text-on-surface-variant">{{ t('No services yet. Add the first one, so customers can book.') }}</p>
         <ul v-else class="mt-4 divide-y divide-surface-variant/40 rounded-2xl border border-surface-variant/50">
             <li v-for="m in menu" :key="m.id" class="flex items-center gap-2 p-3.5" :class="!m.active && 'opacity-60'">
                 <div class="min-w-0 flex-1">
                     <p class="text-[15px] font-semibold text-on-surface">{{ m.name }}</p>
-                    <p class="text-[12.5px] text-on-surface-variant">{{ durationWord(m.minutes) }} · {{ m.price ? rupees(m.price) : 'Free' }}<template v-if="!m.active"> · Hidden</template></p>
+                    <p class="text-[12.5px] text-on-surface-variant">{{ t(durationWord(m.minutes)) }} · {{ m.price ? rupees(m.price) : t('Free') }}<template v-if="!m.active"> {{ t('· Hidden') }}</template></p>
                 </div>
                 <button type="button" class="bmn-icon" :aria-label="m.active ? `Hide ${m.name}` : `Show ${m.name}`" :disabled="busy" @click="toggle(m)"><EyeOff v-if="m.active" :size="16" /><Eye v-else :size="16" /></button>
                 <button type="button" class="bmn-icon" :aria-label="`Change ${m.name}`" @click="openForm(m)"><Pencil :size="15" /></button>
@@ -96,16 +97,16 @@ async function remove(m) {
             <div v-if="form" class="fixed inset-0 z-[300] flex items-end justify-center bg-black/50 sm:items-center" @click.self="form = null">
                 <form role="dialog" aria-modal="true" aria-labelledby="bmn-h" class="w-full max-w-[430px] rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl" @submit.prevent="save">
                     <div class="flex items-start justify-between">
-                        <h2 id="bmn-h" class="text-[20px] font-bold text-on-surface">{{ form.id ? 'Change service' : 'Add a service' }}</h2>
-                        <button type="button" class="-mr-1 rounded-full p-1.5 hover:bg-surface-container" aria-label="Close" @click="form = null"><X :size="20" /></button>
+                        <h2 id="bmn-h" class="text-[20px] font-bold text-on-surface">{{ form.id ? t('Change service') : t('Add a service') }}</h2>
+                        <button type="button" class="-mr-1 rounded-full p-1.5 hover:bg-surface-container" :aria-label="t('Close')" @click="form = null"><X :size="20" /></button>
                     </div>
-                    <label class="bmn-l mt-3 block">Name<input v-model="f.name" class="input-field mt-1" maxlength="60" placeholder="Haircut" /></label>
+                    <label class="bmn-l mt-3 block">{{ t('Name') }}<input v-model="f.name" class="input-field mt-1" maxlength="60" :placeholder="t('Haircut')" /></label>
                     <div class="mt-3 grid grid-cols-2 gap-3">
-                        <label class="bmn-l">Minutes<input v-model="f.minutes" class="input-field mt-1" inputmode="numeric" /></label>
-                        <label class="bmn-l">Price ₹<input v-model="f.price" class="input-field mt-1" inputmode="numeric" placeholder="0 for free" /></label>
+                        <label class="bmn-l">{{ t('Minutes') }}<input v-model="f.minutes" class="input-field mt-1" inputmode="numeric" /></label>
+                        <label class="bmn-l">{{ t('Price ₹') }}<input v-model="f.price" class="input-field mt-1" inputmode="numeric" :placeholder="t('0 for free')" /></label>
                     </div>
-                    <p v-if="Number(f.minutes) >= 5" class="mt-1.5 text-[12.5px] text-on-surface-variant">{{ durationWord(Number(f.minutes)) }}</p>
-                    <button type="submit" class="btn-primary mt-5 w-full" :disabled="busy">Save service</button>
+                    <p v-if="Number(f.minutes) >= 5" class="mt-1.5 text-[12.5px] text-on-surface-variant">{{ t(durationWord(Number(f.minutes))) }}</p>
+                    <button type="submit" class="btn-primary mt-5 w-full" :disabled="busy">{{ t('Save service') }}</button>
                 </form>
             </div>
         </Teleport>

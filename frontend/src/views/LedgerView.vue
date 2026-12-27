@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
@@ -78,8 +79,8 @@ const hasDateFilter = computed(() => fromDate.value || toDate.value)
                     <ArrowLeft :size="20" :stroke-width="2.5" class="text-on-surface-variant" />
                 </button>
                 <div class="flex-1">
-                    <h1 class="text-lg font-bold text-on-surface">Ledger</h1>
-                    <p class="text-xs text-outline">All credits & payouts</p>
+                    <h1 class="text-lg font-bold text-on-surface">{{ t('Ledger') }}</h1>
+                    <p class="text-xs text-outline">{{ t('All credits and payouts') }}</p>
                 </div>
                 <button @click="showFilters = !showFilters"
                     class="w-9 h-9 rounded-full flex items-center justify-center transition-colors"
@@ -94,7 +95,7 @@ const hasDateFilter = computed(() => fromDate.value || toDate.value)
                     @click="filter = opt.id; fetchLedger()"
                     :class="filter === opt.id ? 'bg-primary text-white' : 'bg-gray-100 text-on-surface-variant'"
                     class="px-3 py-1.5 rounded-full text-xs font-bold shrink-0 transition-colors">
-                    {{ opt.label }}
+                    {{ t(opt.label) }}
                 </button>
             </div>
         </div>
@@ -110,17 +111,17 @@ const hasDateFilter = computed(() => fromDate.value || toDate.value)
             <div v-if="showFilters" class="bg-white px-5 py-4 border-b border-gray-100 space-y-3">
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-semibold text-on-surface-variant mb-1">From</label>
+                        <label class="block text-xs font-semibold text-on-surface-variant mb-1">{{ t('From') }}</label>
                         <input v-model="fromDate" type="date" class="input-field text-sm" />
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-on-surface-variant mb-1">To</label>
+                        <label class="block text-xs font-semibold text-on-surface-variant mb-1">{{ t('To') }}</label>
                         <input v-model="toDate" type="date" class="input-field text-sm" />
                     </div>
                 </div>
                 <div class="flex gap-2">
-                    <button @click="resetFilters" class="btn-ghost flex-1 text-sm py-2">Reset</button>
-                    <button @click="applyFilters" class="btn-primary flex-1 text-sm py-2">Apply</button>
+                    <button @click="resetFilters" class="btn-ghost flex-1 text-sm py-2">{{ t('Reset') }}</button>
+                    <button @click="applyFilters" class="btn-primary flex-1 text-sm py-2">{{ t('Apply') }}</button>
                 </div>
             </div>
         </Transition>
@@ -149,21 +150,21 @@ const hasDateFilter = computed(() => fromDate.value || toDate.value)
                 <div class="bg-white rounded-2xl p-3 text-center ring-1 ring-slate-100 shadow-sm">
                     <div class="flex items-center justify-center gap-1 mb-1">
                         <TrendingUp :size="12" class="text-free" />
-                        <p class="text-[10px] font-semibold text-outline">Credits</p>
+                        <p class="text-[10px] font-semibold text-outline">{{ t('Credits') }}</p>
                     </div>
                     <p class="text-base font-extrabold text-free">₹{{ fmtAmt(data.totals.credits) }}</p>
                 </div>
                 <div class="bg-white rounded-2xl p-3 text-center ring-1 ring-slate-100 shadow-sm">
                     <div class="flex items-center justify-center gap-1 mb-1">
                         <TrendingDown :size="12" class="text-ending" />
-                        <p class="text-[10px] font-semibold text-outline">Paid Out</p>
+                        <p class="text-[10px] font-semibold text-outline">{{ t('Paid Out') }}</p>
                     </div>
                     <p class="text-base font-extrabold text-ending">₹{{ fmtAmt(data.totals.debits) }}</p>
                 </div>
                 <div class="bg-primary rounded-2xl p-3 text-center shadow-sm">
                     <div class="flex items-center justify-center gap-1 mb-1">
                         <IndianRupee :size="12" class="text-white/70" />
-                        <p class="text-[10px] font-semibold text-white/70">Balance</p>
+                        <p class="text-[10px] font-semibold text-white/70">{{ t('Balance') }}</p>
                     </div>
                     <p class="text-base font-extrabold text-white">₹{{ fmtAmt(data.totals.balance) }}</p>
                 </div>
@@ -172,15 +173,15 @@ const hasDateFilter = computed(() => fromDate.value || toDate.value)
             <!-- Entry count -->
             <p class="px-5 text-xs text-outline font-medium mb-3">
                 {{ data.entries.length }} {{ data.entries.length === 1 ? 'entry' : 'entries' }}
-                <span v-if="hasDateFilter"> · filtered</span>
+                <span v-if="hasDateFilter"> {{ t('· filtered') }}</span>
             </p>
 
             <!-- Ledger entries -->
             <div v-if="data.entries.length === 0"
                 class="mx-5 text-center py-16 bg-white rounded-2xl ring-1 ring-slate-100">
                 <IndianRupee :size="36" class="text-slate-200 mx-auto mb-3" />
-                <p class="font-semibold text-on-surface-variant">No entries found</p>
-                <p class="text-xs text-outline mt-1">Try changing the filter or date range</p>
+                <p class="font-semibold text-on-surface-variant">{{ t('No entries found') }}</p>
+                <p class="text-xs text-outline mt-1">{{ t('Try changing the filter or date range') }}</p>
             </div>
 
             <div v-else class="px-5 space-y-2">
@@ -214,7 +215,7 @@ const hasDateFilter = computed(() => fromDate.value || toDate.value)
                                 :class="entry.direction === 'credit' ? 'text-free' : 'text-ending'">
                                 {{ entry.direction === 'credit' ? '+' : '−' }}₹{{ fmtAmt(entry.amount) }}
                             </p>
-                            <p class="text-[10px] text-outline mt-0.5">bal ₹{{ fmtAmt(entry.balance) }}</p>
+                            <p class="text-[10px] text-outline mt-0.5">{{ t('bal') }} ₹{{ fmtAmt(entry.balance) }}</p>
                         </div>
                     </div>
                 </div>
@@ -223,8 +224,8 @@ const hasDateFilter = computed(() => fromDate.value || toDate.value)
 
         <!-- Error -->
         <div v-else class="px-5 pt-10 text-center text-outline text-sm">
-            Failed to load ledger.
-            <button @click="fetchLedger" class="block mx-auto mt-3 text-on-surface font-bold">Retry</button>
+            {{ t('Failed to load ledger.') }}
+            <button @click="fetchLedger" class="block mx-auto mt-3 text-on-surface font-bold">{{ t('Retry') }}</button>
         </div>
 
     </div>

@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import axios from 'axios'
@@ -205,7 +206,7 @@ onMounted(() => {
                     <MapPin :size="16" class="text-on-surface" />
                 </div>
                 <div class="flex-1 min-w-0">
-                    <p class="text-xs font-black text-on-surface leading-none">Sharing about</p>
+                    <p class="text-xs font-black text-on-surface leading-none">{{ t('Sharing about') }}</p>
                     <p class="text-sm font-bold text-on-surface truncate mt-0.5">{{ courtName }}</p>
                 </div>
             </div>
@@ -227,7 +228,7 @@ onMounted(() => {
                             :value="postText"
                             @input="handleTextInput"
                             @keydown.escape="dismissMentions"
-                            placeholder="How was your game? Share with the community…"
+                            :placeholder="t('How was your game? Share with the community…')"
                             rows="4"
                             class="w-full text-sm bg-transparent border-none focus:ring-0 resize-none placeholder:text-gray-300 text-on-surface mt-2"
                         />
@@ -236,10 +237,10 @@ onMounted(() => {
                         <div v-if="showSuggestions"
                             class="absolute left-0 right-0 bottom-full mb-2 bg-white rounded-2xl shadow-xl ring-1 ring-slate-200 z-30 overflow-hidden max-h-52 overflow-y-auto">
                             <div v-if="mentionLoading" class="flex items-center gap-2 px-4 py-3 text-xs text-outline">
-                                <Loader2 :size="12" class="animate-spin" /> Searching…
+                                <Loader2 :size="12" class="animate-spin" /> {{ t('Searching…') }}
                             </div>
                             <div v-else-if="suggestions.length === 0 && mentionQuery.length >= 1"
-                                class="px-4 py-3 text-xs text-outline">No results</div>
+                                class="px-4 py-3 text-xs text-outline">{{ t('No results') }}</div>
                             <button v-for="item in suggestions" :key="item.kind + item.id"
                                 @mousedown.prevent="selectMention(item)"
                                 class="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-white transition-colors text-left border-b border-slate-50 last:border-0">
@@ -254,7 +255,7 @@ onMounted(() => {
                                         <span class="text-on-surface">{{ triggerChar }}</span>{{ item.name }}
                                     </p>
                                     <p class="text-[10px] font-bold text-outline uppercase tracking-wider">
-                                        {{ item.kind === 'user' ? 'Player' : item.subtype }}
+                                        {{ item.kind === 'user' ? t('Player') : item.subtype }}
                                     </p>
                                 </div>
                             </button>
@@ -275,7 +276,7 @@ onMounted(() => {
 
                         <div v-if="uploadingImages" class="flex items-center gap-2 mt-2 text-[10px] font-bold text-on-surface uppercase tracking-wider">
                             <Loader2 :size="12" class="animate-spin" />
-                            Uploading images…
+                            {{ t('Uploading images…') }}
                         </div>
                     </div>
                 </div>
@@ -295,7 +296,7 @@ onMounted(() => {
                     <label class="cursor-pointer flex items-center gap-1.5 text-[11px] font-bold text-on-surface-variant hover:text-on-surface px-3 py-2 rounded-xl hover:bg-gray-50 transition-all active:scale-95"
                         :class="selectedFiles.length >= MAX_IMAGES ? 'opacity-30 pointer-events-none' : ''">
                         <ImagePlus :size="16" class="text-on-surface" />
-                        <span>Photo</span>
+                        <span>{{ t('Photo') }}</span>
                         <span v-if="selectedFiles.length" class="inline-flex items-center justify-center bg-primary text-white text-[9px] font-extrabold w-4 h-4 rounded-full">
                             {{ selectedFiles.length }}
                         </span>
@@ -304,7 +305,7 @@ onMounted(() => {
                     <button @click="insertTrigger('@')"
                         class="flex items-center gap-1.5 text-[11px] font-bold text-on-surface-variant hover:text-violet-600 px-3 py-2 rounded-xl hover:bg-violet-50 transition-all active:scale-95">
                         <AtSign :size="16" class="text-violet-500" />
-                        <span>Tag</span>
+                        <span>{{ t('Tag') }}</span>
                     </button>
                 </div>
             </div>
@@ -312,7 +313,7 @@ onMounted(() => {
 
         <!-- Visibility selector -->
         <div class="px-4 mt-4">
-            <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-2 px-1">Who can see this?</p>
+            <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-2 px-1">{{ t('Who can see this?') }}</p>
             <div class="bg-white rounded-2xl ring-1 ring-slate-100 overflow-hidden shadow-soft">
                 <button v-for="opt in visibilityOptions" :key="opt.value"
                     @click="visibility = opt.value"
@@ -323,8 +324,8 @@ onMounted(() => {
                         <component :is="opt.icon" :size="18" :class="visibility === opt.value ? opt.cls : 'text-outline'" />
                     </div>
                     <div class="flex-1 text-left">
-                        <p class="text-sm font-bold" :class="visibility === opt.value ? 'text-on-surface' : 'text-on-surface-variant'">{{ opt.label }}</p>
-                        <p class="text-[11px] text-outline">{{ opt.desc }}</p>
+                        <p class="text-sm font-bold" :class="visibility === opt.value ? 'text-on-surface' : 'text-on-surface-variant'">{{ t(opt.label) }}</p>
+                        <p class="text-[11px] text-outline">{{ t(opt.desc) }}</p>
                     </div>
                     <div v-if="visibility === opt.value"
                         class="w-5 h-5 rounded-full bg-primary flex items-center justify-center shrink-0">
@@ -345,7 +346,7 @@ onMounted(() => {
                 <Loader2 v-if="submitting" :size="20" class="animate-spin" />
                 <template v-else>
                     <Send :size="18" />
-                    Post to Community
+                    {{ t('Post to Community') }}
                 </template>
             </button>
         </div>

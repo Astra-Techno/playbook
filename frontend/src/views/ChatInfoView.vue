@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
@@ -122,7 +123,7 @@ const addSelectedMembers = async () => {
     <!-- Header -->
     <div class="sticky top-0 z-10 bg-white border-b border-gray-100 px-4 py-3 flex items-center gap-3">
       <button @click="router.back()" class="text-on-surface-variant"><ChevronLeft :size="24" /></button>
-      <p class="font-bold flex-1">{{ isDm ? 'Chat Info' : 'Group Info' }}</p>
+      <p class="font-bold flex-1">{{ isDm ? t('Chat Info') : t('Group Info') }}</p>
       <button v-if="isAdmin && !isDm" @click="editGroup" class="text-primary"><Edit :size="20" /></button>
     </div>
 
@@ -138,24 +139,24 @@ const addSelectedMembers = async () => {
           <img v-if="group?.icon_url" :src="group.icon_url" class="w-20 h-20 rounded-full object-cover" />
           <span v-else class="text-3xl">{{ isDm ? '💬' : '👥' }}</span>
         </div>
-        <h2 class="text-xl font-extrabold mt-4">{{ group?.name || 'Chat' }}</h2>
+        <h2 class="text-xl font-extrabold mt-4">{{ group?.name || t('Chat') }}</h2>
         <p v-if="group?.description" class="text-sm text-on-surface-variant mt-1">{{ group.description }}</p>
-        <p class="text-xs text-outline mt-1">{{ members.length }} members</p>
+        <p class="text-xs text-outline mt-1">{{ members.length }} {{ t('members') }}</p>
       </div>
 
       <!-- Mute -->
       <div @click="toggleMute" class="menu-row cursor-pointer">
         <component :is="isMuted ? BellOff : Bell" :size="18" class="text-on-surface-variant" />
-        <span>{{ isMuted ? 'Unmute notifications' : 'Mute notifications' }}</span>
+        <span>{{ isMuted ? t('Unmute notifications') : t('Mute notifications') }}</span>
       </div>
 
       <!-- Members -->
       <template v-if="!isDm">
         <div class="divider-band" />
         <div class="flex items-center justify-between mb-2">
-          <h3 class="section-title !mb-0">Members</h3>
+          <h3 class="section-title !mb-0">{{ t('Members') }}</h3>
           <button v-if="isAdmin" @click="showPicker = true" class="text-sm text-primary font-semibold flex items-center gap-1">
-            <UserPlus :size="14" /> Add
+            <UserPlus :size="14" /> {{ t('Add') }}
           </button>
         </div>
         <div v-for="m in members" :key="m.id" class="flex items-center gap-3 py-3">
@@ -165,8 +166,8 @@ const addSelectedMembers = async () => {
           </div>
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2">
-              <span class="font-semibold truncate">{{ m.id === auth.user?.id ? 'You' : m.name }}</span>
-              <span v-if="m.role === 'admin'" class="text-[10px] bg-primary/10 text-primary font-bold px-1.5 py-0.5 rounded">Admin</span>
+              <span class="font-semibold truncate">{{ m.id === auth.user?.id ? t('You') : m.name }}</span>
+              <span v-if="m.role === 'admin'" class="text-[10px] bg-primary/10 text-primary font-bold px-1.5 py-0.5 rounded">{{ t('Admin') }}</span>
             </div>
             <p v-if="m.phone" class="text-xs text-outline">{{ m.phone }}</p>
           </div>
@@ -180,10 +181,10 @@ const addSelectedMembers = async () => {
       <!-- Actions -->
       <div class="divider-band" />
       <div v-if="!isDm" @click="leaveGroup" class="menu-row text-due cursor-pointer">
-        <LogOut :size="18" /> Leave group
+        <LogOut :size="18" /> {{ t('Leave group') }}
       </div>
       <div v-if="isAdmin && !isDm" @click="deleteGroup" class="menu-row text-due cursor-pointer">
-        <Trash2 :size="18" /> Delete group
+        <Trash2 :size="18" /> {{ t('Delete group') }}
       </div>
     </div>
 
@@ -191,22 +192,22 @@ const addSelectedMembers = async () => {
     <div v-if="showPicker" class="fixed inset-0 z-50 bg-black/50 flex items-end">
       <div class="bg-white rounded-t-2xl w-full max-h-[80vh] flex flex-col">
         <div class="p-4 border-b border-gray-100 flex items-center justify-between">
-          <h3 class="font-bold">Add Members</h3>
+          <h3 class="font-bold">{{ t('Add Members') }}</h3>
           <div class="flex items-center gap-3">
             <button v-if="selectedIds.size > 0" @click="addSelectedMembers" class="text-primary font-bold text-sm">
-              Add ({{ selectedIds.size }})
+              {{ t('Add') }} ({{ selectedIds.size }})
             </button>
             <button @click="showPicker = false"><X :size="20" class="text-outline" /></button>
           </div>
         </div>
         <div class="p-4">
-          <input v-model="searchQuery" @input="onSearch(searchQuery)" type="text" placeholder="Search by name or phone..."
+          <input v-model="searchQuery" @input="onSearch(searchQuery)" type="text" :placeholder="t('Search by name or phone...')"
             class="input-field" autofocus />
         </div>
         <div class="flex-1 overflow-y-auto px-4 pb-8">
-          <p v-if="searching" class="text-center text-outline text-sm py-8">Searching...</p>
-          <p v-else-if="searchQuery.length < 2" class="text-center text-outline text-sm py-8">Type to search</p>
-          <p v-else-if="searchResults.length === 0" class="text-center text-outline text-sm py-8">No users found</p>
+          <p v-if="searching" class="text-center text-outline text-sm py-8">{{ t('Searching...') }}</p>
+          <p v-else-if="searchQuery.length < 2" class="text-center text-outline text-sm py-8">{{ t('Type to search') }}</p>
+          <p v-else-if="searchResults.length === 0" class="text-center text-outline text-sm py-8">{{ t('No users found') }}</p>
           <div v-else v-for="u in searchResults" :key="u.id" @click="toggleSelect(u.id)"
             class="flex items-center gap-3 py-3 cursor-pointer">
             <div class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center shrink-0">

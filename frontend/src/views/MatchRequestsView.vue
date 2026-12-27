@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
@@ -102,7 +103,7 @@ const sportLabel = (id) => SPORTS.find(s => s.id === id)?.label || id
                         ? 'bg-primary border-black text-white'
                         : 'bg-white border-gray-200 text-on-surface-variant'">
                     <component :is="sport.icon" :size="12" />
-                    {{ sport.label }}
+                    {{ t(sport.label) }}
                 </button>
             </div>
         </div>
@@ -112,13 +113,13 @@ const sportLabel = (id) => SPORTS.find(s => s.id === id)?.label || id
             <button @click="router.push('/')"
                 class="w-full bg-primary text-white font-bold py-3.5 rounded-2xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all">
                 <Plus :size="16" />
-                Post a Match Request at a Court
+                {{ t('Post a Match Request at a Court') }}
             </button>
         </div>
         <div v-else class="px-4 pt-4">
             <button @click="router.push('/login')"
                 class="w-full bg-primary text-white font-bold py-3.5 rounded-2xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all">
-                Sign in to post &amp; join matches
+                {{ t('Sign in to post and join matches') }}
             </button>
         </div>
 
@@ -132,9 +133,9 @@ const sportLabel = (id) => SPORTS.find(s => s.id === id)?.label || id
             <div class="w-16 h-16 rounded-2xl bg-gray-100 flex items-center justify-center mb-4">
                 <Users :size="28" class="text-gray-300" />
             </div>
-            <p class="font-extrabold text-on-surface text-lg mb-1">No open matches</p>
+            <p class="font-extrabold text-on-surface text-lg mb-1">{{ t('No open matches') }}</p>
             <p class="text-sm text-outline">
-                {{ activeFilter === 'All' ? 'No match requests posted yet. Be the first!' : `No open ${sportLabel(activeFilter)} matches right now.` }}
+                {{ activeFilter === 'All' ? t('No match requests posted yet. Be the first!') : `No open ${sportLabel(activeFilter)} matches right now.` }}
             </p>
         </div>
 
@@ -147,12 +148,12 @@ const sportLabel = (id) => SPORTS.find(s => s.id === id)?.label || id
                 <div class="flex items-start justify-between mb-3">
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center gap-2 mb-1">
-                            <span class="text-sm font-extrabold text-on-surface truncate">{{ req.creator_name || 'Player' }}</span>
+                            <span class="text-sm font-extrabold text-on-surface truncate">{{ req.creator_name || t('Player') }}</span>
                             <span class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full"
                                 :class="spotsLeft(req) === 0
                                     ? 'bg-green-100 text-free'
                                     : 'bg-gray-100 text-on-surface'">
-                                {{ spotsLeft(req) === 0 ? 'Full' : `${spotsLeft(req)} spot${spotsLeft(req) !== 1 ? 's' : ''} left` }}
+                                {{ spotsLeft(req) === 0 ? t('Full') : `${spotsLeft(req)} spot${spotsLeft(req) !== 1 ? 's' : ''} left` }}
                             </span>
                         </div>
 
@@ -160,7 +161,7 @@ const sportLabel = (id) => SPORTS.find(s => s.id === id)?.label || id
                         <button v-if="req.court_id" @click="router.push(`/courts/${req.court_id}`)"
                             class="flex items-center gap-1 text-xs text-on-surface font-semibold active:opacity-70">
                             <MapPin :size="11" class="text-outline shrink-0" />
-                            <span class="truncate">{{ req.court_name || 'Court' }}</span>
+                            <span class="truncate">{{ req.court_name || t('Court') }}</span>
                             <span v-if="req.court_location" class="text-outline font-normal">· {{ req.court_location }}</span>
                         </button>
 
@@ -205,7 +206,7 @@ const sportLabel = (id) => SPORTS.find(s => s.id === id)?.label || id
                         class="w-full py-2.5 rounded-xl text-sm font-bold bg-primary text-white flex items-center justify-center gap-1.5 disabled:opacity-40 transition active:scale-[0.98]">
                         <Loader2 v-if="joiningId === req.id" :size="13" class="animate-spin" />
                         <UserPlus v-else :size="13" />
-                        {{ spotsLeft(req) === 0 ? 'Match Full' : 'Join Match' }}
+                        {{ spotsLeft(req) === 0 ? t('Match Full') : t('Join Match') }}
                     </button>
                     <button v-else
                         @click="leaveRequest(req)"
@@ -213,10 +214,10 @@ const sportLabel = (id) => SPORTS.find(s => s.id === id)?.label || id
                         class="w-full py-2.5 rounded-xl text-sm font-bold bg-red-50 text-due flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
                         <Loader2 v-if="leavingId === req.id" :size="13" class="animate-spin" />
                         <UserMinus v-else :size="13" />
-                        Leave Match
+                        {{ t('Leave Match') }}
                     </button>
                 </template>
-                <p v-else class="text-center text-xs text-outline font-semibold">Your request</p>
+                <p v-else class="text-center text-xs text-outline font-semibold">{{ t('Your request') }}</p>
             </div>
         </div>
 

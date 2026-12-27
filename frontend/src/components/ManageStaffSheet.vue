@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, watch } from 'vue'
 import axios from 'axios'
 import { useAuthStore } from '../stores/auth'
@@ -90,7 +91,7 @@ const initials = (name) => (name || '?').split(' ').map(p => p[0]).join('').toUp
                             <div class="flex items-center justify-between px-5 pb-4 border-b border-gray-100">
                                 <div>
                                     <p class="text-[10px] font-black text-on-surface uppercase tracking-wider">{{ court.name }}</p>
-                                    <h3 class="text-base font-extrabold text-on-surface">Manage Staff</h3>
+                                    <h3 class="text-base font-extrabold text-on-surface">{{ t('Manage Staff') }}</h3>
                                 </div>
                                 <button @click="close" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
                                     <X :size="16" class="text-on-surface-variant" />
@@ -102,12 +103,12 @@ const initials = (name) => (name || '?').split(' ').map(p => p[0]).join('').toUp
 
                             <!-- Add Staff -->
                             <div>
-                                <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-3">Add Staff Member</p>
+                                <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-3">{{ t('Add Staff Member') }}</p>
                                 <div class="space-y-2">
                                     <!-- Phone input -->
                                     <div class="flex items-center gap-2 ring-1 ring-slate-200 rounded-xl px-4 h-12 focus-within:border border-black transition-all bg-white">
                                         <Phone :size="15" class="text-outline shrink-0" />
-                                        <input v-model="phone" type="tel" placeholder="Staff phone number"
+                                        <input v-model="phone" type="tel" :placeholder="t('Staff phone number')"
                                             class="flex-1 text-sm bg-transparent border-none focus:ring-0 placeholder:text-gray-300"
                                             @keyup.enter="addStaff" />
                                     </div>
@@ -116,24 +117,24 @@ const initials = (name) => (name || '?').split(' ').map(p => p[0]).join('').toUp
                                         <button @click="role = 'manager'"
                                             class="flex-1 flex items-center justify-center gap-2 h-10 rounded-xl text-xs font-bold transition-all"
                                             :class="role === 'manager' ? 'bg-primary text-white' : 'bg-gray-100 text-on-surface-variant'">
-                                            <Shield :size="13" /> Manager
+                                            <Shield :size="13" /> {{ t('Manager') }}
                                         </button>
                                         <button @click="role = 'viewer'"
                                             class="flex-1 flex items-center justify-center gap-2 h-10 rounded-xl text-xs font-bold transition-all"
                                             :class="role === 'viewer' ? 'bg-primary text-white' : 'bg-gray-100 text-on-surface-variant'">
-                                            <Eye :size="13" /> Viewer
+                                            <Eye :size="13" /> {{ t('Viewer') }}
                                         </button>
                                     </div>
                                     <!-- Role description -->
                                     <p class="text-[11px] text-outline px-1">
-                                        <template v-if="role === 'manager'">Can view, create &amp; cancel bookings</template>
-                                        <template v-else>Can view bookings only</template>
+                                        <template v-if="role === 'manager'">{{ t('Can view, create and cancel bookings') }}</template>
+                                        <template v-else>{{ t('Can view bookings only') }}</template>
                                     </p>
                                     <button @click="addStaff" :disabled="addLoading"
                                         class="w-full bg-primary text-white text-sm font-extrabold py-3 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-60">
                                         <Loader2 v-if="addLoading" :size="15" class="animate-spin" />
                                         <UserPlus v-else :size="15" />
-                                        Add Staff
+                                        {{ t('Add Staff') }}
                                     </button>
                                 </div>
                             </div>
@@ -141,7 +142,7 @@ const initials = (name) => (name || '?').split(' ').map(p => p[0]).join('').toUp
                             <!-- Staff List -->
                             <div>
                                 <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-3">
-                                    Current Staff
+                                    {{ t('Current Staff') }}
                                     <span v-if="staff.length" class="ml-1 bg-gray-100 text-on-surface-variant px-1.5 py-0.5 rounded-full text-[10px]">{{ staff.length }}</span>
                                 </p>
 
@@ -154,8 +155,8 @@ const initials = (name) => (name || '?').split(' ').map(p => p[0]).join('').toUp
                                     <div class="w-12 h-12 rounded-2xl bg-gray-100 flex items-center justify-center mb-3">
                                         <Users :size="22" class="text-outline" />
                                     </div>
-                                    <p class="text-sm font-bold text-on-surface-variant">No staff added yet</p>
-                                    <p class="text-xs text-outline mt-1">Add staff by phone number above</p>
+                                    <p class="text-sm font-bold text-on-surface-variant">{{ t('No staff added yet') }}</p>
+                                    <p class="text-xs text-outline mt-1">{{ t('Add staff by phone number above') }}</p>
                                 </div>
 
                                 <div v-else class="space-y-2">

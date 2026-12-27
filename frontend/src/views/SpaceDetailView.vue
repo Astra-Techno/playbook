@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { rupees } from '../utils/format'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -72,8 +73,8 @@ const menuItems = computed(() => [
 </script>
 
 <template>
-    <Teleport to="#header-subject">{{ space?.name || 'Space' }}</Teleport>
-    <Teleport to="#header-subtitle">Space Settings</Teleport>
+    <Teleport to="#header-subject">{{ space?.name || t('Space') }}</Teleport>
+    <Teleport to="#header-subtitle">{{ t('Space Settings') }}</Teleport>
 
     <div class="min-h-full bg-white">
 
@@ -99,7 +100,7 @@ const menuItems = computed(() => [
                             : 'bg-emerald-500 text-white'">
                         <Users v-if="space.booking_mode === 'shared'" :size="10" :stroke-width="3" />
                         <Lock v-else :size="10" :stroke-width="3" />
-                        {{ space.booking_mode === 'shared' ? `Shared · ${space.capacity} cap` : 'Exclusive' }}
+                        {{ space.booking_mode === 'shared' ? `Shared · ${space.capacity} cap` : t('Exclusive') }}
                     </div>
                 </div>
 
@@ -108,15 +109,15 @@ const menuItems = computed(() => [
                     <p v-if="space.description" class="text-sm text-on-surface-variant mt-0.5">{{ space.description }}</p>
                     <div class="mt-3 flex items-end justify-between">
                         <div v-if="space.hourly_rate">
-                            <span class="text-xs text-outline font-medium block">Rate</span>
-                            <span class="text-on-surface font-bold text-lg">{{ rupees(space.hourly_rate) }}<span class="text-sm font-normal text-on-surface-variant">/hr</span></span>
+                            <span class="text-xs text-outline font-medium block">{{ t('Rate') }}</span>
+                            <span class="text-on-surface font-bold text-lg">{{ rupees(space.hourly_rate) }}<span class="text-sm font-normal text-on-surface-variant">{{ t('/hr') }}</span></span>
                         </div>
                         <div v-else>
-                            <span class="text-xs text-outline">Uses venue base rate</span>
+                            <span class="text-xs text-outline">{{ t('Uses venue base rate') }}</span>
                         </div>
                         <button @click="router.push(`/my-venues/${venueId}/spaces`)"
                             class="text-xs font-bold text-on-surface bg-gray-100 px-3 py-1.5 rounded-full">
-                            All Spaces
+                            {{ t('All Spaces') }}
                         </button>
                     </div>
                 </div>
@@ -124,7 +125,7 @@ const menuItems = computed(() => [
 
             <!-- Menu -->
             <div class="px-4 pb-8">
-                <p class="text-[11px] font-bold text-outline uppercase tracking-widest mb-2 px-1">Configure</p>
+                <p class="text-[11px] font-bold text-outline uppercase tracking-widest mb-2 px-1">{{ t('Configure') }}</p>
                 <div class="bg-white rounded-2xl overflow-hidden divide-y divide-slate-50" style="box-shadow:0 1px 6px rgba(0,0,0,0.06)">
                     <button
                         v-for="item in menuItems"
@@ -135,8 +136,8 @@ const menuItems = computed(() => [
                             <component :is="item.icon" :size="17" class="text-on-surface-variant" />
                         </div>
                         <div class="flex-1 text-left">
-                            <p class="text-sm font-semibold text-on-surface">{{ item.label }}</p>
-                            <p class="text-xs text-outline">{{ item.desc }}</p>
+                            <p class="text-sm font-semibold text-on-surface">{{ t(item.label) }}</p>
+                            <p class="text-xs text-outline">{{ t(item.desc) }}</p>
                         </div>
                         <ChevronRight :size="15" class="text-gray-300" />
                     </button>

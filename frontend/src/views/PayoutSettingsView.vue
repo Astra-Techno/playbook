@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
@@ -66,10 +67,10 @@ const save = async () => {
   <div class="min-h-screen bg-white">
     <div class="sticky top-0 z-10 bg-white border-b border-gray-100 px-4 py-3 flex items-center gap-3">
       <button @click="router.back()" class="text-on-surface-variant"><ChevronLeft :size="24" /></button>
-      <p class="font-bold flex-1">Payout Settings</p>
+      <p class="font-bold flex-1">{{ t('Payout Settings') }}</p>
     </div>
 
-    <div v-if="loading" class="py-20 text-center text-outline">Loading...</div>
+    <div v-if="loading" class="py-20 text-center text-outline">{{ t('Loading...') }}</div>
 
     <div v-else class="page-gutter py-4 max-w-lg mx-auto">
       <!-- Status -->
@@ -87,17 +88,17 @@ const save = async () => {
       <!-- Commission info -->
       <div class="bg-gray-50 rounded-xl p-4 mb-6 flex items-center gap-3">
         <Info :size="18" class="text-outline shrink-0" />
-        <p class="text-sm text-on-surface-variant">Platform fee: {{ commission }}% · You receive: {{ 100 - commission }}% per booking</p>
+        <p class="text-sm text-on-surface-variant">{{ t('Platform fee:') }} {{ commission }}% · {{ t('You receive, per booking:') }} {{ 100 - commission }}%</p>
       </div>
 
       <!-- Method toggle -->
-      <p class="font-bold text-sm mb-2">Payout Method</p>
+      <p class="font-bold text-sm mb-2">{{ t('Payout Method') }}</p>
       <div class="grid grid-cols-2 gap-3 mb-6">
         <button @click="accountType = 'bank_account'"
           class="rounded-xl py-4 text-center border-2 transition-all"
           :class="accountType === 'bank_account' ? 'border-primary bg-primary/5' : 'border-gray-200 bg-gray-50'">
           <Building2 :size="24" class="mx-auto mb-1" :class="accountType === 'bank_account' ? 'text-primary' : 'text-outline'" />
-          <span class="text-xs font-bold" :class="accountType === 'bank_account' ? 'text-primary' : 'text-outline'">Bank Account</span>
+          <span class="text-xs font-bold" :class="accountType === 'bank_account' ? 'text-primary' : 'text-outline'">{{ t('Bank Account') }}</span>
         </button>
         <button @click="accountType = 'upi'"
           class="rounded-xl py-4 text-center border-2 transition-all"
@@ -110,31 +111,31 @@ const save = async () => {
       <!-- Fields -->
       <div class="space-y-4 mb-8">
         <div>
-          <label class="text-sm font-semibold text-on-surface-variant">Account Holder Name</label>
-          <input v-model="holder" type="text" placeholder="Full name as per bank/UPI" class="input-field mt-1" />
+          <label class="text-sm font-semibold text-on-surface-variant">{{ t('Account Holder Name') }}</label>
+          <input v-model="holder" type="text" :placeholder="t('Full name as per bank/UPI')" class="input-field mt-1" />
         </div>
         <template v-if="accountType === 'bank_account'">
           <div>
-            <label class="text-sm font-semibold text-on-surface-variant">Account Number</label>
-            <input v-model="account" type="text" placeholder="Enter account number" class="input-field mt-1" inputmode="numeric" />
+            <label class="text-sm font-semibold text-on-surface-variant">{{ t('Account Number') }}</label>
+            <input v-model="account" type="text" :placeholder="t('Enter account number')" class="input-field mt-1" inputmode="numeric" />
           </div>
           <div>
-            <label class="text-sm font-semibold text-on-surface-variant">IFSC Code</label>
-            <input v-model="ifsc" type="text" placeholder="e.g. SBIN0001234" class="input-field mt-1" />
+            <label class="text-sm font-semibold text-on-surface-variant">{{ t('IFSC Code') }}</label>
+            <input v-model="ifsc" type="text" :placeholder="t('e.g. SBIN0001234')" class="input-field mt-1" />
           </div>
         </template>
         <div v-if="accountType === 'upi'">
-          <label class="text-sm font-semibold text-on-surface-variant">UPI VPA</label>
-          <input v-model="upi" type="text" placeholder="e.g. yourname@upi" class="input-field mt-1" />
+          <label class="text-sm font-semibold text-on-surface-variant">{{ t('UPI VPA') }}</label>
+          <input v-model="upi" type="text" :placeholder="t('e.g. yourname@upi')" class="input-field mt-1" />
         </div>
         <div>
-          <label class="text-sm font-semibold text-on-surface-variant">PAN Number <span class="text-outline font-normal">(optional)</span></label>
-          <input v-model="pan" type="text" placeholder="For tax purposes" class="input-field mt-1" />
+          <label class="text-sm font-semibold text-on-surface-variant">{{ t('PAN Number') }} <span class="text-outline font-normal">{{ t('(optional)') }}</span></label>
+          <input v-model="pan" type="text" :placeholder="t('For tax purposes')" class="input-field mt-1" />
         </div>
       </div>
 
       <button @click="save" :disabled="saving" class="btn-primary w-full !py-3.5 !text-base">
-        {{ saving ? 'Saving...' : 'Save & Verify' }}
+        {{ saving ? t('Saving...') : t('Save & Verify') }}
       </button>
     </div>
   </div>

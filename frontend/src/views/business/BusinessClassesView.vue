@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../../i18n'
 // Classes (/my-venues/:id/classes): a tuition centre's or teacher's batches (days, time, seats,
 // monthly fee, open or closed), each batch's students, and the fees due. The team adds batches
 // and students taken by phone, marks a month's fee paid and removes a student. Same as the
@@ -107,49 +108,49 @@ const active = (list) => (list || []).filter(s => s.state === 'active')
     <div class="page-gutter pb-28 pt-3">
         <Teleport to="#header-subject"><span v-if="placeName">{{ placeName }}</span></Teleport>
         <div class="flex items-center justify-between">
-            <h1 class="text-[22px] font-bold text-on-surface">Classes</h1>
-            <button v-if="batches && tab === 'batches'" type="button" class="bc-btn" @click="openBatchForm()"><Plus :size="15" />Add a batch</button>
+            <h1 class="text-[22px] font-bold text-on-surface">{{ t('Classes') }}</h1>
+            <button v-if="batches && tab === 'batches'" type="button" class="bc-btn" @click="openBatchForm()"><Plus :size="15" />{{ t('Add a batch') }}</button>
         </div>
-        <div class="mt-3 flex gap-2" role="tablist" aria-label="Batches or fees">
-            <button v-for="t in [['batches', 'Batches'], ['fees', `Fees due${fees && fees.length ? ` (${fees.length})` : ''}`]]" :key="t[0]" type="button" role="tab" :aria-selected="tab === t[0]"
-                class="h-9 rounded-full border px-4 text-[13px] font-semibold" :class="tab === t[0] ? 'border-on-surface bg-on-surface text-white' : 'border-surface-variant/70 text-on-surface'" @click="tab = t[0]">{{ t[1] }}</button>
+        <div class="mt-3 flex gap-2" role="tablist" :aria-label="t('Batches or fees')">
+            <button v-for="tb in [['batches', t('Batches')], ['fees', t('Fees due') + (fees && fees.length ? ` (${fees.length})` : '')]]" :key="tb[0]" type="button" role="tab" :aria-selected="tab === tb[0]"
+                class="h-9 rounded-full border px-4 text-[13px] font-semibold" :class="tab === tb[0] ? 'border-on-surface bg-on-surface text-white' : 'border-surface-variant/70 text-on-surface'" @click="tab = tb[0]">{{ tb[1] }}</button>
         </div>
 
         <div v-if="failed" class="mt-4 rounded-2xl bg-surface-container-low p-6 text-center"><p class="text-[15px] font-semibold text-on-surface">{{ failed }}</p></div>
         <div v-else-if="!batches" class="mt-4 space-y-2"><div v-for="i in 3" :key="i" class="h-24 animate-pulse rounded-2xl bg-surface-container" /></div>
 
         <template v-else-if="tab === 'batches'">
-            <p v-if="!batches.length" class="mt-4 rounded-2xl bg-surface-container-low p-6 text-center text-[14px] text-on-surface-variant">No batches yet. Add one with its days, time, seats and fee, so students can join.</p>
+            <p v-if="!batches.length" class="mt-4 rounded-2xl bg-surface-container-low p-6 text-center text-[14px] text-on-surface-variant">{{ t('No batches yet. Add one with its days, time, seats and fee, so students can join.') }}</p>
             <ul class="mt-4 space-y-3">
                 <li v-for="b in batches" :key="b.id" class="rounded-2xl border border-surface-variant/50 text-[13.5px]" :class="b.status !== 'open' && 'opacity-70'">
                     <button type="button" class="flex w-full items-start gap-3 p-4 text-left" :aria-expanded="openBatch === b.id" @click="toggleBatch(b)">
                         <div class="min-w-0 flex-1">
-                            <p class="text-[15px] font-bold text-on-surface">{{ b.name }}<template v-if="b.status !== 'open'"> · Closed</template></p>
+                            <p class="text-[15px] font-bold text-on-surface">{{ b.name }}<template v-if="b.status !== 'open'"> {{ t('· Closed') }}</template></p>
                             <p v-if="b.for_whom" class="text-on-surface-variant">{{ b.for_whom }}</p>
-                            <p class="text-on-surface-variant">{{ b.when }} · {{ b.mode === 'online' ? 'Online' : 'At the class' }}</p>
-                            <p class="mt-0.5 font-semibold text-on-surface">{{ b.fee ? `${rupees(b.fee)} a month` : 'Free' }} · {{ seatsLine(b) }}</p>
-                            <p v-if="b.starts_on" class="text-[12.5px] text-on-surface-variant">Starts {{ untilWords(b.starts_on) }}</p>
+                            <p class="text-on-surface-variant">{{ b.when }} · {{ b.mode === 'online' ? t('Online') : t('At the class') }}</p>
+                            <p class="mt-0.5 font-semibold text-on-surface">{{ b.fee ? `${rupees(b.fee)} a month` : t('Free') }} · {{ t(seatsLine(b)) }}</p>
+                            <p v-if="b.starts_on" class="text-[12.5px] text-on-surface-variant">{{ t('Starts') }} {{ untilWords(b.starts_on) }}</p>
                         </div>
                         <ChevronDown :size="18" class="mt-1 shrink-0 text-on-surface-variant transition-transform" :class="openBatch === b.id && 'rotate-180'" />
                     </button>
                     <div v-if="openBatch === b.id" class="border-t border-surface-variant/40 px-4 pb-4 pt-3">
                         <div class="flex flex-wrap gap-2">
-                            <button type="button" class="bc-btn" @click="openBatchForm(b)"><Pencil :size="14" />Change</button>
-                            <button v-if="b.status === 'open'" type="button" class="bc-btn" @click="openStudent(b)"><Plus :size="14" />Add a student</button>
+                            <button type="button" class="bc-btn" @click="openBatchForm(b)"><Pencil :size="14" />{{ t('Change') }}</button>
+                            <button v-if="b.status === 'open'" type="button" class="bc-btn" @click="openStudent(b)"><Plus :size="14" />{{ t('Add a student') }}</button>
                         </div>
-                        <p v-if="!students[b.id]" class="mt-3 text-on-surface-variant">Loading students…</p>
-                        <p v-else-if="!active(students[b.id]).length" class="mt-3 text-on-surface-variant">No students yet.</p>
+                        <p v-if="!students[b.id]" class="mt-3 text-on-surface-variant">{{ t('Loading students…') }}</p>
+                        <p v-else-if="!active(students[b.id]).length" class="mt-3 text-on-surface-variant">{{ t('No students yet.') }}</p>
                         <ul v-else class="mt-3 divide-y divide-surface-variant/40">
                             <li v-for="s in active(students[b.id])" :key="s.id" class="py-2.5">
                                 <div class="flex items-start justify-between gap-2">
                                     <p class="font-semibold text-on-surface">{{ s.student }}<template v-if="s.age">, {{ s.age }}</template></p>
-                                    <span class="shrink-0 text-[12px] font-bold" :class="feeTone(s.fee_state)">{{ feeWord(s.fee_state) }}</span>
+                                    <span class="shrink-0 text-[12px] font-bold" :class="feeTone(s.fee_state)">{{ t(feeWord(s.fee_state)) }}</span>
                                 </div>
-                                <p class="text-[12.5px] text-on-surface-variant">{{ s.parent?.name && s.parent.name !== s.student ? `${s.parent.name} · ` : '' }}Joined {{ untilWords(s.joined_on) }}<template v-if="s.due_on && s.fee_state !== 'paid'"> · due {{ untilWords(s.due_on) }}</template><template v-if="s.paid_until && s.fee_state === 'paid'"> · paid to {{ untilWords(s.paid_until) }}</template></p>
+                                <p class="text-[12.5px] text-on-surface-variant">{{ s.parent?.name && s.parent.name !== s.student ? `${s.parent.name} · ` : '' }}{{ t('Joined') }} {{ untilWords(s.joined_on) }}<template v-if="s.due_on && s.fee_state !== 'paid'"> · {{ t('due') }} {{ untilWords(s.due_on) }}</template><template v-if="s.paid_until && s.fee_state === 'paid'"> · {{ t('paid to') }} {{ untilWords(s.paid_until) }}</template></p>
                                 <div class="mt-1.5 flex flex-wrap gap-2">
-                                    <a v-if="s.parent?.phone" :href="`tel:${s.parent.phone}`" class="bc-btn h-8"><Phone :size="13" />Call</a>
-                                    <button v-if="s.fee && s.fee_state !== 'paid' && s.fee_state !== 'first'" type="button" class="bc-btn h-8" :disabled="busy" @click="markPaid(s)">Mark {{ rupees(s.fee) }} paid</button>
-                                    <button type="button" class="bc-btn h-8 text-error" :disabled="busy" @click="removeStudent(s)">Remove</button>
+                                    <a v-if="s.parent?.phone" :href="`tel:${s.parent.phone}`" class="bc-btn h-8"><Phone :size="13" />{{ t('Call') }}</a>
+                                    <button v-if="s.fee && s.fee_state !== 'paid' && s.fee_state !== 'first'" type="button" class="bc-btn h-8" :disabled="busy" @click="markPaid(s)">{{ t('Mark as paid') }}: {{ rupees(s.fee) }}</button>
+                                    <button type="button" class="bc-btn h-8 text-error" :disabled="busy" @click="removeStudent(s)">{{ t('Remove') }}</button>
                                 </div>
                             </li>
                         </ul>
@@ -159,7 +160,7 @@ const active = (list) => (list || []).filter(s => s.state === 'active')
         </template>
 
         <template v-else>
-            <p v-if="!fees || !fees.length" class="mt-4 rounded-2xl bg-surface-container-low p-6 text-center text-[14px] text-on-surface-variant">No fees due. Everyone has paid.</p>
+            <p v-if="!fees || !fees.length" class="mt-4 rounded-2xl bg-surface-container-low p-6 text-center text-[14px] text-on-surface-variant">{{ t('No fees due. Everyone has paid.') }}</p>
             <ul v-else class="mt-4 space-y-2.5">
                 <li v-for="s in fees" :key="s.id" class="rounded-2xl border border-surface-variant/50 p-3.5 text-[13.5px]">
                     <div class="flex items-start justify-between gap-2">
@@ -167,10 +168,10 @@ const active = (list) => (list || []).filter(s => s.state === 'active')
                         <p class="text-[15px] font-extrabold text-on-surface">{{ rupees(s.fee) }}</p>
                     </div>
                     <p class="text-on-surface-variant">{{ s.batch }} · {{ s.when }}</p>
-                    <p class="font-bold" :class="feeTone(s.fee_state)">{{ feeWord(s.fee_state) }}<template v-if="s.due_on"> · {{ untilWords(s.due_on) }}</template></p>
+                    <p class="font-bold" :class="feeTone(s.fee_state)">{{ t(feeWord(s.fee_state)) }}<template v-if="s.due_on"> · {{ untilWords(s.due_on) }}</template></p>
                     <div class="mt-1.5 flex flex-wrap gap-2">
-                        <a v-if="s.parent?.phone" :href="`tel:${s.parent.phone}`" class="bc-btn h-8"><Phone :size="13" />Call {{ s.parent.name }}</a>
-                        <button type="button" class="bc-btn h-8" :disabled="busy" @click="markPaid(s)">Mark paid</button>
+                        <a v-if="s.parent?.phone" :href="`tel:${s.parent.phone}`" class="bc-btn h-8"><Phone :size="13" />{{ t('Call') }} {{ s.parent.name }}</a>
+                        <button type="button" class="bc-btn h-8" :disabled="busy" @click="markPaid(s)">{{ t('Mark paid') }}</button>
                     </div>
                 </li>
             </ul>
@@ -180,46 +181,46 @@ const active = (list) => (list || []).filter(s => s.state === 'active')
             <div v-if="batchForm" class="fixed inset-0 z-[300] flex items-end justify-center bg-black/50 sm:items-center" @click.self="batchForm = null">
                 <form role="dialog" aria-modal="true" aria-labelledby="bcb-h" class="max-h-[92vh] w-full max-w-[430px] overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl" @submit.prevent="saveBatch">
                     <div class="flex items-start justify-between">
-                        <h2 id="bcb-h" class="text-[20px] font-bold text-on-surface">{{ batchForm.id ? 'Change batch' : 'Add a batch' }}</h2>
-                        <button type="button" class="-mr-1 rounded-full p-1.5 hover:bg-surface-container" aria-label="Close" @click="batchForm = null"><X :size="20" /></button>
+                        <h2 id="bcb-h" class="text-[20px] font-bold text-on-surface">{{ batchForm.id ? t('Change batch') : t('Add a batch') }}</h2>
+                        <button type="button" class="-mr-1 rounded-full p-1.5 hover:bg-surface-container" :aria-label="t('Close')" @click="batchForm = null"><X :size="20" /></button>
                     </div>
-                    <label class="bc-l mt-3 block">Name<input v-model="bf.name" class="input-field mt-1" maxlength="60" placeholder="Class 10 Maths" /></label>
-                    <label class="bc-l mt-3 block">Who it is for (optional)<input v-model="bf.forWhom" class="input-field mt-1" maxlength="60" placeholder="Class 10, state board" /></label>
-                    <p class="bc-l mt-3">Days</p>
+                    <label class="bc-l mt-3 block">{{ t('Name') }}<input v-model="bf.name" class="input-field mt-1" maxlength="60" :placeholder="t('Class 10 Maths')" /></label>
+                    <label class="bc-l mt-3 block">{{ t('Who it is for (optional)') }}<input v-model="bf.forWhom" class="input-field mt-1" maxlength="60" :placeholder="t('Class 10, state board')" /></label>
+                    <p class="bc-l mt-3">{{ t('Days') }}</p>
                     <div class="mt-1 flex flex-wrap gap-1.5">
                         <button v-for="[d, w] in BATCH_DAYS" :key="d" type="button" :aria-pressed="bf.weekdays.includes(d)" class="bc-chip" :class="bf.weekdays.includes(d) && 'bc-chip-on'" @click="toggleDay(d)">{{ w }}</button>
                     </div>
                     <div class="mt-3 grid grid-cols-2 gap-3">
-                        <label class="bc-l">Starts<input v-model="bf.start" class="input-field mt-1" placeholder="17:00" /></label>
-                        <label class="bc-l">Ends<input v-model="bf.end" class="input-field mt-1" placeholder="18:00" /></label>
-                        <label class="bc-l">Seats<input v-model="bf.seats" class="input-field mt-1" inputmode="numeric" /></label>
-                        <label class="bc-l">Fee a month ₹<input v-model="bf.fee" class="input-field mt-1" inputmode="numeric" placeholder="0 for free" /></label>
+                        <label class="bc-l">{{ t('Starts') }}<input v-model="bf.start" class="input-field mt-1" placeholder="17:00" /></label>
+                        <label class="bc-l">{{ t('Ends') }}<input v-model="bf.end" class="input-field mt-1" placeholder="18:00" /></label>
+                        <label class="bc-l">{{ t('Seats') }}<input v-model="bf.seats" class="input-field mt-1" inputmode="numeric" /></label>
+                        <label class="bc-l">{{ t('Fee a month ₹') }}<input v-model="bf.fee" class="input-field mt-1" inputmode="numeric" :placeholder="t('0 for free')" /></label>
                     </div>
-                    <div class="mt-3 flex gap-2" role="radiogroup" aria-label="Where">
+                    <div class="mt-3 flex gap-2" role="radiogroup" :aria-label="t('Where')">
                         <button v-for="m in [['place', 'At the class'], ['online', 'Online']]" :key="m[0]" type="button" role="radio" :aria-checked="bf.mode === m[0]" class="bc-chip" :class="bf.mode === m[0] && 'bc-chip-on'" @click="bf.mode = m[0]">{{ m[1] }}</button>
                     </div>
-                    <label class="bc-l mt-3 block">Starts on (optional)<input v-model="bf.startsOn" type="date" class="input-field mt-1" /></label>
-                    <label class="mt-3 flex items-center gap-2 text-[14px] text-on-surface"><input v-model="bf.open" type="checkbox" class="h-5 w-5 accent-primary" />Open for students to join</label>
-                    <button type="submit" class="btn-primary mt-5 w-full" :disabled="busy">Save batch</button>
+                    <label class="bc-l mt-3 block">{{ t('Starts on (optional)') }}<input v-model="bf.startsOn" type="date" class="input-field mt-1" /></label>
+                    <label class="mt-3 flex items-center gap-2 text-[14px] text-on-surface"><input v-model="bf.open" type="checkbox" class="h-5 w-5 accent-primary" />{{ t('Open for students to join') }}</label>
+                    <button type="submit" class="btn-primary mt-5 w-full" :disabled="busy">{{ t('Save batch') }}</button>
                 </form>
             </div>
             <div v-if="studentFor" class="fixed inset-0 z-[300] flex items-end justify-center bg-black/50 sm:items-center" @click.self="studentFor = null">
                 <form role="dialog" aria-modal="true" aria-labelledby="bcs-h" class="w-full max-w-[430px] rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl" @submit.prevent="saveStudent">
                     <div class="flex items-start justify-between">
-                        <h2 id="bcs-h" class="text-[20px] font-bold text-on-surface">Add a student</h2>
-                        <button type="button" class="-mr-1 rounded-full p-1.5 hover:bg-surface-container" aria-label="Close" @click="studentFor = null"><X :size="20" /></button>
+                        <h2 id="bcs-h" class="text-[20px] font-bold text-on-surface">{{ t('Add a student') }}</h2>
+                        <button type="button" class="-mr-1 rounded-full p-1.5 hover:bg-surface-container" :aria-label="t('Close')" @click="studentFor = null"><X :size="20" /></button>
                     </div>
-                    <p class="text-[13px] text-on-surface-variant">To {{ studentFor.name }}, taken by phone or at the door.</p>
+                    <p class="text-[13px] text-on-surface-variant">{{ studentFor.name }} · {{ t('Taken by phone or at the door.') }}</p>
                     <div class="mt-3 grid grid-cols-3 gap-3">
-                        <label class="bc-l col-span-2">Student's name<input v-model="sf.student" class="input-field mt-1" maxlength="60" /></label>
-                        <label class="bc-l">Age<input v-model="sf.age" class="input-field mt-1" inputmode="numeric" /></label>
+                        <label class="bc-l col-span-2">{{ t('Student\'s name') }}<input v-model="sf.student" class="input-field mt-1" maxlength="60" /></label>
+                        <label class="bc-l">{{ t('Age') }}<input v-model="sf.age" class="input-field mt-1" inputmode="numeric" /></label>
                     </div>
                     <div class="mt-3 grid grid-cols-2 gap-3">
-                        <label class="bc-l">Parent's name<input v-model="sf.parent" class="input-field mt-1" maxlength="60" placeholder="If not the student" /></label>
-                        <label class="bc-l">Mobile<input v-model="sf.phone" class="input-field mt-1" inputmode="tel" maxlength="14" /></label>
+                        <label class="bc-l">{{ t('Parent\'s name') }}<input v-model="sf.parent" class="input-field mt-1" maxlength="60" :placeholder="t('If not the student')" /></label>
+                        <label class="bc-l">{{ t('Mobile') }}<input v-model="sf.phone" class="input-field mt-1" inputmode="tel" maxlength="14" /></label>
                     </div>
-                    <label v-if="studentFor.fee" class="mt-3 flex items-center gap-2 text-[14px] text-on-surface"><input v-model="sf.firstMonthPaid" type="checkbox" class="h-5 w-5 accent-primary" />The first month ({{ rupees(studentFor.fee) }}) is paid</label>
-                    <button type="submit" class="btn-primary mt-5 w-full" :disabled="busy">Add student</button>
+                    <label v-if="studentFor.fee" class="mt-3 flex items-center gap-2 text-[14px] text-on-surface"><input v-model="sf.firstMonthPaid" type="checkbox" class="h-5 w-5 accent-primary" />{{ t('The first month is paid') }} ({{ rupees(studentFor.fee) }})</label>
+                    <button type="submit" class="btn-primary mt-5 w-full" :disabled="busy">{{ t('Add student') }}</button>
                 </form>
             </div>
         </Teleport>

@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { computed, ref } from 'vue'
 import axios from 'axios'
 import { useToastStore } from '../stores/toast'
@@ -90,7 +91,7 @@ const cancelBooking = async () => {
                         <div class="pt-3 pb-4 px-5 border-b border-gray-100">
                             <div class="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-4"></div>
                             <div class="flex items-center justify-between">
-                                <h3 class="text-base font-extrabold text-on-surface">Booking Details</h3>
+                                <h3 class="text-base font-extrabold text-on-surface">{{ t('Booking Details') }}</h3>
                                 <button @click="close"
                                     class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 active:scale-90 transition-transform">
                                     <X :size="16" class="text-on-surface-variant" />
@@ -104,7 +105,7 @@ const cancelBooking = async () => {
                             <!-- Status badge -->
                             <div class="flex items-center justify-between">
                                 <span class="text-xs font-bold px-3 py-1.5 rounded-full" :class="statusMeta.cls">
-                                    {{ statusMeta.label }}
+                                    {{ t(statusMeta.label) }}
                                 </span>
                                 <span v-if="booking.total_price"
                                     class="text-lg font-extrabold text-on-surface flex items-center gap-0.5">
@@ -122,7 +123,7 @@ const cancelBooking = async () => {
                                     <p v-if="playerPhone" class="text-xs text-on-surface-variant flex items-center gap-1 mt-0.5">
                                         <Phone :size="10" /> {{ playerPhone }}
                                     </p>
-                                    <p v-else class="text-xs text-outline">Member</p>
+                                    <p v-else class="text-xs text-outline">{{ t('Member') }}</p>
                                 </div>
                             </div>
 
@@ -131,14 +132,14 @@ const cancelBooking = async () => {
                                 <div v-if="spaceName" class="bg-white rounded-2xl px-4 py-3">
                                     <div class="flex items-center gap-1.5 mb-1">
                                         <MapPin :size="12" class="text-outline" />
-                                        <span class="text-[10px] font-bold text-outline uppercase tracking-wide">Space</span>
+                                        <span class="text-[10px] font-bold text-outline uppercase tracking-wide">{{ t('Space') }}</span>
                                     </div>
                                     <p class="text-sm font-bold text-on-surface truncate">{{ spaceName }}</p>
                                 </div>
                                 <div class="bg-white rounded-2xl px-4 py-3" :class="spaceName ? '' : 'col-span-2'">
                                     <div class="flex items-center gap-1.5 mb-1">
                                         <CalendarDays :size="12" class="text-outline" />
-                                        <span class="text-[10px] font-bold text-outline uppercase tracking-wide">Date</span>
+                                        <span class="text-[10px] font-bold text-outline uppercase tracking-wide">{{ t('Date') }}</span>
                                     </div>
                                     <p class="text-sm font-bold text-on-surface">{{ formatDate(booking.start_time) }}</p>
                                 </div>
@@ -148,7 +149,7 @@ const cancelBooking = async () => {
                             <div class="bg-white rounded-2xl px-4 py-3 flex items-center gap-3">
                                 <Clock :size="18" class="text-on-surface shrink-0" />
                                 <div>
-                                    <p class="text-[10px] font-bold text-outline uppercase tracking-wide mb-0.5">Time</p>
+                                    <p class="text-[10px] font-bold text-outline uppercase tracking-wide mb-0.5">{{ t('Time') }}</p>
                                     <p class="text-sm font-extrabold text-on-surface">
                                         {{ formatTime(booking.start_time) }} – {{ formatTime(booking.end_time) }}
                                     </p>
@@ -170,7 +171,7 @@ const cancelBooking = async () => {
                                        active:bg-red-100 active:scale-[0.98] transition-all
                                        disabled:opacity-50">
                                 <Loader2 v-if="cancelLoading" :size="16" class="animate-spin" />
-                                <span v-else>Cancel Booking</span>
+                                <span v-else>{{ t('Cancel Booking') }}</span>
                             </button>
                         </div>
                     </div>

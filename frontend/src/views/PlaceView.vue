@@ -29,7 +29,7 @@ const profile = computed(() => data.value?.profile || {})
 const model = computed(() => bookingModel(data.value))
 const broken = ref([])
 const photos = computed(() => [place.value.image_url, ...(place.value.photos || []).map(p => p?.url || p)].filter(src => src && !broken.value.includes(src)))
-const details = computed(() => detailLines(profile.value.details, fields.value))
+const details = computed(() => detailLines(profile.value.details, fields.value, t))
 const terms = computed(() => termsLine(profile.value, lang.value === 'ta'))
 const licence = computed(() => licenceLine(place.value.licence))
 const hours = computed(() => data.value?.appointment || data.value?.visit || null)
@@ -148,7 +148,7 @@ const howToPay = computed(() => ({
                         <p class="place-stat-v">{{ data.service.area_km }} km</p>
                     </div>
                     <div v-if="profile.capacity" class="place-stat">
-                        <p class="place-stat-k">{{ category.capacity_label || t('guests') }}</p>
+                        <p class="place-stat-k">{{ category.capacity_label ? t(category.capacity_label) : t('guests') }}</p>
                         <p class="place-stat-v">{{ profile.capacity }}</p>
                     </div>
                 </div>

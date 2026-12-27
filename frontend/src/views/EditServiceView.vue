@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
@@ -197,7 +198,7 @@ const save = async () => {
                 class="flex items-center gap-1.5 bg-primary text-white font-bold text-sm px-4 py-2 rounded-xl disabled:opacity-50 active:scale-95 transition-all">
                 <Loader2 v-if="saving" :size="14" class="animate-spin" />
                 <Check v-else :size="14" />
-                Save
+                {{ t('Save') }}
             </button>
         </div>
 
@@ -211,7 +212,7 @@ const save = async () => {
             <!-- ── Photo ── -->
             <div class="bg-white rounded-2xl overflow-hidden ring-1 ring-slate-100 shadow-sm">
                 <div class="px-4 pt-4 pb-2">
-                    <p class="text-[10px] font-black text-outline uppercase tracking-widest">Photo</p>
+                    <p class="text-[10px] font-black text-outline uppercase tracking-widest">{{ t('Photo') }}</p>
                 </div>
                 <div class="relative h-48 bg-gray-100 cursor-pointer">
                     <img v-if="imagePreview || form.image_url"
@@ -219,7 +220,7 @@ const save = async () => {
                         class="w-full h-full object-cover" />
                     <div v-else class="absolute inset-0 flex flex-col items-center justify-center gap-2 text-outline">
                         <Camera :size="36" />
-                        <p class="text-sm font-medium text-outline">Tap to add a photo</p>
+                        <p class="text-sm font-medium text-outline">{{ t('Tap to add a photo') }}</p>
                     </div>
                     <label class="absolute inset-0 cursor-pointer">
                         <input type="file" accept="image/jpeg,image/png,image/webp"
@@ -232,7 +233,7 @@ const save = async () => {
                     <div v-if="!uploadLoading && (imagePreview || form.image_url)"
                         class="absolute bottom-3 right-3">
                         <label class="flex items-center gap-1.5 bg-black/60 text-white text-xs font-bold px-3 py-1.5 rounded-full cursor-pointer">
-                            <Camera :size="12" /> Change
+                            <Camera :size="12" /> {{ t('Change') }}
                             <input type="file" accept="image/jpeg,image/png,image/webp"
                                 class="hidden" @change="handleImageSelect" />
                         </label>
@@ -243,20 +244,20 @@ const save = async () => {
             <!-- ── Basic Info ── -->
             <div class="bg-white rounded-2xl ring-1 ring-slate-100 shadow-sm divide-y divide-slate-50">
                 <div class="px-4 py-3">
-                    <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-2.5">Basic Info</p>
-                    <label class="block text-xs font-semibold text-on-surface-variant mb-1">Venue Name *</label>
-                    <input v-model="form.name" type="text" placeholder="e.g. GS Sports Arena"
+                    <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-2.5">{{ t('Basic Info') }}</p>
+                    <label class="block text-xs font-semibold text-on-surface-variant mb-1">{{ t('Venue Name *') }}</label>
+                    <input v-model="form.name" type="text" :placeholder="t('e.g. GS Sports Arena')"
                         class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:border border-gray-200 bg-white" />
                 </div>
                 <div class="px-4 py-3">
-                    <label class="block text-xs font-semibold text-on-surface-variant mb-1">Description</label>
-                    <textarea v-model="form.description" rows="3" placeholder="Describe your venue, facilities, etc."
+                    <label class="block text-xs font-semibold text-on-surface-variant mb-1">{{ t('Description') }}</label>
+                    <textarea v-model="form.description" rows="3" :placeholder="t('Describe your venue, facilities, etc.')"
                         class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm resize-none focus:outline-none focus:ring-2 focus:border border-gray-200 bg-white">
                     </textarea>
                 </div>
                 <div class="px-4 py-3">
-                    <label class="block text-xs font-semibold text-on-surface-variant mb-1">Base Rate per Hour (₹) *</label>
-                    <p class="text-[11px] text-outline mt-1.5">You can set per-court rates from the Services section</p>
+                    <label class="block text-xs font-semibold text-on-surface-variant mb-1">{{ t('Base Rate per Hour (₹) *') }}</label>
+                    <p class="text-[11px] text-outline mt-1.5">{{ t('You can set per-court rates from the Services section') }}</p>
                     <input v-model="form.hourly_rate" type="number" placeholder="500"
                         class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:border border-gray-200 bg-white" />
                 </div>
@@ -264,7 +265,7 @@ const save = async () => {
 
             <!-- ── Sport Type ── -->
             <div class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm">
-                <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-3">Primary Sport</p>
+                <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-3">{{ t('Primary Sport') }}</p>
                 <div class="grid grid-cols-3 gap-2">
                     <button v-for="sport in sportOptions" :key="sport.id"
                         @click="form.type = sport.id"
@@ -273,16 +274,16 @@ const save = async () => {
                             ? 'border-black bg-gray-100 text-on-surface'
                             : 'border-gray-100 bg-white text-on-surface-variant'">
                         <component :is="sport.icon" :size="20" />
-                        {{ sport.label }}
+                        {{ t(sport.label) }}
                     </button>
                 </div>
             </div>
 
             <!-- ── Location ── -->
             <div class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm">
-                <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-3">Location</p>
+                <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-3">{{ t('Location') }}</p>
                 <div class="flex gap-2">
-                    <input v-model="form.location" type="text" placeholder="City or area name"
+                    <input v-model="form.location" type="text" :placeholder="t('City or area name')"
                         class="flex-1 rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:border border-gray-200 bg-white" />
                     <button @click="detectLocation" :disabled="geoLoading"
                         class="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center shrink-0 active:scale-95 transition-transform disabled:opacity-50">
@@ -297,15 +298,15 @@ const save = async () => {
 
             <!-- ── Operating Hours ── -->
             <div class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm">
-                <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-3">Operating Hours</p>
+                <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-3">{{ t('Operating Hours') }}</p>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label class="text-[11px] font-semibold text-outline block mb-1.5">Opens</label>
+                        <label class="text-[11px] font-semibold text-outline block mb-1.5">{{ t('Opens') }}</label>
                         <input v-model="form.open_time" type="time"
                             class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:border border-gray-200 bg-white" />
                     </div>
                     <div>
-                        <label class="text-[11px] font-semibold text-outline block mb-1.5">Closes</label>
+                        <label class="text-[11px] font-semibold text-outline block mb-1.5">{{ t('Closes') }}</label>
                         <input v-model="form.close_time" type="time"
                             class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:border border-gray-200 bg-white" />
                     </div>
@@ -316,14 +317,14 @@ const save = async () => {
             <div class="bg-white rounded-2xl ring-1 ring-slate-100 shadow-sm overflow-hidden">
                 <button @click="showPeakHours = !showPeakHours"
                     class="w-full flex items-center justify-between px-4 py-4">
-                    <p class="text-[10px] font-black text-outline uppercase tracking-widest">Peak Hours</p>
+                    <p class="text-[10px] font-black text-outline uppercase tracking-widest">{{ t('Peak Hours') }}</p>
                     <ChevronDown :size="16" class="text-outline transition-transform"
                         :class="showPeakHours ? 'rotate-180' : ''" />
                 </button>
 
                 <div v-if="showPeakHours" class="px-4 pb-4 space-y-3">
                 <div class="flex items-center justify-between mb-1">
-                    <p class="text-xs text-on-surface-variant">Restrict peak slots to members only</p>
+                    <p class="text-xs text-on-surface-variant">{{ t('Restrict peak slots to members only') }}</p>
                     <label class="relative flex items-center cursor-pointer">
                         <input type="checkbox" v-model="form.peak_members_only" class="sr-only peer" />
                         <div class="w-10 h-5 bg-slate-200 rounded-full peer peer-checked:bg-primary transition-colors"></div>
@@ -336,16 +337,16 @@ const save = async () => {
                     <div class="bg-amber-50 rounded-xl p-3">
                         <div class="flex items-center gap-1.5 mb-2.5">
                             <Sun :size="13" class="text-ending" />
-                            <span class="text-xs font-bold text-ending">Morning Peak</span>
+                            <span class="text-xs font-bold text-ending">{{ t('Morning Peak') }}</span>
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <div>
-                                <label class="text-[10px] font-semibold text-ending block mb-1">From</label>
+                                <label class="text-[10px] font-semibold text-ending block mb-1">{{ t('From') }}</label>
                                 <input v-model="form.morning_peak_start" type="time"
                                     class="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-300" />
                             </div>
                             <div>
-                                <label class="text-[10px] font-semibold text-ending block mb-1">To</label>
+                                <label class="text-[10px] font-semibold text-ending block mb-1">{{ t('To') }}</label>
                                 <input v-model="form.morning_peak_end" type="time"
                                     class="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-300" />
                             </div>
@@ -356,16 +357,16 @@ const save = async () => {
                     <div class="bg-indigo-50 rounded-xl p-3">
                         <div class="flex items-center gap-1.5 mb-2.5">
                             <Moon :size="13" class="text-indigo-500" />
-                            <span class="text-xs font-bold text-indigo-700">Evening Peak</span>
+                            <span class="text-xs font-bold text-indigo-700">{{ t('Evening Peak') }}</span>
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <div>
-                                <label class="text-[10px] font-semibold text-indigo-600 block mb-1">From</label>
+                                <label class="text-[10px] font-semibold text-indigo-600 block mb-1">{{ t('From') }}</label>
                                 <input v-model="form.evening_peak_start" type="time"
                                     class="w-full rounded-lg border border-indigo-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" />
                             </div>
                             <div>
-                                <label class="text-[10px] font-semibold text-indigo-600 block mb-1">To</label>
+                                <label class="text-[10px] font-semibold text-indigo-600 block mb-1">{{ t('To') }}</label>
                                 <input v-model="form.evening_peak_end" type="time"
                                     class="w-full rounded-lg border border-indigo-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" />
                             </div>
@@ -375,14 +376,14 @@ const save = async () => {
 
                 <div v-if="form.peak_members_only" class="mt-3 flex items-center gap-2 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2.5">
                     <Lock :size="13" class="text-ending shrink-0" />
-                    <p class="text-[11px] text-ending font-medium">Walk-in bookings will be blocked during these windows</p>
+                    <p class="text-[11px] text-ending font-medium">{{ t('Walk-in bookings will be blocked during these windows') }}</p>
                 </div>
                 </div>
             </div>
 
             <!-- ── Amenities ── -->
             <div class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm">
-                <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-3">Amenities</p>
+                <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-3">{{ t('Amenities') }}</p>
                 <div class="flex flex-wrap gap-2">
                     <button v-for="tag in AMENITIES_LIST" :key="tag"
                         type="button"
@@ -398,7 +399,7 @@ const save = async () => {
 
             <!-- ── Gallery Photos (edit only) ── -->
             <div v-if="!isCreate" class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm">
-                <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-3">Gallery Photos</p>
+                <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-3">{{ t('Gallery Photos') }}</p>
                 <div class="grid grid-cols-3 gap-2">
                     <!-- Existing photos -->
                     <div v-for="photo in galleryPhotos" :key="photo.id"
@@ -416,12 +417,12 @@ const save = async () => {
                         <Loader2 v-if="galleryUploading" :size="20" class="animate-spin text-outline" />
                         <template v-else>
                             <Plus :size="18" class="text-outline" />
-                            <span class="text-[10px] font-semibold text-outline">Add</span>
+                            <span class="text-[10px] font-semibold text-outline">{{ t('Add') }}</span>
                         </template>
                         <input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" @change="uploadGalleryPhoto" />
                     </label>
                 </div>
-                <p class="text-[11px] text-outline mt-2">These appear in the court's photo gallery for players.</p>
+                <p class="text-[11px] text-outline mt-2">{{ t('These appear in the court\'s photo gallery for players.') }}</p>
             </div>
 
             <!-- ── Save button ── -->

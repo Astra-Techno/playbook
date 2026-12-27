@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { rupees } from '../utils/format'
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -57,16 +58,16 @@ const cancelSub = async (sub) => {
 </script>
 
 <template>
-    <Teleport to="#header-subject">{{ space?.name || 'Members' }}</Teleport>
-    <Teleport to="#header-subtitle">{{ space?.name ? space.name + ' · Members' : 'Members' }}</Teleport>
+    <Teleport to="#header-subject">{{ space?.name || t('Members') }}</Teleport>
+    <Teleport to="#header-subtitle">{{ space?.name ? space.name + ' · Members' : t('Members') }}</Teleport>
 
     <div class="min-h-full bg-white">
         <!-- Header -->
         <div class="bg-white px-5 pt-5 pb-4 border-b border-gray-100">
             <div class="flex items-center justify-between">
                 <div>
-                    <h1 class="text-lg font-bold text-on-surface">Members</h1>
-                    <p class="text-xs text-on-surface-variant">Active subscribers · {{ space?.name }}</p>
+                    <h1 class="text-lg font-bold text-on-surface">{{ t('Members') }}</h1>
+                    <p class="text-xs text-on-surface-variant">{{ t('Active subscribers') }} · {{ space?.name }}</p>
                 </div>
                 <div v-if="!loading" class="w-10 h-10 bg-gray-100 rounded-xl flex items-center justify-center">
                     <span class="text-on-surface font-extrabold text-sm">{{ members.length }}</span>
@@ -83,8 +84,8 @@ const cancelSub = async (sub) => {
                 <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-3">
                     <UserCheck :size="26" class="text-gray-300" />
                 </div>
-                <p class="font-semibold text-on-surface-variant">No active members</p>
-                <p class="text-xs text-outline mt-1">Members who subscribe to this space's plans will appear here</p>
+                <p class="font-semibold text-on-surface-variant">{{ t('No active members') }}</p>
+                <p class="text-xs text-outline mt-1">{{ t('Members who subscribe to this space\'s plans will appear here') }}</p>
             </div>
 
             <div v-else class="space-y-2">
@@ -107,14 +108,14 @@ const cancelSub = async (sub) => {
                             <div class="flex items-center gap-3 mt-1.5">
                                 <div class="flex items-center gap-1 text-[10px] text-outline">
                                     <Calendar :size="10" />
-                                    <span>Expires {{ fmtDate(m.end_date) }}</span>
+                                    <span>{{ t('Expires') }} {{ fmtDate(m.end_date) }}</span>
                                 </div>
                                 <!-- Days left badge -->
                                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-full"
                                     :class="daysLeft(m.end_date) <= 7 ? 'bg-red-50 text-due' :
                                             daysLeft(m.end_date) <= 30 ? 'bg-amber-50 text-ending' :
                                             'bg-emerald-50 text-free'">
-                                    {{ daysLeft(m.end_date) > 0 ? daysLeft(m.end_date) + 'd left' : 'Expired' }}
+                                    {{ daysLeft(m.end_date) > 0 ? daysLeft(m.end_date) + ' ' + t('days left') : t('Expired') }}
                                 </span>
                             </div>
                         </div>

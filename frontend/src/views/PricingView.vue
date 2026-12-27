@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { rupees } from '../utils/format'
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
@@ -105,21 +106,21 @@ const hourLabel    = (h)  => HOURS[h]?.label ?? h
 </script>
 
 <template>
-    <Teleport to="#header-subject">{{ spaceName || courtName || 'Pricing' }}</Teleport>
-    <Teleport to="#header-subtitle">{{ spaceId ? spaceName + ' · Pricing' : 'Dynamic Pricing' }}</Teleport>
+    <Teleport to="#header-subject">{{ spaceName || courtName || t('Pricing') }}</Teleport>
+    <Teleport to="#header-subtitle">{{ spaceId ? spaceName + ' · Pricing' : t('Dynamic Pricing') }}</Teleport>
 
     <div class="min-h-full bg-white">
         <!-- Header -->
         <div class="bg-white px-5 pt-5 pb-5 border-b border-gray-100">
-            <h1 class="text-lg font-bold text-on-surface">Dynamic Pricing</h1>
-            <p class="text-xs text-on-surface-variant">{{ spaceId ? `Pricing rules for ${spaceName || 'this space'}` : 'Set time-based pricing rules for this venue' }}</p>
+            <h1 class="text-lg font-bold text-on-surface">{{ t('Dynamic Pricing') }}</h1>
+            <p class="text-xs text-on-surface-variant">{{ spaceId ? `Pricing rules for ${spaceName || 'this space'}` : t('Set time-based pricing rules for this venue') }}</p>
         </div>
 
         <div class="px-5 py-5 pb-8 space-y-5">
 
             <!-- Info -->
             <div class="bg-amber-50 rounded-xl px-4 py-3 text-xs text-ending leading-relaxed">
-                Rules with higher priority override lower ones. Base rate ({{ rupees(baseRate) }}/hr) applies when no rule matches.
+                {{ t('Rules with higher priority override lower ones. The base rate applies when no rule matches:') }} {{ rupees(baseRate) }}{{ t('/hr') }}
             </div>
 
             <!-- Loading -->
@@ -140,7 +141,7 @@ const hourLabel    = (h)  => HOURS[h]?.label ?? h
                         <p class="text-[11px] text-outline mt-0.5">
                             {{ dayTypeLabel(rule.day_type) }} · {{ hourLabel(rule.start_hour) }} – {{ hourLabel(rule.end_hour) }}
                         </p>
-                        <p class="text-sm font-extrabold text-free mt-0.5">{{ rupees(rule.price) }}/hr</p>
+                        <p class="text-sm font-extrabold text-free mt-0.5">{{ rupees(rule.price) }}{{ t('/hr') }}</p>
                     </div>
                     <button @click="removeRule(rule)" :disabled="removingId === rule.id"
                         class="w-7 h-7 rounded-full bg-red-50 flex items-center justify-center active:scale-90 transition">
@@ -149,33 +150,33 @@ const hourLabel    = (h)  => HOURS[h]?.label ?? h
                     </button>
                 </div>
             </div>
-            <p v-else-if="!loading" class="text-center text-outline text-sm py-6">No pricing rules — base rate applies</p>
+            <p v-else-if="!loading" class="text-center text-outline text-sm py-6">{{ t('No pricing rules — base rate applies') }}</p>
 
             <!-- Add form -->
             <div v-if="adding" class="bg-white rounded-2xl p-4 space-y-3 shadow-sm ring-1 ring-slate-100">
-                <p class="text-[11px] font-black text-outline uppercase tracking-wider">New Rule</p>
-                <input v-model="newName" type="text" placeholder="Rule name (e.g. Weekend Peak) *"
+                <p class="text-[11px] font-black text-outline uppercase tracking-wider">{{ t('New Rule') }}</p>
+                <input v-model="newName" type="text" :placeholder="t('Rule name (e.g. Weekend Peak) *')"
                     class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-2.5 text-sm focus:border border-black focus:outline-none bg-white" />
                 <div>
-                    <p class="text-[10px] font-bold text-outline uppercase mb-1.5">Applies on</p>
+                    <p class="text-[10px] font-bold text-outline uppercase mb-1.5">{{ t('Applies on') }}</p>
                     <div class="flex gap-2">
                         <button v-for="dt in DAY_TYPES" :key="dt.value" @click="newDayType = dt.value"
                             class="flex-1 py-2 rounded-xl text-xs font-bold transition-all"
                             :class="newDayType === dt.value ? 'bg-primary text-white' : 'bg-gray-100 text-on-surface-variant'">
-                            {{ dt.label }}
+                            {{ t(dt.label) }}
                         </button>
                     </div>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                     <div>
-                        <p class="text-[10px] font-bold text-outline uppercase mb-1">From</p>
+                        <p class="text-[10px] font-bold text-outline uppercase mb-1">{{ t('From') }}</p>
                         <select v-model.number="newStartHour"
                             class="w-full ring-1 ring-slate-200 rounded-xl px-3 py-2.5 text-sm focus:border border-black focus:outline-none bg-white">
                             <option v-for="h in HOURS" :key="h.value" :value="h.value">{{ h.label }}</option>
                         </select>
                     </div>
                     <div>
-                        <p class="text-[10px] font-bold text-outline uppercase mb-1">To</p>
+                        <p class="text-[10px] font-bold text-outline uppercase mb-1">{{ t('To') }}</p>
                         <select v-model.number="newEndHour"
                             class="w-full ring-1 ring-slate-200 rounded-xl px-3 py-2.5 text-sm focus:border border-black focus:outline-none bg-white">
                             <option v-for="h in HOURS" :key="h.value" :value="h.value">{{ h.label }}</option>
@@ -184,30 +185,30 @@ const hourLabel    = (h)  => HOURS[h]?.label ?? h
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                     <div>
-                        <p class="text-[10px] font-bold text-outline uppercase mb-1">Price (₹/hr) *</p>
+                        <p class="text-[10px] font-bold text-outline uppercase mb-1">{{ t('Price (₹/hr) *') }}</p>
                         <input v-model="newPrice" type="number" placeholder="e.g. 800"
                             class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-2.5 text-sm focus:border border-black focus:outline-none bg-white" />
                     </div>
                     <div>
-                        <p class="text-[10px] font-bold text-outline uppercase mb-1">Priority</p>
+                        <p class="text-[10px] font-bold text-outline uppercase mb-1">{{ t('Priority') }}</p>
                         <input v-model.number="newPriority" type="number" placeholder="10"
                             class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-2.5 text-sm focus:border border-black focus:outline-none bg-white" />
                     </div>
                 </div>
                 <div class="flex gap-2">
                     <button @click="adding = false; resetForm()"
-                        class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-gray-100 text-on-surface-variant">Cancel</button>
+                        class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-gray-100 text-on-surface-variant">{{ t('Cancel') }}</button>
                     <button @click="addRule" :disabled="saving"
                         class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-primary text-white flex items-center justify-center gap-1.5 disabled:opacity-50">
                         <Loader2 v-if="saving" :size="13" class="animate-spin" />
-                        <span>Add Rule</span>
+                        <span>{{ t('Add Rule') }}</span>
                     </button>
                 </div>
             </div>
 
             <button v-else @click="adding = true"
                 class="w-full py-3.5 rounded-2xl text-sm font-bold border-2 border-dashed border-gray-200 text-on-surface-variant flex items-center justify-center gap-2 hover:border-black hover:text-on-surface transition-all">
-                <Plus :size="14" /> Add Pricing Rule
+                <Plus :size="14" /> {{ t('Add Pricing Rule') }}
             </button>
 
         </div>

@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { rupees } from '../utils/format'
 import { ref, onMounted, computed } from 'vue'
 import axios from 'axios'
@@ -334,7 +335,7 @@ const handleAvatarUpload = async (event) => {
                     <input
                         v-model="searchQuery"
                         class="flex-1 min-w-0 border-none bg-transparent focus:outline-none focus:ring-0 text-[13px] font-semibold text-on-surface placeholder:text-outline px-3"
-                        placeholder="Search your services..."
+                        :placeholder="t('Search your services...')"
                     />
                     <div class="flex items-center pr-3.5 text-outline">
                         <TrendingUp :size="16" />
@@ -353,7 +354,7 @@ const handleAvatarUpload = async (event) => {
                         : 'bg-gray-100 text-on-surface-variant'"
                     class="flex h-9 shrink-0 items-center justify-center gap-x-2 rounded-full px-4 transition-all">
                     <component :is="f.icon" :size="14" :stroke-width="2.5" />
-                    <p class="text-xs font-bold">{{ f.label }}</p>
+                    <p class="text-xs font-bold">{{ t(f.label) }}</p>
                 </button>
             </div>
         </Teleport>
@@ -364,12 +365,12 @@ const handleAvatarUpload = async (event) => {
             <!-- Section header -->
             <div class="flex items-center justify-between pt-4 pb-3">
                 <h3 class="text-on-surface text-xl font-bold tracking-tight">
-                    {{ activeNavTab === 'bookings' ? 'All Bookings' : activeNavTab === 'reviews' ? 'Reviews' : activeNavTab === 'earnings' ? 'Earnings' : activeNavTab === 'analytics' ? 'Analytics' : activeNavTab === 'profile' ? 'Profile' : 'My Venues' }}
+                    {{ activeNavTab === 'bookings' ? t('All Bookings') : activeNavTab === 'reviews' ? t('Reviews') : activeNavTab === 'earnings' ? t('Earnings') : activeNavTab === 'analytics' ? t('Analytics') : activeNavTab === 'profile' ? t('Profile') : t('My Venues') }}
                 </h3>
                 <button v-if="activeNavTab === 'explore'"
                     @click="router.push('/my-venues/new')"
                     class="text-on-surface text-sm font-semibold">
-                    + Add Venue
+                    {{ t('+ Add Venue') }}
                 </button>
             </div>
 
@@ -391,11 +392,11 @@ const handleAvatarUpload = async (event) => {
                     <div class="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-sm">
                         <Map :size="32" :stroke-width="2" class="text-gray-300" />
                     </div>
-                    <p class="font-extrabold text-on-surface-variant text-lg">No venues yet</p>
-                    <p class="text-sm text-outline mt-1 mb-6">Venues you list will appear here</p>
+                    <p class="font-extrabold text-on-surface-variant text-lg">{{ t('No venues yet') }}</p>
+                    <p class="text-sm text-outline mt-1 mb-6">{{ t('Venues you list will appear here') }}</p>
                     <button @click="router.push('/my-venues/new')"
                         class="bg-primary text-white font-bold py-3 px-8 rounded-xl shadow-lg">
-                        Add Service
+                        {{ t('Add Service') }}
                     </button>
                 </div>
 
@@ -422,7 +423,7 @@ const handleAvatarUpload = async (event) => {
                             </div>
                             <div v-if="idx === 0" class="absolute bottom-3 left-3 bg-primary text-white text-[10px] font-bold px-2.5 py-1.5 rounded-lg flex items-center gap-1 shadow-lg shadow-sm tracking-wider">
                                 <Flame :size="10" :stroke-width="3" />
-                                POPULAR
+                                {{ t('POPULAR') }}
                             </div>
                         </div>
 
@@ -431,14 +432,14 @@ const handleAvatarUpload = async (event) => {
                             <!-- Claim status banners -->
                             <div v-if="court.claim_status === 'pending'" class="mb-3 flex items-center gap-2 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
                                 <Loader2 :size="12" class="text-ending animate-spin shrink-0" />
-                                <p class="text-xs font-bold text-ending">Pending admin verification · not visible to players yet</p>
+                                <p class="text-xs font-bold text-ending">{{ t('Pending admin verification · not visible to players yet') }}</p>
                             </div>
                             <div v-else-if="court.claim_status === 'rejected'" class="mb-3 flex items-center gap-2 bg-red-50 border border-red-100 rounded-xl px-3 py-2">
                                 <X :size="12" class="text-due shrink-0" />
-                                <p class="text-xs font-bold text-due">Claim rejected · please contact support</p>
+                                <p class="text-xs font-bold text-due">{{ t('Claim rejected · please contact support') }}</p>
                             </div>
                             <div v-else-if="court.is_public === false || (court.publication_state && court.publication_state !== 'live')" class="mb-3 flex items-center gap-2 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
-                                <p class="text-xs font-bold text-ending">Private · customers can't find it yet. Start taking bookings from the KoCourt Partner app.</p>
+                                <p class="text-xs font-bold text-ending">{{ t('Private · customers can\'t find it yet. Start taking bookings from the KoCourt Partner app.') }}</p>
                             </div>
 
                             <!-- Name + Rating -->
@@ -451,30 +452,30 @@ const handleAvatarUpload = async (event) => {
                                     </template>
                                     <template v-else>
                                         <Star :size="11" class="text-gray-300" />
-                                        <span class="text-outline">New</span>
+                                        <span class="text-outline">{{ t('New') }}</span>
                                     </template>
                                 </div>
                             </div>
                             <!-- Location -->
                             <div class="flex items-center gap-1.5 text-on-surface-variant text-sm mb-3">
                                 <MapPin :size="12" :stroke-width="2.5" class="text-outline" />
-                                <span>{{ court.location || 'Location not set' }}</span>
+                                <span>{{ court.location || t('Location not set') }}</span>
                             </div>
                             <!-- Price + manage hint -->
                             <div class="flex items-center justify-between">
                                 <div class="flex flex-col">
-                                    <span class="text-xs text-outline font-medium">Starting at</span>
+                                    <span class="text-xs text-outline font-medium">{{ t('Starting at') }}</span>
                                     <span class="text-on-surface font-bold text-lg">
-                                        {{ rupees(court.hourly_rate) }}<span class="text-sm font-normal text-on-surface-variant">/hr</span>
+                                        {{ rupees(court.hourly_rate) }}<span class="text-sm font-normal text-on-surface-variant">{{ t('/hr') }}</span>
                                     </span>
                                 </div>
                                 <div class="flex items-center gap-2">
                                     <button @click.stop="router.push(`/my-venues/${court.id}/calendar`)"
                                         class="flex items-center gap-1 text-[11px] font-bold text-on-surface-variant bg-gray-100 px-3 py-1.5 rounded-full active:scale-95 transition-transform">
                                         <CalendarDays :size="11" />
-                                        Calendar
+                                        {{ t('Calendar') }}
                                     </button>
-                                    <span class="text-xs font-semibold text-on-surface bg-gray-100 px-3 py-1.5 rounded-full">Manage →</span>
+                                    <span class="text-xs font-semibold text-on-surface bg-gray-100 px-3 py-1.5 rounded-full">{{ t('Manage →') }}</span>
                                 </div>
                             </div>
                         </div>
@@ -488,8 +489,8 @@ const handleAvatarUpload = async (event) => {
                     <div class="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-sm">
                         <CalendarDays :size="32" :stroke-width="2" class="text-gray-300" />
                     </div>
-                    <p class="font-extrabold text-on-surface-variant text-lg">No bookings yet</p>
-                    <p class="text-sm text-outline mt-1">Bookings for your services will appear here</p>
+                    <p class="font-extrabold text-on-surface-variant text-lg">{{ t('No bookings yet') }}</p>
+                    <p class="text-sm text-outline mt-1">{{ t('Bookings for your services will appear here') }}</p>
                 </div>
                 <div v-else class="space-y-4">
                     <div
@@ -518,7 +519,7 @@ const handleAvatarUpload = async (event) => {
                                         <button v-if="booking.user_id" @click="openOwnerChat(booking)"
                                             class="flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-gray-100 text-on-surface-variant active:bg-slate-200 transition-colors">
                                             <MessageSquare :size="11" />
-                                            Chat
+                                            {{ t('Chat') }}
                                         </button>
                                     </div>
                                 </div>
@@ -536,7 +537,7 @@ const handleAvatarUpload = async (event) => {
                 <template v-else>
                     <!-- Courts I manage -->
                     <div class="mb-5">
-                        <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-3 px-1">Venues I Manage</p>
+                        <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-3 px-1">{{ t('Venues I Manage') }}</p>
                         <div class="space-y-2">
                             <div v-for="court in staffCourts" :key="court.id"
                                 @click="court.role === 'manager' ? router.push(`/my-venues/${court.id}`) : null"
@@ -565,22 +566,22 @@ const handleAvatarUpload = async (event) => {
 
                     <!-- Walk-in booking for managed courts -->
                     <div v-if="staffCourts.some(c => c.role === 'manager')" class="mb-5">
-                        <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-3 px-1">Quick Actions</p>
+                        <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-3 px-1">{{ t('Quick Actions') }}</p>
                         <div class="flex gap-2 flex-wrap">
                             <button v-for="sc in staffCourts.filter(c => c.role === 'manager')" :key="'wi-'+sc.id"
                                 @click="openWalkIn(sc)"
                                 class="flex items-center gap-1.5 bg-primary text-white font-bold py-2.5 px-4 rounded-xl text-xs">
                                 <UserPlus :size="12" />
-                                Walk-in · {{ sc.name }}
+                                {{ t('Walk-in') }} · {{ sc.name }}
                             </button>
                         </div>
                     </div>
 
                     <!-- Bookings for my courts -->
-                    <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-3 px-1">Bookings to Manage</p>
+                    <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-3 px-1">{{ t('Bookings to Manage') }}</p>
                     <div v-if="staffBookings.length === 0" class="text-center py-12 bg-white/50 rounded-3xl border-2 border-dashed border-gray-100">
                         <CalendarDays :size="28" class="text-gray-300 mx-auto mb-2" />
-                        <p class="text-sm font-bold text-on-surface-variant">No bookings yet</p>
+                        <p class="text-sm font-bold text-on-surface-variant">{{ t('No bookings yet') }}</p>
                     </div>
                     <div v-else class="space-y-3">
                         <div v-for="booking in staffBookings" :key="booking.id"
@@ -593,7 +594,7 @@ const handleAvatarUpload = async (event) => {
                                 </div>
                                 <div class="flex-1 min-w-0">
                                     <p class="font-bold text-on-surface text-sm truncate">{{ booking.court_name }}</p>
-                                    <p class="text-xs text-on-surface-variant truncate">{{ booking.user_name || 'Unknown player' }}</p>
+                                    <p class="text-xs text-on-surface-variant truncate">{{ booking.user_name || t('Unknown player') }}</p>
                                     <div class="flex items-center gap-1 text-xs text-outline mt-0.5">
                                         <Clock :size="10" />
                                         {{ formatTime(booking.start_time) }} – {{ formatTime(booking.end_time) }}
@@ -625,31 +626,31 @@ const handleAvatarUpload = async (event) => {
                     <!-- Summary cards -->
                     <div class="grid grid-cols-2 gap-3 mb-5">
                         <div class="bg-white rounded-2xl p-4 ring-1 ring-slate-100 shadow-sm col-span-2">
-                            <p class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-1">Total Earned</p>
+                            <p class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-1">{{ t('Total Earned') }}</p>
                             <p class="text-3xl font-extrabold text-on-surface">{{ rupees(earnings.summary.total_earned) }}</p>
                         </div>
                         <div class="bg-white rounded-2xl p-4 ring-1 ring-slate-100 shadow-sm">
-                            <p class="text-[11px] font-semibold text-outline mb-1">This Week</p>
+                            <p class="text-[11px] font-semibold text-outline mb-1">{{ t('This Week') }}</p>
                             <p class="text-xl font-bold text-on-surface">{{ rupees(earnings.summary.this_week) }}</p>
                         </div>
                         <div class="bg-white rounded-2xl p-4 ring-1 ring-slate-100 shadow-sm">
-                            <p class="text-[11px] font-semibold text-outline mb-1">This Month</p>
+                            <p class="text-[11px] font-semibold text-outline mb-1">{{ t('This Month') }}</p>
                             <p class="text-xl font-bold text-on-surface">{{ rupees(earnings.summary.this_month) }}</p>
                         </div>
                         <div class="bg-emerald-50 rounded-2xl p-4 ring-1 ring-emerald-100 shadow-sm">
-                            <p class="text-[11px] font-semibold text-free mb-1">Pending Payout</p>
+                            <p class="text-[11px] font-semibold text-free mb-1">{{ t('Pending Payout') }}</p>
                             <p class="text-xl font-bold text-free">{{ rupees(earnings.summary.pending_payout) }}</p>
                         </div>
                         <div class="bg-white rounded-2xl p-4 ring-1 ring-slate-100 shadow-sm">
-                            <p class="text-[11px] font-semibold text-outline mb-1">Paid Out</p>
+                            <p class="text-[11px] font-semibold text-outline mb-1">{{ t('Paid Out') }}</p>
                             <p class="text-xl font-bold text-on-surface-variant">{{ rupees(earnings.summary.total_paid_out) }}</p>
                         </div>
                     </div>
 
                     <!-- Recent transactions -->
-                    <h2 class="section-title mb-3">Recent Transactions</h2>
+                    <h2 class="section-title mb-3">{{ t('Recent Transactions') }}</h2>
                     <div v-if="earnings.transactions.length === 0" class="text-center py-10 text-outline text-sm">
-                        No paid transactions yet
+                        {{ t('No paid transactions yet') }}
                     </div>
                     <div v-else class="space-y-2 mb-5">
                         <div v-for="tx in earnings.transactions" :key="tx.id"
@@ -670,11 +671,11 @@ const handleAvatarUpload = async (event) => {
                     </div>
 
                     <!-- Payout history -->
-                    <h2 class="section-title mb-3">Payout History</h2>
+                    <h2 class="section-title mb-3">{{ t('Payout History') }}</h2>
                     <div v-if="earnings.payouts.length === 0"
                         class="text-center py-8 bg-white rounded-2xl border border-dashed border-gray-200 text-sm text-outline">
-                        No payouts recorded yet.<br>
-                        <span class="text-xs">Payouts are transferred weekly by the platform.</span>
+                        {{ t('No payouts recorded yet.') }}<br>
+                        <span class="text-xs">{{ t('Payouts are transferred weekly by the platform.') }}</span>
                     </div>
                     <div v-else class="space-y-2">
                         <div v-for="payout in earnings.payouts" :key="payout.id"
@@ -683,7 +684,7 @@ const handleAvatarUpload = async (event) => {
                                 <ArrowDownToLine :size="16" class="text-free" />
                             </div>
                             <div class="flex-1 min-w-0">
-                                <p class="font-semibold text-sm text-on-surface">Payout</p>
+                                <p class="font-semibold text-sm text-on-surface">{{ t('Payout') }}</p>
                                 <p v-if="payout.note" class="text-xs text-outline truncate">{{ payout.note }}</p>
                             </div>
                             <div class="text-right shrink-0">
@@ -696,12 +697,12 @@ const handleAvatarUpload = async (event) => {
                     <button @click="router.push('/ledger')"
                         class="w-full mt-4 py-3 rounded-xl border-2 border-dashed border-black/30 text-on-surface font-semibold text-sm flex items-center justify-center gap-2">
                         <IndianRupee :size="15" />
-                        View Full Ledger
+                        {{ t('View Full Ledger') }}
                     </button>
                 </template>
 
                 <div v-else class="text-center py-20 text-outline text-sm">
-                    Failed to load earnings. Pull to refresh.
+                    {{ t('Failed to load earnings. Pull to refresh.') }}
                 </div>
             </template>
 
@@ -716,8 +717,8 @@ const handleAvatarUpload = async (event) => {
                 <div v-else-if="ownerReviews.length === 0"
                     class="text-center py-20 bg-white/50 rounded-3xl border-2 border-dashed border-gray-100">
                     <Star :size="36" class="text-gray-300 mx-auto mb-3" />
-                    <p class="font-bold text-on-surface-variant">No reviews yet</p>
-                    <p class="text-sm text-outline mt-1">Player reviews will appear here</p>
+                    <p class="font-bold text-on-surface-variant">{{ t('No reviews yet') }}</p>
+                    <p class="text-sm text-outline mt-1">{{ t('Player reviews will appear here') }}</p>
                 </div>
                 <div v-else class="space-y-4">
                     <div v-for="review in ownerReviews" :key="review.id"
@@ -740,21 +741,21 @@ const handleAvatarUpload = async (event) => {
                         <!-- Existing reply -->
                         <div v-if="review.owner_reply"
                             class="bg-white rounded-xl px-3 py-2.5 border-l-2 border-black/40 mb-2">
-                            <p class="text-[10px] font-bold text-on-surface mb-1">Your Response</p>
+                            <p class="text-[10px] font-bold text-on-surface mb-1">{{ t('Your Response') }}</p>
                             <p class="text-xs text-on-surface-variant">{{ review.owner_reply }}</p>
                         </div>
 
                         <!-- Reply form -->
                         <div v-if="!review.owner_reply" class="mt-2">
                             <textarea v-model="replyTexts[review.id]" rows="2"
-                                placeholder="Write a reply..."
+                                :placeholder="t('Write a reply...')"
                                 class="w-full text-sm rounded-xl bg-white border border-gray-200 px-3 py-2 resize-none focus:ring-2 focus:border border-gray-200 outline-none placeholder:text-gray-300 mb-2">
                             </textarea>
                             <button @click="submitReply(review)"
                                 :disabled="!replyTexts[review.id]?.trim() || replyLoading === review.id"
                                 class="w-full py-2.5 rounded-xl bg-primary text-white text-sm font-bold disabled:opacity-40 flex items-center justify-center gap-1.5">
                                 <Loader2 v-if="replyLoading === review.id" :size="14" class="animate-spin" />
-                                <span v-else>Reply</span>
+                                <span v-else>{{ t('Reply') }}</span>
                             </button>
                         </div>
                     </div>
@@ -773,16 +774,16 @@ const handleAvatarUpload = async (event) => {
                     <!-- Summary cards -->
                     <div class="grid grid-cols-2 gap-3 mb-5">
                         <div class="col-span-2 bg-gradient-to-br from-primary to-[#4C1D95] rounded-2xl p-4 text-white">
-                            <p class="text-xs font-semibold opacity-80 mb-1">Total Revenue (30 days)</p>
+                            <p class="text-xs font-semibold opacity-80 mb-1">{{ t('Total Revenue (30 days)') }}</p>
                             <p class="text-3xl font-extrabold">{{ rupees(analytics.summary?.total_revenue || 0) }}</p>
-                            <p class="text-xs opacity-70 mt-1">{{ analytics.summary?.total_bookings || 0 }} bookings · {{ analytics.summary?.unique_players || 0 }} players</p>
+                            <p class="text-xs opacity-70 mt-1">{{ analytics.summary?.total_bookings || 0 }} {{ t('bookings') }} · {{ analytics.summary?.unique_players || 0 }} {{ t('players') }}</p>
                         </div>
                         <div class="bg-white rounded-2xl p-4 ring-1 ring-slate-100">
-                            <p class="text-[11px] font-semibold text-outline mb-1">Avg Booking</p>
+                            <p class="text-[11px] font-semibold text-outline mb-1">{{ t('Avg Booking') }}</p>
                             <p class="text-xl font-bold text-on-surface">{{ rupees(analytics.summary?.avg_booking_value || 0) }}</p>
                         </div>
                         <div class="bg-white rounded-2xl p-4 ring-1 ring-slate-100">
-                            <p class="text-[11px] font-semibold text-outline mb-1">Cancel Rate</p>
+                            <p class="text-[11px] font-semibold text-outline mb-1">{{ t('Cancel Rate') }}</p>
                             <p class="text-xl font-bold" :class="analytics.cancel_rate > 20 ? 'text-due' : 'text-free'">
                                 {{ analytics.cancel_rate }}%
                             </p>
@@ -791,7 +792,7 @@ const handleAvatarUpload = async (event) => {
 
                     <!-- Revenue by day chart (simple bar) -->
                     <div v-if="analytics.revenue_by_day?.length" class="bg-white rounded-2xl p-4 ring-1 ring-slate-100 mb-4">
-                        <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-3">Revenue – Last 30 Days</p>
+                        <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-3">{{ t('Revenue – Last 30 Days') }}</p>
                         <div class="flex items-end gap-1 h-20">
                             <div v-for="day in analytics.revenue_by_day.slice(-20)" :key="day.day"
                                 class="flex-1 bg-gray-200 rounded-t hover:bg-black/40 transition-colors relative group"
@@ -805,7 +806,7 @@ const handleAvatarUpload = async (event) => {
 
                     <!-- Top courts -->
                     <div v-if="analytics.top_courts?.length" class="bg-white rounded-2xl p-4 ring-1 ring-slate-100 mb-4">
-                        <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-3">Top Courts</p>
+                        <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-3">{{ t('Top Courts') }}</p>
                         <div class="space-y-2">
                             <div v-for="(court, i) in analytics.top_courts" :key="court.id"
                                 class="flex items-center gap-3">
@@ -815,7 +816,7 @@ const handleAvatarUpload = async (event) => {
                                 </span>
                                 <div class="flex-1 min-w-0">
                                     <p class="text-sm font-bold text-on-surface truncate">{{ court.name }}</p>
-                                    <p class="text-[11px] text-outline">{{ court.booking_count }} bookings</p>
+                                    <p class="text-[11px] text-outline">{{ court.booking_count }} {{ t('bookings') }}</p>
                                 </div>
                                 <p class="text-sm font-extrabold text-on-surface shrink-0">{{ rupees(court.revenue) }}</p>
                             </div>
@@ -824,7 +825,7 @@ const handleAvatarUpload = async (event) => {
 
                     <!-- Peak hours -->
                     <div v-if="analytics.peak_hours?.length" class="bg-white rounded-2xl p-4 ring-1 ring-slate-100 mb-4">
-                        <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-3">Busiest Hours</p>
+                        <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-3">{{ t('Busiest Hours') }}</p>
                         <div class="space-y-2">
                             <div v-for="ph in analytics.peak_hours" :key="ph.hour" class="flex items-center gap-3">
                                 <span class="text-xs font-bold text-on-surface-variant w-16 shrink-0">
@@ -841,7 +842,7 @@ const handleAvatarUpload = async (event) => {
 
                     <!-- Heatmap (day × hour) -->
                     <div v-if="analytics.heatmap && Object.keys(analytics.heatmap).length" class="bg-white rounded-2xl p-4 ring-1 ring-slate-100">
-                        <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-3">Occupancy Heatmap</p>
+                        <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-3">{{ t('Occupancy Heatmap') }}</p>
                         <div class="overflow-x-auto">
                             <table class="w-full text-[9px]">
                                 <thead>
@@ -868,8 +869,8 @@ const handleAvatarUpload = async (event) => {
                 </template>
                 <div v-else class="text-center py-20 bg-white/50 rounded-3xl border-2 border-dashed border-gray-100">
                     <BarChart3 :size="36" class="text-gray-300 mx-auto mb-3" />
-                    <p class="font-bold text-on-surface-variant">No analytics data yet</p>
-                    <p class="text-sm text-outline mt-1">Data appears once you have bookings</p>
+                    <p class="font-bold text-on-surface-variant">{{ t('No analytics data yet') }}</p>
+                    <p class="text-sm text-outline mt-1">{{ t('Data appears once you have bookings') }}</p>
                 </div>
             </template>
 
@@ -893,27 +894,27 @@ const handleAvatarUpload = async (event) => {
                         </div>
                         <h2 class="text-xl font-bold text-on-surface">{{ auth.user?.name }}</h2>
                         <p class="text-sm text-on-surface-variant mt-0.5">{{ auth.user?.phone }}</p>
-                        <span class="mt-2 bg-gray-100 text-on-surface text-xs font-bold px-3 py-1 rounded-full">KoCourt Member</span>
+                        <span class="mt-2 bg-gray-100 text-on-surface text-xs font-bold px-3 py-1 rounded-full">{{ t('KoCourt Member') }}</span>
                     </div>
                     <!-- Quick stats -->
                     <div class="grid grid-cols-3 gap-3 mb-6">
                         <div class="bg-white rounded-xl p-3 text-center">
                             <p class="text-xl font-bold text-on-surface">{{ courts.length }}</p>
-                            <p class="text-[11px] text-on-surface-variant font-medium">Services</p>
+                            <p class="text-[11px] text-on-surface-variant font-medium">{{ t('Services') }}</p>
                         </div>
                         <div class="bg-white rounded-xl p-3 text-center">
                             <p class="text-xl font-bold text-on-surface">{{ bookings.length }}</p>
-                            <p class="text-[11px] text-on-surface-variant font-medium">Bookings</p>
+                            <p class="text-[11px] text-on-surface-variant font-medium">{{ t('Bookings') }}</p>
                         </div>
                         <div class="bg-white rounded-xl p-3 text-center">
                             <p class="text-xl font-bold text-on-surface">{{ (totalRevenue/1000).toFixed(1) }}K</p>
-                            <p class="text-[11px] text-on-surface-variant font-medium">Revenue</p>
+                            <p class="text-[11px] text-on-surface-variant font-medium">{{ t('Revenue') }}</p>
                         </div>
                     </div>
                     <button
                         @click="auth.logout(); router.push('/')"
                         class="w-full py-3 rounded-xl bg-red-50 text-due font-bold text-sm">
-                        Sign Out
+                        {{ t('Sign Out') }}
                     </button>
                 </div>
             </template>
@@ -927,7 +928,7 @@ const handleAvatarUpload = async (event) => {
                 :class="activeNavTab === 'explore' ? 'text-on-surface' : 'text-outline'"
                 class="flex flex-col items-center gap-1.5 px-2">
                 <Globe :size="20" :stroke-width="2.5" />
-                <span class="text-[10px] font-bold tracking-tight">Explore</span>
+                <span class="text-[10px] font-bold tracking-tight">{{ t('Explore') }}</span>
             </button>
 
             <button
@@ -935,7 +936,7 @@ const handleAvatarUpload = async (event) => {
                 :class="activeNavTab === 'bookings' ? 'text-on-surface' : 'text-outline'"
                 class="flex flex-col items-center gap-1.5 px-2 relative">
                 <CalendarDays :size="20" :stroke-width="2.5" />
-                <span class="text-[10px] font-bold tracking-tight">Bookings</span>
+                <span class="text-[10px] font-bold tracking-tight">{{ t('Bookings') }}</span>
                 <span v-if="todayBookings.length"
                     class="absolute -top-1 -right-0.5 bg-red-500 text-white text-[8px] font-bold w-3.5 h-3.5 rounded-full flex items-center justify-center border-2 border-white">
                     {{ todayBookings.length }}
@@ -955,14 +956,14 @@ const handleAvatarUpload = async (event) => {
                 :class="activeNavTab === 'analytics' ? 'text-on-surface' : 'text-outline'"
                 class="flex flex-col items-center gap-1.5 px-2">
                 <BarChart3 :size="20" :stroke-width="2.5" />
-                <span class="text-[10px] font-bold tracking-tight">Stats</span>
+                <span class="text-[10px] font-bold tracking-tight">{{ t('Stats') }}</span>
             </button>
 
             <button @click="activeNavTab = 'profile'"
                 :class="activeNavTab === 'profile' ? 'text-on-surface' : 'text-outline'"
                 class="flex flex-col items-center gap-1.5 px-2">
                 <User :size="20" :stroke-width="2.5" />
-                <span class="text-[10px] font-bold tracking-tight">Profile</span>
+                <span class="text-[10px] font-bold tracking-tight">{{ t('Profile') }}</span>
             </button>
         </nav>
 

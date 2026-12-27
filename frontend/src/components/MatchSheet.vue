@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, computed, watch } from 'vue'
 import axios from 'axios'
 import { useAuthStore } from '../stores/auth'
@@ -158,7 +159,7 @@ const spotsLeft = (req) => {
                             <div class="flex items-center justify-between px-5 pb-4 border-b border-gray-100">
                                 <div>
                                     <p class="text-[10px] font-black text-on-surface uppercase tracking-wider">{{ court.name }}</p>
-                                    <h3 class="text-base font-extrabold text-on-surface">Player Matching</h3>
+                                    <h3 class="text-base font-extrabold text-on-surface">{{ t('Player Matching') }}</h3>
                                 </div>
                                 <button @click="close" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
                                     <X :size="16" class="text-on-surface-variant" />
@@ -170,12 +171,12 @@ const spotsLeft = (req) => {
 
                             <!-- Create form -->
                             <div v-if="showForm" class="bg-white rounded-2xl p-4 space-y-4">
-                                <p class="text-[11px] font-black text-outline uppercase tracking-wider">New Match Request</p>
+                                <p class="text-[11px] font-black text-outline uppercase tracking-wider">{{ t('New Match Request') }}</p>
 
                                 <!-- Date -->
                                 <div>
                                     <p class="text-[10px] font-bold text-outline uppercase mb-1.5 flex items-center gap-1">
-                                        <CalendarDays :size="11" />Date
+                                        <CalendarDays :size="11" />{{ t('Date') }}
                                     </p>
                                     <div class="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
                                         <button v-for="d in dateOptions" :key="d" @click="playDate = d"
@@ -189,7 +190,7 @@ const spotsLeft = (req) => {
 
                                 <!-- Time -->
                                 <div>
-                                    <p class="text-[10px] font-bold text-outline uppercase mb-1.5">Time</p>
+                                    <p class="text-[10px] font-bold text-outline uppercase mb-1.5">{{ t('Time') }}</p>
                                     <div class="grid grid-cols-4 gap-1.5">
                                         <button v-for="h in HOURS" :key="h.value" @click="playHour = h.value"
                                             class="py-2 rounded-xl text-[11px] font-bold border-2 transition-all"
@@ -201,7 +202,7 @@ const spotsLeft = (req) => {
 
                                 <!-- Slots needed -->
                                 <div>
-                                    <p class="text-[10px] font-bold text-outline uppercase mb-1.5">Players needed (total including you)</p>
+                                    <p class="text-[10px] font-bold text-outline uppercase mb-1.5">{{ t('Players needed (total including you)') }}</p>
                                     <div class="flex gap-2">
                                         <button v-for="n in [2,3,4,6,8]" :key="n" @click="slots = n"
                                             class="flex-1 py-2 rounded-xl text-xs font-bold border-2 transition-all"
@@ -212,18 +213,18 @@ const spotsLeft = (req) => {
                                 </div>
 
                                 <!-- Notes -->
-                                <input v-model="notes" type="text" placeholder="Add a note (skill level, game type...)"
+                                <input v-model="notes" type="text" :placeholder="t('Add a note (skill level, game type...)')"
                                     class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-2.5 text-sm focus:border border-black focus:outline-none bg-white" />
 
                                 <div class="flex gap-2">
                                     <button @click="showForm = false"
                                         class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-white ring-1 ring-slate-200 text-on-surface-variant">
-                                        Cancel
+                                        {{ t('Cancel') }}
                                     </button>
                                     <button @click="createRequest" :disabled="creating"
                                         class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-primary text-white flex items-center justify-center gap-1.5 disabled:opacity-50">
                                         <Loader2 v-if="creating" :size="13" class="animate-spin" />
-                                        <span>Post Request</span>
+                                        <span>{{ t('Post Request') }}</span>
                                     </button>
                                 </div>
                             </div>
@@ -231,7 +232,7 @@ const spotsLeft = (req) => {
                             <button v-else @click="showForm = true"
                                 class="w-full py-3 rounded-2xl text-sm font-bold border-2 border-dashed border-gray-200 text-on-surface-variant flex items-center justify-center gap-2 hover:border-black hover:text-on-surface transition-all">
                                 <Plus :size="14" />
-                                Looking for players? Post a request
+                                {{ t('Looking for players? Post a request') }}
                             </button>
 
                             <!-- Match requests list -->
@@ -244,12 +245,12 @@ const spotsLeft = (req) => {
                                     <div class="flex items-start justify-between">
                                         <div>
                                             <div class="flex items-center gap-2">
-                                                <span class="text-sm font-extrabold text-on-surface">{{ req.creator_name || 'Player' }}</span>
+                                                <span class="text-sm font-extrabold text-on-surface">{{ req.creator_name || t('Player') }}</span>
                                                 <span v-if="req.status === 'full'"
-                                                    class="text-[10px] bg-green-100 text-free px-2 py-0.5 rounded-full font-bold">Full</span>
+                                                    class="text-[10px] bg-green-100 text-free px-2 py-0.5 rounded-full font-bold">{{ t('Full') }}</span>
                                                 <span v-else
                                                     class="text-[10px] bg-gray-100 text-on-surface px-2 py-0.5 rounded-full font-bold">
-                                                    {{ spotsLeft(req) }} spot{{ spotsLeft(req) !== 1 ? 's' : '' }} left
+                                                    {{ spotsLeft(req) }} {{ spotsLeft(req) !== 1 ? t('spots left') : t('spot left') }}
                                                 </span>
                                             </div>
                                             <p class="text-xs text-outline mt-0.5">{{ formatPlayTime(req) }}</p>
@@ -269,7 +270,7 @@ const spotsLeft = (req) => {
                                         <div class="flex gap-1 flex-wrap">
                                             <span v-for="p in req.participants" :key="p.user_id"
                                                 class="text-[10px] bg-white ring-1 ring-slate-200 rounded-full px-2 py-0.5 font-medium text-on-surface-variant">
-                                                {{ p.name || 'Player' }}
+                                                {{ p.name || t('Player') }}
                                             </span>
                                         </div>
                                     </div>
@@ -281,19 +282,19 @@ const spotsLeft = (req) => {
                                             class="w-full py-2.5 rounded-xl text-sm font-bold bg-primary text-white flex items-center justify-center gap-1.5 disabled:opacity-40 transition">
                                             <Loader2 v-if="joiningId === req.id" :size="13" class="animate-spin" />
                                             <UserPlus v-else :size="13" />
-                                            {{ spotsLeft(req) === 0 ? 'Match Full' : 'Join Match' }}
+                                            {{ spotsLeft(req) === 0 ? t('Match Full') : t('Join Match') }}
                                         </button>
                                         <button v-else @click="leaveRequest(req)" :disabled="leavingId === req.id"
                                             class="w-full py-2.5 rounded-xl text-sm font-bold bg-red-50 text-due flex items-center justify-center gap-1.5 transition">
                                             <Loader2 v-if="leavingId === req.id" :size="13" class="animate-spin" />
                                             <UserMinus v-else :size="13" />
-                                            Leave Match
+                                            {{ t('Leave Match') }}
                                         </button>
                                     </div>
                                 </div>
                             </div>
                             <p v-else class="text-center text-outline text-sm py-6">
-                                No open match requests at this venue yet.
+                                {{ t('No open match requests at this venue yet.') }}
                             </p>
 
                         </div>

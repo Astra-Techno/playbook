@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { rupees } from '../utils/format'
 import { ref, computed, watch } from 'vue'
 import axios from 'axios'
@@ -128,7 +129,7 @@ const save = async () => {
                             <div class="flex items-center justify-between px-5 pb-4 border-b border-gray-100">
                                 <div>
                                     <p class="text-[10px] font-black text-on-surface uppercase tracking-wider">{{ court.name }}</p>
-                                    <h3 class="text-base font-extrabold text-on-surface">Walk-in Booking</h3>
+                                    <h3 class="text-base font-extrabold text-on-surface">{{ t('Walk-in Booking') }}</h3>
                                 </div>
                                 <button @click="close" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
                                     <X :size="16" class="text-on-surface-variant" />
@@ -140,22 +141,22 @@ const save = async () => {
 
                             <!-- Guest info -->
                             <div class="space-y-3">
-                                <p class="text-[11px] font-black text-outline uppercase tracking-wider">Guest Details</p>
+                                <p class="text-[11px] font-black text-outline uppercase tracking-wider">{{ t('Guest Details') }}</p>
                                 <div class="relative">
                                     <User :size="14" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-outline" />
-                                    <input v-model="guestName" type="text" placeholder="Customer name *"
+                                    <input v-model="guestName" type="text" :placeholder="t('Customer name *')"
                                         class="w-full pl-9 pr-4 py-3 ring-1 ring-slate-200 rounded-xl text-sm focus:border border-black focus:outline-none" />
                                 </div>
                                 <div class="relative">
                                     <Phone :size="14" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-outline" />
-                                    <input v-model="guestPhone" type="tel" placeholder="Phone number (optional)"
+                                    <input v-model="guestPhone" type="tel" :placeholder="t('Phone number (optional)')"
                                         class="w-full pl-9 pr-4 py-3 ring-1 ring-slate-200 rounded-xl text-sm focus:border border-black focus:outline-none" />
                                 </div>
                             </div>
 
                             <!-- Sub-court selector -->
                             <div v-if="subCourts.length">
-                                <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-2">Select Court</p>
+                                <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-2">{{ t('Select Court') }}</p>
                                 <div class="flex gap-2 flex-wrap">
                                     <button v-for="sc in subCourts" :key="sc.id" @click="subCourtId = sc.id"
                                         class="px-4 py-2 rounded-xl text-xs font-bold transition-all"
@@ -168,7 +169,7 @@ const save = async () => {
                             <!-- Date picker -->
                             <div>
                                 <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                                    <CalendarDays :size="12" />Date
+                                    <CalendarDays :size="12" />{{ t('Date') }}
                                 </p>
                                 <div class="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
                                     <button v-for="d in dateOptions" :key="d" @click="selectedDate = d"
@@ -183,7 +184,7 @@ const save = async () => {
                             <!-- Hour selector -->
                             <div>
                                 <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                                    <Clock :size="12" />Start Time
+                                    <Clock :size="12" />{{ t('Start Time') }}
                                 </p>
                                 <div class="grid grid-cols-4 gap-2">
                                     <button v-for="s in HOURS" :key="s.hour" @click="selectedHour = s.hour"
@@ -198,7 +199,7 @@ const save = async () => {
 
                             <!-- Duration -->
                             <div>
-                                <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-2">Duration</p>
+                                <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-2">{{ t('Duration') }}</p>
                                 <div class="flex gap-2">
                                     <button v-for="h in [1,2,3,4]" :key="h" @click="duration = h"
                                         class="flex-1 py-2.5 rounded-xl text-xs font-bold border-2 transition-all"
@@ -211,16 +212,16 @@ const save = async () => {
                             <!-- Notes -->
                             <div>
                                 <p class="text-[11px] font-black text-outline uppercase tracking-wider mb-2">
-                                    Notes <span class="font-normal normal-case text-outline">(optional)</span>
+                                    {{ t('Notes') }} <span class="font-normal normal-case text-outline">{{ t('(optional)') }}</span>
                                 </p>
-                                <input v-model="notes" type="text" placeholder="Any special notes..."
+                                <input v-model="notes" type="text" :placeholder="t('Any special notes...')"
                                     class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-3 text-sm focus:border border-black focus:outline-none" />
                             </div>
 
                             <!-- Price summary -->
                             <div v-if="selectedHour !== null" class="bg-white rounded-2xl px-4 py-3 flex items-center justify-between">
-                                <span class="text-sm font-bold text-on-surface-variant">Total</span>
-                                <span v-if="loadingPrice" class="text-sm text-outline">Calculating...</span>
+                                <span class="text-sm font-bold text-on-surface-variant">{{ t('Total') }}</span>
+                                <span v-if="loadingPrice" class="text-sm text-outline">{{ t('Calculating...') }}</span>
                                 <span v-else class="text-lg font-extrabold text-on-surface">
                                     {{ rupees(totalPrice?.toFixed(0) ?? '—') }}
                                     <span class="text-xs font-normal text-outline">({{ duration }}h)</span>
@@ -232,7 +233,7 @@ const save = async () => {
                                 class="w-full bg-primary text-white font-extrabold py-3.5 rounded-2xl text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition disabled:opacity-50">
                                 <Loader2 v-if="saving" :size="15" class="animate-spin" />
                                 <UserPlus v-else :size="15" />
-                                Confirm Walk-in Booking
+                                {{ t('Confirm Walk-in Booking') }}
                             </button>
 
                         </div>

@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { rupees } from '../utils/format'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -124,7 +125,7 @@ const menuGroups = computed(() => {
                 </button>
                 <div class="absolute bottom-3 left-4 bg-primary text-white text-[10px] font-bold px-2.5 py-1.5 rounded-lg flex items-center gap-1 shadow-lg shadow-sm tracking-wider">
                     <Flame :size="10" :stroke-width="3" />
-                    POPULAR
+                    {{ t('POPULAR') }}
                 </div>
             </div>
 
@@ -132,14 +133,14 @@ const menuGroups = computed(() => {
             <div class="mx-4 -mt-4 relative z-10 bg-white rounded-2xl p-4 shadow-sm ring-1 ring-slate-100 mb-5">
                 <div v-if="court.claim_status === 'pending'" class="mb-3 flex items-center gap-2 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
                     <Loader2 :size="12" class="text-ending animate-spin shrink-0" />
-                    <p class="text-xs font-bold text-ending">Pending admin verification · not visible to players yet</p>
+                    <p class="text-xs font-bold text-ending">{{ t('Pending admin verification · not visible to players yet') }}</p>
                 </div>
                 <div v-else-if="court.claim_status === 'rejected'" class="mb-3 flex items-center gap-2 bg-red-50 border border-red-100 rounded-xl px-3 py-2">
                     <X :size="12" class="text-due shrink-0" />
-                    <p class="text-xs font-bold text-due">Claim rejected · please contact support</p>
+                    <p class="text-xs font-bold text-due">{{ t('Claim rejected · please contact support') }}</p>
                 </div>
                 <div v-else-if="court.is_public === false || (court.publication_state && court.publication_state !== 'live')" class="mb-3 flex items-center gap-2 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
-                    <p class="text-xs font-bold text-ending">Private · customers can't find it yet. Start taking bookings from the KoCourt Partner app.</p>
+                    <p class="text-xs font-bold text-ending">{{ t('Private · customers can\'t find it yet. Start taking bookings from the KoCourt Partner app.') }}</p>
                 </div>
 
                 <div class="flex items-start justify-between mb-1">
@@ -152,21 +153,21 @@ const menuGroups = computed(() => {
                 </div>
                 <div class="flex items-center gap-1.5 text-on-surface-variant text-sm mb-3">
                     <MapPin :size="12" :stroke-width="2.5" class="text-outline" />
-                    <span>{{ court.location || 'Location not set' }}</span>
+                    <span>{{ court.location || t('Location not set') }}</span>
                 </div>
                 <div class="flex items-end justify-between">
                     <div>
-                        <span class="text-xs text-outline font-medium block">Starting at</span>
-                        <span class="text-on-surface font-bold text-xl">{{ rupees(court.hourly_rate) }}<span class="text-sm font-normal text-on-surface-variant">/hr</span></span>
+                        <span class="text-xs text-outline font-medium block">{{ t('Starting at') }}</span>
+                        <span class="text-on-surface font-bold text-xl">{{ rupees(court.hourly_rate) }}<span class="text-sm font-normal text-on-surface-variant">{{ t('/hr') }}</span></span>
                     </div>
                     <div class="flex items-center gap-2">
                         <div v-if="!isVenueOwner" class="flex items-center gap-1 bg-amber-50 border border-amber-100 text-ending text-[10px] font-bold px-2.5 py-1.5 rounded-full">
                             <ShieldCheck :size="11" />
-                            {{ auth.isAdminTeam ? 'KoCourt admin' : 'Staff Access' }}
+                            {{ auth.isAdminTeam ? t('KoCourt admin') : t('Staff Access') }}
                         </div>
                         <button v-if="isVenueOwner" @click="router.push(`/my-venues/${court.id}/edit`)"
                             class="text-xs font-bold text-on-surface bg-gray-100 px-3 py-1.5 rounded-full">
-                            Edit
+                            {{ t('Edit') }}
                         </button>
                     </div>
                 </div>
@@ -179,23 +180,23 @@ const menuGroups = computed(() => {
                     <div class="flex items-center justify-between mb-3">
                         <div class="flex items-center gap-2">
                             <TrendingUp :size="16" />
-                            <span class="text-sm font-bold opacity-90">Earnings</span>
+                            <span class="text-sm font-bold opacity-90">{{ t('Earnings') }}</span>
                         </div>
                         <div class="flex items-center gap-1 text-xs font-bold opacity-75">
-                            View Report <ChevronRight :size="13" />
+                            {{ t('View Report') }} <ChevronRight :size="13" />
                         </div>
                     </div>
                     <div class="grid grid-cols-3 gap-3">
                         <div>
-                            <p class="text-[10px] opacity-70 mb-0.5">Today</p>
+                            <p class="text-[10px] opacity-70 mb-0.5">{{ t('Today') }}</p>
                             <p class="text-base font-extrabold">{{ rupees(earnings.today) }}</p>
                         </div>
                         <div>
-                            <p class="text-[10px] opacity-70 mb-0.5">This Month</p>
+                            <p class="text-[10px] opacity-70 mb-0.5">{{ t('This Month') }}</p>
                             <p class="text-base font-extrabold">{{ rupees(earnings.this_month) }}</p>
                         </div>
                         <div>
-                            <p class="text-[10px] opacity-70 mb-0.5">All Time</p>
+                            <p class="text-[10px] opacity-70 mb-0.5">{{ t('All Time') }}</p>
                             <p class="text-base font-extrabold">{{ rupees(earnings.total) }}</p>
                         </div>
                     </div>
@@ -205,7 +206,7 @@ const menuGroups = computed(() => {
             <!-- Menu groups -->
             <div class="px-4 pb-8 space-y-5">
                 <div v-for="group in menuGroups" :key="group.group">
-                    <p class="text-[11px] font-bold text-outline uppercase tracking-widest mb-2 px-1">{{ group.group }}</p>
+                    <p class="text-[11px] font-bold text-outline uppercase tracking-widest mb-2 px-1">{{ t(group.group) }}</p>
                     <div class="bg-white rounded-2xl overflow-hidden divide-y divide-slate-50" style="box-shadow:0 1px 6px rgba(0,0,0,0.06)">
                         <button
                             v-for="item in group.items"
@@ -216,8 +217,8 @@ const menuGroups = computed(() => {
                                 <component :is="item.icon" :size="17" class="text-on-surface-variant" />
                             </div>
                             <div class="flex-1 text-left">
-                                <p class="text-sm font-semibold text-on-surface">{{ item.label }}</p>
-                                <p class="text-xs text-outline">{{ item.desc }}</p>
+                                <p class="text-sm font-semibold text-on-surface">{{ t(item.label) }}</p>
+                                <p class="text-xs text-outline">{{ t(item.desc) }}</p>
                             </div>
                             <ChevronRight :size="15" class="text-gray-300" />
                         </button>
@@ -232,7 +233,7 @@ const menuGroups = computed(() => {
                             <Trash2 v-if="!deleteLoading" :size="17" class="text-due" />
                             <Loader2 v-else :size="17" class="text-due animate-spin" />
                         </div>
-                        <span class="flex-1 text-sm font-bold text-due text-left">Delete Venue</span>
+                        <span class="flex-1 text-sm font-bold text-due text-left">{{ t('Delete Venue') }}</span>
                     </button>
                 </div>
             </div>

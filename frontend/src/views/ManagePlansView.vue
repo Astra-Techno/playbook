@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { rupees } from '../utils/format'
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
@@ -114,15 +115,15 @@ const addPlan = async () => {
 </script>
 
 <template>
-    <Teleport to="#header-subject">{{ spaceName || courtName || 'Plans' }}</Teleport>
-    <Teleport to="#header-subtitle">{{ spaceId ? spaceName + ' · Plans' : 'Membership Plans' }}</Teleport>
+    <Teleport to="#header-subject">{{ spaceName || courtName || t('Plans') }}</Teleport>
+    <Teleport to="#header-subtitle">{{ spaceId ? spaceName + ' · Plans' : t('Membership Plans') }}</Teleport>
 
     <div class="min-h-full bg-white">
 
         <!-- Header -->
         <div class="bg-white px-5 pt-5 pb-5 border-b border-gray-100">
-            <h1 class="text-lg font-bold text-on-surface">Membership Plans</h1>
-            <p class="text-xs text-on-surface-variant">{{ spaceId ? `Plans for ${spaceName || 'this space'}` : 'Create & manage subscription plans for your court' }}</p>
+            <h1 class="text-lg font-bold text-on-surface">{{ t('Membership Plans') }}</h1>
+            <p class="text-xs text-on-surface-variant">{{ spaceId ? `Plans for ${spaceName || 'this space'}` : t('Create & manage subscription plans for your court') }}</p>
         </div>
 
         <!-- Content -->
@@ -134,19 +135,19 @@ const addPlan = async () => {
                 @click="showForm = true"
                 class="w-full flex items-center justify-center gap-2 bg-white border-2 border-dashed border-black/30 text-on-surface font-semibold py-4 rounded-2xl mb-5 hover:bg-gray-100 transition-colors">
                 <Plus :size="18" :stroke-width="2.5" />
-                Create New Plan
+                {{ t('Create New Plan') }}
             </button>
 
             <!-- Add Plan Form -->
             <div v-if="showForm" class="card p-5 mb-5">
-                <h3 class="font-bold text-on-surface mb-4">New Membership Plan</h3>
+                <h3 class="font-bold text-on-surface mb-4">{{ t('New Membership Plan') }}</h3>
                 <div class="space-y-4">
                     <div>
-                        <label class="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-2">Plan Name *</label>
-                        <input v-model="newPlan.name" type="text" placeholder="e.g. Monthly Gold, Weekend Pass" class="input-field" />
+                        <label class="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-2">{{ t('Plan Name *') }}</label>
+                        <input v-model="newPlan.name" type="text" :placeholder="t('e.g. Monthly Gold, Weekend Pass')" class="input-field" />
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-2">Access Type</label>
+                        <label class="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-2">{{ t('Access Type') }}</label>
                         <div class="grid grid-cols-2 gap-2">
                             <button
                                 v-for="opt in slotOptions"
@@ -158,14 +159,14 @@ const addPlan = async () => {
                                 class="flex items-center gap-2 p-3 rounded-xl transition-all text-left">
                                 <component :is="opt.icon" :size="16" :class="opt.cls" />
                                 <div>
-                                    <p class="text-xs font-bold text-on-surface">{{ opt.label }}</p>
-                                    <p class="text-[10px] text-outline">{{ opt.desc }}</p>
+                                    <p class="text-xs font-bold text-on-surface">{{ t(opt.label) }}</p>
+                                    <p class="text-[10px] text-outline">{{ t(opt.desc) }}</p>
                                 </div>
                             </button>
                         </div>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-2">Duration</label>
+                        <label class="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-2">{{ t('Duration') }}</label>
                         <div class="grid grid-cols-4 gap-2 mb-2">
                             <button
                                 v-for="p in durationPresets"
@@ -175,29 +176,29 @@ const addPlan = async () => {
                                     ? 'bg-primary text-white border-black'
                                     : 'bg-white text-on-surface-variant border-gray-200'"
                                 class="py-2 rounded-xl border-2 text-xs font-semibold transition-all">
-                                {{ p.label }}
+                                {{ t(p.label) }}
                             </button>
                         </div>
                         <div class="flex items-center gap-2">
                             <input
                                 v-model.number="newPlan.duration_days"
                                 type="number"
-                                placeholder="Or enter custom days"
+                                :placeholder="t('Or enter custom days')"
                                 class="input-field text-sm" />
-                            <span class="text-sm text-on-surface-variant shrink-0 font-medium">days</span>
+                            <span class="text-sm text-on-surface-variant shrink-0 font-medium">{{ t('days') }}</span>
                         </div>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-2">Price (₹) *</label>
+                        <label class="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-2">{{ t('Price (₹) *') }}</label>
                         <input v-model="newPlan.price" type="number" placeholder="e.g. 1500" class="input-field" />
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-2">Description</label>
-                        <textarea v-model="newPlan.description" rows="2" placeholder="What's included in this plan..." class="input-field resize-none text-sm"></textarea>
+                        <label class="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-2">{{ t('Description') }}</label>
+                        <textarea v-model="newPlan.description" rows="2" :placeholder="t('What\'s included in this plan...')" class="input-field resize-none text-sm"></textarea>
                     </div>
 
                     <div class="flex gap-3">
-                        <button @click="showForm = false" class="btn-ghost flex-1">Cancel</button>
+                        <button @click="showForm = false" class="btn-ghost flex-1">{{ t('Cancel') }}</button>
                         <button
                             @click="addPlan"
                             :disabled="addLoading"
@@ -205,7 +206,7 @@ const addPlan = async () => {
                             <span v-if="addLoading" class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
                             <template v-else>
                                 <Check :size="16" />
-                                Create Plan
+                                {{ t('Create Plan') }}
                             </template>
                         </button>
                     </div>
@@ -213,7 +214,7 @@ const addPlan = async () => {
             </div>
 
             <!-- Plans List -->
-            <h2 class="section-title mb-3">Active Plans</h2>
+            <h2 class="section-title mb-3">{{ t('Active Plans') }}</h2>
 
             <div v-if="loading" class="space-y-3">
                 <div v-for="i in 2" :key="i" class="card p-4 animate-pulse">
@@ -226,8 +227,8 @@ const addPlan = async () => {
                 <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
                     <Tag :size="28" class="text-gray-300" />
                 </div>
-                <p class="font-semibold text-on-surface-variant">No plans yet</p>
-                <p class="text-sm text-outline mt-1">Create membership plans to offer subscriptions to players.</p>
+                <p class="font-semibold text-on-surface-variant">{{ t('No plans yet') }}</p>
+                <p class="text-sm text-outline mt-1">{{ t('Create membership plans to offer subscriptions to players.') }}</p>
             </div>
 
             <div v-else class="space-y-4">
@@ -237,7 +238,7 @@ const addPlan = async () => {
                     class="card p-5 relative overflow-hidden">
                     <!-- Popular badge -->
                     <div v-if="index === 0" class="absolute top-0 right-0 bg-primary text-white text-[10px] font-bold px-3 py-1 rounded-bl-xl">
-                        POPULAR
+                        {{ t('POPULAR') }}
                     </div>
 
                     <div class="flex items-start justify-between gap-3 mb-3">
@@ -253,7 +254,7 @@ const addPlan = async () => {
                     <div class="flex items-center gap-3 flex-wrap text-sm text-on-surface-variant">
                         <span class="flex items-center gap-1.5">
                             <Calendar :size="14" class="text-outline" />
-                            {{ plan.duration_days }} days validity
+                            {{ plan.duration_days }} {{ t('days validity') }}
                         </span>
                         <span class="flex items-center gap-1.5 text-on-surface font-medium">
                             <IndianRupee :size="13" />
@@ -272,7 +273,7 @@ const addPlan = async () => {
                             class="flex items-center gap-1.5 text-xs font-semibold text-due hover:text-due disabled:opacity-50 transition-colors">
                             <span v-if="deletingId === plan.id" class="w-3 h-3 border-2 border-red-300 border-t-red-500 rounded-full animate-spin"></span>
                             <Trash2 v-else :size="14" />
-                            Delete Plan
+                            {{ t('Delete Plan') }}
                         </button>
                     </div>
                 </div>
@@ -281,7 +282,7 @@ const addPlan = async () => {
             <!-- Info note -->
             <div class="mt-5 flex items-start gap-2 bg-blue-50 border border-blue-100 rounded-2xl p-4">
                 <Info :size="15" class="text-blue-500 shrink-0 mt-0.5" />
-                <p class="text-xs text-blue-700">Plans are visible to players on your court's booking page. Players can subscribe for unlimited access during the plan period.</p>
+                <p class="text-xs text-blue-700">{{ t('Plans are visible to players on your court\'s booking page. Players can subscribe for unlimited access during the plan period.') }}</p>
             </div>
         </div>
     </div>

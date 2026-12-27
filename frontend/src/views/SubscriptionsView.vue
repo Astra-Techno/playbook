@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
@@ -69,8 +70,8 @@ onMounted(fetchSubs)
 
         <!-- Error -->
         <div v-else-if="error" class="flex flex-col items-center justify-center py-24 px-8 text-center">
-            <p class="font-bold text-on-surface-variant mb-4">Could not load memberships</p>
-            <button @click="fetchSubs" class="text-sm font-bold text-on-surface">Retry</button>
+            <p class="font-bold text-on-surface-variant mb-4">{{ t('Could not load memberships') }}</p>
+            <button @click="fetchSubs" class="text-sm font-bold text-on-surface">{{ t('Retry') }}</button>
         </div>
 
         <!-- Empty -->
@@ -78,11 +79,11 @@ onMounted(fetchSubs)
             <div class="w-20 h-20 rounded-full bg-gray-100 flex items-center justify-center mb-5">
                 <Award :size="36" class="text-on-surface" />
             </div>
-            <p class="font-black text-on-surface text-lg mb-2">No memberships yet</p>
-            <p class="text-sm text-outline mb-6">Subscribe to a court plan to unlock member benefits.</p>
+            <p class="font-black text-on-surface text-lg mb-2">{{ t('No memberships yet') }}</p>
+            <p class="text-sm text-outline mb-6">{{ t('Subscribe to a court plan to unlock member benefits.') }}</p>
             <button @click="router.push('/')"
                 class="bg-primary text-white font-bold text-sm px-6 py-3 rounded-full active:scale-95 transition-transform">
-                Browse Courts
+                {{ t('Browse Courts') }}
             </button>
         </div>
 
@@ -95,24 +96,24 @@ onMounted(fetchSubs)
                     <AlertTriangle :size="18" class="text-ending shrink-0 mt-0.5" />
                     <div class="flex-1 min-w-0">
                         <p class="text-sm font-black text-amber-800">
-                            {{ s.plan_name }} expires in {{ daysLeft(s.end_date) }} day{{ daysLeft(s.end_date) === 1 ? '' : 's' }}
+                            {{ s.plan_name }} · {{ t('days left') }}: {{ daysLeft(s.end_date) }}
                         </p>
                         <p class="text-xs text-ending mt-0.5">{{ s.court_name }} · {{ fmt(s.end_date) }}</p>
                     </div>
                     <button @click="router.push(`/courts/${s.court_id}`)"
                         class="shrink-0 flex items-center gap-1 text-[11px] font-black text-ending bg-amber-100 px-3 py-1.5 rounded-full active:scale-95 transition-transform">
                         <RefreshCw :size="11" />
-                        Renew
+                        {{ t('Renew') }}
                     </button>
                 </div>
             </div>
 
             <!-- ── Active ── -->
             <div v-if="active.length" class="px-4 pt-5">
-                <p class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em] mb-3">Active</p>
+                <p class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em] mb-3">{{ t('Active') }}</p>
                 <div class="space-y-3">
                     <KoCard v-for="s in active" :key="s.id"
-                        :kicker="isExpiringSoon(s.end_date) ? 'Expiring soon' : 'Membership'"
+                        :kicker="isExpiringSoon(s.end_date) ? t('Expiring soon') : t('Membership')"
                         :title="s.court_name"
                         :meta="s.plan_name"
                         :badge="`${daysLeft(s.end_date)}d`"
@@ -121,12 +122,12 @@ onMounted(fetchSubs)
                             { value: slotLabel(s.slot_type), label: 'access' },
                             { value: new Date(s.end_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }), label: 'ends' },
                         ]"
-                        :action="isExpiringSoon(s.end_date) ? 'Renew now' : 'View court'"
+                        :action="isExpiringSoon(s.end_date) ? t('Renew now') : t('View court')"
                         :secondary="!isExpiringSoon(s.end_date)"
                         @action="router.push(`/courts/${s.court_id}`)">
                         <button @click="cancelSub(s)" :disabled="cancellingId === s.id"
                             class="flex items-center gap-1 text-xs font-semibold px-3 py-2 rounded-xl bg-white text-due border border-outline-variant disabled:opacity-40">
-                            <X :size="12" /> Cancel membership
+                            <X :size="12" /> {{ t('Cancel membership') }}
                         </button>
                     </KoCard>
                 </div>
@@ -134,7 +135,7 @@ onMounted(fetchSubs)
 
             <!-- ── Cancelled (still within access period) ── -->
             <div v-if="cancelled.length" class="px-4 mt-6">
-                <p class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em] mb-3">Cancelled</p>
+                <p class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em] mb-3">{{ t('Cancelled') }}</p>
                 <div class="space-y-2">
                     <div v-for="s in cancelled" :key="s.id"
                         class="bg-white rounded-2xl p-4 ring-1 ring-slate-100">
@@ -149,8 +150,8 @@ onMounted(fetchSubs)
                                 </div>
                             </div>
                             <div class="text-right shrink-0">
-                                <span class="text-[10px] font-black bg-gray-100 text-on-surface-variant px-2 py-1 rounded-full">Cancelled</span>
-                                <p class="text-[11px] text-outline mt-1">Access until {{ fmt(s.end_date) }}</p>
+                                <span class="text-[10px] font-black bg-gray-100 text-on-surface-variant px-2 py-1 rounded-full">{{ t('Cancelled') }}</span>
+                                <p class="text-[11px] text-outline mt-1">{{ t('Access until') }} {{ fmt(s.end_date) }}</p>
                             </div>
                         </div>
                     </div>
@@ -159,7 +160,7 @@ onMounted(fetchSubs)
 
             <!-- ── Past / Expired ── -->
             <div v-if="past.length" class="px-4 mt-6">
-                <p class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em] mb-3">Expired</p>
+                <p class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em] mb-3">{{ t('Expired') }}</p>
                 <div class="space-y-2">
                     <div v-for="s in past" :key="s.id"
                         class="bg-white rounded-2xl p-4 ring-1 ring-slate-100 opacity-60">
@@ -174,7 +175,7 @@ onMounted(fetchSubs)
                                 </div>
                             </div>
                             <div class="text-right shrink-0">
-                                <p class="text-[10px] font-bold text-outline">Expired</p>
+                                <p class="text-[10px] font-bold text-outline">{{ t('Expired') }}</p>
                                 <p class="text-[11px] font-bold text-on-surface-variant">{{ fmt(s.end_date) }}</p>
                             </div>
                         </div>
