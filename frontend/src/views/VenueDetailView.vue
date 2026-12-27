@@ -7,7 +7,7 @@ import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
 import {
     Pencil, LayoutGrid, Users, Ban, Trash2, TrendingUp,
-    MapPin, ChevronRight, Star, Flame, Loader2, X, IndianRupee, UserCheck, ShieldCheck, CalendarDays, SlidersHorizontal, BookOpen, BadgeCheck
+    MapPin, ChevronRight, Star, Flame, Loader2, X, IndianRupee, UserCheck, ShieldCheck, CalendarDays, SlidersHorizontal, BookOpen, BadgeCheck, MessageSquareQuote, Wallet
 } from 'lucide-vue-next'
 import { categoryOf, missingSteps } from '../utils/business'
 
@@ -21,6 +21,7 @@ const loading       = ref(true)
 const deleteLoading = ref(false)
 const earnings      = ref(null)
 const setup         = ref(null)
+const kind          = ref(null)
 
 onMounted(async () => {
     try {
@@ -30,6 +31,7 @@ onMounted(async () => {
         axios.get(`/earnings/venue?court_id=${route.params.id}&owner_id=${auth.user?.id}`)
             .then(r => { earnings.value = r.data.summary })
             .catch(() => {})
+        axios.get(`/places/${route.params.id}`).then(r => { kind.value = r.data?.category || null }).catch(() => {})
         if (String(court.value?.owner_id) === String(auth.user?.id)) {
             axios.get(`/places/${route.params.id}/setup`).then(r => { setup.value = r.data }).catch(() => {})
         }
@@ -59,7 +61,7 @@ const deleteCourt = async () => {
 }
 
 // The business's kind decides which pages apply (setup is the owner's; staff get no reply).
-const model = computed(() => categoryOf(setup.value, setup.value?.category)?.model || null)
+const model = computed(() => kind.value?.model || categoryOf(setup.value, setup.value?.category)?.model || null)
 
 const menuGroups = computed(() => {
     const vid = route.params.id
@@ -71,7 +73,11 @@ const menuGroups = computed(() => {
         const left = missingSteps(setup.value).length
         manage.push({ label: 'Business setup', desc: left ? `${left} ${left === 1 ? 'step' : 'steps'} left before customers can book` : 'Kind, details, terms, hours and sessions', icon: SlidersHorizontal, to: `/my-venues/${vid}/setup` })
     }
-    if (model.value === 'session' || model.value === 'quote') manage.push({ label: 'Calendar and diary', desc: 'Your month, and bookings taken by phone', icon: BookOpen, to: `/my-venues/${vid}/month` })
+    if (model.value === 'session' || model.value === 'quote') {
+        manage.push({ label: 'Calendar and diary', desc: 'Your month, and bookings taken by phone', icon: BookOpen, to: `/my-venues/${vid}/month` })
+        manage.push({ label: 'Enquiries', desc: 'Send quotes to customers who asked for a price', icon: MessageSquareQuote, to: `/my-venues/${vid}/enquiries` })
+        manage.push({ label: 'Balances', desc: 'What customers still owe, and what was collected', icon: Wallet, to: `/my-venues/${vid}/balances` })
+    }
     else if (model.value === 'slot' || !model.value) manage.push({ label: 'Booking Calendar', desc: 'Day & week view of all bookings', icon: CalendarDays, to: `/my-venues/${vid}/calendar` })
     if (isVenueOwner.value && setup.value?.licence?.needed) manage.push({ label: 'Licence', desc: 'Send it for KoCourt to check', icon: BadgeCheck, to: `/my-venues/${vid}/licence` })
     manage.push({ label: 'Spaces', desc: 'Manage courts, lanes, tables, rooms', icon: LayoutGrid, to: `/my-venues/${vid}/spaces` })

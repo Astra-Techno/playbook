@@ -266,3 +266,61 @@ export function licenceBody({ number, holderName, issuedBy, validUntil, noEndDat
     if (!hasPhoto) return { body: null, error: 'Add a photo of the certificate' }
     return { body: { number: n, holder_name: name, issued_by: by, ...(noEndDate ? { no_end_date: 'true' } : { valid_until: validUntil }) }, error: null }
 }
+
+// ── Enquiries and quotes ──────────────────────────────────────────────────────
+
+export const enquiryStatusWord = (s) => ({ new: 'New', quoted: 'Quote sent', booked: 'Booked', declined: 'Declined', expired: 'Expired', withdrawn: 'Withdrawn' }[s] || s)
+
+/** Open enquiries need the business: new ones, and quotes not yet taken. */
+export const enquiryOpen = (e) => e?.status === 'new' || e?.status === 'quoted'
+
+/** Enquiries from GET /places/:id/enquiries; the closed tab keeps only closed ones. */
+export function enquiryRows(reply, open = true) {
+    const rows = (Array.isArray(reply?.enquiries) ? reply.enquiries : []).filter(e => e && typeof e === 'object')
+    return open ? rows : rows.filter(e => !enquiryOpen(e))
+}
+
+/** The sessions asked for, by date: [['2027-02-14', ['Morning', 'Evening']]]. */
+export function enquiryDates(e) {
+    const out = new Map()
+    for (const s of Array.isArray(e?.sessions) ? e.sessions : []) {
+        if (!s?.date) continue
+        if (!out.has(s.date)) out.set(s.date, [])
+        if (s.name) out.get(s.date).push(s.name)
+    }
+    return [...out.entries()]
+}
+
+/** The body for POST /enquiries/:id/quote, or why it can't be sent yet. */
+export function quoteBody({ price, note, hours }) {
+    const p = num(price)
+    if (p == null || p <= 0) return { body: null, error: 'Enter the price for all the sessions' }
+    if (p > 10000000) return { body: null, error: 'Enter the price in rupees' }
+    const n = String(note || '').trim()
+    if (n.length > 300) return { body: null, error: 'Keep the note under 300 characters' }
+    if (![24, 48, 72].includes(Number(hours))) return { body: null, error: 'A quote is valid for 24, 48 or 72 hours' }
+    return { body: { price: p, note: n, valid_hours: Number(hours) }, error: null }
+}
+
+// ── Balances ──────────────────────────────────────────────────────────────────
+
+/** Days until a date, by calendar day: 0 today, negative when late. */
+export function daysUntil(dueAt, now = new Date()) {
+    const [y, m, d] = String(dueAt).slice(0, 10).split('-').map(Number)
+    const due = new Date(y, m - 1, d)
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    return Math.round((due - today) / 86400000)
+}
+
+/** "Due today", "Due tomorrow", "Due in 3 days", "1 day late", "4 days late". */
+export function dueLine(dueAt, now = new Date()) {
+    if (!dueAt || String(dueAt).length < 10) return 'No due date'
+    const n = daysUntil(dueAt, now)
+    if (n === 0) return 'Due today'
+    if (n === 1) return 'Due tomorrow'
+    if (n === -1) return '1 day late'
+    if (n < 0) return `${-n} days late`
+    return `Due in ${n} days`
+}
+
+export const paidByWord = (method) => (method === 'cash' ? 'Cash' : method === 'external_upi' ? 'UPI' : 'the app')

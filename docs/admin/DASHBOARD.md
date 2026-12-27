@@ -144,6 +144,20 @@ bookings are visible to customers, by the same rule as `VenuePublicationPolicy::
 - Rules in `utils/business.js` follow the Partner app's `place_fields.dart`,
   `appointment_fields.dart`, `visit_fields.dart` and `licence_fields.dart`.
 
+## Enquiries and balances on the web (PR 7)
+
+- **`/my-venues/:id/enquiries`** (`views/business/BusinessEnquiriesView.vue`, `GET /places/:id/enquiries`):
+  halls' and services' enquiries, waiting first, with a Closed tab. **Send quote** (a price,
+  a note, valid for 24, 48 or 72 hours; `POST /enquiries/:id/quote`) holds the dates for the
+  customer; **Decline** (`POST /enquiries/:id/decline`) frees them.
+- **`/my-venues/:id/balances`** (`views/business/BusinessBalancesView.vue`, `GET /places/:id/balances`):
+  what customers still owe after their advance, soonest due first, late ones in red, and what
+  was collected. **Mark as paid** records cash or UPI at the venue
+  (`POST /places/installments/:id/collect`).
+- The venue page shows both for halls and services. It now reads the kind from
+  `GET /places/:id`, so staff see the right pages too.
+- Bookings and jobs taken by phone came in PR 6 (the diary).
+
 ## Schema
 
 `064_admin.sql` (schema v57): `admin_log`, and `users.admin_permissions`.
