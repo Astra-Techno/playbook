@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
@@ -167,8 +168,8 @@ const removeSpace = async (sc) => {
 
 <template>
     <!-- Teleport title into app header -->
-    <Teleport to="#header-subject">{{ courtName || 'Spaces' }}</Teleport>
-    <Teleport to="#header-subtitle">Spaces</Teleport>
+    <Teleport to="#header-subject">{{ courtName || t('Spaces') }}</Teleport>
+    <Teleport to="#header-subtitle">{{ t('Spaces') }}</Teleport>
 
     <div class="min-h-full bg-white">
 
@@ -176,9 +177,9 @@ const removeSpace = async (sc) => {
 
             <!-- Info banner -->
             <div class="bg-blue-50 rounded-xl px-4 py-3 text-xs text-blue-700 leading-relaxed">
-                Add individual bookable spaces — e.g. Court A/B, Lane 1/2, Table 1, Dance Room. Players can pick a specific space when booking.
+                {{ t('Add individual bookable spaces — e.g. Court A/B, Lane 1/2, Table 1, Dance Room. Players can pick a specific space when booking.') }}
                 <span v-if="!courtPeakMembersOnly" class="block mt-2 text-blue-800/90">
-                    <strong>Peak access:</strong> you can require a membership only on certain spaces during rush hours, even if the rest of the venue stays open.
+                    <strong>{{ t('Peak access:') }}</strong> {{ t('you can require a membership only on certain spaces during rush hours, even if the rest of the venue stays open.') }}
                 </span>
             </div>
 
@@ -201,7 +202,7 @@ const removeSpace = async (sc) => {
                         <div class="flex-1 min-w-0 py-3 pr-1">
                             <p class="text-sm font-bold text-on-surface">{{ sc.name }}</p>
                             <p class="text-[11px] text-outline mt-0.5">
-                                {{ sc.hourly_rate ? `₹${sc.hourly_rate}/hr` : 'Inherits venue rate' }}
+                                {{ sc.hourly_rate ? `₹${sc.hourly_rate}/hr` : t('Inherits venue rate') }}
                                 <span v-if="sc.description"> · {{ sc.description }}</span>
                             </p>
                             <div class="flex items-center gap-1.5 mt-1">
@@ -209,7 +210,7 @@ const removeSpace = async (sc) => {
                                     :class="sc.booking_mode === 'shared' ? 'bg-cyan-50 text-cyan-600' : 'bg-gray-100 text-on-surface-variant'">
                                     <Users v-if="sc.booking_mode === 'shared'" :size="10" />
                                     <Lock v-else :size="10" />
-                                    {{ sc.booking_mode === 'shared' ? `Shared · ${sc.capacity} spots` : 'Exclusive' }}
+                                    {{ sc.booking_mode === 'shared' ? `Shared · ${sc.capacity} spots` : t('Exclusive') }}
                                 </span>
                             </div>
                         </div>
@@ -238,7 +239,7 @@ const removeSpace = async (sc) => {
                             <img v-if="editForm.imagePreview" :src="editForm.imagePreview" class="w-full h-full object-cover" />
                             <div v-else class="w-full h-full flex flex-col items-center justify-center gap-2">
                                 <Camera :size="24" class="text-gray-300" />
-                                <p class="text-xs text-outline">Change photo</p>
+                                <p class="text-xs text-outline">{{ t('Change photo') }}</p>
                             </div>
                             <label class="absolute inset-0 cursor-pointer">
                                 <input type="file" accept="image/*" class="hidden" @change="handleEditImageSelect" />
@@ -252,51 +253,51 @@ const removeSpace = async (sc) => {
                             </button>
                         </div>
                         <div class="p-4 space-y-3">
-                            <p class="text-[11px] font-black text-outline uppercase tracking-wider">Edit Space</p>
-                            <input v-model="editForm.name" type="text" placeholder="Name *"
+                            <p class="text-[11px] font-black text-outline uppercase tracking-wider">{{ t('Edit Space') }}</p>
+                            <input v-model="editForm.name" type="text" :placeholder="t('Name *')"
                                 class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-2.5 text-sm focus:border border-black focus:outline-none bg-white" />
-                            <input v-model="editForm.hourly_rate" type="number" placeholder="Hourly rate (blank = venue rate)"
+                            <input v-model="editForm.hourly_rate" type="number" :placeholder="t('Hourly rate (blank = venue rate)')"
                                 class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-2.5 text-sm focus:border border-black focus:outline-none bg-white" />
-                            <input v-model="editForm.description" type="text" placeholder="Description (optional)"
+                            <input v-model="editForm.description" type="text" :placeholder="t('Description (optional)')"
                                 class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-2.5 text-sm focus:border border-black focus:outline-none bg-white" />
                             <div>
-                                <p class="text-[10px] font-black text-outline uppercase tracking-wider mb-1.5">Peak hours (rush windows)</p>
+                                <p class="text-[10px] font-black text-outline uppercase tracking-wider mb-1.5">{{ t('Peak hours (rush windows)') }}</p>
                                 <select v-model="editForm.peak_access"
                                     class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-2.5 text-sm focus:border border-black focus:outline-none bg-white font-semibold text-on-surface-variant">
-                                    <option value="inherit">Same as venue {{ courtPeakMembersOnly ? '(members only at peak)' : '(open at peak)' }}</option>
-                                    <option value="members">Members only at peak (this space)</option>
-                                    <option value="public">Open to everyone at peak (this space)</option>
+                                    <option value="inherit">{{ t('Same as venue') }} {{ courtPeakMembersOnly ? t('(members only at peak)') : t('(open at peak)') }}</option>
+                                    <option value="members">{{ t('Members only at peak (this space)') }}</option>
+                                    <option value="public">{{ t('Open to everyone at peak (this space)') }}</option>
                                 </select>
-                                <p class="text-[10px] text-outline mt-1 px-0.5">Uses the venue’s morning &amp; evening peak times from venue settings.</p>
+                                <p class="text-[10px] text-outline mt-1 px-0.5">{{ t('Uses the morning and evening peak times in the venue settings.') }}</p>
                             </div>
                             <div>
-                                <p class="text-[10px] font-black text-outline uppercase tracking-wider mb-1.5">Booking Type</p>
+                                <p class="text-[10px] font-black text-outline uppercase tracking-wider mb-1.5">{{ t('Booking Type') }}</p>
                                 <div class="flex gap-2">
                                     <button @click="editForm.booking_mode = 'exclusive'; editForm.capacity = 1"
                                         class="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold transition-all"
                                         :class="editForm.booking_mode === 'exclusive' ? 'bg-primary text-white' : 'bg-gray-100 text-on-surface-variant'">
-                                        <Lock :size="12" /> Exclusive
+                                        <Lock :size="12" /> {{ t('Exclusive') }}
                                     </button>
                                     <button @click="editForm.booking_mode = 'shared'"
                                         class="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold transition-all"
                                         :class="editForm.booking_mode === 'shared' ? 'bg-cyan-500 text-white' : 'bg-gray-100 text-on-surface-variant'">
-                                        <Users :size="12" /> Shared
+                                        <Users :size="12" /> {{ t('Shared') }}
                                     </button>
                                 </div>
                             </div>
                             <div v-if="editForm.booking_mode === 'shared'">
-                                <p class="text-[10px] font-black text-outline uppercase tracking-wider mb-1.5">Max Capacity</p>
+                                <p class="text-[10px] font-black text-outline uppercase tracking-wider mb-1.5">{{ t('Max Capacity') }}</p>
                                 <input v-model.number="editForm.capacity" type="number" min="2"
                                     class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-2.5 text-sm focus:border border-black focus:outline-none bg-white" />
                             </div>
                             <div class="flex gap-2">
                                 <button @click="cancelEdit"
-                                    class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-gray-100 text-on-surface-variant">Cancel</button>
+                                    class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-gray-100 text-on-surface-variant">{{ t('Cancel') }}</button>
                                 <button @click="saveEdit" :disabled="editSaving || editUploadLoading"
                                     class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-primary text-white flex items-center justify-center gap-1.5 disabled:opacity-50">
                                     <Loader2 v-if="editSaving" :size="13" class="animate-spin" />
                                     <Check v-else :size="13" />
-                                    Save
+                                    {{ t('Save') }}
                                 </button>
                             </div>
                         </div>
@@ -304,7 +305,7 @@ const removeSpace = async (sc) => {
 
                 </div>
             </div>
-            <p v-else-if="!loading" class="text-center text-outline text-sm py-6">No spaces added yet</p>
+            <p v-else-if="!loading" class="text-center text-outline text-sm py-6">{{ t('No spaces added yet') }}</p>
 
             <!-- Add form -->
             <div v-if="adding" class="bg-white rounded-2xl overflow-hidden shadow-sm ring-1 ring-slate-100">
@@ -313,7 +314,7 @@ const removeSpace = async (sc) => {
                     <img v-if="imagePreview" :src="imagePreview" class="w-full h-full object-cover" />
                     <div v-else class="w-full h-full flex flex-col items-center justify-center gap-2">
                         <Camera :size="28" class="text-gray-300" />
-                        <p class="text-xs text-outline">Add photo (optional)</p>
+                        <p class="text-xs text-outline">{{ t('Add photo (optional)') }}</p>
                     </div>
                     <label class="absolute inset-0 cursor-pointer">
                         <input type="file" accept="image/*" class="hidden" @change="handleImageSelect" />
@@ -328,46 +329,46 @@ const removeSpace = async (sc) => {
                 </div>
 
                 <div class="p-4 space-y-3">
-                    <p class="text-[11px] font-black text-outline uppercase tracking-wider">New Space</p>
-                    <input v-model="newName" type="text" placeholder="Name (e.g. Court A, Lane 1, Table 2) *"
+                    <p class="text-[11px] font-black text-outline uppercase tracking-wider">{{ t('New Space') }}</p>
+                    <input v-model="newName" type="text" :placeholder="t('Name (e.g. Court A, Lane 1, Table 2) *')"
                         class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-2.5 text-sm focus:border border-black focus:outline-none bg-white" />
-                    <input v-model="newRate" type="number" placeholder="Hourly rate (leave blank to use venue rate)"
+                    <input v-model="newRate" type="number" :placeholder="t('Hourly rate (leave blank to use venue rate)')"
                         class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-2.5 text-sm focus:border border-black focus:outline-none bg-white" />
-                    <input v-model="newDesc" type="text" placeholder="Description (optional)"
+                    <input v-model="newDesc" type="text" :placeholder="t('Description (optional)')"
                         class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-2.5 text-sm focus:border border-black focus:outline-none bg-white" />
                     <!-- Booking mode toggle -->
                     <div>
-                        <p class="text-[10px] font-black text-outline uppercase tracking-wider mb-1.5">Booking Type</p>
+                        <p class="text-[10px] font-black text-outline uppercase tracking-wider mb-1.5">{{ t('Booking Type') }}</p>
                         <div class="flex gap-2">
                             <button @click="newMode = 'exclusive'; newCapacity = 1"
                                 class="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold transition-all"
                                 :class="newMode === 'exclusive' ? 'bg-primary text-white' : 'bg-gray-100 text-on-surface-variant'">
-                                <Lock :size="12" /> Exclusive
+                                <Lock :size="12" /> {{ t('Exclusive') }}
                             </button>
                             <button @click="newMode = 'shared'"
                                 class="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold transition-all"
                                 :class="newMode === 'shared' ? 'bg-cyan-500 text-white' : 'bg-gray-100 text-on-surface-variant'">
-                                <Users :size="12" /> Shared
+                                <Users :size="12" /> {{ t('Shared') }}
                             </button>
                         </div>
                         <p class="text-[10px] text-outline mt-1 px-1">
-                            <template v-if="newMode === 'exclusive'">One booking at a time (courts, turfs)</template>
-                            <template v-else>Multiple simultaneous bookings (pool, gym)</template>
+                            <template v-if="newMode === 'exclusive'">{{ t('One booking at a time (courts, turfs)') }}</template>
+                            <template v-else>{{ t('Multiple simultaneous bookings (pool, gym)') }}</template>
                         </p>
                     </div>
                     <!-- Capacity (shared only) -->
                     <div v-if="newMode === 'shared'">
-                        <p class="text-[10px] font-black text-outline uppercase tracking-wider mb-1.5">Max Capacity</p>
-                        <input v-model.number="newCapacity" type="number" min="2" placeholder="e.g. 20 (max simultaneous users)"
+                        <p class="text-[10px] font-black text-outline uppercase tracking-wider mb-1.5">{{ t('Max Capacity') }}</p>
+                        <input v-model.number="newCapacity" type="number" min="2" :placeholder="t('e.g. 20 (max simultaneous users)')"
                             class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-2.5 text-sm focus:border border-black focus:outline-none bg-white" />
                     </div>
                     <div class="flex gap-2">
                         <button @click="adding = false; clearImage(); newMode = 'exclusive'; newCapacity = 1"
-                            class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-gray-100 text-on-surface-variant">Cancel</button>
+                            class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-gray-100 text-on-surface-variant">{{ t('Cancel') }}</button>
                         <button @click="addSpace" :disabled="saving || uploadLoading"
                             class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-primary text-white flex items-center justify-center gap-1.5 disabled:opacity-50">
                             <Loader2 v-if="saving" :size="13" class="animate-spin" />
-                            <span>Add Space</span>
+                            <span>{{ t('Add Space') }}</span>
                         </button>
                     </div>
                 </div>
@@ -375,7 +376,7 @@ const removeSpace = async (sc) => {
 
             <button v-else @click="adding = true"
                 class="w-full py-3.5 rounded-2xl text-sm font-bold border-2 border-dashed border-gray-200 text-on-surface-variant flex items-center justify-center gap-2 hover:border-black hover:text-on-surface transition-all">
-                <Plus :size="14" /> Add Space
+                <Plus :size="14" /> {{ t('Add Space') }}
             </button>
 
         </div>

@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
 import { useAuthStore } from '../stores/auth'
@@ -60,9 +61,9 @@ const subtitle = (g) => {
   <div class="page-gutter pb-24">
     <!-- Header -->
     <div class="flex items-center justify-between mb-4">
-      <h2 class="text-lg font-extrabold">Chats</h2>
+      <h2 class="text-lg font-extrabold">{{ t('Chats') }}</h2>
       <button @click="router.push('/chats/new')" class="btn-primary !py-2 !px-3 flex items-center gap-1.5 text-sm">
-        <Plus :size="16" /> New Chat
+        <Plus :size="16" /> {{ t('New Chat') }}
       </button>
     </div>
 
@@ -74,8 +75,8 @@ const subtitle = (g) => {
     <!-- Empty -->
     <div v-else-if="groups.length === 0" class="text-center py-20">
       <MessageCircle :size="48" class="mx-auto text-gray-300 mb-4" />
-      <p class="font-bold text-on-surface-variant">No conversations yet</p>
-      <p class="text-sm text-outline mt-1">Tap "New Chat" to start messaging</p>
+      <p class="font-bold text-on-surface-variant">{{ t('No conversations yet') }}</p>
+      <p class="text-sm text-outline mt-1">{{ t('Tap New Chat to start messaging') }}</p>
     </div>
 
     <!-- Groups list -->

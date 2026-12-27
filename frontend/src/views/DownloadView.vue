@@ -4,9 +4,9 @@
       <!-- Hero -->
       <div class="text-center mb-10">
         <img src="/logo.png" alt="KoCourt" class="w-20 h-20 mx-auto mb-4 rounded-2xl shadow-lg" />
-        <h1 class="text-2xl font-black text-on-surface">Get KoCourt</h1>
+        <h1 class="text-2xl font-black text-on-surface">{{ t('Get KoCourt') }}</h1>
         <p class="text-sm text-on-surface-variant mt-2 max-w-xs mx-auto">
-          Book sports courts, find players, and manage venues — all in one app.
+          {{ t('Book sports courts, find players, and manage venues — all in one app.') }}
         </p>
       </div>
 
@@ -18,7 +18,7 @@
           </div>
           <div>
             <h2 class="text-base font-bold text-on-surface">KoCourt</h2>
-            <p class="text-xs text-on-surface-variant">Book courts, halls and event services</p>
+            <p class="text-xs text-on-surface-variant">{{ t('Book courts, halls and event services') }}</p>
           </div>
         </div>
 
@@ -26,7 +26,7 @@
         <a :href="playerApkUrl" class="flex items-center gap-3 w-full p-3 rounded-xl bg-gray-900 text-white mb-3 hover:bg-gray-800 transition-colors">
           <svg class="w-7 h-7 flex-shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M17.523 2.145a.535.535 0 0 0-.741.165l-1.64 2.76A8.3 8.3 0 0 0 12 4.4a8.3 8.3 0 0 0-3.142.67L7.218 2.31a.535.535 0 1 0-.906.575l1.58 2.66A7.5 7.5 0 0 0 4 11.52h16A7.5 7.5 0 0 0 16.108 5.545l1.58-2.66a.535.535 0 0 0-.165-.74M8.5 9.52a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5m7 0a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5M4 12.52h1v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7h1a1 1 0 0 0 1-1v-0H3v0a1 1 0 0 0 1 1"/></svg>
           <div>
-            <div class="text-xs opacity-70">Download for</div>
+            <div class="text-xs opacity-70">{{ t('Download for') }}</div>
             <div class="text-sm font-bold">Android</div>
           </div>
         </a>
@@ -36,7 +36,7 @@
           <a :href="testFlightPlayerUrl" target="_blank" class="flex items-center gap-3 w-full p-3 rounded-xl bg-blue-600 text-white hover:bg-blue-500 transition-colors">
             <svg class="w-7 h-7 flex-shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11Z"/></svg>
             <div>
-              <div class="text-xs opacity-70">Download on</div>
+              <div class="text-xs opacity-70">{{ t('Download on') }}</div>
               <div class="text-sm font-bold">TestFlight (iOS)</div>
             </div>
           </a>
@@ -45,7 +45,7 @@
           <svg class="w-7 h-7 flex-shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11Z"/></svg>
           <div>
             <div class="text-xs">iOS</div>
-            <div class="text-sm font-semibold">Coming soon</div>
+            <div class="text-sm font-semibold">{{ t('Coming soon') }}</div>
           </div>
         </div>
       </div>
@@ -58,7 +58,7 @@
           </div>
           <div>
             <h2 class="text-base font-bold text-on-surface">KoCourt Partner</h2>
-            <p class="text-xs text-on-surface-variant">Run your venue or business</p>
+            <p class="text-xs text-on-surface-variant">{{ t('Run your venue or business') }}</p>
           </div>
         </div>
 
@@ -66,7 +66,7 @@
         <a :href="ownerApkUrl" class="flex items-center gap-3 w-full p-3 rounded-xl bg-gray-900 text-white mb-3 hover:bg-gray-800 transition-colors">
           <svg class="w-7 h-7 flex-shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M17.523 2.145a.535.535 0 0 0-.741.165l-1.64 2.76A8.3 8.3 0 0 0 12 4.4a8.3 8.3 0 0 0-3.142.67L7.218 2.31a.535.535 0 1 0-.906.575l1.58 2.66A7.5 7.5 0 0 0 4 11.52h16A7.5 7.5 0 0 0 16.108 5.545l1.58-2.66a.535.535 0 0 0-.165-.74M8.5 9.52a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5m7 0a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5M4 12.52h1v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7h1a1 1 0 0 0 1-1v-0H3v0a1 1 0 0 0 1 1"/></svg>
           <div>
-            <div class="text-xs opacity-70">Download for</div>
+            <div class="text-xs opacity-70">{{ t('Download for') }}</div>
             <div class="text-sm font-bold">Android</div>
           </div>
         </a>
@@ -76,7 +76,7 @@
           <a :href="testFlightOwnerUrl" target="_blank" class="flex items-center gap-3 w-full p-3 rounded-xl bg-blue-600 text-white hover:bg-blue-500 transition-colors">
             <svg class="w-7 h-7 flex-shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11Z"/></svg>
             <div>
-              <div class="text-xs opacity-70">Download on</div>
+              <div class="text-xs opacity-70">{{ t('Download on') }}</div>
               <div class="text-sm font-bold">TestFlight (iOS)</div>
             </div>
           </a>
@@ -85,7 +85,7 @@
           <svg class="w-7 h-7 flex-shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11Z"/></svg>
           <div>
             <div class="text-xs">iOS</div>
-            <div class="text-sm font-semibold">Coming soon</div>
+            <div class="text-sm font-semibold">{{ t('Coming soon') }}</div>
           </div>
         </div>
       </div>
@@ -93,32 +93,32 @@
       <!-- Device detection hint -->
       <div v-if="isIOS" class="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6">
         <p class="text-xs text-amber-800 font-medium">
-          You're on an iPhone. The Android APK won't work on your device. iOS version is coming soon via TestFlight.
-          For now, you can use <a href="/" class="underline font-bold">kocourt.com</a> directly from Safari.
+          {{ t('You\'re on an iPhone. The Android APK won\'t work on your device. iOS version is coming soon via TestFlight. For now, you can use') }} <a href="/" class="underline font-bold">kocourt.com</a> {{ t('directly from Safari.') }}
         </p>
       </div>
 
       <!-- Install instructions -->
       <div class="bg-gray-50 rounded-xl p-4 mb-6">
-        <h3 class="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-3">Android Install Steps</h3>
+        <h3 class="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-3">{{ t('Android Install Steps') }}</h3>
         <ol class="text-xs text-on-surface-variant space-y-2 list-decimal list-inside">
-          <li>Tap the <strong>Download for Android</strong> button above</li>
-          <li>Open the downloaded <code class="bg-gray-200 px-1 rounded">.apk</code> file</li>
-          <li>If prompted, allow "Install from unknown sources" in Settings</li>
-          <li>Tap <strong>Install</strong> and open the app</li>
+          <li>{{ t('Tap the') }} <strong>{{ t('Download for Android') }}</strong> {{ t('button above') }}</li>
+          <li>{{ t('Open the downloaded') }} <code class="bg-gray-200 px-1 rounded">.apk</code> {{ t('file') }}</li>
+          <li>{{ t('If asked, allow “Install from unknown sources” in Settings') }}</li>
+          <li>{{ t('Tap') }} <strong>{{ t('Install') }}</strong> {{ t('and open the app') }}</li>
         </ol>
       </div>
 
       <!-- Web option -->
       <div class="text-center pb-8">
-        <p class="text-xs text-outline mb-2">Or use the web version</p>
-        <a href="/" class="text-sm font-bold text-primary underline underline-offset-4">Open kocourt.com</a>
+        <p class="text-xs text-outline mb-2">{{ t('Or use the web version') }}</p>
+        <a href="/" class="text-sm font-bold text-primary underline underline-offset-4">{{ t('Open kocourt.com') }}</a>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
+import { t } from '../i18n'
 import { computed } from 'vue'
 
 const playerApkUrl = '/downloads/kocourt-player.apk'

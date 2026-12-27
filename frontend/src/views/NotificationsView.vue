@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
@@ -96,13 +97,13 @@ onMounted(() => {
 
 <template>
     <div class="min-h-full bg-white">
-        <Teleport to="#header-subject">Notifications</Teleport>
+        <Teleport to="#header-subject">{{ t('Notifications') }}</Teleport>
 
         <!-- Actions bar -->
         <div v-if="notifications.length" class="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-gray-100 px-5 py-3 flex items-center justify-between">
             <p class="text-xs font-bold text-on-surface-variant">
-                <span v-if="unreadCount > 0" class="text-on-surface">{{ unreadCount }} unread</span>
-                <span v-else class="text-free">All caught up</span>
+                <span v-if="unreadCount > 0" class="text-on-surface">{{ unreadCount }} {{ t('unread') }}</span>
+                <span v-else class="text-free">{{ t('All caught up') }}</span>
             </p>
             <button v-if="unreadCount > 0"
                 @click="markAllRead"
@@ -110,7 +111,7 @@ onMounted(() => {
                 class="flex items-center gap-1.5 text-xs font-bold text-on-surface bg-gray-100 px-3 py-1.5 rounded-full active:scale-95 transition-transform disabled:opacity-50">
                 <Loader2 v-if="markingAll" :size="12" class="animate-spin" />
                 <CheckCheck v-else :size="12" />
-                Mark all read
+                {{ t('Mark all read') }}
             </button>
         </div>
 
@@ -124,8 +125,8 @@ onMounted(() => {
             <div class="w-20 h-20 rounded-full bg-gray-100 flex items-center justify-center mb-5">
                 <Bell :size="36" class="text-gray-300" />
             </div>
-            <p class="font-black text-on-surface-variant text-lg mb-2">No notifications</p>
-            <p class="text-sm text-outline">You're all caught up! Check back later.</p>
+            <p class="font-black text-on-surface-variant text-lg mb-2">{{ t('No notifications') }}</p>
+            <p class="text-sm text-outline">{{ t('You\'re all caught up! Check back later.') }}</p>
         </div>
 
         <!-- Notifications list -->
@@ -133,7 +134,7 @@ onMounted(() => {
             <template v-for="g in groups" :key="g.key">
             <KoCard v-if="g.items.length > 1"
                 :kicker="dayLabel(g.day)"
-                :title="g.courtName || 'Updates'"
+                :title="g.courtName || t('Updates')"
                 :meta="`${g.items.length} updates`"
                 :badge="g.items.filter(isUnread).length ? `${g.items.filter(isUnread).length} new` : null">
                 <div class="space-y-1.5">

@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, watch } from 'vue'
 import axios from 'axios'
 import { useAuthStore } from '../stores/auth'
@@ -199,7 +200,7 @@ const remove = async (svc) => {
                                 <div class="flex-1">
                                     <p class="text-[10px] font-black text-on-surface uppercase tracking-wider">{{ venue.name }}</p>
                                     <h3 class="text-base font-extrabold text-on-surface">
-                                        {{ view === 'list' ? 'Manage Services' : view === 'type-select' ? 'What do you offer?' : (editing ? 'Edit Service' : 'Add Service') }}
+                                        {{ view === 'list' ? t('Manage Services') : view === 'type-select' ? t('What do you offer?') : (editing ? t('Edit Service') : t('Add Service')) }}
                                     </h3>
                                 </div>
                                 <button @click="close" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center shrink-0">
@@ -218,8 +219,8 @@ const remove = async (svc) => {
                             <!-- Empty -->
                             <div v-else-if="!services.length" class="text-center py-12 bg-white rounded-3xl border-2 border-dashed border-gray-200">
                                 <LayoutGrid :size="32" class="text-gray-300 mx-auto mb-3" />
-                                <p class="font-bold text-on-surface-variant text-sm">No services yet</p>
-                                <p class="text-xs text-outline mt-1">Add courts, classes or pools</p>
+                                <p class="font-bold text-on-surface-variant text-sm">{{ t('No services yet') }}</p>
+                                <p class="text-xs text-outline mt-1">{{ t('Add courts, classes or pools') }}</p>
                             </div>
 
                             <!-- Service cards -->
@@ -237,7 +238,7 @@ const remove = async (svc) => {
                                             <span v-if="svc.sport" class="text-on-surface font-semibold">{{ sportInfo(svc.sport).label }} · </span>
                                             {{ priceLabel(svc) }}
                                             <span v-if="svc.service_type === 'class' && svc.schedule"> · {{ scheduleLabel(svc) }}</span>
-                                            <span v-if="svc.capacity"> · {{ svc.capacity }} spots</span>
+                                            <span v-if="svc.capacity"> · {{ svc.capacity }} {{ t('spots') }}</span>
                                         </p>
                                     </div>
                                     <!-- Actions -->
@@ -254,20 +255,20 @@ const remove = async (svc) => {
                             <button @click="goAdd"
                                 class="w-full flex items-center justify-center gap-2 bg-primary text-white font-extrabold py-4 rounded-2xl text-sm active:scale-[0.98] transition-transform">
                                 <Plus :size="16" />
-                                Add Service
+                                {{ t('Add Service') }}
                             </button>
                         </div>
 
                         <!-- ── TYPE SELECT VIEW ───────────────────────────────────── -->
                         <div v-else-if="view === 'type-select'" class="flex-1 overflow-y-auto px-5 py-5">
-                            <p class="text-sm text-on-surface-variant mb-5">Choose what type of service you want to add to this venue.</p>
+                            <p class="text-sm text-on-surface-variant mb-5">{{ t('Choose what type of service you want to add to this venue.') }}</p>
                             <div class="grid grid-cols-2 gap-3">
-                                <button v-for="t in SERVICE_TYPES" :key="t.id" @click="pickType(t.id)"
-                                    :class="[t.bg, t.ring, 'ring-1 rounded-2xl p-5 flex flex-col items-start gap-2 active:scale-[0.97] transition-transform text-left']">
-                                    <component :is="t.icon" :size="28" :class="t.text" />
+                                <button v-for="tb in SERVICE_TYPES" :key="tb.id" @click="pickType(tb.id)"
+                                    :class="[tb.bg, tb.ring, 'ring-1 rounded-2xl p-5 flex flex-col items-start gap-2 active:scale-[0.97] transition-transform text-left']">
+                                    <component :is="tb.icon" :size="28" :class="tb.text" />
                                     <div>
-                                        <p :class="[t.text, 'font-extrabold text-base']">{{ t.label }}</p>
-                                        <p class="text-xs text-on-surface-variant mt-0.5">{{ t.desc }}</p>
+                                        <p :class="[tb.text, 'font-extrabold text-base']">{{ t(tb.label) }}</p>
+                                        <p class="text-xs text-on-surface-variant mt-0.5">{{ t(tb.desc) }}</p>
                                     </div>
                                 </button>
                             </div>
@@ -284,17 +285,17 @@ const remove = async (svc) => {
                             <!-- Name -->
                             <div>
                                 <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">
-                                    Name <span class="text-due">*</span>
+                                    {{ t('Name') }} <span class="text-due">*</span>
                                 </label>
                                 <input v-model="form.name" type="text"
-                                    :placeholder="selType === 'court' ? 'e.g. Badminton Court 1' : selType === 'class' ? 'e.g. Zumba, Classical Dance' : selType === 'pool' ? 'e.g. Swimming Pool' : 'Service name'"
+                                    :placeholder="selType === 'court' ? 'e.g. Badminton Court 1' : selType === 'class' ? 'e.g. Zumba, Classical Dance' : selType === 'pool' ? 'e.g. Swimming Pool' : t('Service name')"
                                     class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-3 text-sm focus:border border-black focus:outline-none" />
                             </div>
 
                             <!-- COURT: sport + hourly rate -->
                             <template v-if="selType === 'court'">
                                 <div>
-                                    <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">Sport</label>
+                                    <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">{{ t('Sport') }}</label>
                                     <div class="grid grid-cols-3 gap-2">
                                         <button v-for="s in SPORTS" :key="s.id" @click="form.sport = s.id"
                                             :class="form.sport === s.id
@@ -302,19 +303,19 @@ const remove = async (svc) => {
                                                 : 'bg-white text-on-surface-variant ring-slate-200'"
                                             class="ring-1 rounded-xl py-2.5 flex flex-col items-center gap-1 text-[11px] font-bold transition-all active:scale-95">
                                             <component :is="s.icon" :size="16" />
-                                            {{ s.label }}
+                                            {{ t(s.label) }}
                                         </button>
                                     </div>
                                 </div>
                                 <div>
                                     <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">
-                                        Hourly Rate <span class="text-due">*</span>
+                                        {{ t('Hourly Rate') }} <span class="text-due">*</span>
                                     </label>
                                     <div class="flex items-center gap-2 ring-1 ring-slate-200 rounded-xl px-4 h-12 focus-within:border border-black">
                                         <span class="text-outline font-bold text-sm">₹</span>
                                         <input v-model="form.hourly_rate" type="number" min="1" placeholder="e.g. 300"
                                             class="flex-1 text-sm font-bold bg-transparent border-none focus:ring-0" />
-                                        <span class="text-xs text-outline shrink-0">/ hr</span>
+                                        <span class="text-xs text-outline shrink-0">{{ t('/ hr') }}</span>
                                     </div>
                                 </div>
                             </template>
@@ -322,7 +323,7 @@ const remove = async (svc) => {
                             <!-- CLASS: schedule + pricing -->
                             <template v-else-if="selType === 'class'">
                                 <div>
-                                    <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">Days</label>
+                                    <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">{{ t('Days') }}</label>
                                     <div class="flex gap-2 flex-wrap">
                                         <button v-for="day in DAYS" :key="day" @click="toggleDay(day)"
                                             :class="form.schedule.days.includes(day)
@@ -335,22 +336,22 @@ const remove = async (svc) => {
                                 </div>
                                 <div class="grid grid-cols-2 gap-3">
                                     <div>
-                                        <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">Start Time</label>
+                                        <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">{{ t('Start Time') }}</label>
                                         <input v-model="form.schedule.start_time" type="time"
                                             class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-3 text-sm focus:border border-black focus:outline-none" />
                                     </div>
                                     <div>
-                                        <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">End Time</label>
+                                        <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">{{ t('End Time') }}</label>
                                         <input v-model="form.schedule.end_time" type="time"
                                             class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-3 text-sm focus:border border-black focus:outline-none" />
                                     </div>
                                 </div>
                                 <!-- Pricing type -->
                                 <div>
-                                    <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">Pricing</label>
+                                    <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">{{ t('Pricing') }}</label>
                                     <div class="flex gap-2 mb-3">
-                                        <button @click="form.pricing_type = 'monthly'" :class="form.pricing_type === 'monthly' ? 'bg-primary text-white' : 'bg-gray-100 text-on-surface-variant'" class="flex-1 py-2.5 rounded-xl text-xs font-bold transition-all">Monthly</button>
-                                        <button @click="form.pricing_type = 'session'" :class="form.pricing_type === 'session' ? 'bg-primary text-white' : 'bg-gray-100 text-on-surface-variant'" class="flex-1 py-2.5 rounded-xl text-xs font-bold transition-all">Per Session</button>
+                                        <button @click="form.pricing_type = 'monthly'" :class="form.pricing_type === 'monthly' ? 'bg-primary text-white' : 'bg-gray-100 text-on-surface-variant'" class="flex-1 py-2.5 rounded-xl text-xs font-bold transition-all">{{ t('Monthly') }}</button>
+                                        <button @click="form.pricing_type = 'session'" :class="form.pricing_type === 'session' ? 'bg-primary text-white' : 'bg-gray-100 text-on-surface-variant'" class="flex-1 py-2.5 rounded-xl text-xs font-bold transition-all">{{ t('Per Session') }}</button>
                                     </div>
                                     <div class="flex items-center gap-2 ring-1 ring-slate-200 rounded-xl px-4 h-12 focus-within:border border-black">
                                         <span class="text-outline font-bold text-sm">₹</span>
@@ -362,7 +363,7 @@ const remove = async (svc) => {
                                     </div>
                                 </div>
                                 <div>
-                                    <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">Max Spots <span class="font-normal normal-case text-outline">(optional)</span></label>
+                                    <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">{{ t('Max Spots') }} <span class="font-normal normal-case text-outline">{{ t('(optional)') }}</span></label>
                                     <input v-model="form.capacity" type="number" min="1" placeholder="e.g. 15"
                                         class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-3 text-sm focus:border border-black focus:outline-none" />
                                 </div>
@@ -371,10 +372,10 @@ const remove = async (svc) => {
                             <!-- POOL: session rate + capacity -->
                             <template v-else-if="selType === 'pool'">
                                 <div>
-                                    <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">Pricing</label>
+                                    <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">{{ t('Pricing') }}</label>
                                     <div class="flex gap-2 mb-3">
-                                        <button @click="form.pricing_type = 'session'" :class="form.pricing_type === 'session' ? 'bg-primary text-white' : 'bg-gray-100 text-on-surface-variant'" class="flex-1 py-2.5 rounded-xl text-xs font-bold transition-all">Per Session</button>
-                                        <button @click="form.pricing_type = 'hourly'"  :class="form.pricing_type === 'hourly'  ? 'bg-primary text-white' : 'bg-gray-100 text-on-surface-variant'" class="flex-1 py-2.5 rounded-xl text-xs font-bold transition-all">Per Hour</button>
+                                        <button @click="form.pricing_type = 'session'" :class="form.pricing_type === 'session' ? 'bg-primary text-white' : 'bg-gray-100 text-on-surface-variant'" class="flex-1 py-2.5 rounded-xl text-xs font-bold transition-all">{{ t('Per Session') }}</button>
+                                        <button @click="form.pricing_type = 'hourly'"  :class="form.pricing_type === 'hourly'  ? 'bg-primary text-white' : 'bg-gray-100 text-on-surface-variant'" class="flex-1 py-2.5 rounded-xl text-xs font-bold transition-all">{{ t('Per Hour') }}</button>
                                     </div>
                                     <div class="flex items-center gap-2 ring-1 ring-slate-200 rounded-xl px-4 h-12 focus-within:border border-black">
                                         <span class="text-outline font-bold text-sm">₹</span>
@@ -386,7 +387,7 @@ const remove = async (svc) => {
                                     </div>
                                 </div>
                                 <div>
-                                    <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">Capacity <span class="font-normal normal-case text-outline">(lanes / spots)</span></label>
+                                    <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">{{ t('Capacity') }} <span class="font-normal normal-case text-outline">{{ t('(lanes / spots)') }}</span></label>
                                     <input v-model="form.capacity" type="number" min="1" placeholder="e.g. 6"
                                         class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-3 text-sm focus:border border-black focus:outline-none" />
                                 </div>
@@ -395,7 +396,7 @@ const remove = async (svc) => {
                             <!-- OTHER: pricing type + rate -->
                             <template v-else>
                                 <div>
-                                    <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">Pricing Type</label>
+                                    <label class="text-[11px] font-black text-outline uppercase tracking-wider block mb-2">{{ t('Pricing Type') }}</label>
                                     <div class="flex gap-2 mb-3">
                                         <button v-for="pt in [{id:'hourly',l:'Per Hour'},{id:'session',l:'Per Session'},{id:'monthly',l:'Monthly'}]" :key="pt.id"
                                             @click="form.pricing_type = pt.id" :class="form.pricing_type === pt.id ? 'bg-primary text-white' : 'bg-gray-100 text-on-surface-variant'"
@@ -403,7 +404,7 @@ const remove = async (svc) => {
                                     </div>
                                     <div class="flex items-center gap-2 ring-1 ring-slate-200 rounded-xl px-4 h-12 focus-within:border border-black">
                                         <span class="text-outline font-bold text-sm">₹</span>
-                                        <input v-model="form.hourly_rate" type="number" min="1" placeholder="Rate"
+                                        <input v-model="form.hourly_rate" type="number" min="1" :placeholder="t('Rate')"
                                             class="flex-1 text-sm font-bold bg-transparent border-none focus:ring-0" />
                                     </div>
                                 </div>
@@ -413,7 +414,7 @@ const remove = async (svc) => {
                             <button @click="save" :disabled="saving"
                                 class="w-full bg-primary text-white font-extrabold py-4 rounded-2xl text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-60">
                                 <Loader2 v-if="saving" :size="16" class="animate-spin" />
-                                <span v-else>{{ editing ? 'Save Changes' : 'Add Service' }}</span>
+                                <span v-else>{{ editing ? t('Save Changes') : t('Add Service') }}</span>
                             </button>
                         </div>
 

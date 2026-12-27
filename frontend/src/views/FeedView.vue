@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, onMounted, watch } from 'vue'
 import axios from 'axios'
 import { useAuthStore } from '../stores/auth'
@@ -200,7 +201,7 @@ watch(() => route.fullPath, () => {
                             <AtSign :size="12" class="text-white" />
                         </div>
                     </div>
-                    <span class="text-[10px] font-bold text-outline">My Story</span>
+                    <span class="text-[10px] font-bold text-outline">{{ t('My Story') }}</span>
                 </div>
 
                 <!-- Trending Stories -->
@@ -233,7 +234,7 @@ watch(() => route.fullPath, () => {
                     <img v-if="auth.user?.avatar_url" :src="auth.user.avatar_url" class="w-full h-full object-cover" />
                     <span v-else class="text-xs font-extrabold text-on-surface">{{ initials(auth.user?.name) }}</span>
                 </div>
-                <span class="flex-1 text-sm text-outline font-bold text-left">Share your match experience…</span>
+                <span class="flex-1 text-sm text-outline font-bold text-left">{{ t('Share your match experience…') }}</span>
                 <div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0">
                     <Send :size="14" class="text-white" />
                 </div>
@@ -257,8 +258,8 @@ watch(() => route.fullPath, () => {
 
             <div v-else-if="posts.length === 0" class="text-center py-20 px-8">
                 <div class="text-5xl mb-4">🏆</div>
-                <p class="font-bold text-on-surface-variant text-base">No posts yet</p>
-                <p class="text-sm text-outline mt-1">Be the first to share something with the community!</p>
+                <p class="font-bold text-on-surface-variant text-base">{{ t('No posts yet') }}</p>
+                <p class="text-sm text-outline mt-1">{{ t('Be the first to share something with the community!') }}</p>
             </div>
 
             <div v-else class="space-y-4">
@@ -353,21 +354,21 @@ watch(() => route.fullPath, () => {
                                         :class="post.is_liked ? 'fill-red-500 text-due' : ''"
                                         :stroke-width="post.is_liked ? 0 : 2.5" />
                                 </div>
-                                <span class="tabular-nums">{{ post.likes_count || 'Like' }}</span>
+                                <span class="tabular-nums">{{ post.likes_count || t('Like') }}</span>
                             </button>
                             <button @click="toggleComments(post)" :aria-expanded="!!comments[post.id]"
                                 class="flex items-center gap-2 text-xs font-bold text-on-surface-variant hover:text-on-surface active:scale-95 group">
                                 <div class="w-9 h-9 rounded-full flex items-center justify-center group-hover:bg-gray-50 transition-colors">
                                     <MessageCircle :size="20" :stroke-width="2.5" />
                                 </div>
-                                <span>{{ post.comment_count ? `${post.comment_count} comment${post.comment_count == 1 ? '' : 's'}` : 'Comment' }}</span>
+                                <span>{{ post.comment_count ? `${post.comment_count} comment${post.comment_count == 1 ? '' : 's'}` : t('Comment') }}</span>
                             </button>
                             <button @click="sharePost(post)"
                                 class="flex items-center gap-2 text-xs font-bold text-on-surface-variant hover:text-on-surface active:scale-95 group">
                                 <div class="w-9 h-9 rounded-full flex items-center justify-center group-hover:bg-gray-100 transition-colors">
                                     <Share2 :size="18" :stroke-width="2.5" />
                                 </div>
-                                <span class="hidden sm:inline">Share</span>
+                                <span class="hidden sm:inline">{{ t('Share') }}</span>
                             </button>
                         </div>
 
@@ -380,8 +381,8 @@ watch(() => route.fullPath, () => {
                     </div>
                     <!-- Comments in place -->
                     <div v-if="comments[post.id]" class="mt-3 border-t border-slate-50 pt-3 space-y-3">
-                        <p v-if="comments[post.id].loading" class="text-xs text-outline">Loading comments…</p>
-                        <p v-else-if="!comments[post.id].list.length" class="text-xs text-outline">No comments yet. Start the conversation.</p>
+                        <p v-if="comments[post.id].loading" class="text-xs text-outline">{{ t('Loading comments…') }}</p>
+                        <p v-else-if="!comments[post.id].list.length" class="text-xs text-outline">{{ t('No comments yet. Start the conversation.') }}</p>
                         <div v-for="c in comments[post.id].list" :key="c.id" class="flex gap-2">
                             <span class="w-7 h-7 rounded-full bg-primary/10 text-primary text-[11px] font-bold flex items-center justify-center shrink-0">{{ initials(c.user_name) }}</span>
                             <div class="min-w-0">
@@ -390,10 +391,10 @@ watch(() => route.fullPath, () => {
                             </div>
                         </div>
                         <form v-if="auth.isLoggedIn" class="flex gap-2" @submit.prevent="sendComment(post)">
-                            <input v-model="comments[post.id].text" :id="`comment-${post.id}`" type="text" placeholder="Add a comment…" aria-label="Add a comment"
+                            <input v-model="comments[post.id].text" :id="`comment-${post.id}`" type="text" :placeholder="t('Add a comment…')" :aria-label="t('Add a comment')"
                                 class="flex-1 min-w-0 rounded-xl border border-outline-variant px-3 py-2 text-sm" />
                             <button type="submit" :disabled="comments[post.id].sending || !comments[post.id].text?.trim()"
-                                class="rounded-xl bg-primary px-3 py-2 text-sm font-bold text-on-primary disabled:opacity-40">Post</button>
+                                class="rounded-xl bg-primary px-3 py-2 text-sm font-bold text-on-primary disabled:opacity-40">{{ t('Post') }}</button>
                         </form>
                     </div>
                 </div>

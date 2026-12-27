@@ -1,4 +1,5 @@
 <script setup>
+import { t, label } from '../../i18n'
 // Business setup (/my-venues/:id/setup): what kind of business this is, its details, terms and
 // GST; hours for appointments and visits; how far a service or visit travels; and, for a place
 // booked by the session, its sessions and special-date prices. Same as the Partner app's
@@ -140,53 +141,53 @@ const rateDates = (r) => (r.date_from === r.date_to ? untilWords(r.date_from) : 
 
         <div v-if="failed" class="rounded-2xl bg-surface-container-low p-6 text-center">
             <p class="text-[15px] font-semibold text-on-surface">{{ failed }}</p>
-            <button type="button" class="btn-secondary mt-3" @click="load">Try again</button>
+            <button type="button" class="btn-secondary mt-3" @click="load">{{ t('Try again') }}</button>
         </div>
         <div v-else-if="!setup" class="space-y-3"><div v-for="i in 4" :key="i" class="h-24 animate-pulse rounded-2xl bg-surface-container" /></div>
 
         <template v-else>
-            <h1 class="text-[22px] font-bold text-on-surface">Business setup</h1>
+            <h1 class="text-[22px] font-bold text-on-surface">{{ t('Business setup') }}</h1>
             <div v-if="missing.length" class="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-4" role="status">
-                <p class="flex items-center gap-1.5 text-[14px] font-bold text-amber-900"><AlertCircle :size="16" />Before customers can book</p>
+                <p class="flex items-center gap-1.5 text-[14px] font-bold text-amber-900"><AlertCircle :size="16" />{{ t('Before customers can book') }}</p>
                 <ul class="mt-1.5 list-disc space-y-0.5 pl-5 text-[13.5px] text-amber-900">
                     <li v-for="m in missing" :key="m">{{ m }}</li>
                 </ul>
             </div>
-            <p v-else-if="savedModel !== 'slot'" class="mt-3 flex items-center gap-1.5 rounded-2xl bg-secondary/10 p-3 text-[13.5px] font-semibold text-secondary"><CheckCircle2 :size="16" />Ready: customers can find and book you.</p>
+            <p v-else-if="savedModel !== 'slot'" class="mt-3 flex items-center gap-1.5 rounded-2xl bg-secondary/10 p-3 text-[13.5px] font-semibold text-secondary"><CheckCircle2 :size="16" />{{ t('Ready: customers can find and book you.') }}</p>
 
             <form class="mt-5 space-y-6" @submit.prevent="save">
                 <section>
-                    <h2 class="bs-h">What kind of business</h2>
-                    <select v-model="f.category" class="input-field" aria-label="Kind of business">
-                        <option value="" disabled>Choose…</option>
-                        <optgroup v-for="g in groups" :key="g.key" :label="g.label">
-                            <option v-for="k in g.kinds" :key="k.key" :value="k.key">{{ k.label }}</option>
+                    <h2 class="bs-h">{{ t('What kind of business') }}</h2>
+                    <select v-model="f.category" class="input-field" :aria-label="t('Kind of business')">
+                        <option value="" disabled>{{ t('Choose…') }}</option>
+                        <optgroup v-for="g in groups" :key="g.key" :label="label(g)">
+                            <option v-for="k in g.kinds" :key="k.key" :value="k.key">{{ label(k) }}</option>
                         </optgroup>
                     </select>
-                    <p v-if="category && category.licence" class="mt-1.5 text-[12.5px] text-on-surface-variant">This kind needs a licence checked by KoCourt before customers can find you.</p>
+                    <p v-if="category && category.licence" class="mt-1.5 text-[12.5px] text-on-surface-variant">{{ t('This kind needs a licence checked by KoCourt before customers can find you.') }}</p>
                 </section>
 
                 <template v-if="model !== 'slot'">
                     <section v-if="category?.capacity_label || fields.length">
-                        <h2 class="bs-h">Details</h2>
+                        <h2 class="bs-h">{{ t('Details') }}</h2>
                         <div class="grid grid-cols-2 gap-3">
-                            <label v-if="category?.capacity_label" class="bs-l">{{ category.capacity_label }}
+                            <label v-if="category?.capacity_label" class="bs-l">{{ t(category.capacity_label) }}
                                 <input v-model="f.capacity" class="input-field mt-1" inputmode="numeric" />
                             </label>
                             <template v-for="d in fields" :key="d.key">
-                                <label v-if="d.type === 'number'" class="bs-l">{{ d.label }}
+                                <label v-if="d.type === 'number'" class="bs-l">{{ t(d.label) }}
                                     <input v-model="f.details[d.key]" class="input-field mt-1" inputmode="numeric" />
                                 </label>
-                                <label v-else-if="d.type === 'enum'" class="bs-l">{{ d.label }}
+                                <label v-else-if="d.type === 'enum'" class="bs-l">{{ t(d.label) }}
                                     <select v-model="f.details[d.key]" class="input-field mt-1">
-                                        <option :value="undefined">Not said</option>
-                                        <option v-for="o in d.options" :key="o" :value="o">{{ optionWord(o) }}</option>
+                                        <option :value="undefined">{{ t('Not said') }}</option>
+                                        <option v-for="o in d.options" :key="o" :value="o">{{ t(optionWord(o)) }}</option>
                                     </select>
                                 </label>
                                 <label v-else-if="d.type === 'bool'" class="col-span-2 flex items-center gap-2 text-[14px] text-on-surface">
-                                    <input v-model="f.details[d.key]" type="checkbox" class="h-5 w-5 accent-primary" />{{ d.label }}
+                                    <input v-model="f.details[d.key]" type="checkbox" class="h-5 w-5 accent-primary" />{{ t(d.label) }}
                                 </label>
-                                <label v-else class="bs-l col-span-2">{{ d.label }}
+                                <label v-else class="bs-l col-span-2">{{ t(d.label) }}
                                     <input v-model="f.details[d.key]" class="input-field mt-1" maxlength="80" />
                                 </label>
                             </template>
@@ -194,58 +195,58 @@ const rateDates = (r) => (r.date_from === r.date_to ? untilWords(r.date_from) : 
                     </section>
 
                     <section v-if="model === 'quote'">
-                        <h2 class="bs-h">Your work</h2>
+                        <h2 class="bs-h">{{ t('Your work') }}</h2>
                         <div class="grid grid-cols-3 gap-3">
-                            <label class="bs-l">Events at once<input v-model="f.service.eventsAtOnce" class="input-field mt-1" inputmode="numeric" /></label>
-                            <label class="bs-l">Price from ₹<input v-model="f.service.priceFrom" class="input-field mt-1" inputmode="numeric" /></label>
-                            <label class="bs-l">Travel up to km<input v-model="f.service.areaKm" class="input-field mt-1" inputmode="numeric" /></label>
+                            <label class="bs-l">{{ t('Events at once') }}<input v-model="f.service.eventsAtOnce" class="input-field mt-1" inputmode="numeric" /></label>
+                            <label class="bs-l">{{ t('Price from ₹') }}<input v-model="f.service.priceFrom" class="input-field mt-1" inputmode="numeric" /></label>
+                            <label class="bs-l">{{ t('Travel up to km') }}<input v-model="f.service.areaKm" class="input-field mt-1" inputmode="numeric" /></label>
                         </div>
                     </section>
 
                     <section v-if="model === 'appointment' || model === 'visit'">
-                        <h2 class="bs-h">Hours</h2>
+                        <h2 class="bs-h">{{ t('Hours') }}</h2>
                         <div class="grid grid-cols-3 gap-3">
-                            <label class="bs-l">Opens<input v-model="f.hours.openTime" class="input-field mt-1" placeholder="9:00" /></label>
-                            <label class="bs-l">Closes<input v-model="f.hours.closeTime" class="input-field mt-1" placeholder="19:00" /></label>
-                            <label v-if="model === 'appointment'" class="bs-l">Customers at once<input v-model="f.hours.atOnce" class="input-field mt-1" inputmode="numeric" /></label>
-                            <label v-else class="bs-l">Visits per window<input v-model="f.hours.perWindow" class="input-field mt-1" inputmode="numeric" /></label>
+                            <label class="bs-l">{{ t('Opens') }}<input v-model="f.hours.openTime" class="input-field mt-1" placeholder="9:00" /></label>
+                            <label class="bs-l">{{ t('Closes') }}<input v-model="f.hours.closeTime" class="input-field mt-1" placeholder="19:00" /></label>
+                            <label v-if="model === 'appointment'" class="bs-l">{{ t('Customers at once') }}<input v-model="f.hours.atOnce" class="input-field mt-1" inputmode="numeric" /></label>
+                            <label v-else class="bs-l">{{ t('Visits per window') }}<input v-model="f.hours.perWindow" class="input-field mt-1" inputmode="numeric" /></label>
                         </div>
-                        <p class="bs-l mt-3">Closed on</p>
+                        <p class="bs-l mt-3">{{ t('Closed on') }}</p>
                         <div class="mt-1 flex flex-wrap gap-1.5">
                             <button v-for="(w, i) in WEEKDAYS" :key="w" type="button" :aria-pressed="f.hours.closedDays.includes(i)"
                                 class="h-9 rounded-full border px-3 text-[13px] font-semibold" :class="f.hours.closedDays.includes(i) ? 'border-on-surface bg-on-surface text-white' : 'border-surface-variant/70 text-on-surface'" @click="toggleDay(i)">{{ w }}</button>
                         </div>
-                        <label v-if="model === 'visit'" class="bs-l mt-3 block w-1/3">Travel up to km<input v-model="f.hours.areaKm" class="input-field mt-1" inputmode="numeric" /></label>
+                        <label v-if="model === 'visit'" class="bs-l mt-3 block w-1/3">{{ t('Travel up to km') }}<input v-model="f.hours.areaKm" class="input-field mt-1" inputmode="numeric" /></label>
                     </section>
 
                     <section v-if="model === 'session' || model === 'quote'">
-                        <h2 class="bs-h">Terms</h2>
+                        <h2 class="bs-h">{{ t('Terms') }}</h2>
                         <div class="grid grid-cols-2 gap-3">
-                            <label class="bs-l">Advance to book (%)<input v-model="f.advancePercent" class="input-field mt-1" inputmode="numeric" /></label>
-                            <label class="bs-l">Balance due, days before<input v-model="f.balanceDueDays" class="input-field mt-1" inputmode="numeric" /></label>
+                            <label class="bs-l">{{ t('Advance to book (%)') }}<input v-model="f.advancePercent" class="input-field mt-1" inputmode="numeric" /></label>
+                            <label class="bs-l">{{ t('Balance due, days before') }}<input v-model="f.balanceDueDays" class="input-field mt-1" inputmode="numeric" /></label>
                         </div>
-                        <label class="mt-3 flex items-center gap-2 text-[14px] text-on-surface"><input v-model="f.balanceOnline" type="checkbox" class="h-5 w-5 accent-primary" />Customers can pay the balance online</label>
-                        <label v-if="model === 'session'" class="mt-2 flex items-center gap-2 text-[14px] text-on-surface"><input v-model="f.instantBooking" type="checkbox" class="h-5 w-5 accent-primary" />Take bookings straight away (no enquiry first)</label>
+                        <label class="mt-3 flex items-center gap-2 text-[14px] text-on-surface"><input v-model="f.balanceOnline" type="checkbox" class="h-5 w-5 accent-primary" />{{ t('Customers can pay the balance online') }}</label>
+                        <label v-if="model === 'session'" class="mt-2 flex items-center gap-2 text-[14px] text-on-surface"><input v-model="f.instantBooking" type="checkbox" class="h-5 w-5 accent-primary" />{{ t('Take bookings straight away (no enquiry first)') }}</label>
                     </section>
 
                     <section>
                         <h2 class="bs-h">GST</h2>
-                        <label class="flex items-center gap-2 text-[14px] text-on-surface"><input v-model="f.gstRegistered" type="checkbox" class="h-5 w-5 accent-primary" />Registered for GST</label>
+                        <label class="flex items-center gap-2 text-[14px] text-on-surface"><input v-model="f.gstRegistered" type="checkbox" class="h-5 w-5 accent-primary" />{{ t('Registered for GST') }}</label>
                         <label v-if="f.gstRegistered" class="bs-l mt-2 block">GSTIN<input v-model="f.gstin" class="input-field mt-1 uppercase" maxlength="15" /></label>
                     </section>
                 </template>
 
-                <button type="submit" class="btn-primary w-full" :disabled="busy">{{ busy ? 'Saving…' : 'Save setup' }}</button>
+                <button type="submit" class="btn-primary w-full" :disabled="busy">{{ busy ? t('Saving…') : t('Save setup') }}</button>
             </form>
 
             <!-- Sessions and special dates: places booked by the session -->
             <template v-if="hasSessions">
                 <section class="mt-8">
                     <div class="flex items-center justify-between">
-                        <h2 class="bs-h mb-0">Sessions</h2>
-                        <button type="button" class="bs-add" @click="openSession()"><Plus :size="15" />Add</button>
+                        <h2 class="bs-h mb-0">{{ t('Sessions') }}</h2>
+                        <button type="button" class="bs-add" @click="openSession()"><Plus :size="15" />{{ t('Add') }}</button>
                     </div>
-                    <p class="mt-0.5 text-[12.5px] text-on-surface-variant">Each is booked on its own: Morning, Evening, Full day…</p>
+                    <p class="mt-0.5 text-[12.5px] text-on-surface-variant">{{ t('Each is booked on its own: Morning, Evening, Full day…') }}</p>
                     <ul class="mt-2 divide-y divide-surface-variant/40 rounded-2xl border border-surface-variant/50">
                         <li v-for="s in setup.sessions.filter(x => x.active !== false)" :key="s.id" class="flex items-center gap-3 p-3.5">
                             <div class="min-w-0 flex-1">
@@ -256,38 +257,38 @@ const rateDates = (r) => (r.date_from === r.date_to ? untilWords(r.date_from) : 
                             <button type="button" class="bs-icon" :aria-label="`Change ${s.name}`" @click="openSession(s)"><Pencil :size="15" /></button>
                             <button type="button" class="bs-icon text-error" :aria-label="`Remove ${s.name}`" :disabled="busy" @click="removeSession(s)"><Trash2 :size="15" /></button>
                         </li>
-                        <li v-if="!setup.sessions.some(x => x.active !== false)" class="p-4 text-[13.5px] text-on-surface-variant">No sessions yet.</li>
+                        <li v-if="!setup.sessions.some(x => x.active !== false)" class="p-4 text-[13.5px] text-on-surface-variant">{{ t('No sessions yet.') }}</li>
                     </ul>
                 </section>
 
                 <section class="mt-8">
                     <div class="flex items-center justify-between">
-                        <h2 class="bs-h mb-0">Special dates</h2>
-                        <button type="button" class="bs-add" :disabled="!setup.sessions.length" @click="openRate"><Plus :size="15" />Add</button>
+                        <h2 class="bs-h mb-0">{{ t('Special dates') }}</h2>
+                        <button type="button" class="bs-add" :disabled="!setup.sessions.length" @click="openRate"><Plus :size="15" />{{ t('Add') }}</button>
                     </div>
-                    <p class="mt-0.5 text-[12.5px] text-on-surface-variant">Muhurtham days, festivals, off season: a price or a percent up or down.</p>
+                    <p class="mt-0.5 text-[12.5px] text-on-surface-variant">{{ t('Muhurtham days, festivals, off season: a price or a percent up or down.') }}</p>
                     <ul class="mt-2 divide-y divide-surface-variant/40 rounded-2xl border border-surface-variant/50">
                         <li v-for="r in setup.rates" :key="r.id" class="flex items-center gap-3 p-3.5">
                             <div class="min-w-0 flex-1">
                                 <p class="text-[14.5px] font-semibold text-on-surface">{{ rateDates(r) }}<template v-if="r.label"> · {{ r.label }}</template></p>
-                                <p class="text-[12.5px] text-on-surface-variant">{{ r.session_id ? sessionName(r.session_id) : 'Every session' }}</p>
+                                <p class="text-[12.5px] text-on-surface-variant">{{ r.session_id ? sessionName(r.session_id) : t('Every session') }}</p>
                             </div>
-                            <p class="text-[14.5px] font-bold text-on-surface">{{ rateWords(r) }}</p>
-                            <button type="button" class="bs-icon text-error" aria-label="Remove this rate" :disabled="busy" @click="removeRate(r)"><Trash2 :size="15" /></button>
+                            <p class="text-[14.5px] font-bold text-on-surface">{{ t(rateWords(r)) }}</p>
+                            <button type="button" class="bs-icon text-error" :aria-label="t('Remove this rate')" :disabled="busy" @click="removeRate(r)"><Trash2 :size="15" /></button>
                         </li>
-                        <li v-if="!setup.rates.length" class="p-4 text-[13.5px] text-on-surface-variant">No special dates.</li>
+                        <li v-if="!setup.rates.length" class="p-4 text-[13.5px] text-on-surface-variant">{{ t('No special dates.') }}</li>
                     </ul>
                 </section>
             </template>
 
             <div v-if="savedModel === 'appointment' || savedModel === 'visit' || savedModel === 'class'" class="mt-8 rounded-2xl bg-surface-container-low p-4 text-[13.5px] text-on-surface-variant">
-                {{ savedModel === 'class' ? 'Batches, students and fees are on the Classes page.' : 'The services customers choose are on the Menu page.' }}
-                <router-link :to="`/my-venues/${id}/${savedModel === 'class' ? 'classes' : 'menu'}`" class="font-bold text-primary underline">{{ savedModel === 'class' ? 'Open Classes' : 'Open the menu' }}</router-link>
+                {{ savedModel === 'class' ? t('Batches, students and fees are on the Classes page.') : t('The services customers choose are on the Menu page.') }}
+                <router-link :to="`/my-venues/${id}/${savedModel === 'class' ? 'classes' : 'menu'}`" class="font-bold text-primary underline">{{ savedModel === 'class' ? t('Open Classes') : t('Open the menu') }}</router-link>
             </div>
             <div class="mt-6 flex flex-wrap gap-2">
-                <button type="button" class="bs-add" @click="router.push(`/my-venues/${id}/edit`)">Name, photos and location</button>
-                <button v-if="savedModel === 'session' || savedModel === 'quote'" type="button" class="bs-add" @click="router.push(`/my-venues/${id}/month`)">Calendar and diary</button>
-                <button v-if="setup.licence?.needed" type="button" class="bs-add" @click="router.push(`/my-venues/${id}/licence`)">Licence</button>
+                <button type="button" class="bs-add" @click="router.push(`/my-venues/${id}/edit`)">{{ t('Name, photos and location') }}</button>
+                <button v-if="savedModel === 'session' || savedModel === 'quote'" type="button" class="bs-add" @click="router.push(`/my-venues/${id}/month`)">{{ t('Calendar and diary') }}</button>
+                <button v-if="setup.licence?.needed" type="button" class="bs-add" @click="router.push(`/my-venues/${id}/licence`)">{{ t('Licence') }}</button>
             </div>
         </template>
 
@@ -296,44 +297,44 @@ const rateDates = (r) => (r.date_from === r.date_to ? untilWords(r.date_from) : 
             <div v-if="sessionForm" class="fixed inset-0 z-[300] flex items-end justify-center bg-black/50 sm:items-center" @click.self="sessionForm = null">
                 <form role="dialog" aria-modal="true" aria-labelledby="bss-h" class="w-full max-w-[430px] rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl" @submit.prevent="saveSession">
                     <div class="flex items-start justify-between">
-                        <h2 id="bss-h" class="text-[20px] font-bold text-on-surface">{{ sessionForm.id ? 'Change session' : 'Add a session' }}</h2>
-                        <button type="button" class="-mr-1 rounded-full p-1.5 hover:bg-surface-container" aria-label="Close" @click="sessionForm = null"><X :size="20" /></button>
+                        <h2 id="bss-h" class="text-[20px] font-bold text-on-surface">{{ sessionForm.id ? t('Change session') : t('Add a session') }}</h2>
+                        <button type="button" class="-mr-1 rounded-full p-1.5 hover:bg-surface-container" :aria-label="t('Close')" @click="sessionForm = null"><X :size="20" /></button>
                     </div>
-                    <label class="bs-l mt-3 block">Name<input v-model="sessionForm.name" class="input-field mt-1" maxlength="40" placeholder="Morning" /></label>
+                    <label class="bs-l mt-3 block">{{ t('Name') }}<input v-model="sessionForm.name" class="input-field mt-1" maxlength="40" :placeholder="t('Morning')" /></label>
                     <div class="mt-3 grid grid-cols-3 gap-3">
-                        <label class="bs-l">Starts<input v-model="sessionForm.start" class="input-field mt-1" placeholder="6" /></label>
-                        <label class="bs-l">Ends<input v-model="sessionForm.end" class="input-field mt-1" placeholder="15" /></label>
-                        <label class="bs-l">Price ₹<input v-model="sessionForm.price" class="input-field mt-1" inputmode="numeric" /></label>
+                        <label class="bs-l">{{ t('Starts') }}<input v-model="sessionForm.start" class="input-field mt-1" placeholder="6" /></label>
+                        <label class="bs-l">{{ t('Ends') }}<input v-model="sessionForm.end" class="input-field mt-1" placeholder="15" /></label>
+                        <label class="bs-l">{{ t('Price ₹') }}<input v-model="sessionForm.price" class="input-field mt-1" inputmode="numeric" /></label>
                     </div>
                     <p v-if="cleanClock(sessionForm.start) && cleanClock(sessionForm.end)" class="mt-1.5 text-[12.5px] text-on-surface-variant">{{ sessionHours({ start_time: cleanClock(sessionForm.start), end_time: cleanClock(sessionForm.end), ends_next_day: cleanClock(sessionForm.end) <= cleanClock(sessionForm.start) }) }}</p>
-                    <label v-if="setup.spaces.length" class="bs-l mt-3 block">Hall or space
-                        <select v-model="sessionForm.spaceId" class="input-field mt-1"><option value="">The whole place</option><option v-for="sp in setup.spaces" :key="sp.id" :value="sp.id">{{ sp.name }}</option></select>
+                    <label v-if="setup.spaces.length" class="bs-l mt-3 block">{{ t('Hall or space') }}
+                        <select v-model="sessionForm.spaceId" class="input-field mt-1"><option value="">{{ t('The whole place') }}</option><option v-for="sp in setup.spaces" :key="sp.id" :value="sp.id">{{ sp.name }}</option></select>
                     </label>
-                    <button type="submit" class="btn-primary mt-5 w-full" :disabled="busy">Save session</button>
+                    <button type="submit" class="btn-primary mt-5 w-full" :disabled="busy">{{ t('Save session') }}</button>
                 </form>
             </div>
             <div v-if="rateForm" class="fixed inset-0 z-[300] flex items-end justify-center bg-black/50 sm:items-center" @click.self="rateForm = null">
                 <form role="dialog" aria-modal="true" aria-labelledby="bsr-h" class="w-full max-w-[430px] rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl" @submit.prevent="saveRate">
                     <div class="flex items-start justify-between">
-                        <h2 id="bsr-h" class="text-[20px] font-bold text-on-surface">Add a special date</h2>
-                        <button type="button" class="-mr-1 rounded-full p-1.5 hover:bg-surface-container" aria-label="Close" @click="rateForm = null"><X :size="20" /></button>
+                        <h2 id="bsr-h" class="text-[20px] font-bold text-on-surface">{{ t('Add a special date') }}</h2>
+                        <button type="button" class="-mr-1 rounded-full p-1.5 hover:bg-surface-container" :aria-label="t('Close')" @click="rateForm = null"><X :size="20" /></button>
                     </div>
                     <div class="mt-3 grid grid-cols-2 gap-3">
-                        <label class="bs-l">From<input v-model="rateForm.from" type="date" class="input-field mt-1" /></label>
-                        <label class="bs-l">To (optional)<input v-model="rateForm.to" type="date" class="input-field mt-1" /></label>
+                        <label class="bs-l">{{ t('From') }}<input v-model="rateForm.from" type="date" class="input-field mt-1" /></label>
+                        <label class="bs-l">{{ t('To (optional)') }}<input v-model="rateForm.to" type="date" class="input-field mt-1" /></label>
                     </div>
-                    <label class="bs-l mt-3 block">Session
-                        <select v-model="rateForm.sessionId" class="input-field mt-1"><option value="">Every session</option><option v-for="s in setup.sessions" :key="s.id" :value="s.id">{{ s.name }}</option></select>
+                    <label class="bs-l mt-3 block">{{ t('Session') }}
+                        <select v-model="rateForm.sessionId" class="input-field mt-1"><option value="">{{ t('Every session') }}</option><option v-for="s in setup.sessions" :key="s.id" :value="s.id">{{ s.name }}</option></select>
                     </label>
-                    <div class="mt-3 flex gap-2" role="radiogroup" aria-label="Kind of rate">
+                    <div class="mt-3 flex gap-2" role="radiogroup" :aria-label="t('Kind of rate')">
                         <button v-for="m in [['price', 'A price'], ['percent', 'A percent']]" :key="m[0]" type="button" role="radio" :aria-checked="rateForm.mode === m[0]"
                             class="h-9 rounded-full border px-4 text-[13px] font-semibold" :class="rateForm.mode === m[0] ? 'border-on-surface bg-on-surface text-white' : 'border-surface-variant/70'" @click="rateForm.mode = m[0]">{{ m[1] }}</button>
                     </div>
                     <div class="mt-3 grid grid-cols-2 gap-3">
-                        <label class="bs-l">{{ rateForm.mode === 'price' ? 'Price ₹' : 'Percent (−20 for 20% off)' }}<input v-model="rateForm.value" class="input-field mt-1" inputmode="numeric" /></label>
-                        <label class="bs-l">Label (optional)<input v-model="rateForm.label" class="input-field mt-1" maxlength="40" placeholder="Muhurtham" /></label>
+                        <label class="bs-l">{{ rateForm.mode === 'price' ? t('Price ₹') : t('Percent (−20 for 20% off)') }}<input v-model="rateForm.value" class="input-field mt-1" inputmode="numeric" /></label>
+                        <label class="bs-l">{{ t('Label (optional)') }}<input v-model="rateForm.label" class="input-field mt-1" maxlength="40" :placeholder="t('Muhurtham')" /></label>
                     </div>
-                    <button type="submit" class="btn-primary mt-5 w-full" :disabled="busy">Add</button>
+                    <button type="submit" class="btn-primary mt-5 w-full" :disabled="busy">{{ t('Add') }}</button>
                 </form>
             </div>
         </Teleport>

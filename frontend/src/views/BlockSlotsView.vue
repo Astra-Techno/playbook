@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import axios from 'axios'
@@ -154,21 +155,21 @@ const formatBlockTime = (b) => {
 </script>
 
 <template>
-    <Teleport to="#header-subject">{{ spaceName || courtName || 'Block Slots' }}</Teleport>
-    <Teleport to="#header-subtitle">{{ spaceId ? spaceName + ' · Block Slots' : 'Block Slots' }}</Teleport>
+    <Teleport to="#header-subject">{{ spaceName || courtName || t('Block Slots') }}</Teleport>
+    <Teleport to="#header-subtitle">{{ spaceId ? spaceName + ' · Block Slots' : t('Block Slots') }}</Teleport>
 
     <div class="min-h-full bg-white">
         <!-- Header -->
         <div class="bg-white px-5 pt-5 pb-5 border-b border-gray-100">
-            <h1 class="text-lg font-bold text-on-surface">Block Slots</h1>
-            <p class="text-xs text-on-surface-variant">{{ spaceId ? `Block slots for ${spaceName || 'this space'}` : 'Mark time slots as unavailable' }}</p>
+            <h1 class="text-lg font-bold text-on-surface">{{ t('Block Slots') }}</h1>
+            <p class="text-xs text-on-surface-variant">{{ spaceId ? `Block slots for ${spaceName || 'this space'}` : t('Mark time slots as unavailable') }}</p>
         </div>
 
         <div class="px-5 py-5 pb-8 space-y-5">
 
             <!-- Date picker -->
             <div>
-                <p class="text-[11px] font-black text-outline uppercase tracking-widest mb-2">Select Date</p>
+                <p class="text-[11px] font-black text-outline uppercase tracking-widest mb-2">{{ t('Select Date') }}</p>
                 <div class="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
                     <button v-for="d in dateOptions" :key="d" @click="selectedDate = d; selectedHours = []"
                         class="shrink-0 flex flex-col items-center px-3 py-2 rounded-xl text-xs font-bold transition-all"
@@ -182,9 +183,9 @@ const formatBlockTime = (b) => {
             <!-- Hour grid -->
             <div>
                 <p class="text-[11px] font-black text-outline uppercase tracking-widest mb-2">
-                    Select Hours to Block
+                    {{ t('Select Hours to Block') }}
                     <span v-if="selectedHours.length" class="ml-1 bg-red-100 text-due px-1.5 rounded-full text-[10px]">
-                        {{ selectedHours.length }} selected
+                        {{ selectedHours.length }} {{ t('selected') }}
                     </span>
                 </p>
                 <div class="grid grid-cols-4 gap-2">
@@ -201,15 +202,15 @@ const formatBlockTime = (b) => {
 
             <!-- Category -->
             <div>
-                <p class="text-[11px] font-black text-outline uppercase tracking-widest mb-2">Why are you blocking?</p>
+                <p class="text-[11px] font-black text-outline uppercase tracking-widest mb-2">{{ t('Why are you blocking?') }}</p>
                 <select v-model="blockKind"
                     class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-on-surface-variant focus:border border-black focus:outline-none bg-white">
-                    <option value="maintenance">Maintenance / repairs</option>
-                    <option value="holiday">Holiday / closed day</option>
-                    <option value="private_event">Private event</option>
-                    <option value="tournament">Tournament / league</option>
-                    <option value="coaching">Coaching / academy</option>
-                    <option value="other">Other</option>
+                    <option value="maintenance">{{ t('Maintenance / repairs') }}</option>
+                    <option value="holiday">{{ t('Holiday / closed day') }}</option>
+                    <option value="private_event">{{ t('Private event') }}</option>
+                    <option value="tournament">{{ t('Tournament / league') }}</option>
+                    <option value="coaching">{{ t('Coaching / academy') }}</option>
+                    <option value="other">{{ t('Other') }}</option>
                 </select>
             </div>
 
@@ -218,18 +219,18 @@ const formatBlockTime = (b) => {
                 <div class="flex-1 min-w-0">
                     <p class="text-xs font-bold text-violet-900 flex items-center gap-1.5">
                         <Repeat :size="14" class="shrink-0" />
-                        Repeat every year on this date
+                        {{ t('Repeat every year on this date') }}
                     </p>
-                    <p class="text-[10px] text-violet-700/90 mt-0.5">Great for fixed holidays. Uses month &amp; day from the date you picked.</p>
+                    <p class="text-[10px] text-violet-700/90 mt-0.5">{{ t('Good for fixed holidays. Uses the month and day of the date you picked.') }}</p>
                 </div>
             </label>
 
             <!-- Reason -->
             <div>
                 <p class="text-[11px] font-black text-outline uppercase tracking-widest mb-2">
-                    Note <span class="font-normal normal-case text-outline">(optional)</span>
+                    {{ t('Note') }} <span class="font-normal normal-case text-outline">{{ t('(optional)') }}</span>
                 </p>
-                <input v-model="reason" type="text" placeholder="e.g. Deep clean, Diwali, team booking…"
+                <input v-model="reason" type="text" :placeholder="t('e.g. Deep clean, Diwali, team booking…')"
                     class="w-full ring-1 ring-slate-200 rounded-xl px-4 py-3 text-sm focus:border border-black focus:outline-none bg-white" />
             </div>
 
@@ -238,13 +239,13 @@ const formatBlockTime = (b) => {
                 class="w-full bg-red-500 text-white font-extrabold py-3.5 rounded-2xl text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition disabled:opacity-50">
                 <Loader2 v-if="saving" :size="15" class="animate-spin" />
                 <Ban v-else :size="15" />
-                Block {{ selectedHours.length || '' }} Slot{{ selectedHours.length !== 1 ? 's' : '' }}
+                {{ selectedHours.length === 1 ? t('Block 1 slot') : selectedHours.length ? t('Block slots:') + ' ' + selectedHours.length : t('Block Slots') }}
             </button>
 
             <!-- Existing blocks -->
             <div v-if="!loading && blocks.length">
                 <p class="text-[11px] font-black text-outline uppercase tracking-widest mb-2">
-                    Active Blocks
+                    {{ t('Active Blocks') }}
                     <span class="ml-1 bg-gray-100 text-on-surface-variant px-1.5 py-0.5 rounded-full text-[10px]">{{ blocks.length }}</span>
                 </p>
                 <div class="space-y-2">
@@ -257,7 +258,7 @@ const formatBlockTime = (b) => {
                                     {{ blockKindLabel(block.block_kind) }}
                                 </span>
                                 <span v-if="Number(block.repeat_annually) === 1" class="text-[9px] font-bold text-violet-700 bg-violet-100 px-1.5 py-0.5 rounded">
-                                    Annual
+                                    {{ t('Annual') }}
                                 </span>
                                 <span v-if="!spaceId && block.sub_court_id" class="text-[9px] font-semibold text-on-surface-variant truncate max-w-[9rem]">
                                     {{ spaceLabel(block) }}

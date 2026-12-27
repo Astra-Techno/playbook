@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { rupees } from '../utils/format'
 import { ref, onMounted, watch, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -892,9 +893,9 @@ const subscribePlan = async (plan) => {
         <!-- Not found -->
         <div v-else-if="!court" class="flex flex-col items-center justify-center py-24 gap-3">
             <XCircle :size="48" class="text-gray-300" />
-            <p class="text-on-surface-variant font-medium">Court not found</p>
+            <p class="text-on-surface-variant font-medium">{{ t('Court not found') }}</p>
             <button @click="router.push('/')" class="mt-2 bg-primary text-white font-semibold px-6 py-2.5 rounded-xl">
-                Go Home
+                {{ t('Go Home') }}
             </button>
         </div>
 
@@ -945,14 +946,14 @@ const subscribePlan = async (plan) => {
                 <h1 class="text-[32px] font-bold text-on-surface tracking-tight leading-tight mb-2">{{ court.name }}</h1>
                 <p class="text-ink-muted text-[16px] font-medium mb-3 flex items-center gap-1.5">
                     <MapPin :size="16" class="shrink-0" />
-                    {{ court.location || 'Location not set' }}
+                    {{ court.location || t('Location not set') }}
                 </p>
                 <div class="flex items-center gap-4 flex-wrap mb-4">
                     <div class="flex items-center gap-1.5">
                         <Star :size="16" class="text-on-surface fill-black" />
                         <span class="text-[15px] font-bold text-on-surface">{{ avgRating || '—' }}</span>
                         <button v-if="reviewCount" type="button" class="text-[15px] text-on-surface-variant underline decoration-gray-300 underline-offset-4">
-                            {{ reviewCount }} reviews
+                            {{ reviewCount }} {{ t('reviews') }}
                         </button>
                     </div>
                     <span :class="[getSport(court.type).cls, 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold']">
@@ -960,10 +961,10 @@ const subscribePlan = async (plan) => {
                         {{ getSport(court.type).label }}
                     </span>
                     <span v-if="court.is_verified" class="inline-flex items-center gap-1 text-[13px] font-semibold text-on-surface-variant">
-                        <BadgeCheck :size="14" /> Verified
+                        <BadgeCheck :size="14" /> {{ t('Verified') }}
                     </span>
                     <span v-if="activeSub" class="inline-flex items-center gap-1 text-[13px] font-bold text-on-surface">
-                        <Crown :size="14" /> Member
+                        <Crown :size="14" /> {{ t('Member') }}
                     </span>
                 </div>
                 <div class="flex items-center justify-between text-[15px]">
@@ -972,7 +973,7 @@ const subscribePlan = async (plan) => {
                         {{ court.open_time?.slice(0,5) || '06:00' }} – {{ court.close_time?.slice(0,5) || '22:00' }}
                     </span>
                     <p class="text-on-surface font-bold text-[18px]">
-                        {{ rupees(court.hourly_rate) }}<span class="font-normal text-[15px] text-on-surface-variant"> / hour</span>
+                        {{ rupees(court.hourly_rate) }}<span class="font-normal text-[15px] text-on-surface-variant"> {{ t('/ hour') }}</span>
                     </p>
                 </div>
 
@@ -990,13 +991,12 @@ const subscribePlan = async (plan) => {
                     <Lock :size="14" :stroke-width="2.5" class="text-ending shrink-0 mt-0.5" />
                     <p class="text-xs text-amber-800 font-semibold leading-snug">
                         <template v-if="effectivePeakMembersOnly">
-                            Peak times need an active membership: <span class="text-ending/80">{{ court.morning_peak_start?.slice(0,5) }}–{{ court.morning_peak_end?.slice(0,5) }}</span> &amp;
+                            {{ t('Peak times need an active membership:') }} <span class="text-ending/80">{{ court.morning_peak_start?.slice(0,5) }}–{{ court.morning_peak_end?.slice(0,5) }}</span> &amp;
                             <span class="text-ending/80">{{ court.evening_peak_start?.slice(0,5) }}–{{ court.evening_peak_end?.slice(0,5) }}</span>
                         </template>
                         <template v-else>
-                            Rush-hour bands below — <span class="text-ending/80">{{ court.morning_peak_start?.slice(0,5) }}–{{ court.morning_peak_end?.slice(0,5) }}</span> &amp;
-                            <span class="text-ending/80">{{ court.evening_peak_start?.slice(0,5) }}–{{ court.evening_peak_end?.slice(0,5) }}</span>.
-                            This space is <strong>open to everyone</strong> during those windows.
+                            {{ t('Rush-hour bands below —') }} <span class="text-ending/80">{{ court.morning_peak_start?.slice(0,5) }}–{{ court.morning_peak_end?.slice(0,5) }}</span> &amp;
+                            <span class="text-ending/80">{{ court.evening_peak_start?.slice(0,5) }}–{{ court.evening_peak_end?.slice(0,5) }}</span>{{ t('. This space is') }} <strong>{{ t('open to everyone') }}</strong> {{ t('during those windows.') }}
                         </template>
                     </p>
                 </div>
@@ -1007,15 +1007,15 @@ const subscribePlan = async (plan) => {
                 <div class="flex items-center justify-between mb-2">
                     <div class="flex items-center gap-2">
                         <span class="text-[10px] font-black text-on-surface bg-gray-100 px-2 py-0.5 rounded-lg shrink-0">1</span>
-                        <h3 class="font-score text-[13px] font-bold text-on-surface-variant uppercase tracking-[0.08em]">Select Space</h3>
+                        <h3 class="font-score text-[13px] font-bold text-on-surface-variant uppercase tracking-[0.08em]">{{ t('Select Space') }}</h3>
                     </div>
                     <button v-if="selectedSpace" type="button" @click="selectedSpace = null"
                         class="text-[11px] font-bold text-outline flex items-center gap-1">
-                        <X :size="11" /> Clear
+                        <X :size="11" /> {{ t('Clear') }}
                     </button>
                 </div>
                 <p class="text-[11px] text-on-surface-variant mb-2.5 leading-relaxed">
-                    Pick a court, lane, or room first — then use the tabs below for slots, memberships, or players for that space.
+                    {{ t('Pick a court, lane, or room first — then use the tabs below for slots, memberships, or players for that space.') }}
                 </p>
                 <div class="flex gap-2.5 overflow-x-auto scrollbar-hide pb-1">
                     <button v-for="sp in spaces" :key="sp.id" type="button"
@@ -1029,13 +1029,13 @@ const subscribePlan = async (plan) => {
                         <div class="p-2.5 w-full" :class="selectedSpace?.id === sp.id ? 'bg-primary text-white' : 'bg-white'">
                             <p class="text-xs font-extrabold truncate">{{ sp.name }}</p>
                             <p class="text-[11px] mt-0.5" :class="selectedSpace?.id === sp.id ? 'text-white/70' : 'text-outline'">
-                                {{ sp.hourly_rate ? `₹${sp.hourly_rate}/hr` : 'Venue rate' }}
+                                {{ sp.hourly_rate ? `₹${sp.hourly_rate}/hr` : t('Venue rate') }}
                             </p>
                             <div class="flex items-center gap-1 mt-1 text-[10px] font-bold"
                                 :class="selectedSpace?.id === sp.id ? 'text-white/70' : (sp.booking_mode === 'shared' ? 'text-cyan-500' : 'text-outline')">
                                 <Users v-if="sp.booking_mode === 'shared'" :size="10" />
                                 <Lock v-else :size="10" />
-                                {{ sp.booking_mode === 'shared' ? `${sp.capacity} spots` : 'Exclusive' }}
+                                {{ sp.booking_mode === 'shared' ? `${sp.capacity} spots` : t('Exclusive') }}
                             </div>
                         </div>
                     </button>
@@ -1049,18 +1049,18 @@ const subscribePlan = async (plan) => {
                 <button @click="activeTab = 'booking'"
                     class="flex-1 py-3.5 text-sm font-bold border-b-2 transition-colors"
                     :class="activeTab === 'booking' ? 'border-black text-on-surface' : 'border-transparent text-outline'">
-                    Book a Slot
+                    {{ t('Book a Slot') }}
                 </button>
                 <button @click="activeTab = 'membership'"
                     class="flex-1 py-3.5 text-sm font-bold border-b-2 transition-colors relative"
                     :class="activeTab === 'membership' ? 'border-black text-on-surface' : 'border-transparent text-outline'">
-                    Memberships
+                    {{ t('Memberships') }}
                     <span v-if="activeSub" class="absolute top-2.5 right-3 w-2 h-2 bg-gray-100 rounded-full"></span>
                 </button>
                 <button @click="activeTab = 'players'"
                     class="flex-1 py-3.5 text-sm font-bold border-b-2 transition-colors"
                     :class="activeTab === 'players' ? 'border-black text-on-surface' : 'border-transparent text-outline'">
-                    Players
+                    {{ t('Players') }}
                 </button>
             </div>
 
@@ -1075,7 +1075,7 @@ const subscribePlan = async (plan) => {
                     <template v-if="!spaces.length || selectedSpace">
                         <h3 class="font-score text-[13px] font-bold text-on-surface-variant uppercase tracking-[0.08em] mb-3 flex items-center gap-2">
                             <span v-if="spaces.length" class="text-[10px] font-black text-on-surface bg-gray-100 px-2 py-0.5 rounded-lg shrink-0">2</span>
-                            Select Date
+                            {{ t('Select Date') }}
                         </h3>
                         <div class="flex gap-2 overflow-x-auto scrollbar-hide pb-1 mb-6">
                             <button
@@ -1109,18 +1109,18 @@ const subscribePlan = async (plan) => {
                         <div class="flex items-center justify-between mb-3 flex-wrap gap-1">
                             <h3 class="font-score text-[13px] font-bold text-on-surface-variant uppercase tracking-[0.08em] flex items-center gap-2">
                                 <span v-if="spaces.length" class="text-[10px] font-black text-on-surface bg-gray-100 px-2 py-0.5 rounded-lg shrink-0">3</span>
-                                Select Time
+                                {{ t('Select Time') }}
                             </h3>
                             <div v-if="selectedDate" class="flex items-center gap-2 text-[10px] font-semibold flex-wrap">
                                 <span class="flex items-center gap-1 text-on-surface">
-                                    <span class="w-3 h-3 rounded-sm bg-primary inline-block"></span> Chosen
+                                    <span class="w-3 h-3 rounded-sm bg-primary inline-block"></span> {{ t('Chosen') }}
                                 </span>
                                 <span class="flex items-center gap-1 text-outline">
-                                    <span class="w-3 h-3 rounded-sm bg-slate-200 inline-block"></span> Booked
+                                    <span class="w-3 h-3 rounded-sm bg-slate-200 inline-block"></span> {{ t('Booked') }}
                                 </span>
                                 <span v-if="usePeakSlotLayout" class="flex items-center gap-1 text-ending">
                                     <span class="w-3 h-3 rounded-sm bg-amber-200 inline-block border border-amber-300"></span>
-                                    <Lock :size="10" /> Peak
+                                    <Lock :size="10" /> {{ t('Peak') }}
                                 </span>
                             </div>
                         </div>
@@ -1128,7 +1128,7 @@ const subscribePlan = async (plan) => {
                         <div v-if="!selectedDate"
                             class="bg-gray-100 rounded-2xl flex flex-col items-center py-10 mb-6">
                             <Calendar :size="30" class="text-gray-300 mb-2" />
-                            <p class="text-sm text-outline font-medium">Select a date first</p>
+                            <p class="text-sm text-outline font-medium">{{ t('Select a date first') }}</p>
                         </div>
 
                         <div v-else class="mb-6 space-y-4">
@@ -1155,7 +1155,7 @@ const subscribePlan = async (plan) => {
                                     <span v-else-if="slotRemainingCapacity(slot) !== null && slotState(slot) !== 'booked' && slotState(slot) !== 'past'"
                                         class="text-[9px] font-normal leading-none"
                                         :class="slotState(slot) === 'selected' ? 'text-white/70' : 'text-cyan-500'">
-                                        {{ slotRemainingCapacity(slot) }} left
+                                        {{ slotRemainingCapacity(slot) }} {{ t('left') }}
                                     </span>
                                 </button>
                             </div>
@@ -1167,8 +1167,8 @@ const subscribePlan = async (plan) => {
                             <div v-if="morningPeakSlots.length">
                                 <div class="flex items-center gap-1.5 mb-2 text-[11px] font-semibold text-ending">
                                     <Sun :size="12" />
-                                    Morning peak · {{ court.morning_peak_start?.slice(0,5) }} – {{ court.morning_peak_end?.slice(0,5) }}
-                                    <span v-if="activeSub && subCoversSlot(activeSub.slot_type, 'morning')" class="text-on-surface font-bold ml-1">✓ Access granted</span>
+                                    {{ t('Morning peak') }} · {{ court.morning_peak_start?.slice(0,5) }} – {{ court.morning_peak_end?.slice(0,5) }}
+                                    <span v-if="activeSub && subCoversSlot(activeSub.slot_type, 'morning')" class="text-on-surface font-bold ml-1">{{ t('✓ Access granted') }}</span>
                                     <Lock v-else :size="11" class="ml-0.5" />
                                 </div>
                                 <div class="grid grid-cols-4 gap-2">
@@ -1197,8 +1197,8 @@ const subscribePlan = async (plan) => {
                             <div v-if="eveningPeakSlots.length">
                                 <div class="flex items-center gap-1.5 mb-2 text-[11px] font-semibold text-indigo-600">
                                     <Moon :size="12" />
-                                    Evening peak · {{ court.evening_peak_start?.slice(0,5) }} – {{ court.evening_peak_end?.slice(0,5) }}
-                                    <span v-if="activeSub && subCoversSlot(activeSub.slot_type, 'evening')" class="text-on-surface font-bold ml-1">✓ Access granted</span>
+                                    {{ t('Evening peak') }} · {{ court.evening_peak_start?.slice(0,5) }} – {{ court.evening_peak_end?.slice(0,5) }}
+                                    <span v-if="activeSub && subCoversSlot(activeSub.slot_type, 'evening')" class="text-on-surface font-bold ml-1">{{ t('✓ Access granted') }}</span>
                                     <Lock v-else :size="11" class="ml-0.5" />
                                 </div>
                                 <div class="grid grid-cols-4 gap-2">
@@ -1225,7 +1225,7 @@ const subscribePlan = async (plan) => {
 
                             <!-- Off-peak (open to all) -->
                             <div v-if="offPeakSlots.length">
-                                <p class="text-[11px] font-semibold text-outline mb-2">Off-peak · open to all</p>
+                                <p class="text-[11px] font-semibold text-outline mb-2">{{ t('Off-peak · open to all') }}</p>
                                 <div class="grid grid-cols-4 gap-2">
                                     <button v-for="slot in offPeakSlots" :key="slot.hour"
                                         @click="handleSlotClick(slot)"
@@ -1253,21 +1253,21 @@ const subscribePlan = async (plan) => {
                         class="bg-gray-100 border border-black/20 rounded-2xl p-4">
                         <div class="flex items-center gap-2 mb-3">
                             <CheckCircle2 :size="16" class="text-on-surface" />
-                            <span class="text-sm font-bold text-on-surface">Booking Summary</span>
+                            <span class="text-sm font-bold text-on-surface">{{ t('Booking Summary') }}</span>
                         </div>
                         <div class="space-y-1.5 text-sm">
                             <div v-if="selectedSpace" class="flex justify-between">
-                                <span class="text-on-surface-variant">Space</span>
+                                <span class="text-on-surface-variant">{{ t('Space') }}</span>
                                 <span class="font-semibold text-on-surface">{{ selectedSpace.name }}</span>
                             </div>
                             <div class="flex justify-between">
-                                <span class="text-on-surface-variant">Date</span>
+                                <span class="text-on-surface-variant">{{ t('Date') }}</span>
                                 <span class="font-semibold text-on-surface">
                                     {{ new Date(selectedDate + 'T00:00:00').toLocaleDateString('en-IN', { dateStyle: 'medium' }) }}
                                 </span>
                             </div>
                             <div class="flex justify-between items-start">
-                                <span class="text-on-surface-variant">Slots</span>
+                                <span class="text-on-surface-variant">{{ t('Slots') }}</span>
                                 <div class="flex flex-wrap gap-1 justify-end max-w-[60%]">
                                     <span v-for="s in selectedSlots" :key="s.hour"
                                         class="bg-gray-100 text-on-surface text-xs font-semibold px-2 py-0.5 rounded-full">
@@ -1276,28 +1276,28 @@ const subscribePlan = async (plan) => {
                                 </div>
                             </div>
                             <div class="flex justify-between">
-                                <span class="text-on-surface-variant">Duration</span>
+                                <span class="text-on-surface-variant">{{ t('Duration') }}</span>
                                 <span class="font-semibold text-on-surface">{{ selectedSlots.length }} hour{{ selectedSlots.length > 1 ? 's' : '' }}</span>
                             </div>
                             <div v-if="selectedSlots.length > 1" class="flex justify-between text-xs text-outline">
-                                <span>{{ rupees(price) }} × {{ selectedSlots.length }} slots</span>
+                                <span>{{ rupees(price) }} × {{ selectedSlots.length }} {{ t('slots') }}</span>
                                 <span>{{ rupees(totalPrice) }}</span>
                             </div>
                         </div>
                         <div class="flex justify-between items-center pt-3 mt-3 border-t border-black/20">
-                            <span class="font-bold text-on-surface-variant">Total payable</span>
+                            <span class="font-bold text-on-surface-variant">{{ t('Total payable') }}</span>
                             <span class="font-score text-2xl font-bold tabular-nums text-on-surface">{{ rupees(totalPrice) }}</span>
                         </div>
                         <!-- Squad split (same as the app): an estimate per player; one person still pays. -->
                         <div class="flex items-center justify-between pt-3 mt-3 border-t border-black/10">
-                            <span class="text-on-surface-variant">Players</span>
+                            <span class="text-on-surface-variant">{{ t('Players') }}</span>
                             <div class="flex items-center gap-2">
                                 <button type="button" class="h-8 w-8 rounded-full border border-outline-variant font-bold disabled:opacity-30"
-                                    :disabled="squad <= 1" aria-label="One player fewer" @click="squad--">−</button>
+                                    :disabled="squad <= 1" :aria-label="t('One player fewer')" @click="squad--">−</button>
                                 <span class="w-5 text-center font-score text-lg font-bold">{{ squad }}</span>
                                 <button type="button" class="h-8 w-8 rounded-full border border-primary font-bold text-primary disabled:opacity-30"
-                                    :disabled="squad >= 30" aria-label="One player more" @click="squad++">+</button>
-                                <span class="ml-1 font-score text-lg font-bold text-primary tabular-nums">{{ rupees(perHead) }} each</span>
+                                    :disabled="squad >= 30" :aria-label="t('One player more')" @click="squad++">+</button>
+                                <span class="ml-1 font-score text-lg font-bold text-primary tabular-nums">{{ rupees(perHead) }} {{ t('each') }}</span>
                             </div>
                         </div>
                     </div>
@@ -1305,7 +1305,7 @@ const subscribePlan = async (plan) => {
                     <!-- REVIEWS SECTION -->
                     <div class="mt-6">
                         <div class="flex items-center justify-between mb-3">
-                            <h3 class="section-title">Reviews</h3>
+                            <h3 class="section-title">{{ t('Reviews') }}</h3>
                             <div v-if="reviewCount > 0" class="flex items-center gap-1.5">
                                 <Star :size="14" class="fill-amber-400 text-ending" />
                                 <span class="font-bold text-on-surface text-sm">{{ avgRating }}</span>
@@ -1319,20 +1319,20 @@ const subscribePlan = async (plan) => {
                             <button @click="showReviewForm = true"
                                 class="w-full flex items-center justify-center gap-2 py-3 rounded-2xl border-2 border-dashed border-black/30 text-on-surface text-sm font-bold active:scale-[0.98] transition-transform hover:bg-gray-50">
                                 <Star :size="15" class="fill-amber-400 text-ending" />
-                                Write a Review
+                                {{ t('Write a Review') }}
                             </button>
                         </div>
 
                         <!-- Already reviewed badge -->
                         <div v-if="alreadyReviewed" class="mb-4 flex items-center gap-2 text-xs font-bold text-free bg-emerald-50 px-4 py-2.5 rounded-xl">
                             <CheckCircle2 :size="14" />
-                            You've reviewed this court
+                            {{ t('You\'ve reviewed this court') }}
                         </div>
 
                         <!-- Review Form -->
                         <div v-if="showReviewForm"
                             class="mb-4 bg-gray-50 rounded-2xl p-4 ring-1 border border-gray-200">
-                            <p class="text-sm font-black text-on-surface mb-3">Your Rating</p>
+                            <p class="text-sm font-black text-on-surface mb-3">{{ t('Your Rating') }}</p>
 
                             <!-- Star selector -->
                             <div class="flex gap-2 mb-4">
@@ -1348,7 +1348,7 @@ const subscribePlan = async (plan) => {
 
                             <!-- Comment -->
                             <textarea v-model="reviewComment"
-                                placeholder="Share your experience (optional)…"
+                                :placeholder="t('Share your experience (optional)…')"
                                 rows="3"
                                 class="w-full text-sm rounded-xl bg-white border border-gray-200 px-4 py-3 resize-none focus:ring-2 focus:border border-gray-200 focus:border-black/40 outline-none placeholder:text-gray-300 mb-3">
                             </textarea>
@@ -1356,20 +1356,20 @@ const subscribePlan = async (plan) => {
                             <div class="flex gap-2">
                                 <button @click="showReviewForm = false; reviewRating = 0; reviewComment = ''"
                                     class="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-bold text-on-surface-variant active:scale-95 transition-transform">
-                                    Cancel
+                                    {{ t('Cancel') }}
                                 </button>
                                 <button @click="submitReview"
                                     :disabled="!reviewRating || reviewSubmitting"
                                     class="flex-1 py-2.5 rounded-xl bg-primary text-white text-sm font-bold disabled:opacity-40 active:scale-95 transition-transform flex items-center justify-center gap-1.5">
-                                    <span v-if="reviewSubmitting">Submitting…</span>
-                                    <span v-else>Submit Review</span>
+                                    <span v-if="reviewSubmitting">{{ t('Submitting…') }}</span>
+                                    <span v-else>{{ t('Submit Review') }}</span>
                                 </button>
                             </div>
                         </div>
 
                         <div v-if="reviews.length === 0" class="text-center py-8">
                             <Star :size="32" class="text-slate-200 mx-auto mb-2" />
-                            <p class="text-sm text-outline">No reviews yet. Be the first!</p>
+                            <p class="text-sm text-outline">{{ t('No reviews yet. Be the first!') }}</p>
                         </div>
 
                         <div v-else class="space-y-3">
@@ -1383,7 +1383,7 @@ const subscribePlan = async (plan) => {
                                             </span>
                                         </div>
                                         <div>
-                                            <span class="text-sm font-semibold text-on-surface">{{ review.user_name || 'Player' }}</span>
+                                            <span class="text-sm font-semibold text-on-surface">{{ review.user_name || t('Player') }}</span>
                                             <p class="text-[10px] text-outline">{{ review.created_at ? new Date(review.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '' }}</p>
                                         </div>
                                     </div>
@@ -1395,7 +1395,7 @@ const subscribePlan = async (plan) => {
                                 <p v-if="review.comment" class="text-sm text-on-surface-variant leading-relaxed">{{ review.comment }}</p>
                                 <!-- Owner reply -->
                                 <div v-if="review.owner_reply" class="mt-2.5 bg-white rounded-xl px-3 py-2.5 border-l-2 border-black/40">
-                                    <p class="text-[10px] font-bold text-on-surface mb-1">Owner's Response</p>
+                                    <p class="text-[10px] font-bold text-on-surface mb-1">{{ t('Owner\'s Response') }}</p>
                                     <p class="text-xs text-on-surface-variant leading-relaxed">{{ review.owner_reply }}</p>
                                 </div>
                             </div>
@@ -1413,13 +1413,13 @@ const subscribePlan = async (plan) => {
                             <Crown :size="17" class="text-white" />
                         </div>
                         <div class="flex-1 min-w-0">
-                            <p class="font-bold text-on-surface text-sm">Active Membership</p>
+                            <p class="font-bold text-on-surface text-sm">{{ t('Active Membership') }}</p>
                             <p class="text-xs text-on-surface mt-0.5">
-                                <span class="font-semibold capitalize">{{ activeSub.slot_type?.replace('_', ' ') }}</span> access
-                                · expires {{ new Date(activeSub.end_date).toLocaleDateString('en-IN', { dateStyle: 'medium' }) }}
+                                <span class="font-semibold capitalize">{{ activeSub.slot_type?.replace('_', ' ') }}</span> {{ t('access') }}
+                                · {{ t('expires') }} {{ new Date(activeSub.end_date).toLocaleDateString('en-IN', { dateStyle: 'medium' }) }}
                             </p>
                         </div>
-                        <span class="text-[10px] font-bold bg-primary text-white px-2 py-1 rounded-full capitalize">Active</span>
+                        <span class="text-[10px] font-bold bg-primary text-white px-2 py-1 rounded-full capitalize">{{ t('Active') }}</span>
                     </div>
 
                     <!-- Prompt when coming from locked slot -->
@@ -1427,19 +1427,19 @@ const subscribePlan = async (plan) => {
                         class="bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-5 flex items-start gap-3">
                         <Lock :size="18" class="text-ending shrink-0 mt-0.5" />
                         <div>
-                            <p class="font-bold text-amber-800 text-sm">Subscription needed</p>
+                            <p class="font-bold text-amber-800 text-sm">{{ t('Subscription needed') }}</p>
                             <p class="text-xs text-ending mt-0.5">
-                                {{ lockedSlotPeak === 'morning' ? 'Morning' : 'Evening' }} peak slots require a membership.
-                                Choose a plan below to unlock access.
+                                {{ lockedSlotPeak === 'morning' ? t('Morning peak slots need a membership.') : t('Evening peak slots need a membership.') }}
+                                {{ t('Choose a plan below to unlock access.') }}
                             </p>
                         </div>
                     </div>
 
                     <div v-if="filteredPlans.length === 0" class="flex flex-col items-center py-12 text-center">
                         <Info :size="40" class="text-gray-300 mb-3" />
-                        <p class="font-bold text-on-surface-variant">No plans yet</p>
+                        <p class="font-bold text-on-surface-variant">{{ t('No plans yet') }}</p>
                         <p class="text-sm text-outline mt-1">
-                            {{ selectedSpace ? selectedSpace.name + ' has no membership plans.' : 'This court hasn\'t set up membership plans yet.' }}
+                            {{ selectedSpace ? selectedSpace.name + ' has no membership plans.' : t('This court hasn\'t set up membership plans yet.') }}
                         </p>
                     </div>
 
@@ -1453,11 +1453,11 @@ const subscribePlan = async (plan) => {
                             <!-- Tags -->
                             <div class="absolute top-0 right-0 flex gap-1 flex-col items-end">
                                 <div v-if="i === 0" class="bg-primary text-white text-[10px] font-extrabold px-3 py-1 rounded-bl-xl tracking-wider">
-                                    POPULAR
+                                    {{ t('POPULAR') }}
                                 </div>
                                 <div v-if="recommendedPlanIds.includes(plan.id) && !activeSub"
                                     class="bg-amber-500 text-white text-[10px] font-extrabold px-3 py-1 rounded-bl-xl tracking-wider mr-0 mt-0">
-                                    RECOMMENDED
+                                    {{ t('RECOMMENDED') }}
                                 </div>
                             </div>
 
@@ -1475,7 +1475,7 @@ const subscribePlan = async (plan) => {
                                 </div>
                                 <div class="text-right shrink-0">
                                     <p class="text-2xl font-extrabold text-on-surface">{{ rupees(plan.price) }}</p>
-                                    <p class="text-xs text-outline">{{ plan.duration_days }} days</p>
+                                    <p class="text-xs text-outline">{{ plan.duration_days }} {{ t('days') }}</p>
                                 </div>
                             </div>
 
@@ -1490,7 +1490,7 @@ const subscribePlan = async (plan) => {
                                 <template v-else>
                                     <CheckCircle2 v-if="activeSub && subCoversSlot(activeSub.slot_type, plan.slot_type || 'unlimited')" :size="15" />
                                     <Crown v-else :size="15" />
-                                    {{ activeSub && subCoversSlot(activeSub.slot_type, plan.slot_type || 'unlimited') ? 'Already subscribed' : 'Subscribe Now' }}
+                                    {{ activeSub && subCoversSlot(activeSub.slot_type, plan.slot_type || 'unlimited') ? t('Already subscribed') : t('Subscribe Now') }}
                                 </template>
                             </button>
                         </div>
@@ -1500,18 +1500,18 @@ const subscribePlan = async (plan) => {
                 <!-- PLAYERS TAB -->
                 <div v-else-if="activeTab === 'players'" class="py-4">
                     <p v-if="spaces.length && selectedSpace" class="text-[11px] text-on-surface-variant text-center mb-4 px-2">
-                        Match board for <strong>{{ selectedSpace.name }}</strong> — change space above anytime.
+                        {{ t('Match board for') }} <strong>{{ selectedSpace.name }}</strong> {{ t('— change space above anytime.') }}
                     </p>
                     <div class="text-center py-6 px-4">
                         <div class="w-16 h-16 bg-gray-100 rounded-2xl flex items-center justify-center mx-auto mb-3">
                             <Users :size="28" class="text-on-surface" />
                         </div>
-                        <p class="font-extrabold text-on-surface text-base">Find Players</p>
-                        <p class="text-sm text-outline mt-1 mb-5">See who's looking for game partners at this venue</p>
+                        <p class="font-extrabold text-on-surface text-base">{{ t('Find Players') }}</p>
+                        <p class="text-sm text-outline mt-1 mb-5">{{ t('See who\'s looking for game partners at this venue') }}</p>
                         <button @click="auth.isLoggedIn ? matchSheet = true : router.push('/login')"
                             class="bg-primary text-white font-bold px-8 py-3 rounded-2xl text-sm flex items-center gap-2 mx-auto">
                             <Users :size="14" />
-                            Open Match Board
+                            {{ t('Open Match Board') }}
                         </button>
                     </div>
                 </div>
@@ -1528,11 +1528,11 @@ const subscribePlan = async (plan) => {
                             class="flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-xl transition-colors"
                             :class="isRecurring ? 'bg-primary text-white' : 'bg-gray-100 text-on-surface-variant'">
                             <RefreshCw :size="12" />
-                            Make it Recurring
+                            {{ t('Make it Recurring') }}
                         </button>
                         <!-- Recurring config -->
                         <div v-if="isRecurring" class="mt-2 bg-white rounded-xl p-3 space-y-2">
-                            <p class="text-[11px] font-bold text-on-surface-variant">Repeat on</p>
+                            <p class="text-[11px] font-bold text-on-surface-variant">{{ t('Repeat on') }}</p>
                             <div class="flex gap-1.5 flex-wrap">
                                 <button v-for="(day, i) in ['Su','Mo','Tu','We','Th','Fr','Sa']" :key="i"
                                     @click="recurringDays.includes(i) ? recurringDays.splice(recurringDays.indexOf(i),1) : recurringDays.push(i)"
@@ -1542,7 +1542,7 @@ const subscribePlan = async (plan) => {
                                 </button>
                             </div>
                             <div>
-                                <p class="text-[11px] font-bold text-on-surface-variant mb-1">Repeat until</p>
+                                <p class="text-[11px] font-bold text-on-surface-variant mb-1">{{ t('Repeat until') }}</p>
                                 <input type="date" v-model="recurringEndDate"
                                     :min="selectedDate"
                                     class="w-full text-xs border border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:border border-gray-200 bg-white" />
@@ -1554,20 +1554,20 @@ const subscribePlan = async (plan) => {
                         <div class="flex items-center justify-between gap-4">
                             <div v-if="selectedSlots.length && selectedDate" class="min-w-0">
                                 <p class="text-on-surface font-bold text-[18px]">{{ rupees(totalPrice) }}</p>
-                                <p class="text-on-surface-variant text-[13px]">{{ selectedSlots.length }} slot{{ selectedSlots.length > 1 ? 's' : '' }} selected<template v-if="squad > 1"> · {{ rupees(perHead) }} each</template></p>
+                                <p class="text-on-surface-variant text-[13px]">{{ selectedSlots.length }} {{ selectedSlots.length > 1 ? t('slots selected') : t('slot selected') }}<template v-if="squad > 1"> · {{ rupees(perHead) }} {{ t('each') }}</template></p>
                             </div>
                             <div v-else class="min-w-0">
                                 <p class="text-on-surface font-bold text-[18px]">{{ rupees(price) }}</p>
-                                <p class="text-on-surface-variant text-[13px] underline decoration-gray-300 underline-offset-2">per hour</p>
+                                <p class="text-on-surface-variant text-[13px] underline decoration-gray-300 underline-offset-2">{{ t('per hour') }}</p>
                             </div>
                             <button
                                 @click="confirmBooking"
                                 :disabled="!selectedSlots.length || !selectedDate || bookingLoading"
                                 class="shrink-0 bg-primary text-white font-bold text-[16px] px-8 py-4 rounded-xl flex items-center justify-center gap-2 shadow-float active:scale-95 disabled:opacity-50 disabled:scale-100 min-w-[140px]">
                                 <span v-if="bookingLoading" class="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
-                                <span v-else-if="selectedSlots.length && selectedDate">Reserve</span>
-                                <span v-else-if="!selectedDate">Pick date</span>
-                                <span v-else>Pick time</span>
+                                <span v-else-if="selectedSlots.length && selectedDate">{{ t('Reserve') }}</span>
+                                <span v-else-if="!selectedDate">{{ t('Pick date') }}</span>
+                                <span v-else>{{ t('Pick time') }}</span>
                             </button>
                         </div>
                     </template>
@@ -1577,7 +1577,7 @@ const subscribePlan = async (plan) => {
                         class="w-full bg-primary text-white font-bold py-4 rounded-xl flex items-center justify-center gap-2 shadow-float active:scale-95 disabled:opacity-50 disabled:scale-100">
                         <span v-if="recurringLoading" class="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
                         <RefreshCw v-else :size="16" />
-                        <span>Review and pay for weekly slots</span>
+                        <span>{{ t('Review and pay for weekly slots') }}</span>
                     </button>
                 </template>
 
@@ -1586,16 +1586,16 @@ const subscribePlan = async (plan) => {
                     @click="activeTab = 'booking'"
                     class="w-full bg-primary text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2">
                     <Crown :size="17" />
-                    Book a Slot (Member Access)
+                    {{ t('Book a Slot (Member Access)') }}
                 </button>
             </div>
             </template>
 
             <div v-else class="px-4 py-10 pb-8 text-center bg-white border-b border-gray-100">
                 <LayoutGrid :size="34" class="text-gray-300 mx-auto mb-3" />
-                <p class="text-sm font-semibold text-on-surface">Choose a space to continue</p>
+                <p class="text-sm font-semibold text-on-surface">{{ t('Choose a space to continue') }}</p>
                 <p class="text-xs text-on-surface-variant mt-2 max-w-[280px] mx-auto leading-relaxed">
-                    Book a Slot, Memberships, and Players unlock after you pick a court in <strong>Select Space</strong> above.
+                    {{ t('Book a Slot, Memberships, and Players unlock after you pick a court in') }} <strong>{{ t('Select Space') }}</strong> {{ t('above.') }}
                 </p>
             </div>
         </template>
@@ -1615,8 +1615,8 @@ const subscribePlan = async (plan) => {
                 <!-- Header -->
                 <div class="flex items-center justify-between mb-1 shrink-0">
                     <div>
-                        <p class="font-score text-[10px] font-bold text-on-surface uppercase tracking-[0.08em] mb-0.5">Booking Confirmed!</p>
-                        <h3 class="font-bold text-on-surface text-base">Invite Players</h3>
+                        <p class="font-score text-[10px] font-bold text-on-surface uppercase tracking-[0.08em] mb-0.5">{{ t('Booking Confirmed!') }}</p>
+                        <h3 class="font-bold text-on-surface text-base">{{ t('Invite Players') }}</h3>
                     </div>
                     <button @click="submitPlayers" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
                         <X :size="16" class="text-on-surface-variant" />
@@ -1631,7 +1631,7 @@ const subscribePlan = async (plan) => {
 
                     <!-- ① Regular players -->
                     <div class="shrink-0">
-                        <p class="font-score text-[13px] font-bold text-on-surface-variant uppercase tracking-[0.08em] mb-2">Regular Players</p>
+                        <p class="font-score text-[13px] font-bold text-on-surface-variant uppercase tracking-[0.08em] mb-2">{{ t('Regular Players') }}</p>
                         <!-- Loading -->
                         <div v-if="addPlayers.regularsLoading" class="flex gap-3">
                             <div v-for="i in 4" :key="i" class="flex flex-col items-center gap-1.5 animate-pulse">
@@ -1658,16 +1658,16 @@ const subscribePlan = async (plan) => {
                                 <span class="text-[10px] font-semibold text-on-surface-variant max-w-[48px] truncate">{{ p.name?.split(' ')[0] }}</span>
                             </button>
                         </div>
-                        <p v-else class="text-xs text-outline italic">No regulars found for this court yet</p>
+                        <p v-else class="text-xs text-outline italic">{{ t('No regulars found for this court yet') }}</p>
                     </div>
 
                     <!-- ② Phone search -->
                     <div class="shrink-0">
-                        <p class="font-score text-[13px] font-bold text-on-surface-variant uppercase tracking-[0.08em] mb-2">Search by Phone</p>
+                        <p class="font-score text-[13px] font-bold text-on-surface-variant uppercase tracking-[0.08em] mb-2">{{ t('Search by Phone') }}</p>
                         <div class="flex gap-2">
                             <div class="flex-1 relative">
                                 <input v-model="addPlayers.phone" @keyup.enter="searchPlayer"
-                                    type="tel" placeholder="Enter phone number"
+                                    type="tel" :placeholder="t('Enter phone number')"
                                     class="input-field pr-10 w-full" maxlength="15" />
                                 <Loader2 v-if="addPlayers.searching" :size="16"
                                     class="absolute right-3 top-1/2 -translate-y-1/2 text-outline animate-spin" />
@@ -1689,16 +1689,16 @@ const subscribePlan = async (plan) => {
                             </div>
                             <button @click="addPlayerToList(addPlayers.searchResult)"
                                 class="flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-lg bg-primary text-white active:scale-95 transition-transform">
-                                <UserPlus :size="13" /> Add
+                                <UserPlus :size="13" /> {{ t('Add') }}
                             </button>
                         </div>
-                        <p v-else-if="addPlayers.notFound" class="text-xs text-outline mt-2">No registered player found with that number</p>
+                        <p v-else-if="addPlayers.notFound" class="text-xs text-outline mt-2">{{ t('No registered player found with that number') }}</p>
                     </div>
 
                     <!-- ③ Selected list -->
                     <div v-if="addPlayers.selected.length" class="shrink-0">
                         <p class="font-score text-[13px] font-bold text-on-surface-variant uppercase tracking-[0.08em] mb-2">
-                            Invited ({{ addPlayers.selected.length }})
+                            {{ t('Invited') }} ({{ addPlayers.selected.length }})
                         </p>
                         <div class="space-y-2">
                             <div v-for="p in addPlayers.selected" :key="p.id"
@@ -1724,14 +1724,14 @@ const subscribePlan = async (plan) => {
                     <button @click="shareWhatsApp"
                         class="flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl bg-[#25D366]/10 text-[#25D366] font-bold text-sm active:scale-95 transition-transform shrink-0">
                         <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
-                        Share
+                        {{ t('Share') }}
                     </button>
                     <button @click="submitPlayers" :disabled="addPlayers.submitting"
                         class="btn-primary flex-1 flex items-center justify-center gap-2 text-sm">
                         <Loader2 v-if="addPlayers.submitting" :size="15" class="animate-spin" />
                         <template v-else>
                             <UserPlus :size="15" />
-                            {{ addPlayers.selected.length ? `Notify ${addPlayers.selected.length} Player${addPlayers.selected.length > 1 ? 's' : ''}` : 'Skip' }}
+                            {{ addPlayers.selected.length ? `${t('Tell players:')} ${addPlayers.selected.length}` : t('Skip') }}
                         </template>
                     </button>
                 </div>
@@ -1809,16 +1809,16 @@ const subscribePlan = async (plan) => {
                         <X :size="16" class="text-on-surface-variant" />
                     </button>
                 </div>
-                <h3 class="font-black text-on-surface text-lg mb-1">Slot just taken</h3>
-                <p class="text-sm text-on-surface-variant mb-5">See other venues near this one that still have space for the same time.</p>
+                <h3 class="font-black text-on-surface text-lg mb-1">{{ t('Slot just taken') }}</h3>
+                <p class="text-sm text-on-surface-variant mb-5">{{ t('See other venues near this one that still have space for the same time.') }}</p>
                 <div class="flex gap-3">
                     <button @click="slotConflictPrompt.show = false" class="flex-1 py-3.5 rounded-2xl bg-gray-100 text-on-surface-variant font-bold text-sm active:scale-95 transition-transform">
-                        Dismiss
+                        {{ t('Dismiss') }}
                     </button>
                     <button @click="goFindOtherVenues"
                         class="flex-1 py-3.5 rounded-2xl bg-primary text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-95 transition-transform">
                         <MapPin :size="16" />
-                        Find available
+                        {{ t('Find available') }}
                     </button>
                 </div>
             </div>

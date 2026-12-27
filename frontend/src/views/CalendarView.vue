@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
@@ -288,8 +289,8 @@ const onUnblocked = (id) => {
 
 <template>
     <!-- Header teleport -->
-    <Teleport to="#header-subject">{{ court?.name ?? 'Calendar' }}</Teleport>
-    <Teleport to="#header-subtitle">Booking Calendar</Teleport>
+    <Teleport to="#header-subject">{{ court?.name ?? t('Calendar') }}</Teleport>
+    <Teleport to="#header-subtitle">{{ t('Booking Calendar') }}</Teleport>
 
     <div class="bg-white flex flex-col" style="height: calc(100vh - 120px)">
 
@@ -303,12 +304,12 @@ const onUnblocked = (id) => {
                     <button @click="view='day'"
                         class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all"
                         :class="view==='day' ? 'bg-white shadow-sm text-on-surface' : 'text-on-surface-variant'">
-                        Day
+                        {{ t('Day') }}
                     </button>
                     <button @click="view='week'"
                         class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all"
                         :class="view==='week' ? 'bg-white shadow-sm text-on-surface' : 'text-on-surface-variant'">
-                        Week
+                        {{ t('Week') }}
                     </button>
                 </div>
 
@@ -338,7 +339,7 @@ const onUnblocked = (id) => {
                 <button @click="activeDate = todayStr()"
                     class="shrink-0 text-[11px] font-bold text-on-surface bg-gray-100 px-2.5 py-1.5 rounded-lg active:scale-95 transition-transform"
                     :class="activeDate === todayStr() ? 'opacity-40 pointer-events-none' : ''">
-                    Today
+                    {{ t('Today') }}
                 </button>
             </div>
 
@@ -348,7 +349,7 @@ const onUnblocked = (id) => {
                 <button @click="filterSpaceId = null"
                     class="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition-all"
                     :class="!filterSpaceId ? 'bg-primary text-white' : 'bg-gray-100 text-on-surface-variant'">
-                    All
+                    {{ t('All') }}
                 </button>
                 <button v-for="sp in subCourts" :key="sp.id"
                     @click="filterSpaceId = sp.id"
@@ -398,14 +399,14 @@ const onUnblocked = (id) => {
                 <div v-if="weekBookingsByDate.length === 0"
                     class="flex flex-col items-center py-16 text-center">
                     <CalendarDays :size="40" class="text-slate-200 mb-3" />
-                    <p class="font-bold text-on-surface-variant">No bookings this week</p>
-                    <p class="text-xs text-outline mt-1">Tap a day to see the full schedule</p>
+                    <p class="font-bold text-on-surface-variant">{{ t('No bookings this week') }}</p>
+                    <p class="text-xs text-outline mt-1">{{ t('Tap a day to see the full schedule') }}</p>
                 </div>
 
                 <template v-for="group in weekBookingsByDate" :key="group.date">
                     <div>
                         <p class="text-[11px] font-extrabold text-outline uppercase tracking-widest mb-2">
-                            {{ group.label }}
+                            {{ t(group.label) }}
                         </p>
                         <!-- Bookings -->
                         <div class="space-y-2">
@@ -417,7 +418,7 @@ const onUnblocked = (id) => {
                                     :class="b.status==='confirmed' ? 'bg-emerald-500' : b.status==='pending' ? 'bg-amber-400' : 'bg-slate-300'">
                                 </div>
                                 <div class="flex-1 min-w-0">
-                                    <p class="text-sm font-bold text-on-surface truncate">{{ b.guest_name || b.user_name || 'Player' }}</p>
+                                    <p class="text-sm font-bold text-on-surface truncate">{{ b.guest_name || b.user_name || t('Player') }}</p>
                                     <p class="text-xs text-outline">{{ shortTime(b.start_time) }} – {{ shortTime(b.end_time) }}
                                         <span v-if="spaceNameById(b.sub_court_id)"> · {{ spaceNameById(b.sub_court_id) }}</span>
                                     </p>
@@ -433,10 +434,10 @@ const onUnblocked = (id) => {
                                 class="w-full flex items-center gap-3 bg-red-50 rounded-2xl px-4 py-3 ring-1 ring-red-100 active:scale-[0.98] transition-transform text-left">
                                 <div class="w-2.5 h-2.5 rounded-full shrink-0 bg-red-400"></div>
                                 <div class="flex-1 min-w-0">
-                                    <p class="text-sm font-bold text-due truncate">{{ bl.reason || 'Blocked' }}</p>
+                                    <p class="text-sm font-bold text-due truncate">{{ bl.reason || t('Blocked') }}</p>
                                     <p class="text-xs text-due">{{ shortTime(bl.start_time) }} – {{ shortTime(bl.end_time) }}</p>
                                 </div>
-                                <span class="text-[10px] font-bold text-due">Block</span>
+                                <span class="text-[10px] font-bold text-due">{{ t('Block') }}</span>
                             </button>
                         </div>
                     </div>
@@ -450,9 +451,9 @@ const onUnblocked = (id) => {
             <!-- No data empty state -->
             <div v-if="!court" class="flex flex-col items-center justify-center h-full text-center px-8">
                 <CalendarDays :size="40" class="text-slate-200 mb-3" />
-                <p class="font-bold text-on-surface-variant">No data available</p>
+                <p class="font-bold text-on-surface-variant">{{ t('No data available') }}</p>
                 <button @click="fetchCalendar" class="mt-4 flex items-center gap-2 text-sm font-bold text-on-surface bg-gray-100 px-4 py-2 rounded-xl active:scale-95 transition-transform">
-                    <RefreshCw :size="14" /> Retry
+                    <RefreshCw :size="14" /> {{ t('Retry') }}
                 </button>
             </div>
 
@@ -515,7 +516,7 @@ const onUnblocked = (id) => {
                                  :class="bookingClass(b.status)"
                                  @click.stop="openBookingDetail(b)">
                                 <p class="text-[10px] font-extrabold truncate leading-tight">
-                                    {{ b.guest_name || b.user_name || 'Player' }}
+                                    {{ b.guest_name || b.user_name || t('Player') }}
                                 </p>
                                 <p class="text-[9px] opacity-80 truncate leading-tight mt-0.5">
                                     {{ shortTime(b.start_time) }}–{{ shortTime(b.end_time) }}
@@ -529,7 +530,7 @@ const onUnblocked = (id) => {
                                         blocked-hatch border border-red-200"
                                  @click.stop="openBlockDetail(bl)">
                                 <p class="text-[9px] font-bold text-due truncate leading-tight">
-                                    {{ bl.reason || 'Blocked' }}
+                                    {{ bl.reason || t('Blocked') }}
                                 </p>
                             </div>
                         </template>
@@ -542,7 +543,7 @@ const onUnblocked = (id) => {
                                     blocked-hatch border border-red-200"
                              @click.stop="openBlockDetail(bl)">
                             <p class="text-[9px] font-bold text-due truncate leading-tight">
-                                {{ bl.reason || 'Venue blocked' }}
+                                {{ bl.reason || t('Venue blocked') }}
                             </p>
                         </div>
 
@@ -559,7 +560,7 @@ const onUnblocked = (id) => {
             class="flex items-center gap-2 bg-white text-on-surface-variant font-bold text-xs px-4 py-2.5
                    rounded-full shadow-lg ring-1 ring-slate-200 active:scale-95 transition-transform">
             <Ban :size="14" class="text-due" />
-            Block Slots
+            {{ t('Block Slots') }}
         </button>
         <button @click="router.push(subCourts.length ? `/my-venues/${courtId}/spaces` : `/my-venues/${courtId}/spaces`)"
             class="w-14 h-14 bg-primary text-white rounded-full shadow-lg shadow-sm
@@ -586,26 +587,26 @@ const onUnblocked = (id) => {
                          class="absolute bottom-0 inset-x-0 bg-white rounded-t-3xl px-5 pt-4 pb-10">
                         <div class="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-5"></div>
                         <p class="text-xs font-bold text-outline uppercase tracking-widest mb-4 text-center">
-                            {{ formatHour(cellSheet.hour) }} slot
+                            {{ formatHour(cellSheet.hour) }} {{ t('slot') }}
                         </p>
                         <div class="space-y-3">
                             <button @click="goToBookings"
                                 class="w-full flex items-center gap-3 bg-primary text-white font-bold
                                        py-4 px-5 rounded-2xl active:scale-[0.98] transition-transform">
                                 <Plus :size="18" />
-                                <span>Add Walk-in Booking</span>
+                                <span>{{ t('Add Walk-in Booking') }}</span>
                             </button>
                             <button @click="goToBlockSlots"
                                 class="w-full flex items-center gap-3 bg-red-50 text-due font-bold
                                        py-4 px-5 rounded-2xl active:scale-[0.98] transition-transform">
                                 <Ban :size="18" />
-                                <span>Block This Slot</span>
+                                <span>{{ t('Block This Slot') }}</span>
                             </button>
                             <button @click="cellSheet.show = false"
                                 class="w-full flex items-center justify-center gap-2 bg-gray-100
                                        text-on-surface-variant font-bold py-3.5 rounded-2xl active:scale-[0.98] transition-transform">
                                 <X :size="16" />
-                                Cancel
+                                {{ t('Cancel') }}
                             </button>
                         </div>
                     </div>

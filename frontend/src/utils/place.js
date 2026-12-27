@@ -20,16 +20,17 @@ const OPTIONS = {
 /** An option of a detail as a full phrase, or null when it says nothing worth showing. */
 export const optionLine = (key, option) => OPTIONS[`${key}.${option}`] || null
 
-/** A business's details as lines, by the fields its kind has (GET /places/categories). */
-export function detailLines(details, fields) {
+/** A business's details as lines, by the fields its kind has (GET /places/categories). `tr` puts
+ * a label or phrase into the page's language (the page passes i18n's t). */
+export function detailLines(details, fields, tr = (x) => x) {
     const d = details && typeof details === 'object' && !Array.isArray(details) ? details : {}
     const out = []
     for (const f of Array.isArray(fields) ? fields : []) {
         const v = d[f?.key]
         if (v === null || v === undefined || v === '') continue
-        if (f.type === 'bool' && v === true) out.push(f.label)
-        else if (f.type === 'number' && Number(v) > 0) out.push(`${f.label}: ${Math.round(Number(v))}`)
-        else if (f.type === 'enum') { const w = optionLine(f.key, String(v)); if (w) out.push(w) }
+        if (f.type === 'bool' && v === true) out.push(tr(f.label))
+        else if (f.type === 'number' && Number(v) > 0) out.push(`${tr(f.label)}: ${Math.round(Number(v))}`)
+        else if (f.type === 'enum') { const w = optionLine(f.key, String(v)); if (w) out.push(tr(w)) }
     }
     return out
 }

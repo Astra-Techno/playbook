@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
@@ -279,10 +280,10 @@ const refreshAvailability = () => {
                 </button>
                 <div class="flex-1 bg-white rounded-2xl shadow-md px-4 py-2.5 flex items-center gap-2 min-w-0">
                     <MapPin :size="15" class="text-on-surface shrink-0" />
-                    <span class="text-sm font-semibold text-on-surface-variant truncate">Services near you</span>
+                    <span class="text-sm font-semibold text-on-surface-variant truncate">{{ t('Services near you') }}</span>
                     <span v-if="!loading" class="ml-auto text-xs text-outline font-medium shrink-0 text-right leading-tight">
                         <template v-if="showAvailability">{{ availabilityLabel }}</template>
-                        <template v-else>{{ totalOnMap }} on map</template>
+                        <template v-else>{{ totalOnMap }} {{ t('on map') }}</template>
                     </span>
                     <span v-else class="ml-auto w-4 h-4 border-2 border-gray-200 border-t-primary rounded-full animate-spin shrink-0"></span>
                 </div>
@@ -296,7 +297,7 @@ const refreshAvailability = () => {
                 <label class="flex items-center gap-2 cursor-pointer select-none">
                     <input v-model="showAvailability" type="checkbox" class="w-4 h-4 rounded border-slate-300 text-on-surface focus:border border-black" />
                     <Clock :size="15" class="text-free shrink-0" />
-                    <span class="text-xs font-bold text-on-surface">Show courts free at…</span>
+                    <span class="text-xs font-bold text-on-surface">{{ t('Show courts free at…') }}</span>
                     <Loader2 v-if="availabilityLoading" :size="14" class="animate-spin text-on-surface ml-auto" />
                 </label>
                 <div v-if="showAvailability" class="mt-2 pt-2 border-t border-gray-100 grid grid-cols-3 gap-2">
@@ -310,7 +311,7 @@ const refreshAvailability = () => {
                     </select>
                     <button type="button" @click="refreshAvailability"
                         class="col-span-3 mt-1 py-2 rounded-xl bg-emerald-600 text-white text-[11px] font-bold active:scale-[0.98] transition-transform">
-                        Update for map center (25 km)
+                        {{ t('Update for map center (25 km)') }}
                     </button>
                 </div>
             </div>
@@ -335,19 +336,19 @@ const refreshAvailability = () => {
                 : 'bottom-[max(1.5rem,calc(env(safe-area-inset-bottom,0px)+0.75rem))]'">
             <div class="flex items-center gap-1.5">
                 <div class="w-3 h-3 rounded-full bg-primary shrink-0"></div>
-                <span class="text-on-surface-variant">Listed venue</span>
+                <span class="text-on-surface-variant">{{ t('Listed venue') }}</span>
             </div>
             <div v-if="showAvailability" class="flex items-center gap-1.5">
                 <div class="w-3 h-3 rounded-full shrink-0 ring-2 ring-emerald-500 bg-violet-500"></div>
-                <span class="text-emerald-800">Free at time</span>
+                <span class="text-emerald-800">{{ t('Free at time') }}</span>
             </div>
             <div v-if="showAvailability" class="flex items-center gap-1.5">
                 <div class="w-3 h-3 rounded-full bg-slate-300 opacity-60 shrink-0"></div>
-                <span class="text-on-surface-variant">Booked / closed</span>
+                <span class="text-on-surface-variant">{{ t('Booked / closed') }}</span>
             </div>
             <div class="flex items-center gap-1.5">
                 <div class="w-3 h-3 rounded-full bg-slate-400 opacity-75 shrink-0"></div>
-                <span class="text-on-surface-variant">Coming soon</span>
+                <span class="text-on-surface-variant">{{ t('Coming soon') }}</span>
             </div>
         </div>
 
@@ -382,7 +383,7 @@ const refreshAvailability = () => {
                             <h3 class="font-extrabold text-on-surface text-lg leading-tight truncate">{{ selected.name }}</h3>
                             <div class="flex items-center gap-1.5 mt-1 text-sm text-on-surface-variant">
                                 <MapPin :size="13" class="text-outline shrink-0" />
-                                <span class="truncate">{{ selected.location || 'Location not set' }}</span>
+                                <span class="truncate">{{ selected.location || t('Location not set') }}</span>
                             </div>
                         </div>
                         <div class="flex items-center gap-1 shrink-0 bg-amber-50 px-2 py-1 rounded-lg">
@@ -392,15 +393,15 @@ const refreshAvailability = () => {
                     </div>
                     <div class="flex items-center justify-between">
                         <div>
-                            <p class="text-xs text-outline font-medium">Starting at</p>
+                            <p class="text-xs text-outline font-medium">{{ t('Starting at') }}</p>
                             <div class="flex items-center gap-0.5">
                                 <IndianRupee :size="16" class="text-on-surface" :stroke-width="2.5" />
                                 <span class="text-xl font-extrabold text-on-surface">{{ selected.hourly_rate }}</span>
-                                <span class="text-sm text-outline font-medium">/hr</span>
+                                <span class="text-sm text-outline font-medium">{{ t('/hr') }}</span>
                             </div>
                         </div>
                         <button @click="goToCourt(selected)" class="btn-primary px-6 py-3 text-sm">
-                            Book Now
+                            {{ t('Book Now') }}
                         </button>
                     </div>
                 </div>
@@ -436,7 +437,7 @@ const refreshAvailability = () => {
                         <div class="absolute inset-0 flex items-center justify-center">
                             <div class="bg-white/80 backdrop-blur-sm rounded-full px-3 py-1.5 flex items-center gap-1.5">
                                 <Lock :size="13" class="text-on-surface-variant" />
-                                <span class="text-xs font-bold text-on-surface-variant">Not yet on KoCourt</span>
+                                <span class="text-xs font-bold text-on-surface-variant">{{ t('Not yet on KoCourt') }}</span>
                             </div>
                         </div>
                     </div>
@@ -447,9 +448,9 @@ const refreshAvailability = () => {
                         <span class="truncate">{{ selectedPlace.address }}</span>
                     </div>
                     <p v-if="selectedPlace.request_count > 0" class="text-xs text-outline mb-4">
-                        {{ selectedPlace.request_count }} {{ selectedPlace.request_count === 1 ? 'person' : 'people' }} interested
+                        {{ selectedPlace.request_count }} {{ selectedPlace.request_count === 1 ? t('person interested') : t('people interested') }}
                     </p>
-                    <p v-else class="text-xs text-outline mb-4">Be the first to request this venue</p>
+                    <p v-else class="text-xs text-outline mb-4">{{ t('Be the first to request this venue') }}</p>
 
                     <button
                         @click="requestService(selectedPlace)"
@@ -460,7 +461,7 @@ const refreshAvailability = () => {
                             : 'bg-primary text-white active:scale-95'">
                         <span v-if="requesting" class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
                         <Bell v-else-if="!selectedPlace.user_requested" :size="15" />
-                        <span>{{ selectedPlace.user_requested ? 'Interest Registered ✓' : 'Request This Venue' }}</span>
+                        <span>{{ selectedPlace.user_requested ? t('Interest Registered ✓') : t('Request This Venue') }}</span>
                     </button>
                 </div>
             </div>

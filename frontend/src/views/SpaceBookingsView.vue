@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { rupees } from '../utils/format'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -65,20 +66,20 @@ const cancelBooking = async (id) => {
 </script>
 
 <template>
-    <Teleport to="#header-subject">{{ space?.name || 'Bookings' }}</Teleport>
-    <Teleport to="#header-subtitle">{{ space?.name ? space.name + ' · Bookings' : 'Bookings' }}</Teleport>
+    <Teleport to="#header-subject">{{ space?.name || t('Bookings') }}</Teleport>
+    <Teleport to="#header-subtitle">{{ space?.name ? space.name + ' · Bookings' : t('Bookings') }}</Teleport>
 
     <div class="min-h-full bg-white">
         <!-- Header -->
         <div class="bg-white px-5 pt-5 pb-4 border-b border-gray-100">
-            <h1 class="text-lg font-bold text-on-surface">Bookings</h1>
-            <p class="text-xs text-on-surface-variant mb-3">{{ space?.name || 'Space' }} bookings</p>
+            <h1 class="text-lg font-bold text-on-surface">{{ t('Bookings') }}</h1>
+            <p class="text-xs text-on-surface-variant mb-3">{{ space?.name || t('Space') }} · {{ t('Bookings') }}</p>
             <!-- Tabs -->
             <div class="flex gap-1 bg-gray-100 rounded-xl p-1">
                 <button @click="tab = 'upcoming'"
                     class="flex-1 py-1.5 rounded-lg text-xs font-bold transition-all"
                     :class="tab === 'upcoming' ? 'bg-white text-on-surface shadow-sm' : 'text-on-surface-variant'">
-                    Upcoming
+                    {{ t('Upcoming') }}
                     <span v-if="upcoming.length" class="ml-1 bg-primary text-white px-1.5 py-0.5 rounded-full text-[10px]">
                         {{ upcoming.length }}
                     </span>
@@ -86,7 +87,7 @@ const cancelBooking = async (id) => {
                 <button @click="tab = 'past'"
                     class="flex-1 py-1.5 rounded-lg text-xs font-bold transition-all"
                     :class="tab === 'past' ? 'bg-white text-on-surface shadow-sm' : 'text-on-surface-variant'">
-                    Past
+                    {{ t('Past') }}
                 </button>
             </div>
         </div>
@@ -100,8 +101,8 @@ const cancelBooking = async (id) => {
                 <div class="w-14 h-14 bg-gray-100 rounded-full flex items-center justify-center mb-3">
                     <CalendarCheck :size="24" class="text-gray-300" />
                 </div>
-                <p class="font-semibold text-on-surface-variant">No {{ tab }} bookings</p>
-                <p class="text-xs text-outline mt-1">{{ tab === 'upcoming' ? 'No upcoming bookings for this space' : 'No past bookings found' }}</p>
+                <p class="font-semibold text-on-surface-variant">{{ tab === 'upcoming' ? t('No upcoming bookings') : t('No past bookings') }}</p>
+                <p class="text-xs text-outline mt-1">{{ tab === 'upcoming' ? t('No upcoming bookings for this space') : t('No past bookings found') }}</p>
             </div>
 
             <div v-else class="space-y-2">
@@ -113,7 +114,7 @@ const cancelBooking = async (id) => {
                         </div>
                         <div class="flex-1 min-w-0">
                             <p class="text-sm font-bold text-on-surface truncate">
-                                {{ b.guest_name || b.user_name || 'Player' }}
+                                {{ b.guest_name || b.user_name || t('Player') }}
                             </p>
                             <p class="text-xs text-on-surface-variant">{{ formatTime(b.start_time) }}</p>
                             <p v-if="b.guest_phone" class="text-[11px] text-outline">{{ b.guest_phone }}</p>
@@ -131,7 +132,7 @@ const cancelBooking = async (id) => {
                         class="mt-2.5 pt-2.5 border-t border-slate-50 flex justify-end">
                         <button @click="cancelBooking(b.id)"
                             class="flex items-center gap-1 text-xs font-semibold text-due hover:text-due transition-colors">
-                            <X :size="12" /> Cancel
+                            <X :size="12" /> {{ t('Cancel') }}
                         </button>
                     </div>
                 </div>
