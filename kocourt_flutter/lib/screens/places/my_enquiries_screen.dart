@@ -50,7 +50,7 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
     final open = _rows.where(enquiryOpen).toList();
     final closed = _rows.where((e) => !enquiryOpen(e)).toList();
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       appBar: AppBar(title: Text(tr('My enquiries'))),
       body: _error != null
           ? LoadError(message: _error!, onRetry: _load)
@@ -139,7 +139,7 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: payable ? brand.primary.withValues(alpha: 0.5) : AppColors.border, width: payable ? 1.5 : 1),
+        border: Border.all(color: payable ? brand.primary.withValues(alpha: 0.5) : AppColors.playerBorder, width: payable ? 1.5 : 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

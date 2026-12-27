@@ -76,7 +76,7 @@ class DayStrip extends StatelessWidget {
         decoration: BoxDecoration(
           color: gone ? color.withValues(alpha: 0.3) : color,
           borderRadius: BorderRadius.circular(2),
-          border: hour == highlightHour ? Border.all(color: AppColors.primary, width: 2) : null,
+          border: hour == highlightHour ? Border.all(color: AppColors.playerPrimary, width: 2) : null,
         ),
       ),
     );

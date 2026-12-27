@@ -184,7 +184,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color.alphaBlend(brand.withValues(alpha: 0.10), Colors.white), AppColors.surface],
+          colors: [Color.alphaBlend(brand.withValues(alpha: 0.10), Colors.white), AppColors.playerSurface],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -206,7 +206,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('KoCourt', style: AppFonts.display(fontSize: 19, color: AppColors.textPrimary)),
+                    Text('KoCourt', style: AppFonts.display(fontSize: 19, color: AppColors.playerInk)),
                     Text(tr('Book courts. Find players.'), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                   ],
                 ),
@@ -217,7 +217,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
           const SizedBox(height: 28),
           Text(subtitle.toUpperCase(), style: AppFonts.score(fontSize: 13, letterSpacing: 1.4, color: brand)),
           const SizedBox(height: 6),
-          Text(title, style: AppFonts.display(fontSize: 28, height: 1.15, color: AppColors.textPrimary)),
+          Text(title, style: AppFonts.display(fontSize: 28, height: 1.15, color: AppColors.playerInk)),
           if (description != null) ...[
             const SizedBox(height: 6),
             Text(description, style: const TextStyle(fontSize: 15, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
@@ -256,7 +256,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
               Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: AppColors.playerBorder),
                 ),
                 child: Row(
                   children: [
@@ -264,7 +264,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                       decoration: BoxDecoration(
                         border: Border(
-                          right: BorderSide(color: AppColors.border),
+                          right: BorderSide(color: AppColors.playerBorder),
                         ),
                       ),
                       child: Row(
@@ -331,12 +331,12 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                   Text(tr('By continuing you agree to our '), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
                   GestureDetector(
                     onTap: () => context.push('/terms'),
-                    child: Text(tr('Terms'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary, decoration: TextDecoration.underline)),
+                    child: Text(tr('Terms'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.playerPrimary, decoration: TextDecoration.underline)),
                   ),
                   Text(tr(' and '), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
                   GestureDetector(
                     onTap: () => context.push('/privacy'),
-                    child: Text(tr('Privacy Policy'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary, decoration: TextDecoration.underline)),
+                    child: Text(tr('Privacy Policy'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.playerPrimary, decoration: TextDecoration.underline)),
                   ),
                 ],
               ),
@@ -421,7 +421,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                           },
                     child: Text(
                       _resendIn > 0 ? trf('Resend in {0}s', [_resendIn]) : tr('Resend'),
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _resendIn > 0 ? AppColors.textMuted : AppColors.primary),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _resendIn > 0 ? AppColors.textMuted : AppColors.playerPrimary),
                     ),
                   ),
                 ],
@@ -452,7 +452,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: AppColors.playerSurface,
                   borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: Row(
@@ -469,7 +469,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                               text: '+91 ${_phoneController.text}',
                               style: const TextStyle(
                                 fontWeight: FontWeight.w800,
-                                color: AppColors.textPrimary,
+                                color: AppColors.playerInk,
                               ),
                             ),
                           ],
@@ -497,18 +497,18 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                     fontSize: 16,
                   ),
                   filled: true,
-                  fillColor: AppColors.surface,
+                  fillColor: AppColors.playerSurface,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppRadius.md),
-                    borderSide: const BorderSide(color: AppColors.border),
+                    borderSide: const BorderSide(color: AppColors.playerBorder),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppRadius.md),
-                    borderSide: const BorderSide(color: AppColors.border, width: 2),
+                    borderSide: const BorderSide(color: AppColors.playerBorder, width: 2),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppRadius.md),
-                    borderSide: const BorderSide(color: AppColors.primary, width: 2),
+                    borderSide: const BorderSide(color: AppColors.playerPrimary, width: 2),
                   ),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                 ),
@@ -591,7 +591,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
+          backgroundColor: AppColors.playerPrimary,
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
           elevation: 0,

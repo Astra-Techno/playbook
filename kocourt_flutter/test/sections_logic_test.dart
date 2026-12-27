@@ -120,4 +120,19 @@ void main() {
       1,
     );
   });
+
+  test('home search finds sections by name, kind and everyday words', () {
+    final rows = [
+      {'key': 'sports', 'label': 'Sports and fitness', 'kinds': []},
+      {'key': 'beauty', 'label': 'Beauty and wellness', 'kinds': [{'key': 'salon', 'label': 'Salon', 'label_ta': 'சலூன்'}]},
+      {'key': 'home', 'label': 'Home services', 'kinds': []},
+    ];
+    expect(searchSections(rows, '').map((h) => h.section), ['sports', 'beauty', 'home']);
+    expect(searchSections(rows, 'haircut').map((h) => h.section), ['beauty']);
+    expect(searchSections(rows, 'sal').map((h) => h.label), containsAll(['Beauty', 'Salon']));
+    expect(searchSections(rows, 'plumber').single.section, 'home');
+    expect(searchSections(rows, 'badminton').single.section, 'sports');
+    expect(searchSections(rows, 'xyz'), isEmpty);
+    expect(sectionTab('foryou'), 'For you');
+  });
 }

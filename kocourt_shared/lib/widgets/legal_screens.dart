@@ -46,7 +46,7 @@ class ContactSupportScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.surface,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(title: const Text('Contact KoCourt', style: TextStyle(fontWeight: FontWeight.w800))),
         body: ListView(
           padding: const EdgeInsets.all(20),
@@ -99,9 +99,9 @@ class _Callout extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(AppRadius.lg), border: Border.all(color: AppColors.primary.withValues(alpha: 0.16))),
+        decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(AppRadius.lg), border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16))),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, color: AppColors.primary),
+          Icon(icon, color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -122,11 +122,11 @@ class _SupportCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(AppRadius.lg)),
-          child: const Row(children: [
-            Icon(Icons.support_agent_rounded, color: AppColors.primary),
-            SizedBox(width: 12),
-            Expanded(child: Text('Need help with a refund?', style: TextStyle(fontWeight: FontWeight.w800))),
-            Icon(Icons.chevron_right, color: AppColors.textMuted),
+          child: Row(children: [
+            Icon(Icons.support_agent_rounded, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(width: 12),
+            const Expanded(child: Text('Need help with a refund?', style: TextStyle(fontWeight: FontWeight.w800))),
+            const Icon(Icons.chevron_right, color: AppColors.textMuted),
           ]),
         ),
       );
@@ -146,7 +146,7 @@ class _ContactTile extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(AppRadius.lg), boxShadow: AppShadows.card),
           child: Row(children: [
-            Container(width: 42, height: 42, decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(AppRadius.sm)), child: Icon(icon, color: AppColors.primary)),
+            Container(width: 42, height: 42, decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(AppRadius.sm)), child: Icon(icon, color: Theme.of(context).colorScheme.primary)),
             const SizedBox(width: 14),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(label.toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1, color: AppColors.textMuted)),

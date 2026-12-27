@@ -83,7 +83,7 @@ class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
                     setState(() => _loading = true);
                     await _loadThreads();
                   },
-                  color: AppColors.primary,
+                  color: AppColors.playerPrimary,
                   child: ListView.separated(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     itemCount: _threads.length,
@@ -125,12 +125,12 @@ class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
             // Avatar
             CircleAvatar(
               radius: 26,
-              backgroundColor: AppColors.border,
+              backgroundColor: AppColors.playerBorder,
               backgroundImage: otherAvatar != null ? NetworkImage(otherAvatar) : null,
               child: otherAvatar == null
                   ? Text(
                       otherName[0].toUpperCase(),
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.primary),
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.playerPrimary),
                     )
                   : null,
             ),
@@ -156,7 +156,7 @@ class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
                         _timeAgo(lastAt),
                         style: TextStyle(
                           fontSize: 12,
-                          color: hasUnread ? AppColors.primary : AppColors.textMuted,
+                          color: hasUnread ? AppColors.playerPrimary : AppColors.textMuted,
                           fontWeight: hasUnread ? FontWeight.w700 : FontWeight.w400,
                         ),
                       ),
@@ -176,7 +176,7 @@ class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
                           lastMessage,
                           style: TextStyle(
                             fontSize: 13,
-                            color: hasUnread ? AppColors.textPrimary : AppColors.textSecondary,
+                            color: hasUnread ? AppColors.playerInk : AppColors.textSecondary,
                             fontWeight: hasUnread ? FontWeight.w600 : FontWeight.w400,
                           ),
                           maxLines: 1,
@@ -188,7 +188,7 @@ class _ChatThreadsScreenState extends State<ChatThreadsScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                           decoration: const BoxDecoration(
-                            color: AppColors.primary,
+                            color: AppColors.playerPrimary,
                             shape: BoxShape.circle,
                           ),
                           child: Text(

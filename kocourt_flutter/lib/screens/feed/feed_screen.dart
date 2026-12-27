@@ -111,7 +111,7 @@ class _FeedScreenState extends State<FeedScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       appBar: AppBar(
         title: Text(tr('Community')),
         centerTitle: false,
@@ -130,7 +130,7 @@ class _FeedScreenState extends State<FeedScreen> {
               margin: const EdgeInsets.only(right: 16),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
-                color: AppColors.primary,
+                color: AppColors.playerPrimary,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(
@@ -166,7 +166,7 @@ class _FeedScreenState extends State<FeedScreen> {
                 )
               : RefreshIndicator(
                   onRefresh: _loadPosts,
-                  color: AppColors.primary,
+                  color: AppColors.playerPrimary,
                   child: ListView.builder(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     itemCount: _posts.length,
@@ -188,7 +188,7 @@ class _FeedScreenState extends State<FeedScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.playerBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -210,14 +210,14 @@ class _FeedScreenState extends State<FeedScreen> {
                           fit: BoxFit.cover,
                         )
                       : Container(
-                          color: AppColors.primary.withValues(alpha: 0.08),
+                          color: AppColors.playerPrimary.withValues(alpha: 0.08),
                           alignment: Alignment.center,
                           child: Text(
                             (post['user_name'] ?? '?')[0].toUpperCase(),
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 15,
-                              color: AppColors.primary,
+                              color: AppColors.playerPrimary,
                             ),
                           ),
                         ),
@@ -236,7 +236,7 @@ class _FeedScreenState extends State<FeedScreen> {
                     if (post['court_name'] != null)
                       Row(
                         children: [
-                          Icon(AppIcons.mapPin, size: 11, color: AppColors.primary),
+                          Icon(AppIcons.mapPin, size: 11, color: AppColors.playerPrimary),
                           const SizedBox(width: 3),
                           Flexible(
                             child: Text(
@@ -244,7 +244,7 @@ class _FeedScreenState extends State<FeedScreen> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
+                                color: AppColors.playerPrimary,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -266,7 +266,7 @@ class _FeedScreenState extends State<FeedScreen> {
               },
               child: Text(
                 '${post['content']}'.trim(),
-                style: const TextStyle(fontSize: 15, height: 1.5, color: AppColors.textPrimary),
+                style: const TextStyle(fontSize: 15, height: 1.5, color: AppColors.playerInk),
               ),
             ),
           for (final url in postImageUrls(post)) ...[
@@ -301,8 +301,8 @@ class _FeedScreenState extends State<FeedScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
                     color: liked
-                        ? AppColors.primary.withValues(alpha: 0.08)
-                        : AppColors.surface,
+                        ? AppColors.playerPrimary.withValues(alpha: 0.08)
+                        : AppColors.playerSurface,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Semantics(
@@ -315,7 +315,7 @@ class _FeedScreenState extends State<FeedScreen> {
                       Icon(
                         liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                         size: 16,
-                        color: liked ? AppColors.primary : AppColors.textMuted,
+                        color: liked ? AppColors.playerPrimary : AppColors.textMuted,
                       ),
                       const SizedBox(width: 5),
                       Text(
@@ -323,7 +323,7 @@ class _FeedScreenState extends State<FeedScreen> {
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: liked ? AppColors.primary : AppColors.textMuted,
+                          color: liked ? AppColors.playerPrimary : AppColors.textMuted,
                         ),
                       ),
                     ],
@@ -341,7 +341,7 @@ class _FeedScreenState extends State<FeedScreen> {
                 child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: AppColors.playerSurface,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Semantics(

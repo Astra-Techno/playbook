@@ -1,0 +1,819 @@
+// The "For you" home: purple header with search, a swiping banner, the next booking,
+// a grid of sections, things free right now, picture cards by need and popular places.
+// Matches the approved home design (Home page redesign canvas, "A and B colours with
+// the image banner").
+
+import 'dart:async';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:kocourt_shared/kocourt_shared.dart';
+import 'home_sections.dart';
+import 'sections_logic.dart';
+import '../../core/lang.dart';
+
+/// The key Home uses for the "For you" page (the sections use theirs: 'sports', 'venues'…).
+const forYouKey = 'foryou';
+
+/// Icon tint per section: a soft square behind a deeper icon, as in the design.
+({Color bg, Color fg}) sectionTint(String key) => switch (key) {
+  'sports' => (bg: const Color(0xFFE6F4EA), fg: const Color(0xFF15803D)),
+  'venues' => (bg: const Color(0xFFF3EEFF), fg: const Color(0xFF5B21B6)),
+  'events' => (bg: const Color(0xFFFDECF3), fg: const Color(0xFFBE185D)),
+  'home' => (bg: const Color(0xFFFEF3E2), fg: const Color(0xFFB45309)),
+  'beauty' => (bg: const Color(0xFFFCE8EF), fg: const Color(0xFF9D174D)),
+  'health' => (bg: const Color(0xFFE6F7F5), fg: const Color(0xFF0F766E)),
+  'learning' => (bg: const Color(0xFFEEF0FF), fg: const Color(0xFF4338CA)),
+  'vehicles' => (bg: const Color(0xFFE8F0FE), fg: const Color(0xFF1D4ED8)),
+  'repairs' => (bg: const Color(0xFFF1F1F4), fg: const Color(0xFF3F3B4A)),
+  'everyday' => (bg: const Color(0xFFFEF9C3), fg: const Color(0xFF854D0E)),
+  'pets' => (bg: const Color(0xFFECFCCB), fg: const Color(0xFF3F6212)),
+  _ => (bg: const Color(0xFFF1EEF8), fg: const Color(0xFF4C1D95)),
+};
+
+/// Quick chips under the search: what people book most, and the section each opens.
+List<({String label, String section})> get quickChips => [
+  (label: tr('Haircut'), section: 'beauty'),
+  (label: tr('AC service'), section: 'home'),
+  (label: tr('Wedding hall'), section: 'venues'),
+  (label: tr('Badminton'), section: 'sports'),
+];
+
+/// The purple top of the For you page.
+class ForYouHeader extends StatelessWidget {
+  const ForYouHeader({
+    super.key,
+    required this.place,
+    required this.firstName,
+    required this.signedIn,
+    required this.avatarUrl,
+    required this.unread,
+    required this.onPlace,
+    required this.onBell,
+    required this.onAvatar,
+    required this.onSearch,
+    required this.onChip,
+  });
+
+  final String place;
+  final String firstName;
+  final bool signedIn;
+  final String? avatarUrl;
+  final int unread;
+  final VoidCallback onPlace;
+  final VoidCallback onBell;
+  final VoidCallback onAvatar;
+  final VoidCallback onSearch;
+  final ValueChanged<String> onChip;
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final top = MediaQuery.paddingOf(context).top;
+    return Container(
+      padding: EdgeInsets.fromLTRB(20, top + 8, 16, 18),
+      decoration: BoxDecoration(
+        color: brand.primaryDark,
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  label: trf('Location: {0}. Change', [place]),
+                  excludeSemantics: true,
+                  child: InkWell(
+                    onTap: onPlace,
+                    borderRadius: BorderRadius.circular(12),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      child: Row(
+                        children: [
+                          const Icon(AppIcons.mapPin, size: 17, color: Color(0xFFC4B5FD)),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(place,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
+                          ),
+                          const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Color(0xFFC4B5FD)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Semantics(
+                button: true,
+                label: tr('Open notifications'),
+                excludeSemantics: true,
+                child: InkWell(
+                  onTap: onBell,
+                  customBorder: const CircleBorder(),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), shape: BoxShape.circle),
+                        child: const Icon(AppIcons.bell, size: 20, color: Colors.white),
+                      ),
+                      if (unread > 0)
+                        Positioned(
+                          top: -2,
+                          right: -2,
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                            decoration: const BoxDecoration(color: AppColors.error, shape: BoxShape.circle),
+                            child: Text(unread > 9 ? '9+' : '$unread',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              if (!signedIn)
+                SizedBox(
+                  height: 44,
+                  child: FilledButton(
+                    onPressed: onAvatar,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: brand.primaryDark,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+                    ),
+                    child: Text(tr('Sign in'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  ),
+                )
+              else
+                Semantics(
+                  label: trf('Signed in as {0}', [firstName]),
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    clipBehavior: Clip.antiAlias,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                    child: avatarUrl != null
+                        ? CachedNetworkImage(imageUrl: avatarUrl!, width: 44, height: 44, fit: BoxFit.cover)
+                        : Text(firstName.isEmpty ? '?' : firstName[0].toUpperCase(),
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: brand.primaryDark)),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            firstName.isEmpty ? tr('What do you need today?') : trf('What do you need today, {0}?', [firstName]),
+            style: const TextStyle(fontSize: 26, height: 1.2, fontWeight: FontWeight.w800, letterSpacing: -0.4, color: Colors.white),
+          ),
+          const SizedBox(height: 14),
+          Semantics(
+            button: true,
+            label: tr('Search for a service or a place'),
+            excludeSemantics: true,
+            child: InkWell(
+              onTap: onSearch,
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                height: 54,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+                child: Row(
+                  children: [
+                    Icon(AppIcons.search, size: 20, color: brand.primary),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(tr('Salon, AC repair, wedding hall…'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 15, color: AppColors.textMuted)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final c in quickChips)
+                InkWell(
+                  onTap: () => onChip(c.section),
+                  borderRadius: BorderRadius.circular(99),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 34),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(99)),
+                    child: Text(c.label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One slide of the banner.
+class _Slide {
+  const _Slide(this.badge, this.title, this.line, this.cta, this.section, this.icon, this.colors);
+  final String badge, title, line, cta, section;
+  final IconData icon;
+  final List<Color> colors;
+}
+
+/// The swiping banner: one slide per kind of thing worth booking now, for the sections
+/// the customer has near them (sports always).
+class HeroBanner extends StatefulWidget {
+  const HeroBanner({super.key, required this.sections, required this.onOpen});
+  final List<Map<String, dynamic>> sections;
+  final ValueChanged<String> onOpen;
+
+  @override
+  State<HeroBanner> createState() => _HeroBannerState();
+}
+
+class _HeroBannerState extends State<HeroBanner> {
+  final _pages = PageController();
+  int _page = 0;
+  Timer? _timer;
+
+  List<_Slide> get _slides {
+    final have = {for (final s in widget.sections) '${s['key']}'};
+    final all = [
+      _Slide(tr('WEDDING SEASON'), tr('Book your hall for the big day'), tr('See free dates and send one enquiry'), tr('See halls'),
+          'venues', Icons.celebration_outlined, const [Color(0xFFA78BFA), Color(0xFF6D28D9), Color(0xFF2E1065)]),
+      _Slide(tr('PLAY TONIGHT'), tr('Courts free near you'), tr('Badminton, turf and cricket nets by the hour'), tr('See courts'),
+          'sports', Icons.sports_tennis_rounded, const [Color(0xFF8B5CF6), Color(0xFF5B21B6), Color(0xFF1E0A4A)]),
+      _Slide(tr('AT YOUR DOOR'), tr('AC service, plumber, electrician'), tr('They come to you; pay after the work'), tr('Book a visit'),
+          'home', Icons.home_repair_service_outlined, const [Color(0xFFC084FC), Color(0xFF7C3AED), Color(0xFF3B0764)]),
+      _Slide(tr('NEW TERM'), tr('Classes for every age'), tr('Dance, music, tuition and more, by the month'), tr('See classes'),
+          'learning', Icons.school_outlined, const [Color(0xFFA5B4FC), Color(0xFF4F46E5), Color(0xFF1E1B4B)]),
+    ];
+    final shown = all.where((s) => have.contains(s.section)).toList();
+    return shown.isEmpty ? [all[1]] : shown;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 6), (_) {
+      if (!mounted || !_pages.hasClients) return;
+      if (MediaQuery.disableAnimationsOf(context)) return;
+      final n = _slides.length;
+      if (n < 2) return;
+      _pages.animateToPage((_page + 1) % n, duration: const Duration(milliseconds: 400), curve: Curves.easeOut);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final slides = _slides;
+    return Column(
+      children: [
+        SizedBox(
+          height: 232,
+          child: PageView.builder(
+            controller: _pages,
+            itemCount: slides.length,
+            onPageChanged: (i) => setState(() => _page = i),
+            itemBuilder: (context, i) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: _SlideCard(slide: slides[i], onOpen: () => widget.onOpen(slides[i].section)),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < slides.length; i++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: i == _page ? 18 : 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: i == _page ? context.brand.ink : const Color(0xFFD4D1DC),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SlideCard extends StatelessWidget {
+  const _SlideCard({required this.slide, required this.onOpen});
+  final _Slide slide;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: '${slide.title}. ${slide.line}',
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onOpen,
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: LinearGradient(colors: slide.colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+          ),
+          child: Stack(
+            children: [
+              Positioned(right: -20, top: -10, child: Icon(slide.icon, size: 170, color: Colors.white.withValues(alpha: 0.16))),
+              Positioned(left: 30, bottom: 70, child: Container(width: 46, height: 46, decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), shape: BoxShape.circle))),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6)),
+                      child: Text(slide.badge,
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: context.brand.primaryDark)),
+                    ),
+                    const Spacer(),
+                    Text(slide.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 24, height: 1.1, fontWeight: FontWeight.w800, letterSpacing: -0.3, color: Colors.white)),
+                    const SizedBox(height: 6),
+                    Text(slide.line,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13.5, color: Colors.white.withValues(alpha: 0.88))),
+                    const SizedBox(height: 12),
+                    Container(
+                      height: 40,
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
+                      child: Text(slide.cta, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: context.brand.primaryDark)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A section heading with an optional link on the right.
+class ForYouHeading extends StatelessWidget {
+  const ForYouHeading(this.title, {super.key, this.sub, this.link, this.onLink});
+  final String title;
+  final String? sub;
+  final String? link;
+  final VoidCallback? onLink;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 24, 12, 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: context.brand.ink)),
+                if (sub != null) Text(sub!, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+              ],
+            ),
+          ),
+          if (link != null) TextButton(onPressed: onLink, child: Text(link!)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Browse by section: up to seven sections and a tile for all of them.
+class SectionGrid extends StatelessWidget {
+  const SectionGrid({super.key, required this.sections, required this.onOpen});
+  final List<Map<String, dynamic>> sections;
+  final ValueChanged<String> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = sections.take(sections.length > 8 ? 7 : 8).toList();
+    final more = sections.length > shown.length;
+    final tiles = <Widget>[
+      for (final s in shown) _tile(context, '${s['key']}', sectionTab('${s['key']}'), sectionIcon('${s['key']}'), () => onOpen('${s['key']}')),
+      if (more) _tile(context, 'all', trf('All {0} sections', [sections.length]), Icons.grid_view_rounded, () => _all(context)),
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: GridView.count(
+        crossAxisCount: 4,
+        shrinkWrap: true,
+        padding: EdgeInsets.zero,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: inTamil ? 0.74 : 0.86,
+        children: tiles,
+      ),
+    );
+  }
+
+  Widget _tile(BuildContext context, String key, String label, IconData icon, VoidCallback onTap) {
+    final t = sectionTint(key);
+    return Semantics(
+      button: true,
+      identifier: 'section_$key',
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.playerBorder)),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(color: t.bg, borderRadius: BorderRadius.circular(12)),
+                  child: Icon(icon, size: 22, color: t.fg),
+                ),
+                const SizedBox(height: 6),
+                Flexible(
+                  child: Text(label,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: inTamil ? 10.5 : 12, height: 1.2, fontWeight: FontWeight.w600, color: context.brand.ink)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _all(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(tr('All sections'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: context.brand.ink)),
+              const SizedBox(height: 8),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final s in sections)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(color: sectionTint('${s['key']}').bg, borderRadius: BorderRadius.circular(12)),
+                          child: Icon(sectionIcon('${s['key']}'), size: 22, color: sectionTint('${s['key']}').fg),
+                        ),
+                        title: Text(sectionTab('${s['key']}')),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          onOpen('${s['key']}');
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "What are you planning?": tall picture cards, one per need, each opening a section.
+class PlanningRow extends StatelessWidget {
+  const PlanningRow({super.key, required this.onOpen});
+  final ValueChanged<String> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final cards = [
+      (tr('A wedding or function'), tr('Hall, food, decor, photos'), 'venues', Icons.favorite_border_rounded, const [Color(0xFFF472B6), Color(0xFF9D174D)]),
+      (tr('Fix something at home'), tr('AC, plumber, electrician'), 'home', Icons.build_outlined, const [Color(0xFFFBBF24), Color(0xFFC2410C)]),
+      (tr('Look after yourself'), tr('Salon, doctor, gym'), 'beauty', Icons.spa_outlined, const [Color(0xFF8B5CF6), Color(0xFF4C1D95)]),
+      (tr('Play and learn'), tr('Courts and classes'), 'sports', Icons.sports_tennis_rounded, const [Color(0xFF34D399), Color(0xFF047857)]),
+    ];
+    return SizedBox(
+      height: 200,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        itemCount: cards.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (context, i) {
+          final (title, line, section, icon, colors) = cards[i];
+          return Semantics(
+            button: true,
+            label: '$title. $line',
+            excludeSemantics: true,
+            child: GestureDetector(
+              onTap: () => onOpen(section),
+              child: Container(
+                width: 150,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+                ),
+                child: Stack(
+                  children: [
+                    Positioned(left: 0, right: 0, top: 22, child: Icon(icon, size: 64, color: Colors.white.withValues(alpha: 0.92))),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: 110,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.bottomCenter,
+                            end: Alignment.topCenter,
+                            colors: [Colors.black.withValues(alpha: 0.35), Colors.transparent],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: 12,
+                      right: 12,
+                      bottom: 12,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title,
+                              maxLines: 2,
+                              style: const TextStyle(fontSize: 16, height: 1.15, fontWeight: FontWeight.w800, color: Colors.white)),
+                          const SizedBox(height: 4),
+                          Text(line,
+                              maxLines: 2,
+                              style: TextStyle(fontSize: 12, height: 1.25, color: Colors.white.withValues(alpha: 0.92))),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// A row in Popular near you: photo (or a tinted icon), kind, name and a line.
+class PopularRow extends StatelessWidget {
+  const PopularRow({super.key, required this.kind, required this.name, required this.line, this.photo, required this.section, required this.onTap});
+  final String kind, name, line, section;
+  final String? photo;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = sectionTint(section);
+    final fallback = Container(
+      color: t.fg,
+      alignment: Alignment.center,
+      child: Icon(sectionIcon(section), size: 32, color: Colors.white),
+    );
+    return Semantics(
+      button: true,
+      label: '$name, $line',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: SizedBox(
+                  width: 72,
+                  height: 72,
+                  child: photo == null || photo!.isEmpty
+                      ? fallback
+                      : CachedNetworkImage(imageUrl: photo!, fit: BoxFit.cover, placeholder: (_, _) => fallback, errorWidget: (_, _, _) => fallback),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(kind.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: t.fg)),
+                    Text(name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: context.brand.ink)),
+                    const SizedBox(height: 2),
+                    Text(line,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small white card in Free right now.
+class FreeNowCard extends StatelessWidget {
+  const FreeNowCard({super.key, required this.when, required this.kind, required this.name, required this.line, required this.onTap});
+  final String when, kind, name, line;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: '$when, $name, $line',
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            width: 168,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.playerBorder)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(width: 8, height: 8, decoration: const BoxDecoration(color: Color(0xFF16A34A), shape: BoxShape.circle)),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(when,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF15803D))),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(kind.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: AppColors.textMuted)),
+                Text(name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 15, height: 1.25, fontWeight: FontWeight.w700, color: context.brand.ink)),
+                const Spacer(),
+                Text(line,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Search across the sections and kinds near the customer: "salon" opens Beauty.
+Future<void> showSectionSearch(BuildContext context, List<Map<String, dynamic>> sections, ValueChanged<String> onOpen) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => _SectionSearch(sections: sections, onOpen: (key) {
+      Navigator.pop(ctx);
+      onOpen(key);
+    }),
+  );
+}
+
+class _SectionSearch extends StatefulWidget {
+  const _SectionSearch({required this.sections, required this.onOpen});
+  final List<Map<String, dynamic>> sections;
+  final ValueChanged<String> onOpen;
+
+  @override
+  State<_SectionSearch> createState() => _SectionSearchState();
+}
+
+class _SectionSearchState extends State<_SectionSearch> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final hits = searchSections(widget.sections, _q);
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: tr('Salon, AC repair, wedding hall…'),
+                  prefixIcon: const Icon(AppIcons.search),
+                ),
+                onChanged: (v) => setState(() => _q = v),
+              ),
+              const SizedBox(height: 8),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.5),
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final h in hits)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(sectionIcon(h.section), color: sectionTint(h.section).fg),
+                        title: Text(h.label),
+                        subtitle: h.label == sectionTab(h.section) ? null : Text(sectionTab(h.section)),
+                        onTap: () => widget.onOpen(h.section),
+                      ),
+                    if (hits.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Text(tr('Nothing matches. Try another word.'), style: const TextStyle(color: AppColors.textSecondary)),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

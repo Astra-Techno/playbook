@@ -206,7 +206,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       appBar: AppBar(
         title: GestureDetector(
           onTap: () {
@@ -280,7 +280,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                                     decoration: BoxDecoration(
-                                      color: AppColors.border,
+                                      color: AppColors.playerBorder,
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: Text(
@@ -307,18 +307,18 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
-                color: AppColors.surface,
-                border: Border(top: BorderSide(color: AppColors.border)),
+                color: AppColors.playerSurface,
+                border: Border(top: BorderSide(color: AppColors.playerBorder)),
               ),
               child: Row(
                 children: [
-                  Container(width: 3, height: 36, decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(2))),
+                  Container(width: 3, height: 36, decoration: BoxDecoration(color: AppColors.playerPrimary, borderRadius: BorderRadius.circular(2))),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(_replyToSender ?? '', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                        Text(_replyToSender ?? '', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.playerPrimary)),
                         Text(_replyToContent ?? '', style: TextStyle(fontSize: 12, color: AppColors.textSecondary), maxLines: 1, overflow: TextOverflow.ellipsis),
                       ],
                     ),
@@ -364,7 +364,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: AppColors.playerSurface,
                       borderRadius: BorderRadius.circular(AppRadius.full),
                     ),
                     child: TextField(
@@ -388,7 +388,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                   onTap: _sending ? null : _sendMessage,
                   child: Container(
                     width: 44, height: 44,
-                    decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+                    decoration: const BoxDecoration(color: AppColors.playerPrimary, shape: BoxShape.circle),
                     child: _sending
                         ? const Padding(
                             padding: EdgeInsets.all(12),
@@ -449,7 +449,7 @@ class _MessageBubble extends StatelessWidget {
               constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: isMe ? AppColors.primary : Colors.white,
+                color: isMe ? AppColors.playerPrimary : Colors.white,
                 borderRadius: BorderRadius.only(
                   topLeft: const Radius.circular(16),
                   topRight: const Radius.circular(16),
@@ -469,7 +469,7 @@ class _MessageBubble extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: isMe ? Colors.white.withValues(alpha: 0.8) : AppColors.primary,
+                          color: isMe ? Colors.white.withValues(alpha: 0.8) : AppColors.playerPrimary,
                         ),
                       ),
                     ),
@@ -481,14 +481,14 @@ class _MessageBubble extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: isMe ? Colors.white.withValues(alpha: 0.15) : AppColors.surfaceDim,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border(left: BorderSide(color: isMe ? Colors.white54 : AppColors.primary, width: 3)),
+                        border: Border(left: BorderSide(color: isMe ? Colors.white54 : AppColors.playerPrimary, width: 3)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             message['reply_sender_name'] ?? '',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isMe ? Colors.white70 : AppColors.primary),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isMe ? Colors.white70 : AppColors.playerPrimary),
                           ),
                           Text(
                             plainText(message['reply_content']),
@@ -517,7 +517,7 @@ class _MessageBubble extends StatelessWidget {
                   if (content.isNotEmpty)
                     Text(
                       content,
-                      style: TextStyle(fontSize: 14, color: isMe ? Colors.white : AppColors.textPrimary, height: 1.4),
+                      style: TextStyle(fontSize: 14, color: isMe ? Colors.white : AppColors.playerInk, height: 1.4),
                     ),
                   const SizedBox(height: 4),
                   Text(

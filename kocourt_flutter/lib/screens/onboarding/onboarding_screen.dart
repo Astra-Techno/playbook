@@ -43,7 +43,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
                   gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [sportTint(sp).bg, Colors.white]),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: AppColors.playerBorder),
                 ),
                 child: SportIcon(sp, size: 36, tint: Colors.white),
               ),
@@ -92,7 +92,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       body: SafeArea(
         child: Column(
           children: [
@@ -137,7 +137,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 height: 8,
                 margin: const EdgeInsets.symmetric(horizontal: 3),
                 decoration: BoxDecoration(
-                  color: _page == i ? AppColors.primary : AppColors.textDisabled,
+                  color: _page == i ? AppColors.playerPrimary : AppColors.textDisabled,
                   borderRadius: BorderRadius.circular(4),
                 ),
               )),

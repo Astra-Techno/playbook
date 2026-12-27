@@ -165,7 +165,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final whereMore = '${event['place'] ?? ''}'.isNotEmpty ? '${event['venue_name'] ?? ''}' : '${event['venue_location'] ?? ''}';
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       body: CustomScrollView(
         slivers: [
           // 1. What and when, in the sport's colour
@@ -233,7 +233,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                     for (final c in _categories)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: Icon(_categoryId == int.tryParse('${c['id']}') ? Icons.radio_button_checked : Icons.radio_button_off, color: AppColors.primary),
+                        leading: Icon(_categoryId == int.tryParse('${c['id']}') ? Icons.radio_button_checked : Icons.radio_button_off, color: AppColors.playerPrimary),
                         title: Text('${c['name'] ?? 'Entry'}'),
                         subtitle: Text([
                           if ('${c['format']}' == 'doubles') tr('Pairs') else if ('${c['format']}' == 'team') tr('Teams'),
@@ -298,7 +298,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           : SafeArea(
               child: Container(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: AppColors.border))),
+                decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: AppColors.playerBorder))),
                 child: Row(children: [
                   Text(eventFeeLabel(chosen['fee']), style: AppFonts.score(fontSize: 24)),
                   const SizedBox(width: 16),

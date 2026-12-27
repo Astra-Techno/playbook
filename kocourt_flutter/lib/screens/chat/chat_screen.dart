@@ -188,7 +188,7 @@ class _ChatScreenState extends State<ChatScreen> {
     ].join(' · ');
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -263,7 +263,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: AppColors.playerSurface,
                       borderRadius: BorderRadius.circular(AppRadius.full),
                     ),
                     child: TextField(
@@ -287,7 +287,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   onTap: _sending ? null : _sendMessage,
                   child: Container(
                     width: 44, height: 44,
-                    decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+                    decoration: const BoxDecoration(color: AppColors.playerPrimary, shape: BoxShape.circle),
                     child: _sending
                         ? const Padding(
                             padding: EdgeInsets.all(12),
@@ -335,7 +335,7 @@ class _MessageBubble extends StatelessWidget {
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: isMe ? AppColors.primary : Colors.white,
+          color: isMe ? AppColors.playerPrimary : Colors.white,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(16),
             topRight: const Radius.circular(16),
@@ -353,14 +353,14 @@ class _MessageBubble extends StatelessWidget {
                 // The other side of a booking chat is the venue: say so, with who wrote it.
                 child: Text(
                   venue == null ? '${message['sender_name']}' : '$venue · ${message['sender_name']}',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.playerPrimary),
                 ),
               ),
             Text(
               plainText(message['body'] ?? message['message']),
               style: TextStyle(
                 fontSize: 14,
-                color: isMe ? Colors.white : AppColors.textPrimary,
+                color: isMe ? Colors.white : AppColors.playerInk,
                 height: 1.4,
               ),
             ),

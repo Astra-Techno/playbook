@@ -32,7 +32,7 @@ class GhostRow extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.playerBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -180,7 +180,7 @@ class _ActionButton extends StatelessWidget {
           ? FilledButton(onPressed: onTap, style: FilledButton.styleFrom(backgroundColor: brand, shape: shape, padding: padding), child: child)
           : OutlinedButton(
               onPressed: onTap,
-              style: OutlinedButton.styleFrom(foregroundColor: AppColors.textPrimary, side: const BorderSide(color: AppColors.border), shape: shape, padding: padding),
+              style: OutlinedButton.styleFrom(foregroundColor: AppColors.playerInk, side: const BorderSide(color: AppColors.playerBorder), shape: shape, padding: padding),
               child: child,
             ),
     );

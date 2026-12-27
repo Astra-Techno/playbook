@@ -24,15 +24,16 @@ class BrandTokens extends ThemeExtension<BrandTokens> {
     required this.gradient,
   });
 
+  // Customer app: the home redesign palette (deep purple header, lavender ground).
   static const player = BrandTokens(
-    primary: Color(0xFF6D28D9),
-    primaryDark: Color(0xFF5521B5),
+    primary: Color(0xFF5B21B6),
+    primaryDark: Color(0xFF2E1065),
     primaryLight: Color(0xFF8B5CF6),
     onPrimary: Color(0xFFFFFFFF),
-    surface: Color(0xFFF6F7FB),
-    ink: Color(0xFF111827),
+    surface: Color(0xFFF7F6FB),
+    ink: Color(0xFF1A1530),
     gradient: LinearGradient(
-      colors: [Color(0xFF6D28D9), Color(0xFF8B5CF6)],
+      colors: [Color(0xFF6D28D9), Color(0xFF2E1065)],
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
     ),
@@ -106,6 +107,14 @@ class AppColors {
   static const primaryDark = Color(0xFF5521B5);
   static const primaryLight = Color(0xFF8B5CF6);
   static const onPrimary = Color(0xFFFFFFFF);
+
+  // Customer app constants (BrandTokens.player), for call sites without context.
+  static const playerPrimary = Color(0xFF5B21B6);
+  static const playerPrimaryDark = Color(0xFF2E1065);
+  static const playerPrimaryLight = Color(0xFF8B5CF6);
+  static const playerSurface = Color(0xFFF7F6FB);
+  static const playerInk = Color(0xFF1A1530);
+  static const playerBorder = Color(0xFFECEAF0);
 
   // Owner brand constants (for owner-only hardcodes when context is awkward)
   static const ownerPrimary = Color(0xFF6D28D9);
@@ -294,7 +303,7 @@ class AppTheme {
         TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
       }),
       textTheme: textTheme.apply(
-        bodyColor: AppColors.textPrimary,
+        bodyColor: brand.ink,
         displayColor: brand.ink,
       ),
       colorScheme: ColorScheme.light(

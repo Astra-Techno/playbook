@@ -104,7 +104,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
               ? Center(child: Text(tr('No reviews yet'), style: TextStyle(color: AppColors.textMuted)))
               : RefreshIndicator(
                   onRefresh: _load,
-                  color: AppColors.primary,
+                  color: AppColors.playerPrimary,
                   child: ListView.builder(
                     padding: const EdgeInsets.all(20),
                     itemCount: _reviews.length,
@@ -113,7 +113,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
                       return Container(
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(AppRadius.md), border: Border.all(color: AppColors.border)),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(AppRadius.md), border: Border.all(color: AppColors.playerBorder)),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -121,7 +121,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
                               children: [
                                 CircleAvatar(
                                   radius: 16,
-                                  backgroundColor: AppColors.border,
+                                  backgroundColor: AppColors.playerBorder,
                                   child: Text((r['user_name'] ?? 'U')[0].toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
                                 ),
                                 const SizedBox(width: 10),
@@ -146,9 +146,9 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
                               Container(
                                 padding: const EdgeInsets.all(10),
                                 decoration: BoxDecoration(
-                                  color: AppColors.primary.withValues(alpha: 0.04),
+                                  color: AppColors.playerPrimary.withValues(alpha: 0.04),
                                   borderRadius: BorderRadius.circular(8),
-                                  border: Border(left: BorderSide(color: AppColors.primary, width: 3)),
+                                  border: Border(left: BorderSide(color: AppColors.playerPrimary, width: 3)),
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,

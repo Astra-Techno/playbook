@@ -167,14 +167,14 @@ class _SlotChatScreenState extends State<SlotChatScreen> {
                 children: [
                   CircleAvatar(
                     radius: 20,
-                    backgroundColor: AppColors.border,
+                    backgroundColor: AppColors.playerBorder,
                     backgroundImage: m['avatar_url'] != null && m['avatar_url'].toString().isNotEmpty
                         ? NetworkImage(m['avatar_url'])
                         : null,
                     child: m['avatar_url'] == null || m['avatar_url'].toString().isEmpty
                         ? Text(
                             (m['name'] ?? '?')[0].toUpperCase(),
-                            style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
+                            style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.playerPrimary),
                           )
                         : null,
                   ),
@@ -242,7 +242,7 @@ class _SlotChatScreenState extends State<SlotChatScreen> {
     final subtitle = widget.slotLabel ?? '${widget.date} ${widget.time}';
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -260,17 +260,17 @@ class _SlotChatScreenState extends State<SlotChatScreen> {
               margin: const EdgeInsets.only(right: 16),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: AppColors.playerSurface,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.group_rounded, size: 18, color: AppColors.primary),
+                  const Icon(Icons.group_rounded, size: 18, color: AppColors.playerPrimary),
                   const SizedBox(width: 4),
                   Text(
                     '${_members.length}',
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.primary),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.playerPrimary),
                   ),
                 ],
               ),
@@ -299,7 +299,7 @@ class _SlotChatScreenState extends State<SlotChatScreen> {
                       children: [
                         CircleAvatar(
                           radius: 15,
-                          backgroundColor: AppColors.border,
+                          backgroundColor: AppColors.playerBorder,
                           backgroundImage: m['avatar_url'] != null && m['avatar_url'].toString().isNotEmpty
                               ? NetworkImage(m['avatar_url'])
                               : null,
@@ -389,7 +389,7 @@ class _SlotChatScreenState extends State<SlotChatScreen> {
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: AppColors.playerSurface,
                       borderRadius: BorderRadius.circular(AppRadius.full),
                     ),
                     child: TextField(
@@ -413,7 +413,7 @@ class _SlotChatScreenState extends State<SlotChatScreen> {
                   onTap: _sending ? null : _sendMessage,
                   child: Container(
                     width: 44, height: 44,
-                    decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+                    decoration: const BoxDecoration(color: AppColors.playerPrimary, shape: BoxShape.circle),
                     child: _sending
                         ? const Padding(
                             padding: EdgeInsets.all(12),
@@ -477,7 +477,7 @@ class _GroupMessageBubble extends StatelessWidget {
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: isMe ? AppColors.primary : Colors.white,
+          color: isMe ? AppColors.playerPrimary : Colors.white,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(16),
             topRight: const Radius.circular(16),
@@ -501,7 +501,7 @@ class _GroupMessageBubble extends StatelessWidget {
               plainText(message['body']),
               style: TextStyle(
                 fontSize: 14,
-                color: isMe ? Colors.white : AppColors.textPrimary,
+                color: isMe ? Colors.white : AppColors.playerInk,
                 height: 1.4,
               ),
             ),

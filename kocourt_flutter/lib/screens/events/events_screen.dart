@@ -153,7 +153,7 @@ class _EventsScreenState extends State<EventsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       appBar: widget.embedded ? null : AppBar(title: Text(tr('Events'))),
       body: RefreshIndicator(
         onRefresh: _load,

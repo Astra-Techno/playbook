@@ -58,7 +58,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       appBar: widget.embedded
           ? null
           : AppBar(
@@ -67,7 +67,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
             ),
       floatingActionButton: FloatingActionButton(
         onPressed: _openNewChat,
-        backgroundColor: AppColors.primary,
+        backgroundColor: AppColors.playerPrimary,
         child: const Icon(Icons.edit_rounded, color: Colors.white),
       ),
       body: _loading
@@ -81,7 +81,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
               ? _buildEmpty()
               : RefreshIndicator(
                   onRefresh: _load,
-                  color: AppColors.primary,
+                  color: AppColors.playerPrimary,
                   child: ListView.separated(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     itemCount: _groups.length,
@@ -155,15 +155,15 @@ class _ChatListScreenState extends State<ChatListScreen> {
             // Avatar
             CircleAvatar(
               radius: 26,
-              backgroundColor: isDm ? AppColors.border : AppColors.primary.withValues(alpha: 0.12),
+              backgroundColor: isDm ? AppColors.playerBorder : AppColors.playerPrimary.withValues(alpha: 0.12),
               backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
               child: avatarUrl == null
                   ? isDm
                       ? Text(
                           name.isNotEmpty ? name[0].toUpperCase() : '?',
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.primary),
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.playerPrimary),
                         )
-                      : const Icon(Icons.group_rounded, color: AppColors.primary, size: 24)
+                      : const Icon(Icons.group_rounded, color: AppColors.playerPrimary, size: 24)
                   : null,
             ),
             const SizedBox(width: 14),
@@ -196,7 +196,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                           _timeAgo(lastAt),
                           style: TextStyle(
                             fontSize: 12,
-                            color: hasUnread ? AppColors.primary : AppColors.textMuted,
+                            color: hasUnread ? AppColors.playerPrimary : AppColors.textMuted,
                             fontWeight: hasUnread ? FontWeight.w700 : FontWeight.w400,
                           ),
                         ),
@@ -214,7 +214,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                           subtitle,
                           style: TextStyle(
                             fontSize: 13,
-                            color: hasUnread ? AppColors.textPrimary : AppColors.textSecondary,
+                            color: hasUnread ? AppColors.playerInk : AppColors.textSecondary,
                             fontWeight: hasUnread ? FontWeight.w600 : FontWeight.w400,
                           ),
                           maxLines: 1,
@@ -226,7 +226,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                         Container(
                           constraints: const BoxConstraints(minWidth: 22),
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                          decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(11)),
+                          decoration: BoxDecoration(color: AppColors.playerPrimary, borderRadius: BorderRadius.circular(11)),
                           child: Text(
                             unread > 99 ? '99+' : '$unread',
                             textAlign: TextAlign.center,

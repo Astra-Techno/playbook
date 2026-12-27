@@ -12,13 +12,12 @@ import '../../core/lang.dart';
 
 /// The section of Home the customer last opened ('sports', 'venues', 'events'…), saved on
 /// the device so Home opens where they left it.
-final homeSection = ValueNotifier<String>('sports');
+final homeSection = ValueNotifier<String>('foryou');
 const _sectionKey = 'home_section';
 
+/// Home always opens on For you, the landing; a section is one tap away.
 Future<void> loadHomeSection() async {
-  final prefs = await SharedPreferences.getInstance();
-  // The earlier "Play | Halls & more" switch saved 'halls'.
-  homeSection.value = prefs.getString(_sectionKey) ?? (prefs.getString('home_side') == 'halls' ? 'venues' : 'sports');
+  homeSection.value = 'foryou';
 }
 
 Future<void> chooseHomeSection(String key) async {
@@ -28,6 +27,7 @@ Future<void> chooseHomeSection(String key) async {
 }
 
 IconData sectionIcon(String key) => switch (key) {
+  'foryou' => Icons.auto_awesome_outlined,
   'sports' => Icons.sports_tennis_rounded,
   'venues' => Icons.celebration_outlined,
   'events' => Icons.room_service_outlined,
@@ -63,7 +63,7 @@ class HomeSections extends ChangeNotifier {
       // Keep what we have: at least Sports.
     }
     loaded = true;
-    homeSection.value = pickSection(homeSection.value, sections);
+    if (homeSection.value != 'foryou') homeSection.value = pickSection(homeSection.value, sections);
     notifyListeners();
   }
 
@@ -114,7 +114,8 @@ class _SectionMenuState extends State<SectionMenu> {
     return ListenableBuilder(
       listenable: Listenable.merge([sections, homeSection]),
       builder: (context, _) {
-        final rows = sections.sections;
+        // For you comes first, so the landing is always one tap back.
+        final rows = [<String, dynamic>{'key': 'foryou'}, ...sections.sections];
         _reveal(rows);
         return SizedBox(
           height: 86,
@@ -151,7 +152,7 @@ class _SectionMenuState extends State<SectionMenu> {
                             decoration: BoxDecoration(
                               color: on ? brand.primary : Colors.white,
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: on ? brand.primary : AppColors.border),
+                              border: Border.all(color: on ? brand.primary : AppColors.playerBorder),
                             ),
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -162,7 +163,7 @@ class _SectionMenuState extends State<SectionMenu> {
                                   sectionTab(key),
                                   textAlign: TextAlign.center,
                                   maxLines: 2,
-                                  style: TextStyle(fontSize: inTamil ? 11 : 11.5, height: 1.15, fontWeight: FontWeight.w800, color: on ? Colors.white : AppColors.textPrimary),
+                                  style: TextStyle(fontSize: inTamil ? 11 : 11.5, height: 1.15, fontWeight: FontWeight.w800, color: on ? Colors.white : AppColors.playerInk),
                                 ),
                               ],
                             ),
@@ -257,7 +258,7 @@ class _UpcomingStripState extends State<UpcomingStrip> {
                     decoration: BoxDecoration(
                       color: c.urgent ? AppColors.accent.withValues(alpha: 0.14) : Colors.white,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: c.urgent ? AppColors.accentDark.withValues(alpha: 0.5) : AppColors.border),
+                      border: Border.all(color: c.urgent ? AppColors.accentDark.withValues(alpha: 0.5) : AppColors.playerBorder),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -320,7 +321,7 @@ class PlayEntryTile extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.playerBorder),
             ),
             child: Row(
               children: [

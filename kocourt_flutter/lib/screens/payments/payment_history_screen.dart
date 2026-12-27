@@ -108,7 +108,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.playerSurface,
       appBar: AppBar(
         title: Text(tr('Payments and refunds')),
       ),
@@ -137,7 +137,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                     setState(() => _loading = true);
                     await _load();
                   },
-                  color: AppColors.primary,
+                  color: AppColors.playerPrimary,
                   child: ListView.builder(
                     padding: const EdgeInsets.all(20),
                     itemCount: _payments.length + 1,
@@ -158,7 +158,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(AppRadius.lg),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(color: AppColors.playerBorder),
                         ),
                         child: Row(
                           children: [

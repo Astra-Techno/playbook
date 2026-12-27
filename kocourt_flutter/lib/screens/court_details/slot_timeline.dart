@@ -244,7 +244,7 @@ class _SlotTimelineState extends State<SlotTimeline> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppColors.playerBorder),
           ),
           child: SingleChildScrollView(
             controller: _scroll,

@@ -345,10 +345,10 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                     children: [
                       CircleAvatar(
                         radius: 40,
-                        backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+                        backgroundColor: AppColors.playerPrimary.withValues(alpha: 0.12),
                         backgroundImage: _group?['icon_url'] != null ? NetworkImage(_group!['icon_url']) : null,
                         child: _group?['icon_url'] == null
-                            ? Icon(isDm ? Icons.person_rounded : Icons.group_rounded, size: 36, color: AppColors.primary)
+                            ? Icon(isDm ? Icons.person_rounded : Icons.group_rounded, size: 36, color: AppColors.playerPrimary)
                             : null,
                       ),
                       const SizedBox(height: 12),
@@ -393,9 +393,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                             onTap: _addMembers,
                             child: Row(
                               children: [
-                                const Icon(Icons.person_add_rounded, size: 16, color: AppColors.primary),
+                                const Icon(Icons.person_add_rounded, size: 16, color: AppColors.playerPrimary),
                                 const SizedBox(width: 4),
-                                Text(tr('Add'), style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600, fontSize: 13)),
+                                Text(tr('Add'), style: TextStyle(color: AppColors.playerPrimary, fontWeight: FontWeight.w600, fontSize: 13)),
                               ],
                             ),
                           ),
@@ -409,12 +409,12 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                     final memberIsAdmin = m['role'] == 'admin';
                     return ListTile(
                       leading: CircleAvatar(
-                        backgroundColor: AppColors.border,
+                        backgroundColor: AppColors.playerBorder,
                         backgroundImage: m['avatar_url'] != null ? NetworkImage(m['avatar_url']) : null,
                         child: m['avatar_url'] == null
                             ? Text(
                                 (m['name'] ?? '?')[0].toUpperCase(),
-                                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
+                                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.playerPrimary),
                               )
                             : null,
                       ),
@@ -425,8 +425,8 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                             const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                              decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
-                              child: Text(tr('Admin'), style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w700)),
+                              decoration: BoxDecoration(color: AppColors.playerPrimary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
+                              child: Text(tr('Admin'), style: TextStyle(fontSize: 12, color: AppColors.playerPrimary, fontWeight: FontWeight.w700)),
                             ),
                           ],
                         ],
