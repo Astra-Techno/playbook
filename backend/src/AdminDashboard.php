@@ -129,11 +129,11 @@ final class AdminDashboard
         return [
             ['key' => 'licences', 'label' => 'Licences to check', 'count' => $safe("SELECT COUNT(*) FROM place_licences WHERE status = 'pending'"), 'page' => 'licences'],
             ['key' => 'reviews', 'label' => 'Businesses waiting for review', 'count' => $n("SELECT COUNT(*) FROM courts WHERE publication_state = 'pending_review'"), 'page' => 'businesses?status=pending_review'],
-            ['key' => 'claims', 'label' => 'Claims to check', 'count' => $n("SELECT COUNT(*) FROM courts WHERE claim_status = 'pending'"), 'page' => 'tools'],
+            ['key' => 'claims', 'label' => 'Claims to check', 'count' => $n("SELECT COUNT(*) FROM courts WHERE claim_status = 'pending'"), 'page' => 'claims'],
             ['key' => 'refunds', 'label' => 'Refunds needing a person', 'count' => $safe("SELECT COUNT(*) FROM refund_requests WHERE status IN ('failed', 'manual_review')")
                 + $safe("SELECT COUNT(*) FROM booking_refunds WHERE status = 'manual_review' AND refund_request_id IS NULL"), 'page' => 'money'],
             ['key' => 'reports', 'label' => 'Chat reports to read', 'count' => $safe("SELECT COUNT(*) FROM user_reports WHERE status = 'open'"), 'page' => 'reports'],
-            ['key' => 'payouts', 'label' => 'Payout requests', 'count' => $safe("SELECT COUNT(*) FROM payout_requests WHERE status = 'requested'"), 'page' => 'tools'],
+            ['key' => 'payouts', 'label' => 'Payout requests', 'count' => $safe("SELECT COUNT(*) FROM payout_requests WHERE status = 'requested'"), 'page' => 'payouts'],
         ];
     }
 
@@ -173,7 +173,7 @@ final class AdminDashboard
             $where[] = $kind === 'sports' ? "(c.category = 'sports' OR c.category IS NULL)" : 'c.category = ?';
             if ($kind !== 'sports') $args[] = $kind;
         }
-        $sql = "SELECT c.id, c.name, c.category, c.location, c.lat, c.lng, c.created_at, c.contact_phone, c.image_url, c.is_verified,
+        $sql = "SELECT c.id, c.name, c.category, c.location, c.lat, c.lng, c.created_at, c.contact_phone, c.image_url, c.is_verified, c.is_featured,
                 c.publication_state, c.claim_status, c.suspended_at, c.review_note, c.licence_until, c.accepting_bookings,
                 c.owner_id, u.name AS owner_name, u.phone AS owner_phone,
                 (SELECT COUNT(*) FROM bookings b WHERE b.court_id = c.id AND b.status <> 'cancelled' AND b.created_at >= ?) AS bookings_30d,
@@ -235,6 +235,7 @@ final class AdminDashboard
             'licence_needed' => LicenceCheck::needed($category),
             'licence_until' => $r['licence_until'],
             'verified' => (int)($r['is_verified'] ?? 0) === 1,
+            'featured' => (int)($r['is_featured'] ?? 0) === 1,
             'bookings_30d' => (int)$r['bookings_30d'],
             'last_booking_at' => $r['last_booking_at'],
             'created_at' => $r['created_at'],

@@ -107,6 +107,23 @@ const confirmAction = () => {
     if (!note) { toast.error(action.value.kind === 'suspend' ? 'Say why it is hidden. The owner sees this.' : 'Say what the owner needs to change.'); return }
     review(action.value.kind, note)
 }
+// The verified tick (shown to customers) and the featured list (home page).
+const marking = ref('')
+const mark = async (what) => {
+    if (!open.value || marking.value) return
+    const on = !open.value[what]
+    marking.value = what
+    try {
+        await axios.post(`/admin/businesses/${open.value.id}/${what}`, { on })
+        open.value[what] = on
+        const row = rows.value.find(r => r.id === open.value.id)
+        if (row) row[what] = on
+        toast.success(what === 'verified' ? (on ? 'Marked as verified.' : 'Verified tick taken away.') : (on ? 'Featured on the home page.' : 'Taken off the featured list.'))
+        log.value = (await axios.get(`/admin/businesses/${open.value.id}/log`)).data.log || log.value
+    } catch (e) {
+        toast.error(e.response?.data?.error || 'That did not work')
+    } finally { marking.value = '' }
+}
 const initials = (name) => (name || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase()
 </script>
 
@@ -268,6 +285,15 @@ const initials = (name) => (name || '?').split(/\s+/).map(w => w[0]).slice(0, 2)
                             <dt class="text-slate-500">Added</dt>
                             <dd class="text-slate-900">{{ when(open.created_at) }}</dd>
                         </dl>
+
+                        <div v-if="canManage" class="divide-y divide-slate-100 rounded-lg border border-slate-200">
+                            <label v-for="[what, title, hint] in [['verified', 'Verified', 'A tick customers see next to the name'], ['featured', 'Featured', 'Shown first on the home page']]" :key="what"
+                                class="flex cursor-pointer items-center justify-between gap-3 px-3 py-2.5">
+                                <span><span class="block font-medium text-slate-900">{{ title }}</span><span class="text-xs text-slate-500">{{ hint }}</span></span>
+                                <input type="checkbox" role="switch" class="peer sr-only" :checked="open[what]" :disabled="marking === what" @change="mark(what)" />
+                                <span class="relative h-6 w-10 shrink-0 rounded-full bg-slate-200 transition peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-primary/40 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-4" aria-hidden="true" />
+                            </label>
+                        </div>
 
                         <div class="space-y-2">
                             <RouterLink v-if="canManage" :to="`/my-venues/${open.id}`" class="btn-solid w-full"><Settings2 :size="15" /> Manage this business</RouterLink>

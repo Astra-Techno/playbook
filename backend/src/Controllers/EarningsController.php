@@ -507,7 +507,7 @@ class EarningsController {
         }
     }
 
-    private function sumEarnings($db, int $owner_id, ?string $from, ?string $to): float {
+    public function sumEarnings($db, int $owner_id, ?string $from, ?string $to): float {
         $p1 = [$owner_id];
         $extra = '';
         if ($from) { $extra .= " AND p.created_at >= ?"; $p1[] = $from; }

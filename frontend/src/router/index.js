@@ -351,7 +351,11 @@ const router = createRouter({
                 { path: 'reports', name: 'admin-reports', component: () => import('../admin/AdminReports.vue'), meta: { title: 'Reports' } },
                 { path: 'team', name: 'admin-team', component: () => import('../admin/AdminTeam.vue'), meta: { title: 'Admin team' } },
                 { path: 'log', name: 'admin-log', component: () => import('../admin/AdminLogPage.vue'), meta: { title: 'Admin log' } },
-                { path: 'tools', name: 'admin-tools', component: () => import('../admin/AdminTools.vue'), meta: { title: 'Tools' } },
+                // The old Tools page's jobs now have pages of their own.
+                { path: 'tools', redirect: '/admin' },
+                { path: 'claims', name: 'admin-claims', component: () => import('../admin/AdminClaims.vue'), meta: { title: 'Ownership claims' } },
+                { path: 'payouts', name: 'admin-payouts', component: () => import('../admin/AdminPayouts.vue'), meta: { title: 'Owner payouts' } },
+                { path: 'demand', name: 'admin-demand', component: () => import('../admin/AdminDemand.vue'), meta: { title: 'Demand' } },
                 { path: 'settings', name: 'commerce-settings', component: () => import('../admin/AdminSettings.vue'), meta: { title: 'Commercial settings' } },
             ],
         },

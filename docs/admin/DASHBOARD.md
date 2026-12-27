@@ -260,6 +260,33 @@ bookings are visible to customers, by the same rule as `VenuePublicationPolicy::
     doesn't need to sign out first.
   - The review pop-up no longer opens over admin pages.
 
+## Claims, payouts, demand and marks: the old Tools page retired (PR 11)
+
+- **Ownership claims** (`/admin/claims`): someone says a business on KoCourt is theirs and sends
+  proof.
+  - Approving hands it to them.
+  - Rejecting needs a reason, which they see, and frees the place for the right owner to claim.
+  - A decided claim stays decided. Needs `businesses`; logged (`claim_approve`, `claim_reject`).
+- **Owner payouts** (`/admin/payouts`): what KoCourt holds for each owner from online payments
+  (earned online, minus refunds, minus payouts), with open payout requests first.
+  - Recording a payout made by bank or UPI needs the reference, can't be more than KoCourt
+    holds, and answers the owner's open request.
+  - Needs `refunds`; logged (`payout_record`).
+- **Demand** (`/admin/demand`): places customers asked KoCourt to add, the most asked first, with
+  who asked. Mark one contacted after calling it, with an optional note (`demand_contacted`).
+- **Verified and featured**: two switches in each business's panel (`businesses`). Only real
+  changes are logged (`business_verified`, `business_featured`).
+- **The Tools page is gone.** `/admin/tools` opens the overview, and the overview's claims and
+  payouts items open the new pages. Users and licence checks were already covered.
+- **The old role call is safe now.** `PUT /admin/users/{id}/role`, still used by the business
+  app's admin screen, goes through the same checks and log as the Admin team page.
+- **Calls** (`AdminController`, `AdminTools`):
+  - `GET /admin/claims?status=`, `GET /admin/payouts?q=`, `GET /admin/demand?status=`: `view`.
+  - `POST /admin/claims/{courtId}/approve|reject {reason}` and
+    `POST /admin/businesses/{id}/verified|featured {on}`: `businesses`.
+  - `POST /admin/payouts/{ownerId}/record {amount, note}`: `refunds`.
+  - `POST /admin/demand/{placeId}/contacted {note}`: `view`.
+
 ## Schema
 
 `064_admin.sql` (schema v57): `admin_log`, and `users.admin_permissions`.

@@ -26,6 +26,12 @@ final class AdminLog
         'staff_add' => 'Gave admin access',
         'staff_change' => 'Changed admin access',
         'staff_remove' => 'Took away admin access',
+        'claim_approve' => 'Approved an ownership claim',
+        'claim_reject' => 'Rejected an ownership claim',
+        'payout_record' => 'Recorded a payout to the owner',
+        'demand_contacted' => 'Contacted a place people asked for',
+        'business_verified' => 'Changed the verified tick',
+        'business_featured' => 'Changed the featured list',
     ];
 
     public static function write(PDO $db, array $admin, string $action, ?int $courtId = null, ?int $userId = null, array $detail = []): void

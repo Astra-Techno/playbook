@@ -226,6 +226,36 @@ $db->exec("DELETE FROM user_reports WHERE reported_id = $bad");
 $db->exec("DELETE FROM admin_log WHERE user_id IN ($bad, $helper)");
 AdminAccess::forget();
 
+// Claims, payouts, demand and the verified and featured marks (PR 11).
+require_once __DIR__ . '/../src/AdminTools.php';
+$claimer = $insert('users', ['name' => 'Zq Claimer', 'phone' => '8' . random_int(100000000, 999999999), 'created_at' => '2031-06-11 09:00:00']);
+$claimed = $court('Zq Claimed Hall', 'marriage_hall', ['owner_id' => $claimer, 'claim_status' => 'pending']);
+check(str_contains($refusedWith(fn() => AdminTools::decideClaim($db, $admin, $claimed, 'reject', 'no')), 'Say why'), 'rejecting a claim needs a reason');
+check(AdminTools::claims($db, ['status' => 'pending'])['counts']['pending'] >= 1, 'pending claims are counted');
+check(AdminTools::decideClaim($db, $admin, $claimed, 'approve', '')['claim_status'] === 'approved', 'a claim can be approved');
+check(str_contains($refusedWith(fn() => AdminTools::decideClaim($db, $admin, $claimed, 'reject', 'Zq changed mind')), 'decided already'), 'a decided claim stays decided');
+
+$b = AdminTools::balance($db, $claimer);
+check($b['to_pay'] == 0 && $b['request'] === null, 'a new owner is owed nothing');
+check(str_contains($refusedWith(fn() => AdminTools::recordPayout($db, $admin, $claimer, ['amount' => 10, 'note' => 'UPI zq'])), 'more than KoCourt holds'), 'a payout cannot be more than KoCourt holds');
+check(str_contains($refusedWith(fn() => AdminTools::recordPayout($db, $admin, $claimer, ['amount' => 0, 'note' => 'UPI zq'])), 'greater than zero'), 'a payout needs an amount');
+
+check(AdminTools::mark($db, $admin, $claimed, 'featured', true)['featured'] === true, 'a business can be featured');
+$f = $db->prepare('SELECT is_featured FROM courts WHERE id = ?'); $f->execute([$claimed]);
+check((int)$f->fetchColumn() === 1, 'featured is saved');
+AdminTools::mark($db, $admin, $claimed, 'featured', true);
+check(array_column(AdminLog::search($db, ['court_id' => (string)$claimed])['log'], 'action') === ['business_featured', 'claim_approve'], 'only real changes are logged');
+check(AdminLog::search($db, ['court_id' => (string)$claimed, 'limit' => 1])['log'][0]['words'] === 'Featured the business', 'the log says what changed');
+check(str_contains($refusedWith(fn() => AdminTools::mark($db, $admin, $claimed, 'hidden', true)), 'Verified or featured'), 'only the two marks can be set');
+
+$place = $insert('places', ['google_place_id' => 'zq-' . bin2hex(random_bytes(6)), 'name' => 'Zq Asked Gym', 'type' => 'gym', 'status' => 'unregistered', 'request_count' => 3, 'created_at' => '2031-06-11 09:00:00']);
+check(in_array($place, array_map('intval', array_column(AdminTools::demand($db, ['status' => 'unregistered'])['places'], 'id')), true), 'places people asked for are listed');
+check(AdminTools::contacted($db, $admin, $place, 'Zq will join')['status'] === 'contacted', 'a place can be marked contacted');
+check(str_contains($refusedWith(fn() => AdminTools::contacted($db, $admin, $place, '')), 'contacted already'), 'only once');
+$db->exec("DELETE FROM places WHERE id = $place");
+$db->exec("DELETE FROM admin_log WHERE court_id = $claimed OR user_id = $claimer OR action = 'demand_contacted'");
+$db->exec("DELETE FROM courts WHERE id = $claimed");
+
 // Leave nothing behind for the other tests or a local copy.
 $db->exec("DELETE FROM admin_log WHERE court_id IN ($hall, $arena, $spark, $salon, $hidden)");
 $db->exec("DELETE FROM bookings WHERE created_at >= '2031-01-01'");

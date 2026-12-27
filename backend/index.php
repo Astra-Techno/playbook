@@ -1097,14 +1097,21 @@ if (isset($seg[0]) && $seg[0] === 'admin') {
     }
     // PUT /admin/users/:id/role  { role: 'user'|'admin' }
     if (isset($seg[1]) && $seg[1] === 'users' && isset($seg[2]) && isset($seg[3]) && $seg[3] === 'role' && $_SERVER['REQUEST_METHOD'] === 'PUT') {
-        Auth::requireAdmin();
+        $admin = Auth::requireAdmin();
         $db   = Database::getConnection();
         $data = json_decode(file_get_contents('php://input'));
         $role = $data->role ?? '';
         if (!in_array($role, ['user', 'admin'])) {
             http_response_code(400); echo json_encode(['message' => 'Invalid role. Must be user or admin.']); exit();
         }
-        $db->prepare("UPDATE users SET role = ? WHERE id = ?")->execute([$role, (int)$seg[2]]);
+        // The same checks and admin log as the dashboard's Admin team page: nobody changes their
+        // own access, the last full admin stays, a blocked account gets no access.
+        require_once __DIR__ . '/src/AdminUsers.php';
+        try {
+            AdminUsers::setAccess($db, $admin, (int)$seg[2], $role, []);
+        } catch (InvalidArgumentException | DomainException $e) {
+            http_response_code($e->getCode() === 404 ? 404 : 400); echo json_encode(['message' => $e->getMessage()]); exit();
+        }
         echo json_encode(['message' => 'Role updated', 'role' => $role]); exit();
     }
     // PUT /admin/payouts/:id  { amount, note? }  — record a payout to a court owner

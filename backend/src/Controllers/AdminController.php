@@ -6,6 +6,7 @@ require_once __DIR__ . '/../AdminDashboard.php';
 require_once __DIR__ . '/../AdminLog.php';
 require_once __DIR__ . '/../AdminMoney.php';
 require_once __DIR__ . '/../AdminUsers.php';
+require_once __DIR__ . '/../AdminTools.php';
 
 /**
  * The admin dashboard's own reads (docs/admin/DASHBOARD.md):
@@ -25,6 +26,9 @@ require_once __DIR__ . '/../AdminUsers.php';
  *   GET /admin/reports               ?status=open|closed|all                        view
  *   GET /admin/team                  full admins and admin staff                    view
  *   GET /admin/team/find?phone=      an account to give admin access to             staff
+ *   GET /admin/claims                ?status=pending|rejected|approved|all          view
+ *   GET /admin/payouts               ?q= owners KoCourt owes, open requests first     view
+ *   GET /admin/demand                ?status=unregistered|contacted|all              view
  *   POST: see change() below
  * Changes go through the existing calls (POST /courts/{id}/review, /admin/licences/...).
  */
@@ -32,7 +36,7 @@ class AdminController
 {
     public static function matches(array $seg): bool
     {
-        return ($seg[0] ?? '') === 'admin' && in_array($seg[1] ?? '', ['me', 'overview', 'businesses', 'log', 'bookings', 'payments', 'refunds', 'money', 'people', 'reports', 'team'], true);
+        return ($seg[0] ?? '') === 'admin' && in_array($seg[1] ?? '', ['me', 'overview', 'businesses', 'log', 'bookings', 'payments', 'refunds', 'money', 'people', 'reports', 'team', 'claims', 'payouts', 'demand'], true);
     }
 
     public function handle(array $seg): void
@@ -93,6 +97,9 @@ class AdminController
             try { $this->json(['user' => AdminUsers::byPhone($db, (string)($_GET['phone'] ?? ''))]); }
             catch (InvalidArgumentException $e) { $this->fail(422, $e->getMessage()); }
         }
+        if ($page === 'claims' && !isset($seg[2])) $this->json(AdminTools::claims($db, $_GET));
+        if ($page === 'payouts' && !isset($seg[2])) $this->json(AdminTools::payouts($db, $_GET));
+        if ($page === 'demand' && !isset($seg[2])) $this->json(AdminTools::demand($db, $_GET));
         $this->fail(404, 'Not found.');
     }
 
@@ -104,6 +111,10 @@ class AdminController
      * POST /admin/people/{id}/unblock {reason}                                                  users
      * POST /admin/reports/{id}/close {outcome: dismiss|block, note}                            users
      * POST /admin/people/{id}/access {role, permissions[]} give, change or take admin access  staff
+     * POST /admin/claims/{courtId}/approve | reject {reason}  an ownership claim             businesses
+     * POST /admin/businesses/{id}/verified | featured {on}   the verified tick, featured list businesses
+     * POST /admin/payouts/{ownerId}/record {amount, note}  a transfer made to an owner        refunds
+     * POST /admin/demand/{placeId}/contacted {note?}     a place people asked for              view
      */
     private function change(PDO $db, array $seg): void
     {
@@ -113,6 +124,10 @@ class AdminController
             $seg[1] === 'payments' && $action === 'refund', $seg[1] === 'refunds' && in_array($action, ['send', 'check'], true) => 'refunds',
             $seg[1] === 'people' && in_array($action, ['block', 'unblock'], true), $seg[1] === 'reports' && $action === 'close' => 'users',
             $seg[1] === 'people' && $action === 'access' => 'staff',
+            $seg[1] === 'claims' && in_array($action, ['approve', 'reject'], true),
+            $seg[1] === 'businesses' && in_array($action, ['verified', 'featured'], true) => 'businesses',
+            $seg[1] === 'payouts' && $action === 'record' => 'refunds',
+            $seg[1] === 'demand' && $action === 'contacted' => 'view',
             default => null,
         };
         if ($id === null || $need === null || isset($seg[4])) $this->fail(404, 'Not found.');
@@ -128,6 +143,10 @@ class AdminController
                 };
                 $this->json(['user' => $user]);
             }
+            if ($seg[1] === 'claims') $this->json(['claim' => AdminTools::decideClaim($db, $admin, $id, $action, $body['reason'] ?? '')]);
+            if ($seg[1] === 'businesses') $this->json(['business' => AdminTools::mark($db, $admin, $id, $action, !empty($body['on']))]);
+            if ($seg[1] === 'payouts') $this->json(['payout' => AdminTools::recordPayout($db, $admin, $id, $body)]);
+            if ($seg[1] === 'demand') $this->json(['place' => AdminTools::contacted($db, $admin, $id, $body['note'] ?? '')]);
             if ($seg[1] === 'reports') $this->json(['report' => AdminUsers::handle($db, $admin, $id, (string)($body['outcome'] ?? ''), $body['note'] ?? '')]);
             $refund = $seg[1] === 'payments'
                 ? AdminMoney::refund($db, $admin, $id, $body)
