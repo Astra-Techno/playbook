@@ -53,6 +53,8 @@ class _OwnerAppShellState extends State<OwnerAppShell> {
       bottomNavigationBar: ValueListenableBuilder<String>(
         valueListenable: ownerLanguage,
         builder: (context, language, _) => AppNavBar(
+          // The same bar as the customer app: the open tab in purple, no pill.
+          pill: false,
           currentIndex: _currentIndex,
           onTap: (index) => setState(() => _currentIndex = index),
           items: [
