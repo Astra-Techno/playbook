@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../../widgets/tab_status.dart';
 import 'coaching_fields.dart';
+import 'owner_copy.dart';
 
 class VenueCoachingScreen extends StatefulWidget {
   final int courtId;
@@ -94,7 +95,7 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) => FormSheet(
-          title: 'Add class',
+          title: ot('Add class'),
           submitLabel: 'Add class',
           onSubmit: () {
             final body = coachingBody(
@@ -106,20 +107,20 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
               fee: fee.text,
             );
             if (body == null) {
-              ctx.toastError('Add a name, an instructor, a capacity, and a start before the end.');
+              ctx.toastError(ot('Add a name, an instructor, a capacity, and a start before the end.'));
               return;
             }
             Navigator.pop(ctx, {...body, 'sub_court_id': ?spaceId});
           },
           children: [
-            AppTextField(controller: title, label: 'Class name', hint: 'e.g. Morning drills', autofocus: true),
-            AppTextField(controller: instructor, label: 'Instructor'),
+            AppTextField(controller: title, label: ot('Class name'), hint: 'e.g. Morning drills', autofocus: true),
+            AppTextField(controller: instructor, label: ot('Instructor')),
             Row(
               children: [
                 Expanded(
                   child: AppTextField(
                     controller: capacity,
-                    label: 'Capacity',
+                    label: ot('Capacity'),
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   ),
@@ -128,7 +129,7 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
                 Expanded(
                   child: AppTextField(
                     controller: fee,
-                    label: 'Fee per player',
+                    label: ot('Fee per player'),
                     hint: 'Free',
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -138,7 +139,7 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
             ),
             AppTextField(
               controller: startText,
-              label: 'Starts',
+              label: ot('Starts'),
               readOnly: true,
               suffix: const Icon(Icons.event),
               onTap: () async {
@@ -148,7 +149,7 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
             ),
             AppTextField(
               controller: endText,
-              label: 'Ends',
+              label: ot('Ends'),
               readOnly: true,
               suffix: const Icon(Icons.event),
               onTap: () async {
@@ -160,11 +161,11 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
               DropdownButtonFormField<int?>(
                 borderRadius: BorderRadius.circular(AppRadius.md),
                 initialValue: spaceId,
-                decoration: const InputDecoration(labelText: 'Court'),
+                decoration: InputDecoration(labelText: ot('Court')),
                 items: [
                   for (final sp in _spaces)
                     DropdownMenuItem<int?>(value: int.tryParse('${sp['id']}'), child: Text('${sp['name'] ?? 'Court'}')),
-                  const DropdownMenuItem<int?>(value: null, child: Text('The whole venue')),
+                  DropdownMenuItem<int?>(value: null, child: Text(ot('The whole venue'))),
                 ],
                 onChanged: (value) => setSheet(() => spaceId = value),
               ),
@@ -193,18 +194,18 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
     final body = await showAppSheet<Map<String, String>>(
       context: context,
       builder: (ctx) => FormSheet(
-        title: 'Add player',
+        title: ot('Add player'),
         submitLabel: 'Add',
         onSubmit: () {
           final body = enrollmentBody(name.text);
           if (body == null) {
-            ctx.toastError('Add the player name.');
+            ctx.toastError(ot('Add the player name.'));
             return;
           }
           Navigator.pop(ctx, body);
         },
         children: [
-          AppTextField(controller: name, label: 'Player name', autofocus: true),
+          AppTextField(controller: name, label: ot('Player name'), autofocus: true),
         ],
       ),
     );
@@ -218,7 +219,7 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
 
   Future<void> _cancel(int sessionId) async {
     final ok = await AppConfirmDialog.show(context,
-        title: 'Cancel this class?', body: 'The court time opens again for bookings.', confirmLabel: 'Cancel class', cancelLabel: 'Keep');
+        title: ot('Cancel this class?'), body: 'The court time opens again for bookings.', confirmLabel: 'Cancel class', cancelLabel: 'Keep');
     if (ok != true || !mounted) return;
     await _run(() => Api().post('/coaching-sessions/$sessionId/cancel'), 'The class could not be cancelled.');
   }
@@ -260,8 +261,8 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Coaching', style: TextStyle(fontWeight: FontWeight.w800)),
-        actions: [IconButton(tooltip: 'Add class', onPressed: _acting ? null : _addClass, icon: const Icon(AppIcons.plus))],
+        title: Text(ot('Coaching'), style: TextStyle(fontWeight: FontWeight.w800)),
+        actions: [IconButton(tooltip: ot('Add class'), onPressed: _acting ? null : _addClass, icon: const Icon(AppIcons.plus))],
       ),
       body: _loading
           ? AppLoader()
@@ -274,12 +275,12 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
                 children: [
                   if (_error != null) TabErrorBanner(message: _error!, onRetry: _load),
                   if (_error == null && _sessions.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 80),
                       child: TabEmptyMessage(
                         icon: AppIcons.users,
-                        title: 'No classes yet',
-                        subtitle: 'Tap + to add a class with an instructor and a capacity',
+                        title: ot('No classes yet'),
+                        subtitle: ot('Tap + to add a class with an instructor and a capacity'),
                       ),
                     ),
                   for (final session in _sessions) _sessionCard(session),
@@ -319,12 +320,12 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: player['paid_method'] == null ? AppColors.warningDark : AppColors.secondary)),
                   ),
                 if (classFeeLabel(player) != null && player['paid_method'] == null) ...[
-                  TextButton(onPressed: _acting ? null : () => _paid(_id(session), _id(player), 'cash'), child: const Text('Cash')),
-                  TextButton(onPressed: _acting ? null : () => _paid(_id(session), _id(player), 'external_upi'), child: const Text('UPI')),
+                  TextButton(onPressed: _acting ? null : () => _paid(_id(session), _id(player), 'cash'), child: Text(ot('Cash'))),
+                  TextButton(onPressed: _acting ? null : () => _paid(_id(session), _id(player), 'external_upi'), child: Text(ot('UPI'))),
                 ],
                 if (scheduled && player['attendance'] == null) ...[
-                  TextButton(onPressed: _acting ? null : () => _mark(_id(session), _id(player), 'present'), child: const Text('Present')),
-                  TextButton(onPressed: _acting ? null : () => _mark(_id(session), _id(player), 'absent'), child: const Text('Absent')),
+                  TextButton(onPressed: _acting ? null : () => _mark(_id(session), _id(player), 'present'), child: Text(ot('Present'))),
+                  TextButton(onPressed: _acting ? null : () => _mark(_id(session), _id(player), 'absent'), child: Text(ot('Absent'))),
                 ],
               ],
             ),
@@ -334,13 +335,13 @@ class _VenueCoachingScreenState extends State<VenueCoachingScreen> {
                 TextButton.icon(
                   onPressed: _acting ? null : () => _addPlayer(_id(session)),
                   icon: const Icon(AppIcons.plus, size: 16),
-                  label: const Text('Add player'),
+                  label: Text(ot('Add player')),
                 ),
                 const Spacer(),
                 TextButton(
                   onPressed: _acting ? null : () => _cancel(_id(session)),
                   style: TextButton.styleFrom(foregroundColor: AppColors.error),
-                  child: const Text('Cancel class'),
+                  child: Text(ot('Cancel class')),
                 ),
               ],
             ),

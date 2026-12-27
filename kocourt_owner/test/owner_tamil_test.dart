@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kocourt_owner/screens/owner/owner_copy.dart';
 import 'package:kocourt_owner/screens/owner/owner_tamil.dart';
@@ -15,6 +17,23 @@ void main() {
     ownerLanguage.value = 'ta';
     expect(ot('Add booking'), 'முன்பதிவு சேர்');
     expect(ot('Not in the table'), 'Not in the table');
+  });
+
+  test('every ot() line in the app has Tamil', () {
+    // A quoted English line passed to ot() with no Tamil would stay English for Tamil readers.
+    final call = RegExp(r"\bot\(\s*'((?:[^'\\]|\\.)*)'\s*[,)]");
+    final missing = <String>{};
+    for (final file in Directory('lib').listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      for (final m in call.allMatches(file.readAsStringSync())) {
+        final english = m.group(1)!
+            .replaceAll(r"\n", '\n')
+            .replaceAll(r"\'", "'")
+            .replaceAllMapped(RegExp(r'\\u([0-9A-Fa-f]{4})'), (u) => String.fromCharCode(int.parse(u.group(1)!, radix: 16)));
+        if (!ownerTamil.containsKey(english)) missing.add('${file.path}: $english');
+      }
+    }
+    expect(missing, isEmpty);
   });
 
   test('every Tamil line is filled in', () {

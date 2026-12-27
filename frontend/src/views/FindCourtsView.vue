@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
@@ -122,26 +123,26 @@ const slotLabel = computed(() => {
 </script>
 
 <template>
-    <Teleport to="#header-subject">Find courts</Teleport>
-    <Teleport to="#header-subtitle">Available at this time</Teleport>
+    <Teleport to="#header-subject">{{ t('Find courts') }}</Teleport>
+    <Teleport to="#header-subtitle">{{ t('Available at this time') }}</Teleport>
 
     <div class="min-h-full bg-white px-4 py-4 space-y-4 pb-6">
         <p class="text-xs text-on-surface-variant leading-relaxed">
-            Venues near you with at least one court or space free for your chosen window (bookings + blocks considered).
+            {{ t('Venues near you with at least one court or space free for your chosen window (bookings + blocks considered).') }}
         </p>
 
         <div class="bg-white rounded-2xl p-4 ring-1 ring-slate-100 space-y-3 shadow-sm">
             <div class="grid grid-cols-2 gap-3">
                 <label class="block col-span-2">
-                    <span class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em]">Date</span>
+                    <span class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em]">{{ t('Date') }}</span>
                     <input v-model="dateStr" type="date" class="input-field mt-1 text-sm py-2.5" />
                 </label>
                 <label class="block">
-                    <span class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em]">Start</span>
+                    <span class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em]">{{ t('Start') }}</span>
                     <input v-model="timeStr" type="time" class="input-field mt-1 text-sm py-2.5" />
                 </label>
                 <label class="block">
-                    <span class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em]">Duration</span>
+                    <span class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em]">{{ t('Duration') }}</span>
                     <select v-model.number="durationMin" class="input-field mt-1 text-sm py-2.5">
                         <option v-for="o in durationOptions" :key="o.v" :value="o.v">{{ o.label }}</option>
                     </select>
@@ -173,13 +174,13 @@ const slotLabel = computed(() => {
         </div>
 
         <div v-else-if="!hasCoords" class="text-center py-12 text-on-surface-variant text-sm">
-            Turn on location to see venues with free slots near you.
+            {{ t('Turn on location to see venues with free slots near you.') }}
         </div>
 
         <div v-else-if="!records.length" class="text-center py-12 px-4">
             <MapPin :size="36" class="mx-auto text-gray-300 mb-3" />
-            <p class="font-bold text-on-surface-variant">No available venues in range</p>
-            <p class="text-sm text-outline mt-1">Try another time, longer radius, or a different area.</p>
+            <p class="font-bold text-on-surface-variant">{{ t('No available venues in range') }}</p>
+            <p class="text-sm text-outline mt-1">{{ t('Try another time, longer radius, or a different area.') }}</p>
         </div>
 
         <div v-else class="space-y-2">

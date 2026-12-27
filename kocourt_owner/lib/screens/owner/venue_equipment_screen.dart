@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../../widgets/tab_status.dart';
 import 'equipment_fields.dart';
+import 'owner_copy.dart';
 
 class VenueEquipmentScreen extends StatefulWidget {
   final int courtId;
@@ -51,30 +52,30 @@ class _VenueEquipmentScreenState extends State<VenueEquipmentScreen> {
     final body = await showAppSheet<Map<String, dynamic>>(
       context: context,
       builder: (ctx) => FormSheet(
-        title: 'Add item',
-        subtitle: 'A rental does not create a booking or a payment.',
+        title: ot('Add item'),
+        subtitle: ot('A rental does not create a booking or a payment.'),
         submitLabel: 'Add item',
         onSubmit: () {
           final body = equipmentBody(name: name.text, quantity: quantity.text, deposit: deposit.text, rental: rental.text);
           if (body == null) {
-            ctx.toastError('Add a name, a quantity from 1 to 200, and a deposit.');
+            ctx.toastError(ot('Add a name, a quantity from 1 to 200, and a deposit.'));
             return;
           }
           Navigator.pop(ctx, body);
         },
         children: [
-          AppTextField(controller: name, label: 'Item name', hint: 'e.g. Racket', autofocus: true),
+          AppTextField(controller: name, label: ot('Item name'), hint: 'e.g. Racket', autofocus: true),
           Row(
             children: [
-              Expanded(child: AppTextField(controller: quantity, label: 'Quantity on hand', keyboardType: TextInputType.number, inputFormatters: _digits)),
+              Expanded(child: AppTextField(controller: quantity, label: ot('Quantity on hand'), keyboardType: TextInputType.number, inputFormatters: _digits)),
               const SizedBox(width: 12),
-              Expanded(child: AppTextField(controller: deposit, label: 'Deposit (₹)', keyboardType: TextInputType.number, inputFormatters: _digits)),
+              Expanded(child: AppTextField(controller: deposit, label: ot('Deposit (₹)'), keyboardType: TextInputType.number, inputFormatters: _digits)),
             ],
           ),
           AppTextField(
             controller: rental,
-            label: 'Rent per booking (₹)',
-            helperText: 'Above 0: players can add it when booking',
+            label: ot('Rent per booking (₹)'),
+            helperText: ot('Above 0: players can add it when booking'),
             keyboardType: TextInputType.number,
             inputFormatters: _digits,
           ),
@@ -99,14 +100,14 @@ class _VenueEquipmentScreenState extends State<VenueEquipmentScreen> {
         onSubmit: () {
           final body = rentalBody(player.text, quantity.text);
           if (body == null) {
-            ctx.toastError('Add the player name and a quantity.');
+            ctx.toastError(ot('Add the player name and a quantity.'));
             return;
           }
           Navigator.pop(ctx, body);
         },
         children: [
-          AppTextField(controller: player, label: 'Player name', autofocus: true),
-          AppTextField(controller: quantity, label: 'Quantity', keyboardType: TextInputType.number, inputFormatters: _digits),
+          AppTextField(controller: player, label: ot('Player name'), autofocus: true),
+          AppTextField(controller: quantity, label: ot('Quantity'), keyboardType: TextInputType.number, inputFormatters: _digits),
         ],
       ),
     );
@@ -146,8 +147,8 @@ class _VenueEquipmentScreenState extends State<VenueEquipmentScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Equipment', style: TextStyle(fontWeight: FontWeight.w800)),
-        actions: [IconButton(tooltip: 'Add item', onPressed: _acting ? null : _addItem, icon: const Icon(AppIcons.plus))],
+        title: Text(ot('Equipment'), style: TextStyle(fontWeight: FontWeight.w800)),
+        actions: [IconButton(tooltip: ot('Add item'), onPressed: _acting ? null : _addItem, icon: const Icon(AppIcons.plus))],
       ),
       body: _loading
           ? AppLoader()
@@ -160,12 +161,12 @@ class _VenueEquipmentScreenState extends State<VenueEquipmentScreen> {
                 children: [
                   if (_error != null) TabErrorBanner(message: _error!, onRetry: _load),
                   if (_error == null && _items.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 80),
                       child: TabEmptyMessage(
                         icon: AppIcons.layoutGrid,
-                        title: 'No equipment yet',
-                        subtitle: 'Tap + to add an item with a quantity and a deposit',
+                        title: ot('No equipment yet'),
+                        subtitle: ot('Tap + to add an item with a quantity and a deposit'),
                       ),
                     ),
                   for (final item in _items) _itemCard(item),
@@ -194,15 +195,15 @@ class _VenueEquipmentScreenState extends State<VenueEquipmentScreen> {
                 Expanded(
                   child: Text('${rental['display_name']} · ${rental['quantity']} · Deposit held', style: const TextStyle(fontWeight: FontWeight.w600)),
                 ),
-                TextButton(onPressed: _acting ? null : () => _return(_id(rental), 'returned'), child: const Text('Give deposit back')),
-                TextButton(onPressed: _acting ? null : () => _return(_id(rental), 'kept'), child: const Text('Keep deposit')),
+                TextButton(onPressed: _acting ? null : () => _return(_id(rental), 'returned'), child: Text(ot('Give deposit back'))),
+                TextButton(onPressed: _acting ? null : () => _return(_id(rental), 'kept'), child: Text(ot('Keep deposit'))),
               ],
             ),
           if (item['status'] == 'active')
             TextButton.icon(
               onPressed: _acting ? null : () => _rent(item),
               icon: const Icon(AppIcons.plus, size: 16),
-              label: const Text('Rent out'),
+              label: Text(ot('Rent out')),
             ),
         ],
       ),

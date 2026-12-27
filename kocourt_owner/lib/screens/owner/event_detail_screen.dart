@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../../widgets/tab_status.dart';
 import 'event_fields.dart';
+import 'owner_copy.dart';
 
 class EventDetailScreen extends StatefulWidget {
   final int tournamentId;
@@ -141,11 +142,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) => FormSheet(
-          title: 'Edit event',
+          title: ot('Edit event'),
           submitLabel: 'Save',
           onSubmit: () {
             if (title.text.trim().isEmpty) {
-              ctx.toastError('Give the event a title.');
+              ctx.toastError(ot('Give the event a title.'));
               return;
             }
             Navigator.pop(ctx, {
@@ -159,21 +160,21 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             });
           },
           children: [
-            AppTextField(controller: title, label: 'Title'),
-            AppTextField(controller: description, label: 'Details', maxLines: 3),
-            AppTextField(controller: prize, label: 'Prize (optional)'),
-            AppTextField(controller: sponsor, label: 'Sponsor (optional)'),
+            AppTextField(controller: title, label: ot('Title')),
+            AppTextField(controller: description, label: ot('Details'), maxLines: 3),
+            AppTextField(controller: prize, label: ot('Prize (optional)')),
+            AppTextField(controller: sponsor, label: ot('Sponsor (optional)')),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Show to players'),
-              subtitle: const Text('Listed in Events in the player app'),
+              title: Text(ot('Show to players')),
+              subtitle: Text(ot('Listed in Events in the player app')),
               value: public,
               onChanged: (value) => setSheet(() => public = value),
             ),
             if (draft) ...[
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Starts'),
+                title: Text(ot('Starts')),
                 subtitle: Text(start == null ? 'Pick a time' : '${friendlyDay(start!)} · ${clock(start!)}'),
                 onTap: () async {
                   final picked = await pick(ctx, start);
@@ -182,7 +183,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Ends'),
+                title: Text(ot('Ends')),
                 subtitle: Text(end == null ? 'Pick a time' : '${friendlyDay(end!)} · ${clock(end!)}'),
                 onTap: () async {
                   final picked = await pick(ctx, end ?? start);
@@ -190,7 +191,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 },
               ),
             ] else
-              Text('To change the time, unpublish the event first.',
+              Text(ot('To change the time, unpublish the event first.'),
                   style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
           ],
         ),
@@ -203,7 +204,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     setState(() => _acting = true);
     try {
       await Api().put('/tournaments/${widget.tournamentId}', data: body);
-      if (mounted) context.toastSuccess('Event saved');
+      if (mounted) context.toastSuccess(ot('Event saved'));
       await _load();
     } catch (caught) {
       if (mounted) context.toastError(Api.failureMessage(caught, fallback: 'Could not save the event.'));
@@ -222,7 +223,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       }
       await Clipboard.setData(ClipboardData(text: body));
       if (!mounted) return;
-      context.toastSuccess('Participants copied.');
+      context.toastSuccess(ot('Participants copied.'));
     } catch (caught) {
       if (!mounted) return;
       final message = caught is FormatException
@@ -240,7 +241,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       // Codes skip 0, 1, I and O, so an 8-character code with them can't be a real one.
       final typed = _door.text.replaceAll(RegExp(r'[\s-]'), '');
       if (typed.length == 8) {
-        context.toastError('That is not a valid entry code. Codes never use 0, 1, I or O; check it with the player.');
+        context.toastError(ot('That is not a valid entry code. Codes never use 0, 1, I or O; check it with the player.'));
       } else {
         context.toastInfo('Enter the 8-character entry code.');
       }
@@ -354,7 +355,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialog) => FormSheet(
-          title: 'Add match',
+          title: ot('Add match'),
           submitLabel: 'Add',
           onSubmit: () => Navigator.pop(ctx, {'home': home, 'away': away}),
           children: [
@@ -421,12 +422,12 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final picked = await showAppSheet<Map<String, String>>(
       context: context,
       builder: (ctx) => FormSheet(
-          title: 'Score',
+          title: ot('Score'),
           submitLabel: 'Save',
           onSubmit: () => Navigator.pop(ctx, {'home': homeScore.text, 'away': awayScore.text}),
           children: [
-            TextField(controller: homeScore, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Home score')),
-            TextField(controller: awayScore, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Away score')),
+            TextField(controller: homeScore, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: ot('Home score'))),
+            TextField(controller: awayScore, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: ot('Away score'))),
           ],
         ),
     );
@@ -493,16 +494,16 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         if (registrationCanCheckIn(entry) && categoryId > 0 && entryId > 0)
           TextButton(
             onPressed: _acting ? null : () => _checkIn(categoryId, entryId),
-            child: const Text('Check in'),
+            child: Text(ot('Check in')),
           ),
         if (entry['state']?.toString() == 'pending_approval' && categoryId > 0 && entryId > 0) ...[
           TextButton(
             onPressed: _acting ? null : () => _review(categoryId, entryId, 'approve'),
-            child: const Text('Approve'),
+            child: Text(ot('Approve')),
           ),
           TextButton(
             onPressed: _acting ? null : () => _review(categoryId, entryId, 'reject'),
-            child: const Text('Reject'),
+            child: Text(ot('Reject')),
           ),
         ],
       ],
@@ -519,7 +520,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         title: Text((event?['title'] ?? 'Event').toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (event != null)
-            IconButton(onPressed: _acting ? null : () => _edit(event), tooltip: 'Edit event', icon: const Icon(Icons.edit_outlined)),
+            IconButton(onPressed: _acting ? null : () => _edit(event), tooltip: ot('Edit event'), icon: const Icon(Icons.edit_outlined)),
         ],
       ),
       body: _loading
@@ -544,30 +545,30 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                     Text('${event['description']}', style: TextStyle(color: AppColors.textSecondary, height: 1.4)),
                   ],
                   const SizedBox(height: 16),
-                  OutlinedButton(onPressed: _acting ? null : _export, child: const Text('Copy participants')),
+                  OutlinedButton(onPressed: _acting ? null : _export, child: Text(ot('Copy participants'))),
                   const SizedBox(height: 8),
                   TextField(
                     controller: _door,
                     textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(labelText: 'Entry code'),
+                    decoration: InputDecoration(labelText: ot('Entry code')),
                   ),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: TextButton(onPressed: _acting ? null : _checkInCode, child: const Text('Check in code')),
+                    child: TextButton(onPressed: _acting ? null : _checkInCode, child: Text(ot('Check in code'))),
                   ),
                   if (action == 'publish')
                     FilledButton(
                       onPressed: _acting ? null : _status,
                       style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-                      child: const Text('Publish'),
+                      child: Text(ot('Publish')),
                     ),
                   if (action == 'unpublish')
-                    OutlinedButton(onPressed: _acting ? null : _status, child: const Text('Unpublish')),
+                    OutlinedButton(onPressed: _acting ? null : _status, child: Text(ot('Unpublish'))),
                   const SizedBox(height: 24),
-                  const Text('Categories', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  Text(ot('Categories'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 8),
                   if (_categories.isEmpty)
-                    Text('No categories yet', style: TextStyle(color: AppColors.textSecondary))
+                    Text(ot('No categories yet'), style: TextStyle(color: AppColors.textSecondary))
                   else
                     for (final category in _categories)
                       Padding(
@@ -579,7 +580,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                             Text('${category['format'] ?? 'singles'} · fee ${category['fee'] ?? 0} · seats ${category['capacity'] ?? 0}'),
                             const SizedBox(height: 4),
                             if (category['entries'] is! List || (category['entries'] as List).isEmpty)
-                              Text('No entries yet', style: TextStyle(color: AppColors.textSecondary))
+                              Text(ot('No entries yet'), style: TextStyle(color: AppColors.textSecondary))
                             else
                               for (final entry in category['entries'] as List)
                                 if (entry is Map) _entryRow(category, Map<String, dynamic>.from(entry)),
@@ -590,14 +591,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                               for (final match in category['matches'] as List)
                                 if (match is Map)
                                   Padding(
-                                    padding: const EdgeInsets.only(bottom: 4),
+                                    padding: EdgeInsets.only(bottom: 4),
                                     child: Row(
                                       children: [
                                         Expanded(child: Text(matchLine(Map<String, dynamic>.from(match)))),
                                         if (match['status'] == 'scheduled')
                                           TextButton(
                                             onPressed: _acting ? null : () => _recordResult(category, Map<String, dynamic>.from(match)),
-                                            child: const Text('Score'),
+                                            child: Text(ot('Score')),
                                           ),
                                       ],
                                     ),
@@ -605,43 +606,43 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                             if (category['matches'] is! List || (category['matches'] as List).isEmpty)
                               TextButton(
                                 onPressed: _acting ? null : () => _buildBracket(category),
-                                child: const Text('Build bracket'),
+                                child: Text(ot('Build bracket')),
                               ),
                             TextButton(
                               onPressed: _acting ? null : () => _addMatch(category),
-                              child: const Text('Add match'),
+                              child: Text(ot('Add match')),
                             ),
                           ],
                         ),
                       ),
                   if (event['status'] == 'draft') ...[
-                    const SizedBox(height: 12),
+                    SizedBox(height: 12),
                     FormGap(
                       children: [
-                        TextField(controller: _name, decoration: const InputDecoration(labelText: 'Category name')),
+                        TextField(controller: _name, decoration: InputDecoration(labelText: ot('Category name'))),
                         DropdownButtonFormField<String>(
                           borderRadius: BorderRadius.circular(AppRadius.md),
                           initialValue: _format,
-                          decoration: const InputDecoration(labelText: 'Format'),
-                          items: const [
-                            DropdownMenuItem(value: 'singles', child: Text('Singles')),
-                            DropdownMenuItem(value: 'doubles', child: Text('Doubles')),
-                            DropdownMenuItem(value: 'team', child: Text('Team')),
+                          decoration: InputDecoration(labelText: ot('Format')),
+                          items: [
+                            DropdownMenuItem(value: 'singles', child: Text(ot('Singles'))),
+                            DropdownMenuItem(value: 'doubles', child: Text(ot('Doubles'))),
+                            DropdownMenuItem(value: 'team', child: Text(ot('Team'))),
                           ],
                           onChanged: (value) => setState(() => _format = value ?? 'singles'),
                         ),
-                        TextField(controller: _fee, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Fee, optional')),
-                        TextField(controller: _capacity, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Capacity, optional')),
+                        TextField(controller: _fee, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: ot('Fee, optional'))),
+                        TextField(controller: _capacity, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: ot('Capacity, optional'))),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Waitlist when full'),
+                          title: Text(ot('Waitlist when full')),
                           value: _waitlist,
                           activeThumbColor: AppColors.primary,
                           onChanged: (value) => setState(() => _waitlist = value),
                         ),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Organizer approves entries'),
+                          title: Text(ot('Organizer approves entries')),
                           value: _approval,
                           activeThumbColor: AppColors.primary,
                           onChanged: (value) => setState(() => _approval = value),
@@ -649,16 +650,16 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                         FilledButton(
                           onPressed: _acting ? null : _addCategory,
                           style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-                          child: const Text('Add category'),
+                          child: Text(ot('Add category')),
                         ),
                       ],
                     ),
                   ],
                   const SizedBox(height: 24),
-                  const Text('Announcements', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  Text(ot('Announcements'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 8),
                   if (_announcements.isEmpty)
-                    Text('No announcements yet', style: TextStyle(color: AppColors.textSecondary))
+                    Text(ot('No announcements yet'), style: TextStyle(color: AppColors.textSecondary))
                   else
                     for (final note in _announcements)
                       Padding(
@@ -673,16 +674,16 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       ),
                   FormGap(
                     children: [
-                      TextField(controller: _announceTitle, decoration: const InputDecoration(labelText: 'Announcement title')),
+                      TextField(controller: _announceTitle, decoration: InputDecoration(labelText: ot('Announcement title'))),
                       TextField(
                         controller: _announceBody,
                         minLines: 2,
                         maxLines: 4,
-                        decoration: const InputDecoration(labelText: 'Message'),
+                        decoration: InputDecoration(labelText: ot('Message')),
                       ),
                       Align(
                         alignment: Alignment.centerLeft,
-                        child: TextButton(onPressed: _acting ? null : _announce, child: const Text('Send announcement')),
+                        child: TextButton(onPressed: _acting ? null : _announce, child: Text(ot('Send announcement'))),
                       ),
                     ],
                   ),

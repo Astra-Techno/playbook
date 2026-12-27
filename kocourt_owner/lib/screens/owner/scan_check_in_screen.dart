@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'owner_copy.dart';
 
 /// Same format the server prints on the player's pass (BookingCheckIn::payload).
 const checkInPrefix = 'KOCOURT-CHECKIN';
@@ -136,7 +137,7 @@ class _ScanCheckInScreenState extends State<ScanCheckInScreen> {
         String? problem;
         return StatefulBuilder(
           builder: (dialog, setDialog) => FormSheet(
-          title: 'Enter pass code',
+          title: ot('Enter pass code'),
           submitLabel: 'Check in',
           onSubmit: () {
                   final built = manualCheckInPayload(number.text, code.text);
@@ -150,12 +151,12 @@ class _ScanCheckInScreenState extends State<ScanCheckInScreen> {
                 TextField(
                   controller: number,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Booking number', prefixText: '#'),
+                  decoration: InputDecoration(labelText: ot('Booking number'), prefixText: '#'),
                 ),
                 TextField(
                   controller: code,
                   textCapitalization: TextCapitalization.characters,
-                  decoration: InputDecoration(labelText: 'Check-in code (8 letters)', errorText: problem),
+                  decoration: InputDecoration(labelText: ot('Check-in code (8 letters)'), errorText: problem),
                 ),
           ],
         ),
@@ -197,9 +198,9 @@ class _ScanCheckInScreenState extends State<ScanCheckInScreen> {
               padding: const EdgeInsets.all(12),
               child: Row(
                 children: [
-                  _RoundButton(icon: Icons.close_rounded, label: 'Close', onTap: () => Navigator.of(context).maybePop()),
+                  _RoundButton(icon: Icons.close_rounded, label: ot('Close'), onTap: () => Navigator.of(context).maybePop()),
                   const Spacer(),
-                  _RoundButton(icon: Icons.flashlight_on_rounded, label: 'Torch', onTap: () => _camera.toggleTorch()),
+                  _RoundButton(icon: Icons.flashlight_on_rounded, label: ot('Torch'), onTap: () => _camera.toggleTorch()),
                 ],
               ),
             ),
@@ -212,7 +213,7 @@ class _ScanCheckInScreenState extends State<ScanCheckInScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(color: brand, borderRadius: BorderRadius.circular(8)),
-                child: Text('SCAN PASS', style: AppFonts.display(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                child: Text(ot('SCAN PASS'), style: AppFonts.display(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1)),
               ),
             ),
           ),
@@ -252,7 +253,7 @@ class _ScanCheckInScreenState extends State<ScanCheckInScreen> {
                                     side: const BorderSide(color: Colors.white54),
                                   ),
                                   icon: const Icon(Icons.keyboard_rounded),
-                                  label: const Text('Enter code instead'),
+                                  label: Text(ot('Enter code instead')),
                                 ),
                               ],
                             ),
@@ -325,7 +326,7 @@ class _ResultCard extends StatelessWidget {
             child: ElevatedButton.icon(
               onPressed: onNext,
               icon: const Icon(Icons.qr_code_scanner_rounded),
-              label: const Text('Scan next pass'),
+              label: Text(ot('Scan next pass')),
             ),
           ),
         ],

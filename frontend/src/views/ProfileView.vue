@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
@@ -273,16 +274,16 @@ const menuGroups = computed(() => [
             <div class="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-4">
                 <User :size="36" class="text-gray-300" />
             </div>
-            <p class="font-bold text-on-surface mb-1">Not signed in</p>
-            <p class="text-sm text-on-surface-variant mb-5">Sign in to manage your bookings and profile</p>
+            <p class="font-bold text-on-surface mb-1">{{ t('Not signed in') }}</p>
+            <p class="text-sm text-on-surface-variant mb-5">{{ t('Sign in to manage your bookings and profile') }}</p>
             <button @click="router.push('/login')" class="btn-primary">
-                Sign In
+                {{ t('Sign In') }}
             </button>
         </div>
 
         <template v-else>
             <header class="px-6 pt-[max(3rem,calc(env(safe-area-inset-top,0px)+1.5rem))] pb-2 flex items-start justify-between">
-                <h1 class="page-title">Profile</h1>
+                <h1 class="page-title">{{ t('Profile') }}</h1>
                 <button @click="router.push('/notifications')"
                     class="relative w-10 h-10 flex items-center justify-center rounded-full bg-gray-100 text-on-surface active:scale-95 transition-transform mt-1">
                     <Bell :size="18" :stroke-width="2" />
@@ -331,7 +332,7 @@ const menuGroups = computed(() => [
                 <div v-if="cardStats.length" class="grid w-full grid-cols-3 gap-2">
                     <div v-for="s in cardStats" :key="s.label" class="min-w-0 rounded-xl border border-outline-variant bg-white p-2.5">
                         <div class="truncate font-score text-[26px] font-bold leading-none tabular-nums text-on-surface">{{ s.value }}</div>
-                        <div class="mt-1 text-[11.5px] leading-tight text-on-surface-variant">{{ s.label }}</div>
+                        <div class="mt-1 text-[11.5px] leading-tight text-on-surface-variant">{{ t(s.label) }}</div>
                     </div>
                 </div>
             </div>
@@ -355,13 +356,13 @@ const menuGroups = computed(() => [
                 <template v-else>
                     <div class="space-y-3 rounded-2xl bg-gray-50 p-4">
                         <div>
-                            <label class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em] block mb-1">Bio</label>
-                            <textarea v-model="bioInput" rows="2" placeholder="Tell others about yourself..."
+                            <label class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em] block mb-1">{{ t('Bio') }}</label>
+                            <textarea v-model="bioInput" rows="2" :placeholder="t('Tell others about yourself...')"
                                 class="w-full text-sm rounded-xl bg-white border border-gray-200 px-3 py-2 resize-none focus:ring-2 focus:ring-black outline-none placeholder:text-gray-300">
                             </textarea>
                         </div>
                         <div>
-                            <label class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em] block mb-2">Skill Level</label>
+                            <label class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em] block mb-2">{{ t('Skill Level') }}</label>
                             <div class="flex gap-2">
                                 <button v-for="l in SKILL_LEVELS" :key="l" @click="skillInput = l"
                                     class="flex-1 py-2 rounded-full text-xs font-bold capitalize transition-all"
@@ -371,7 +372,7 @@ const menuGroups = computed(() => [
                             </div>
                         </div>
                         <div>
-                            <label class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em] block mb-2">Sports I Play</label>
+                            <label class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em] block mb-2">{{ t('Sports I Play') }}</label>
                             <div class="flex flex-wrap gap-1.5">
                                 <button v-for="s in SPORT_OPTIONS" :key="s" @click="toggleSport(s)"
                                     class="px-3 py-1.5 rounded-full text-xs font-bold transition-all"
@@ -383,12 +384,12 @@ const menuGroups = computed(() => [
                         <div class="flex gap-2 pt-1">
                             <button @click="editingProfile = false"
                                 class="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-bold text-on-surface-variant">
-                                Cancel
+                                {{ t('Cancel') }}
                             </button>
                             <button @click="saveProfile" :disabled="profileLoading"
                                 class="flex-1 py-2.5 rounded-xl bg-primary text-white text-sm font-bold flex items-center justify-center gap-1.5 disabled:opacity-50">
                                 <Loader2 v-if="profileLoading" :size="14" class="animate-spin" />
-                                <span v-else>Save</span>
+                                <span v-else>{{ t('Save') }}</span>
                             </button>
                         </div>
                     </div>
@@ -405,7 +406,7 @@ const menuGroups = computed(() => [
                         <button @click="item.action" class="menu-row">
                             <div class="flex items-center gap-4">
                                 <component :is="item.icon" :size="24" :stroke-width="1.5" class="text-on-surface shrink-0" />
-                                <span class="text-[17px] font-medium text-on-surface">{{ item.label }}</span>
+                                <span class="text-[17px] font-medium text-on-surface">{{ t(item.label) }}</span>
                             </div>
                             <ChevronRight :size="20" class="text-outline shrink-0" />
                         </button>
@@ -419,7 +420,7 @@ const menuGroups = computed(() => [
             <button @click="logout" class="menu-row">
                 <div class="flex items-center gap-4">
                     <LogOut :size="24" :stroke-width="1.5" class="text-on-surface shrink-0" />
-                    <span class="text-[17px] font-medium text-on-surface">Log out</span>
+                    <span class="text-[17px] font-medium text-on-surface">{{ t('Log out') }}</span>
                 </div>
             </button>
 
