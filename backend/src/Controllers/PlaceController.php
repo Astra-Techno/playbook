@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../DayBooking.php';
+require_once __DIR__ . '/../Models/Court.php';
 require_once __DIR__ . '/../VenuePublicationPolicy.php';
 require_once __DIR__ . '/../DayBookingMoney.php';
 require_once __DIR__ . '/../StaffAccess.php';
@@ -86,7 +87,7 @@ class PlaceController
         $where = ["c.category IN ($in)", VenuePublicationPolicy::visibleSql('c')];
         $guests = isset($q['guests']) && ctype_digit((string)$q['guests']) ? (int)$q['guests'] : 0;
         if ($guests > 0) { $where[] = 'p.capacity >= ?'; $args[] = $guests; }
-        $sql = "SELECT c.id, c.name, c.category, c.location, c.landmark, c.lat, c.lng, c.image_url, c.accepting_bookings,
+        $sql = "SELECT c.id, c.name, c.category, c.location, c.landmark, c.lat, c.lng, " . Court::photoSql('c') . " AS image_url, c.accepting_bookings,
                        p.capacity, p.details, p.instant_booking,
                        p.service_area_km,
                        COALESCE((SELECT MIN(s.price) FROM hall_sessions s WHERE s.court_id = c.id AND s.active = 1),
@@ -107,6 +108,7 @@ class PlaceController
         $out = [];
         foreach ($rows as $r) {
             $r['details'] = self::details($r['details']);
+            $r['image_url'] = Court::photoUrl($r['image_url']);
             if (!BusinessCategory::matches($r['category'], $r['details'], $q)) continue;
             $r['capacity'] = $r['capacity'] !== null ? (int)$r['capacity'] : null;
             $r['instant_booking'] = (int)$r['instant_booking'] === 1;
@@ -179,12 +181,12 @@ class PlaceController
         $sessions = $stmt->fetchAll(PDO::FETCH_ASSOC);
         $stmt = $db->prepare('SELECT url FROM court_photos WHERE court_id = ? ORDER BY sort_order, id');
         $stmt->execute([(int)$c['id']]);
-        $photos = $stmt->fetchAll(PDO::FETCH_COLUMN);
+        $photos = array_values(array_filter(array_map([Court::class, 'photoUrl'], $stmt->fetchAll(PDO::FETCH_COLUMN))));
         $category = BusinessCategory::ALL[$c['category']];
         return [
             'place' => [
                 'id' => (int)$c['id'], 'name' => $c['name'], 'description' => $c['description'], 'location' => $c['location'],
-                'landmark' => $c['landmark'], 'lat' => $c['lat'], 'lng' => $c['lng'], 'image_url' => $c['image_url'],
+                'landmark' => $c['landmark'], 'lat' => $c['lat'], 'lng' => $c['lng'], 'image_url' => Court::photoUrl($c['image_url']) ?? ($photos[0] ?? null),
                 'contact_phone' => $c['contact_phone'], 'accepting_bookings' => (int)($c['accepting_bookings'] ?? 1) === 1,
                 'photos' => $photos,
                 // Electricians and health care: the licence a KoCourt admin checked.

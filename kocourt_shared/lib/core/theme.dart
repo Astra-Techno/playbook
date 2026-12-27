@@ -39,19 +39,9 @@ class BrandTokens extends ThemeExtension<BrandTokens> {
     ),
   );
 
-  static const owner = BrandTokens(
-    primary: Color(0xFF6D28D9),
-    primaryDark: Color(0xFF5521B5),
-    primaryLight: Color(0xFF8B5CF6),
-    onPrimary: Color(0xFFFFFFFF),
-    surface: Color(0xFFF6F7FB),
-    ink: Color(0xFF111827),
-    gradient: LinearGradient(
-      colors: [Color(0xFF6D28D9), Color(0xFF8B5CF6)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-  );
+  /// The business app has the same look as the customer app (the approved home design).
+  static const owner = player;
+
 
   @override
   BrandTokens copyWith({
@@ -102,9 +92,9 @@ extension BrandContext on BuildContext {
 }
 
 class AppColors {
-  // Default / player brand constants (legacy call sites without context)
-  static const primary = Color(0xFF6D28D9);
-  static const primaryDark = Color(0xFF5521B5);
+  // Both apps' brand (the approved home design), for call sites without context.
+  static const primary = Color(0xFF5B21B6);
+  static const primaryDark = Color(0xFF2E1065);
   static const primaryLight = Color(0xFF8B5CF6);
   static const onPrimary = Color(0xFFFFFFFF);
 
@@ -117,11 +107,11 @@ class AppColors {
   static const playerBorder = Color(0xFFECEAF0);
 
   // Owner brand constants (for owner-only hardcodes when context is awkward)
-  static const ownerPrimary = Color(0xFF6D28D9);
-  static const ownerPrimaryDark = Color(0xFF5521B5);
+  static const ownerPrimary = Color(0xFF5B21B6);
+  static const ownerPrimaryDark = Color(0xFF2E1065);
   static const ownerPrimaryLight = Color(0xFF8B5CF6);
-  static const ownerSurface = Color(0xFFF6F7FB);
-  static const ownerInk = Color(0xFF111827);
+  static const ownerSurface = Color(0xFFF7F6FB);
+  static const ownerInk = Color(0xFF1A1530);
 
   // Secondary - forest green for success/confirmed states
   static const secondary = Color(0xFF047857);
@@ -133,19 +123,19 @@ class AppColors {
   static const accentDark = Color(0xFFE5A600);
 
   // Neutrals
-  static const surface = Color(0xFFF6F7FB);
+  static const surface = Color(0xFFF7F6FB);
   static const surfaceWhite = Color(0xFFFFFFFF);
   static const surfaceDim = Color(0xFFF0F1F3);
   static const surfaceMuted = Color(0xFFE8EAED);
 
   // Text
-  static const textPrimary = Color(0xFF111827);
+  static const textPrimary = Color(0xFF1A1530);
   static const textSecondary = Color(0xFF5B6475);
   static const textMuted = Color(0xFF6B7280); // v4: small text must pass 4.5:1
   static const textDisabled = Color(0xFFD1D5DB);
 
   // Borders
-  static const border = Color(0xFFE6E8F0);
+  static const border = Color(0xFFECEAF0);
   static const borderLight = Color(0xFFF3F4F6);
 
   // States
@@ -168,13 +158,13 @@ class AppColors {
 
   // Gradients
   static const primaryGradient = LinearGradient(
-    colors: [Color(0xFF6D28D9), Color(0xFF8B5CF6)],
+    colors: [Color(0xFF6D28D9), Color(0xFF2E1065)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const ownerGradient = LinearGradient(
-    colors: [Color(0xFF6D28D9), Color(0xFF8B5CF6)],
+    colors: [Color(0xFF6D28D9), Color(0xFF2E1065)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );

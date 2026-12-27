@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
@@ -212,13 +213,20 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.surface,
+      // The deep purple header of the approved design, as in the customer app.
       appBar: AppBar(
-        title: Text(ot('My venues'), style: TextStyle(fontWeight: FontWeight.w800)),
+        backgroundColor: context.brand.primaryDark,
+        foregroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+        toolbarHeight: 64,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(bottom: Radius.circular(24))),
+        title: Text(ot('My venues'), style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white)),
         actions: [
           TextButton.icon(
             onPressed: () => context.push('/scan'),
-            icon: Icon(Icons.qr_code_scanner_rounded, color: context.brand.primary),
-            label: Text(ot('Check in'), style: TextStyle(color: context.brand.primary, fontWeight: FontWeight.w700)),
+            icon: const Icon(Icons.qr_code_scanner_rounded, color: Colors.white),
+            label: Text(ot('Check in'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
           ),
           GestureDetector(
             onTap: () => Navigator.push(context, MaterialPageRoute(
@@ -228,15 +236,15 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               margin: const EdgeInsets.only(right: 16),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                color: AppColors.primary,
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(AppIcons.plus, size: 14, color: Colors.white),
+                  Icon(AppIcons.plus, size: 14, color: context.brand.primary),
                   SizedBox(width: 4),
-                  Text(ot('Add'), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
+                  Text(ot('Add'), style: TextStyle(color: context.brand.primary, fontWeight: FontWeight.w700, fontSize: 13)),
                 ],
               ),
             ),
@@ -388,27 +396,72 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     );
   }
 
+  /// Today at a glance, in the purple of the header: money collected, then three numbers.
   Widget _todayCard(int ownedCount, int assignedCount) {
     final total = ownedCount + assignedCount;
     final collected = _collected;
     final bookings = _occupancy.values.fold<int>(0, (sum, day) => sum + day.confirmedCount);
-    return KoCard(
-      kicker: ot('Today'),
-      title: collected != null
-          ? otf('{0} collected', [rupees(collected.allToday)])
-          : (bookings == 1 ? ot('1 booking today') : otf('{0} bookings today', [bookings])),
-      meta: assignedCount > 0
-          ? otf('{0} owned · {1} assigned', [ownedCount, assignedCount])
-          : collected != null
-              ? (collected.deskToday > 0
-                  ? otf('{0} online · {1} at the desk', [rupees(collected.today), rupees(collected.deskToday)])
-                  : ot('Paid bookings at venues you own, after refunds'))
-              : ot('Venues the owner has shared with you'),
-      stats: [
-        if (collected != null) KoStat(rupees(collected.allWeek), ot('This week')),
-        KoStat('$bookings', ot('Bookings', variant: 'stat')),
-        KoStat('${_listings.where((v) => venueTakingBookings(v.court)).length}/$total', ot('Taking bookings')),
-      ],
+    final title = collected != null
+        ? otf('{0} collected', [rupees(collected.allToday)])
+        : (bookings == 1 ? ot('1 booking today') : otf('{0} bookings today', [bookings]));
+    final meta = assignedCount > 0
+        ? otf('{0} owned · {1} assigned', [ownedCount, assignedCount])
+        : collected != null
+            ? (collected.deskToday > 0
+                ? otf('{0} online · {1} at the desk', [rupees(collected.today), rupees(collected.deskToday)])
+                : ot('Paid bookings at venues you own, after refunds'))
+            : ot('Venues the owner has shared with you');
+    final stats = [
+      if (collected != null) (rupees(collected.allWeek), ot('This week')),
+      ('$bookings', ot('Bookings', variant: 'stat')),
+      ('${_listings.where((v) => venueTakingBookings(v.court)).length}/$total', ot('Taking bookings')),
+    ];
+    return Semantics(
+      container: true,
+      label: [ot('Today'), title, meta, for (final s in stats) '${s.$1} ${s.$2}'].join(', '),
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(gradient: context.brand.gradient, borderRadius: BorderRadius.circular(22)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(ot('Today').toUpperCase(),
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1, color: Color(0xCCFFFFFF))),
+            const SizedBox(height: 2),
+            Text(title, style: AppFonts.display(fontSize: 24, fontWeight: FontWeight.w900, color: Colors.white)),
+            Text(meta, style: const TextStyle(fontSize: 13, color: Color(0xD9FFFFFF))),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                for (var i = 0; i < stats.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // A big week (₹1,76,300) shrinks to fit rather than being cut off.
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(stats[i].$1, maxLines: 1, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Colors.white)),
+                          ),
+                          Text(stats[i].$2,
+                              maxLines: 2,
+                              style: const TextStyle(fontSize: 11.5, height: 1.2, color: Color(0xD9FFFFFF))),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 

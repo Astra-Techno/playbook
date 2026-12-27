@@ -302,7 +302,7 @@ class PlaceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
-    final image = '${place['image_url'] ?? ''}';
+    final image = photoLink(place['image_url']);
     final km = num.tryParse('${place['distance_km'] ?? ''}');
     final facts = placeFacts(place, capacityLabel: capacityLabel);
     final service = isServiceBusiness(place['category']);

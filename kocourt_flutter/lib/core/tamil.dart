@@ -739,6 +739,7 @@ const playerTamil = <String, String>{
   'Photo and video': 'புகைப்படம் மற்றும் வீடியோ',
   'Photo could not be added.': 'புகைப்படத்தைச் சேர்க்க முடியவில்லை.',
   'Photo not sent. Try again.': 'புகைப்படம் அனுப்பப்படவில்லை. மீண்டும் முயலுங்கள்.',
+  'Photo {0} of {1}': '{1} இல் {0}வது படம்',
   'Physiotherapy': 'பிசியோதெரபி',
   'Pick a court and lock in your game': 'ஒரு கோர்ட்டைத் தேர்ந்தெடுத்து உங்கள் ஆட்டத்தை உறுதி செய்யுங்கள்',
   'Pick a day': 'நாளைத் தேர்வு செய்',
