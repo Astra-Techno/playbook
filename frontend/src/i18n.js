@@ -16,6 +16,13 @@ document.documentElement.lang = lang.value
 
 const TA = {
     // Home, "For you" (ForYouView.vue)
+    "Free tomorrow": "நாளை காலி",
+    "Tomorrow {0}": "நாளை {0}",
+    "Free today": "இன்று காலி",
+    "Free {0}": "{0} காலி",
+    "{0} a visit": "ஒரு வருகைக்கு {0}",
+    "{0} a month": "மாதம் {0}",
+    "{0} km away": "{0} கி.மீ. தொலைவில்",
     "For you": "உங்களுக்காக",
     "A wedding or function": "திருமணம் அல்லது விழா",
     "AC service": "ஏசி சர்வீஸ்",

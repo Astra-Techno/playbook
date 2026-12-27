@@ -24,6 +24,7 @@ import 'home_logic.dart';
 import '../events/events_screen.dart';
 import 'home_sections.dart';
 import 'for_you.dart';
+import 'sections_logic.dart' show freeWhenLine, nearKind, nearPriceLine;
 import '../../core/lang.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -681,10 +682,10 @@ class _HomeScreenState extends State<HomeScreen> {
           builder: (_, _) => SectionGrid(sections: _sections.sections, onOpen: _openSection),
         ),
       ),
-      SliverToBoxAdapter(child: _buildFreeRow()),
+      SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildFreeRow())),
       SliverToBoxAdapter(child: ForYouHeading(tr('What are you planning?'), sub: tr('Everything for one job, in one place'))),
       SliverToBoxAdapter(child: PlanningRow(onOpen: _openSection)),
-      SliverToBoxAdapter(child: _buildPopular()),
+      SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildPopular())),
       _buildGhostSection(),
       const SliverToBoxAdapter(child: SizedBox(height: 120)),
     ];
@@ -697,61 +698,106 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
 
-  /// Free right now: courts near the customer with a free hour soon, as small cards.
+  /// Opens a card from /explore/near: a court's page or a place's.
+  void _openNear(Map<String, dynamic> item) {
+    if (item['page'] == 'court') {
+      _openVenue(item);
+    } else {
+      context.push('/places/${item['id']}');
+    }
+  }
+
+  /// Free right now: courts with a free hour soon, then places and services with room today
+  /// (or tomorrow, after closing), from every section.
   Widget _buildFreeRow() {
     final venues = context.watch<VenueProvider>();
-    if (!venues.fetched || venues.venues.isEmpty) return const SizedBox.shrink();
     final now = DateTime.now();
     final target = playTarget(PlayTime.now, now);
-    final candidates = venues.venues.where((v) => isOpenNow(v, now)).take(8).toList();
-    if (candidates.isEmpty) return const SizedBox.shrink();
-    _ensureStrips(target.date, candidates.map((v) => v['id']));
-    final loaded = candidates.every((v) => _strips[target.date]?.containsKey('${v['id']}') ?? false);
-    if (!loaded) return const SizedBox.shrink();
-    final free = withStrips(candidates, _strips[target.date], target, firstHours: _stripFirst[target.date])
-        .where((v) => v['free_from'] != null)
-        .take(6)
-        .toList();
-    if (free.isEmpty) return const SizedBox.shrink();
+    var courts = <Map<String, dynamic>>[];
+    if (venues.fetched && venues.venues.isNotEmpty) {
+      final candidates = venues.venues.where((v) => isOpenNow(v, now)).take(8).toList();
+      if (candidates.isNotEmpty) {
+        _ensureStrips(target.date, candidates.map((v) => v['id']));
+        final loaded = candidates.every((v) => _strips[target.date]?.containsKey('${v['id']}') ?? false);
+        if (loaded) {
+          courts = withStrips(candidates, _strips[target.date], target, firstHours: _stripFirst[target.date])
+              .where((v) => v['free_from'] != null)
+              .take(3)
+              .toList();
+        }
+      }
+    }
+    final cards = <Widget>[
+      for (final v in courts)
+        FreeNowCard(
+          when: freeLabel(v),
+          kind: sportLabel(v['type']) == 'Other' || sportLabel(v['type']).isEmpty ? tr('Sports') : tr(sportLabel(v['type'])),
+          name: '${v['name'] ?? ''}',
+          line: venueListRate(v) != null ? trf('{0} an hour', [rupees(venueListRate(v))]) : '${v['location'] ?? ''}',
+          onTap: () => _openVenue(v, date: target.date),
+        ),
+      for (final p in _sections.freeNow.take(8 - courts.length))
+        FreeNowCard(
+          when: freeWhenLine(p),
+          kind: nearKind(p),
+          name: '${p['name'] ?? ''}',
+          line: nearPriceLine(p).isNotEmpty ? nearPriceLine(p) : '${p['location'] ?? ''}',
+          onTap: () => _openNear(p),
+        ),
+    ];
+    if (cards.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ForYouHeading(tr('Free right now'), link: tr('See all'), onLink: () => _openSection('sports')),
+        ForYouHeading(tr('Free right now'), link: courts.isNotEmpty ? tr('See all') : null, onLink: courts.isNotEmpty ? () => _openSection('sports') : null),
         SizedBox(
           height: 128,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            itemCount: free.length,
+            itemCount: cards.length,
             separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemBuilder: (context, i) {
-              final v = free[i];
-              final sport = sportLabel(v['type']) == 'Other' ? '' : tr(sportLabel(v['type']));
-              return FreeNowCard(
-                when: freeLabel(v),
-                kind: sport.isEmpty ? tr('Sports') : sport,
-                name: '${v['name'] ?? ''}',
-                line: venueListRate(v) != null ? trf('{0} an hour', [rupees(venueListRate(v))]) : '${v['location'] ?? ''}',
-                onTap: () => _openVenue(v, date: target.date),
-              );
-            },
+            itemBuilder: (_, i) => cards[i],
           ),
         ),
       ],
     );
   }
 
-  /// Popular near you: the best places near the customer, with their photos.
+  /// Popular near you: the best liked places of every section near the customer, with their photos.
+  /// Until the server answers (or when it has none), the nearest courts.
   Widget _buildPopular() {
     final venues = context.watch<VenueProvider>();
+    final place = _locationLabel == 'All Venues' ? '' : tr(_locationLabel);
+    final heading = ForYouHeading(place.isEmpty ? tr('Popular near you') : trf('Popular in {0}', [place]));
+    final near = _sections.popular;
+    if (near.isNotEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          heading,
+          for (final p in near.take(6))
+            PopularRow(
+              kind: nearKind(p),
+              name: '${p['name'] ?? ''}',
+              line: [
+                if (p['rating'] != null) '★ ${p['rating']}',
+                if (p['distance_km'] != null) trf('{0} km away', [p['distance_km']]),
+                if (nearPriceLine(p).isNotEmpty) nearPriceLine(p),
+              ].join(' · '),
+              photo: p['page'] == 'court' ? getVenueImage(p) : (p['image_url'] as String?),
+              section: '${p['section'] ?? 'sports'}',
+              onTap: () => _openNear(p),
+            ),
+        ],
+      );
+    }
     final shown = venues.venues.take(4).toList();
     if (shown.isEmpty) return const SizedBox.shrink();
-    final place = _locationLabel == 'All Venues' ? '' : tr(_locationLabel);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ForYouHeading(place.isEmpty ? tr('Popular near you') : trf('Popular in {0}', [place]),
-            link: tr('See all'), onLink: () => _openSection('sports')),
+        heading,
         for (final v in shown)
           PopularRow(
             kind: [tr('Sports'), if (sportLabel(v['type']).isNotEmpty && sportLabel(v['type']) != 'Other') tr(sportLabel(v['type']))].join(' · '),

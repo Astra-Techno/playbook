@@ -95,6 +95,52 @@ const sportName = (c) => {
     return s && s !== 'other' ? t(s[0].toUpperCase() + s.slice(1)) : ''
 }
 
+// ── Every section: popular and free today (GET /explore/near) ──
+const near = ref({ popular: [], free_now: [] })
+const fetchNear = async () => {
+    try {
+        const params = spot.value ? { lat: spot.value.lat, lng: spot.value.lng } : {}
+        const res = await axios.get('/explore/near', { params })
+        near.value = { popular: res.data.popular || [], free_now: res.data.free_now || [] }
+    } catch { near.value = { popular: [], free_now: [] } }
+}
+const clock = (hhmm) => {
+    const [h, m] = `${hhmm}`.split(':').map(Number)
+    if (Number.isNaN(h)) return ''
+    return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h < 12 ? 'AM' : 'PM'}`
+}
+const freeWhen = (x) => {
+    const f = x.free || {}
+    const at = f.at ? clock(f.at) : ''
+    if (Number(f.day) === 1) return at ? t('Tomorrow {0}').replace('{0}', at) : t('Free tomorrow')
+    return at ? t('Free {0}').replace('{0}', at) : t('Free today')
+}
+const nearPrice = (x) => {
+    if (!(Number(x.from_price) > 0)) return ''
+    const r = rupees(x.from_price)
+    return ({ hour: t('{0} an hour'), visit: t('{0} a visit'), month: t('{0} a month') }[x.unit] || t('from {0}')).replace('{0}', r)
+}
+const nearKind = (x) => (lang.value === 'ta' && x.kind_ta) || x.kind || ''
+const nearLink = (x) => (x.page === 'court' ? `/courts/${x.id}` : `/places/${x.id}`)
+// Courts with a free hour first (their own strips), then places and services of every section.
+const freeCards = computed(() => [
+    ...freeNow.value.slice(0, 3).map(x => ({
+        key: `c${x.c.id}`, when: `${t('Free')} ${hourLabel(x.h)}`, kind: sportName(x.c) || t('Sports'), name: x.c.name,
+        line: rateOf(x.c) != null ? t('{0} an hour').replace('{0}', rupees(rateOf(x.c))) : x.c.location, to: `/courts/${x.c.id}`,
+    })),
+    ...near.value.free_now.map(x => ({ key: `p${x.id}`, when: freeWhen(x), kind: nearKind(x), name: x.name, line: nearPrice(x) || x.location, to: nearLink(x) })),
+].slice(0, 8))
+const popularCards = computed(() => near.value.popular.length
+    ? near.value.popular.slice(0, 6).map(x => ({
+        key: `n${x.id}`, kind: nearKind(x), name: x.name, section: x.section || 'sports', photo: x.image_url || '',
+        line: [x.rating != null ? `★ ${x.rating}` : '', x.distance_km != null ? t('{0} km away').replace('{0}', x.distance_km) : '', nearPrice(x)].filter(Boolean).join(' · '),
+        to: nearLink(x),
+    }))
+    : courts.value.slice(0, 4).map(c => ({
+        key: `c${c.id}`, kind: [t('Sports'), sportName(c)].filter(Boolean).join(' · '), name: c.name, section: 'sports', photo: photoOf(c),
+        line: [c.location, rateOf(c) != null ? t('from {0}').replace('{0}', rupees(rateOf(c))) : ''].filter(Boolean).join(' · '), to: `/courts/${c.id}`,
+    })))
+
 const fetchCourts = async () => {
     try {
         const params = spot.value ? { lat: spot.value.lat, lng: spot.value.lng, radius: 25 } : {}
@@ -113,6 +159,7 @@ onMounted(async () => {
     spot.value = s || null
     loadSections(s)
     fetchCourts()
+    fetchNear()
     if (s) {
         try {
             const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${s.lat}&lon=${s.lng}&format=json`, { headers: { 'Accept-Language': 'en' } })
@@ -198,19 +245,19 @@ onUnmounted(() => clearInterval(timer))
         </div>
 
         <!-- Free right now -->
-        <template v-if="freeNow.length">
+        <template v-if="freeCards.length">
             <div class="flex items-end px-5 pb-2.5 pt-6">
                 <h2 class="flex-1 text-[19px] font-extrabold text-on-surface">{{ t('Free right now') }}</h2>
-                <button type="button" class="text-[13px] font-bold text-primary" @click="router.push('/sports')">{{ t('See all') }}</button>
+                <button v-if="freeNow.length" type="button" class="text-[13px] font-bold text-primary" @click="router.push('/sports')">{{ t('See all') }}</button>
             </div>
             <div class="flex gap-2.5 overflow-x-auto px-5 pb-1 scrollbar-hide">
-                <button v-for="x in freeNow" :key="x.c.id" type="button"
+                <button v-for="x in freeCards" :key="x.key" type="button"
                     class="flex h-[128px] w-[168px] shrink-0 flex-col rounded-[18px] border border-outline-variant bg-white p-3.5 text-left"
-                    @click="router.push(`/courts/${x.c.id}`)">
-                    <span class="flex items-center gap-1.5 text-[12px] font-extrabold text-[#15803D]"><span class="h-2 w-2 rounded-full bg-[#16A34A]"></span>{{ t('Free') }} {{ hourLabel(x.h) }}</span>
-                    <span class="mt-2 text-[11px] font-extrabold uppercase tracking-[0.8px] text-on-surface-variant">{{ sportName(x.c) || t('Sports') }}</span>
-                    <span class="line-clamp-2 text-[15px] font-bold leading-[1.25] text-on-surface">{{ x.c.name }}</span>
-                    <span class="mt-auto truncate text-[12.5px] text-on-surface-variant">{{ rateOf(x.c) != null ? t('{0} an hour').replace('{0}', rupees(rateOf(x.c))) : x.c.location }}</span>
+                    @click="router.push(x.to)">
+                    <span class="flex items-center gap-1.5 text-[12px] font-extrabold text-[#15803D]"><span class="h-2 w-2 rounded-full bg-[#16A34A]"></span>{{ x.when }}</span>
+                    <span class="mt-2 truncate text-[11px] font-extrabold uppercase tracking-[0.8px] text-on-surface-variant">{{ x.kind }}</span>
+                    <span class="line-clamp-2 text-[15px] font-bold leading-[1.25] text-on-surface">{{ x.name }}</span>
+                    <span class="mt-auto truncate text-[12.5px] text-on-surface-variant">{{ x.line }}</span>
                 </button>
             </div>
         </template>
@@ -232,21 +279,20 @@ onUnmounted(() => clearInterval(timer))
             </button>
         </div>
 
-        <!-- Popular near you -->
-        <template v-if="courts.length">
+        <!-- Popular near you: every section -->
+        <template v-if="popularCards.length">
             <div class="flex items-end px-5 pb-1 pt-6">
                 <h2 class="flex-1 text-[19px] font-extrabold text-on-surface">{{ place ? t('Popular in {0}').replace('{0}', place) : t('Popular near you') }}</h2>
-                <button type="button" class="text-[13px] font-bold text-primary" @click="router.push('/sports')">{{ t('See all') }}</button>
             </div>
-            <button v-for="c in courts.slice(0, 4)" :key="c.id" type="button" class="flex w-full items-center gap-3.5 px-5 py-[7px] text-left" @click="router.push(`/courts/${c.id}`)">
-                <span class="relative flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-2xl" :style="{ background: sectionTint('sports').fg }">
-                    <Trophy :size="30" class="text-white" />
-                    <img v-if="photoOf(c)" :src="photoOf(c)" alt="" class="absolute inset-0 h-full w-full object-cover" @error="$event.target.remove()" />
+            <button v-for="c in popularCards" :key="c.key" type="button" class="flex w-full items-center gap-3.5 px-5 py-[7px] text-left" @click="router.push(c.to)">
+                <span class="relative flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-2xl" :style="{ background: sectionTint(c.section).fg }">
+                    <component :is="sectionIcon(c.section)" :size="30" class="text-white" />
+                    <img v-if="c.photo" :src="c.photo" alt="" class="absolute inset-0 h-full w-full object-cover" @error="$event.target.remove()" />
                 </span>
                 <span class="min-w-0 flex-1">
-                    <span class="block truncate text-[11px] font-extrabold uppercase tracking-[0.8px]" :style="{ color: sectionTint('sports').fg }">{{ [t('Sports'), sportName(c)].filter(Boolean).join(' · ') }}</span>
+                    <span class="block truncate text-[11px] font-extrabold uppercase tracking-[0.8px]" :style="{ color: sectionTint(c.section).fg }">{{ c.kind }}</span>
                     <span class="block truncate text-[16px] font-bold text-on-surface">{{ c.name }}</span>
-                    <span class="mt-0.5 block truncate text-[13px] text-on-surface-variant">{{ [c.location, rateOf(c) != null ? t('from {0}').replace('{0}', rupees(rateOf(c))) : ''].filter(Boolean).join(' · ') }}</span>
+                    <span class="mt-0.5 block truncate text-[13px] text-on-surface-variant">{{ c.line }}</span>
                 </span>
             </button>
         </template>
