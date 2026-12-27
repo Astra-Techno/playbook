@@ -53,6 +53,29 @@ final class RefundService {
         $id = (int)$this->db->lastInsertId(); $this->event($id, $state, 'reservation', $error);
         return $this->row($id);
     }
+    /**
+     * Like enqueue, but takes no more than is left of each part after earlier refunds (an admin's
+     * goodwill refund, say), so a cancel after one refunds the rest instead of failing. Returns
+     * null when nothing is left. A replay of the same key returns the first reservation.
+     */
+    public function enqueueLeft(int $paymentId, ?int $bookingId, string $key, string $reason, int $venue, int $fee, int $actor): ?array {
+        if (!$this->db->inTransaction()) throw new LogicException('Refund reservation requires a transaction');
+        $s = $this->db->prepare('SELECT * FROM refund_requests WHERE request_key=?'); $s->execute([$key]);
+        if ($existing = $s->fetch(PDO::FETCH_ASSOC)) return $existing;
+        $s = $this->db->prepare('SELECT amount, commerce_snapshot FROM payments WHERE id=?' . $this->lock()); $s->execute([$paymentId]);
+        $p = $s->fetch(PDO::FETCH_ASSOC);
+        $price = $p ? (json_decode($p['commerce_snapshot'] ?? 'null', true)['price'] ?? null) : null;
+        if ($p && is_array($price)) {
+            $s = $this->db->prepare('SELECT COALESCE(SUM(amount_paise),0) total, COALESCE(SUM(venue_paise),0) venue, COALESCE(SUM(fee_paise),0) fee FROM refund_requests WHERE payment_id=?');
+            $s->execute([$paymentId]); $used = $s->fetch(PDO::FETCH_ASSOC);
+            $venue = max(0, min($venue, (int)($price['venue']['total'] ?? 0) - (int)$used['venue']));
+            $fee = max(0, min($fee, (int)($price['fee']['total'] ?? 0) - (int)$used['fee']));
+            $over = $venue + $fee - max(0, (int)round($p['amount'] * 100) - (int)$used['total']);
+            if ($over > 0) { $cut = min($fee, $over); $fee -= $cut; $venue = max(0, $venue - ($over - $cut)); }
+            if ($venue + $fee <= 0) return null;
+        }
+        return $this->enqueue($paymentId, $bookingId, $key, $reason, $venue, $fee, $actor);
+    }
     private function event(int $id, string $state, string $source, ?string $detail): void {
         $this->db->prepare('INSERT INTO refund_events (refund_request_id,status,source,detail,created_at) VALUES (?,?,?,?,?)')->execute([$id,$state,$source,$detail,gmdate('Y-m-d H:i:s')]);
     }

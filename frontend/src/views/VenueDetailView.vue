@@ -32,7 +32,7 @@ onMounted(async () => {
             .then(r => { earnings.value = r.data.summary })
             .catch(() => {})
         axios.get(`/places/${route.params.id}`).then(r => { kind.value = r.data?.category || null }).catch(() => {})
-        if (String(court.value?.owner_id) === String(auth.user?.id)) {
+        if (String(court.value?.owner_id) === String(auth.user?.id) || auth.isAdmin) {
             axios.get(`/places/${route.params.id}/setup`).then(r => { setup.value = r.data }).catch(() => {})
         }
     } catch {
@@ -45,6 +45,8 @@ onMounted(async () => {
 
 // Is the logged-in user the owner of this venue?
 const isVenueOwner = computed(() => court.value && String(court.value.owner_id) === String(auth.user?.id))
+// A KoCourt admin managing the business gets the owner's pages the server lets them use.
+const canSetUp = computed(() => isVenueOwner.value || auth.isAdmin)
 
 const deleteCourt = async () => {
     if (!confirm(`Delete "${court.value.name}"? This cannot be undone.`)) return
@@ -69,7 +71,7 @@ const menuGroups = computed(() => {
     const ops = []
 
     if (isVenueOwner.value) manage.push({ label: 'Edit Venue', desc: 'Update name, location, rate & amenities', icon: Pencil, to: `/my-venues/${vid}/edit` })
-    if (isVenueOwner.value) {
+    if (canSetUp.value) {
         const left = missingSteps(setup.value).length
         manage.push({ label: 'Business setup', desc: left ? `${left} ${left === 1 ? 'step' : 'steps'} left before customers can book` : 'Kind, details, terms, hours and sessions', icon: SlidersHorizontal, to: `/my-venues/${vid}/setup` })
     }
@@ -81,10 +83,10 @@ const menuGroups = computed(() => {
     else if (model.value === 'appointment' || model.value === 'visit') {
         const v = model.value === 'visit'
         manage.push({ label: v ? 'Visits' : 'Appointments', desc: v ? 'Each day’s visits; mark them, add ones taken by phone' : 'Each day’s bookings; mark them, add walk-ins and phone bookings', icon: CalendarDays, to: `/my-venues/${vid}/day` })
-        if (isVenueOwner.value) manage.push({ label: 'Menu of services', desc: 'What customers choose, how long it takes, the price', icon: ListChecks, to: `/my-venues/${vid}/menu` })
+        if (canSetUp.value) manage.push({ label: 'Menu of services', desc: 'What customers choose, how long it takes, the price', icon: ListChecks, to: `/my-venues/${vid}/menu` })
     } else if (model.value === 'class') manage.push({ label: 'Classes', desc: 'Batches, students and fees due', icon: GraduationCap, to: `/my-venues/${vid}/classes` })
     else if (model.value === 'slot' || !model.value) manage.push({ label: 'Booking Calendar', desc: 'Day & week view of all bookings', icon: CalendarDays, to: `/my-venues/${vid}/calendar` })
-    if (isVenueOwner.value && setup.value?.licence?.needed) manage.push({ label: 'Licence', desc: 'Send it for KoCourt to check', icon: BadgeCheck, to: `/my-venues/${vid}/licence` })
+    if (canSetUp.value && setup.value?.licence?.needed) manage.push({ label: 'Licence', desc: 'Send it for KoCourt to check', icon: BadgeCheck, to: `/my-venues/${vid}/licence` })
     manage.push({ label: 'Spaces', desc: 'Manage courts, lanes, tables, rooms', icon: LayoutGrid, to: `/my-venues/${vid}/spaces` })
 
     if (isVenueOwner.value) ops.push({ label: 'Staff', desc: 'Manage staff and permissions', icon: Users, to: `/my-venues/${vid}/staff` })
@@ -160,7 +162,7 @@ const menuGroups = computed(() => {
                     <div class="flex items-center gap-2">
                         <div v-if="!isVenueOwner" class="flex items-center gap-1 bg-amber-50 border border-amber-100 text-ending text-[10px] font-bold px-2.5 py-1.5 rounded-full">
                             <ShieldCheck :size="11" />
-                            Staff Access
+                            {{ auth.isAdmin ? 'KoCourt admin' : 'Staff Access' }}
                         </div>
                         <button v-if="isVenueOwner" @click="router.push(`/my-venues/${court.id}/edit`)"
                             class="text-xs font-bold text-on-surface bg-gray-100 px-3 py-1.5 rounded-full">

@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../AdminAccess.php';
 require_once __DIR__ . '/../AdminDashboard.php';
 require_once __DIR__ . '/../AdminLog.php';
+require_once __DIR__ . '/../AdminMoney.php';
 
 /**
  * The admin dashboard's own reads (docs/admin/DASHBOARD.md):
@@ -12,21 +13,29 @@ require_once __DIR__ . '/../AdminLog.php';
  *   GET /admin/businesses            ?q=&section=&kind=&status=&sort=&page=&per_page= view
  *   GET /admin/businesses/{id}/log   changes admins made to one business            view
  *   GET /admin/log                   the latest changes admins made                 view
+ *   GET /admin/bookings              ?q=&when=&kind=&court_id=&page= every booking  view
+ *   GET /admin/bookings/{id}         one booking, its payments and refunds          view
+ *   GET /admin/payments              ?q=&status=&page=                              view
+ *   GET /admin/payments/{id}         one payment, its refunds, what is left         view
+ *   GET /admin/refunds               ?status=review|moving|done|failed|all&q=&page= view
+ *   GET /admin/money                 the last 30 days in and out, what waits        view
+ *   POST: see change() below                                                         refunds
  * Changes go through the existing calls (POST /courts/{id}/review, /admin/licences/...).
  */
 class AdminController
 {
     public static function matches(array $seg): bool
     {
-        return ($seg[0] ?? '') === 'admin' && in_array($seg[1] ?? '', ['me', 'overview', 'businesses', 'log'], true);
+        return ($seg[0] ?? '') === 'admin' && in_array($seg[1] ?? '', ['me', 'overview', 'businesses', 'log', 'bookings', 'payments', 'refunds', 'money'], true);
     }
 
     public function handle(array $seg): void
     {
         header('Content-Type: application/json');
-        if ($_SERVER['REQUEST_METHOD'] !== 'GET') $this->fail(405, 'Method not allowed.');
         $db = Database::getConnection();
         $page = $seg[1];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') $this->change($db, $seg);
+        if ($_SERVER['REQUEST_METHOD'] !== 'GET') $this->fail(405, 'Method not allowed.');
         if ($page === 'me') {
             $user = Auth::require();
             if (($user['role'] ?? '') === AdminAccess::STAFF_ROLE) {
@@ -47,10 +56,52 @@ class AdminController
         if ($page === 'businesses' && isset($seg[2], $seg[3]) && ctype_digit((string)$seg[2]) && $seg[3] === 'log' && !isset($seg[4])) {
             $this->json(['log' => AdminLog::recent($db, (int)$seg[2])]);
         }
+        $id = isset($seg[2]) && ctype_digit((string)$seg[2]) ? (int)$seg[2] : null;
+        if ($page === 'bookings' && !isset($seg[2])) $this->json(AdminMoney::bookings($db, $_GET, date('Y-m-d H:i:s')));
+        if ($page === 'bookings' && $id !== null && !isset($seg[3])) {
+            $b = AdminMoney::booking($db, $id);
+            if (!$b) $this->fail(404, 'Booking not found.');
+            $this->json(['booking' => $b]);
+        }
+        if ($page === 'payments' && !isset($seg[2])) $this->json(AdminMoney::payments($db, $_GET));
+        if ($page === 'payments' && $id !== null && !isset($seg[3])) {
+            $p = AdminMoney::payment($db, $id);
+            if (!$p) $this->fail(404, 'Payment not found.');
+            $this->json(['payment' => $p]);
+        }
+        if ($page === 'refunds' && !isset($seg[2])) $this->json(AdminMoney::refunds($db, $_GET));
+        if ($page === 'money' && !isset($seg[2])) $this->json(AdminMoney::summary($db, date('Y-m-d')));
         if ($page === 'log' && !isset($seg[2])) {
             $this->json(['log' => AdminLog::recent($db, null, (int)($_GET['limit'] ?? 50))]);
         }
         $this->fail(404, 'Not found.');
+    }
+
+    /**
+     * POST /admin/payments/{id}/refund {amount, reason}   refund part or all of a payment     refunds
+     * POST /admin/refunds/{id}/send                      send a waiting refund to Cashfree    refunds
+     * POST /admin/refunds/{id}/check                     ask Cashfree where a refund stands   refunds
+     */
+    private function change(PDO $db, array $seg): void
+    {
+        $id = isset($seg[2]) && ctype_digit((string)$seg[2]) ? (int)$seg[2] : null;
+        $action = $seg[3] ?? '';
+        $known = ($seg[1] === 'payments' && $action === 'refund') || ($seg[1] === 'refunds' && in_array($action, ['send', 'check'], true));
+        if ($id === null || !$known || isset($seg[4])) $this->fail(404, 'Not found.');
+        $admin = AdminAccess::require('refunds');
+        $body = json_decode((string)file_get_contents('php://input'), true);
+        try {
+            $refund = $seg[1] === 'payments'
+                ? AdminMoney::refund($db, $admin, $id, is_array($body) ? $body : [])
+                : AdminMoney::act($db, $admin, $id, $action);
+            $this->json(['refund' => $refund]);
+        } catch (InvalidArgumentException $e) {
+            $this->fail(422, $e->getMessage());
+        } catch (DomainException $e) {
+            $this->fail($e->getCode() === 404 ? 404 : 422, $e->getMessage());
+        } catch (RuntimeException $e) {
+            $this->fail(422, $e->getMessage());
+        }
     }
 
     private function json(array $data): void

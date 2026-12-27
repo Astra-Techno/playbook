@@ -44,4 +44,13 @@ foreach (['live', 'paused', 'licence', 'pending_review', 'draft', 'claim', 'susp
     if (!isset(AdminDashboard::STATUSES[$k])) check(false, "every status has words: $k");
 }
 
+// Changes an admin makes through a business's own pages, in words for the log.
+require_once __DIR__ . '/../src/AdminManage.php';
+check(AdminManage::words(['places', '7', 'sessions']) === 'Changed a session', 'a session change has words');
+check(AdminManage::words(['places', '7', 'diary', 'd12', 'cancel']) === 'Removed a diary booking', 'removing a diary booking is told apart from adding one');
+check(AdminManage::words(['places', 'installments', '4', 'collect']) === 'Recorded a balance as paid', 'a balance marked paid has words');
+check(AdminManage::words(['enquiries', '9', 'quote']) === 'Sent a quote' && AdminManage::words(['enquiries', '9', 'withdraw']) === null, 'a quote is logged; a customer withdrawing is not an admin change');
+check(AdminManage::words(['students', '3', 'paid']) === 'Marked a fee paid' && AdminManage::words(['batches', '2', 'join']) === null, 'a fee marked paid is logged; joining a batch is a customer act');
+check(AdminManage::words(['admin', 'licences', '3', 'approve']) === null && AdminManage::words(['bookings']) === null, 'calls in the admin dashboard are logged where they are made');
+
 exit($failed ? 1 : 0);

@@ -137,8 +137,12 @@ class BookingController {
                     ->execute([$id, $refund['total'] ?? 0, json_encode($refund ?? ['note' => 'Legacy booking: review original payment and terms manually']), $user_id]);
                 $refundId = (int)$booking->conn->lastInsertId();
                 if ($refund && !empty($b['payment_id'])) {
-                    $automatic = (new RefundService($booking->conn))->enqueue((int)$b['payment_id'], (int)$id, 'cancel:' . $id, 'cancellation', (int)$refund['venue'], (int)$refund['fee'], $user_id);
-                    $booking->conn->prepare('UPDATE booking_refunds SET refund_request_id=? WHERE id=?')->execute([$automatic['id'], $refundId]);
+                    $automatic = (new RefundService($booking->conn))->enqueueLeft((int)$b['payment_id'], (int)$id, 'cancel:' . $id, 'cancellation', (int)$refund['venue'], (int)$refund['fee'], $user_id);
+                    if ($automatic) $booking->conn->prepare('UPDATE booking_refunds SET refund_request_id=? WHERE id=?')->execute([$automatic['id'], $refundId]);
+                    else { // refunded in full already: nothing waits for review
+                        $booking->conn->prepare('DELETE FROM booking_refunds WHERE id=?')->execute([$refundId]);
+                        $refundId = null;
+                    }
                 }
             }
             $booking->conn->commit();

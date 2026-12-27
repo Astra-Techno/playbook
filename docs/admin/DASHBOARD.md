@@ -180,6 +180,42 @@ bookings are visible to customers, by the same rule as `VenuePublicationPolicy::
 - Rules in `utils/businessDay.js` follow the Partner app's `appointment_fields.dart`,
   `visit_fields.dart` and `class_fields.dart`.
 
+## Managing any business, bookings and money (PR 9)
+
+- **Manage this business** (Businesses panel, full admins): opens the owner's own pages,
+  `/my-venues/:id`, with setup, calendar and diary, enquiries, balances, menu, the day,
+  classes and licence. The server already let a full admin through the owner and staff checks
+  (`StaffAccess::canAtVenue`, `PlaceSetup::team`). Edit Venue, Staff and Delete stay
+  with the owner.
+- **The admin bar** (`components/AdminBar.vue`): on those pages a KoCourt admin who is not the owner
+  sees "Managing … as KoCourt admin. Your changes are logged." and **Back to admin**, which
+  reopens the business's panel.
+- **The log** (`src/AdminManage.php`): `index.php` calls `AdminManage::watch()` before routing. A
+  change (not a read) on an owner call, by a full admin who is neither the owner nor the
+  business's staff, is written to `admin_log` as `business_change`, with what it was in
+  words ("Changed a session", "Sent a quote", "Cancelled a booking"). It is written after the
+  reply, and only when the reply succeeded. The owner and staff are never logged.
+- **`/admin/bookings`** (`admin/AdminBookings.vue`, `GET /admin/bookings`, `GET /admin/bookings/{id}`):
+  every booking, upcoming, past or cancelled, searched by booking ID (a short number), customer,
+  phone or business. Each booking opens a panel with the customer, the business, the other
+  sessions of the order, the payments and their refunds. A full admin can cancel there
+  (`DELETE /bookings/:id`, as a business-side cancel: the customer gets back what is left,
+  fee included).
+- **`/admin/money`** (`admin/AdminMoney.vue`): the last 30 days paid in and refunded, refunds that
+  need an admin and those on the way (`GET /admin/money`), the refund queue (`GET /admin/refunds`)
+  and every payment (`GET /admin/payments`, `GET /admin/payments/{id}`).
+- **Refunds through Cashfree** (`admin/PaymentPanel.vue`, `src/AdminMoney.php`, permission `refunds`):
+  - `POST /admin/payments/{id}/refund {amount, reason}` refunds part or all of what is left,
+    the venue's part first, then KoCourt's fee. It does not cancel the booking.
+  - `POST /admin/refunds/{id}/send` sends a refund that waits for an admin.
+  - `POST /admin/refunds/{id}/check` asks Cashfree where a refund stands.
+  - All three go through `RefundService`, with the same checks against Cashfree as automatic
+    refunds. Test (demo) payments are refunded as pretend.
+  - Sends are logged (`refund_sent`, `refund_approve`).
+- **A cancel after a refund**: `RefundService::enqueueLeft` takes only what each part has left, so
+  cancelling a booking after an admin's partial refund refunds the rest instead of failing
+  (`BookingController::cancel`, `DayBookingCancel`).
+
 ## Schema
 
 `064_admin.sql` (schema v57): `admin_log`, and `users.admin_permissions`.
