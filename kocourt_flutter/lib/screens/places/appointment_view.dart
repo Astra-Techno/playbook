@@ -9,6 +9,7 @@ import 'licence_badge.dart';
 import 'places_logic.dart' show detailLines, travelLine;
 import 'visit_logic.dart';
 import 'visit_view.dart';
+import 'place_photos.dart';
 import '../../core/lang.dart';
 
 /// A salon, garage or similar: its hours and menu, then services, a day and a free time.
@@ -188,7 +189,7 @@ class _AppointmentViewState extends State<AppointmentView> {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
-    final image = '${_place['image_url'] ?? ''}';
+    final image = photoLink(_place['image_url']);
     final details = detailLines((widget.data['profile'] as Map?)?['details'], widget.fields);
     final today = _visit ? '' : hoursToday(_appointment);
     final travel = _visit ? travelLine(_appointment['area_km']) : null;
@@ -204,7 +205,7 @@ class _AppointmentViewState extends State<AppointmentView> {
             backgroundColor: Colors.white,
             flexibleSpace: FlexibleSpaceBar(
               background: image.isNotEmpty
-                  ? Image.network(image, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink())
+                  ? PlacePhotos(photos: placePhotos(_place))
                   : DecoratedBox(
                       decoration: BoxDecoration(color: brand.primary.withValues(alpha: 0.12)),
                       child: Icon(

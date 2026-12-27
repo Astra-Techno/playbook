@@ -5,6 +5,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
 import '../court_details/venue_contact.dart';
 import 'places_logic.dart';
+import 'place_photos.dart';
 import '../../core/lang.dart';
 
 /// A wedding or event service (a caterer, a photographer…): what it offers, how far it
@@ -96,7 +97,7 @@ class _ServiceViewState extends State<ServiceView> {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
-    final image = '${_place['image_url'] ?? ''}';
+    final image = photoLink(_place['image_url']);
     final facts = placeFacts({
       'capacity': _profile['capacity'],
       'details': _profile['details'],
@@ -116,7 +117,7 @@ class _ServiceViewState extends State<ServiceView> {
             backgroundColor: Colors.white,
             flexibleSpace: FlexibleSpaceBar(
               background: image.isNotEmpty
-                  ? Image.network(image, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink())
+                  ? PlacePhotos(photos: placePhotos(_place))
                   : DecoratedBox(
                       decoration: BoxDecoration(color: brand.primary.withValues(alpha: 0.12)),
                       child: Icon(serviceIcon('${_category['key']}'), size: 56, color: brand.primary.withValues(alpha: 0.5)),

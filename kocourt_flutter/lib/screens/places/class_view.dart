@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../court_details/venue_contact.dart';
 import 'class_logic.dart';
 import 'places_logic.dart' show detailLines;
+import 'place_photos.dart';
 import '../../core/lang.dart';
 
 /// A class business's page: what it teaches, Call and Directions, and its batches, each with
@@ -40,7 +41,7 @@ class ClassPlaceView extends StatelessWidget {
   Widget build(BuildContext context) {
     final brand = context.brand;
     final place = _place;
-    final image = '${place['image_url'] ?? ''}';
+    final image = photoLink(place['image_url']);
     final details = detailLines((data['profile'] as Map?)?['details'], fields);
     final batches = openBatches(data);
     final accepting = place['accepting_bookings'] != false;
@@ -54,7 +55,7 @@ class ClassPlaceView extends StatelessWidget {
             backgroundColor: Colors.white,
             flexibleSpace: FlexibleSpaceBar(
               background: image.isNotEmpty
-                  ? Image.network(image, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink())
+                  ? PlacePhotos(photos: placePhotos(place))
                   : DecoratedBox(
                       decoration: BoxDecoration(color: brand.primary.withValues(alpha: 0.12)),
                       child: Icon(classIcon(_category['key']), size: 56, color: brand.primary.withValues(alpha: 0.5)),

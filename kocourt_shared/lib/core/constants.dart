@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'api.dart';
 import 'icons.dart';
 
 class SportCategory {
@@ -39,8 +40,21 @@ const venueImages = {
   'other': 'https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=600&q=80',
 };
 
+/// A photo from the server as a link the app can load: a full URL stays as it is, and a path on
+/// the server (its Google Maps photo proxy, "/api/place-photo?ref=…") gets the API's host.
+/// Empty when there is no photo.
+String photoLink(Object? stored, {String? apiBase}) {
+  final url = '${stored ?? ''}'.trim();
+  if (url.isEmpty) return '';
+  if (url.startsWith('http://') || url.startsWith('https://')) return url;
+  if (!url.startsWith('/')) return '';
+  final origin = Uri.tryParse(apiBase ?? Api.baseUrl);
+  if (origin == null || !origin.hasScheme) return '';
+  return '${origin.scheme}://${origin.authority}$url';
+}
+
 String getVenueImage(Map<String, dynamic> venue) {
-  final img = venue['image_url'];
-  if (img is String && img.isNotEmpty) return img;
+  final img = photoLink(venue['image_url']);
+  if (img.isNotEmpty) return img;
   return venueImages[venue['type']] ?? venueImages['other']!;
 }

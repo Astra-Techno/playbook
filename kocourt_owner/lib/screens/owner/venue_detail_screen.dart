@@ -111,7 +111,7 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
       );
     }
 
-    final img = getVenueImage(_court!);
+    final ownPhoto = photoLink(_court!['image_url']);
     final can = VenueAbilities(owner: widget.openedAsOwner || venueOwnedBy(_court!, context.watch<AuthProvider>().userId), staffRole: widget.staffRole);
     final canManage = can.settings;
     // Halls, farm houses and studios are rented by the session, and wedding services are
@@ -137,9 +137,14 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
           SliverAppBar(
             expandedHeight: 200,
             pinned: true,
-            backgroundColor: context.brand.primary,
+            backgroundColor: context.brand.primaryDark,
+            foregroundColor: Colors.white,
             flexibleSpace: FlexibleSpaceBar(
-              background: CachedNetworkImage(imageUrl: img, fit: BoxFit.cover),
+              // The business's own photo; until it adds one, the purple of the app with its kind's icon
+              // (a stock court photo would be wrong for a salon or a hall).
+              background: ownPhoto.isNotEmpty
+                  ? CachedNetworkImage(imageUrl: ownPhoto, fit: BoxFit.cover, errorWidget: (_, _, _) => _noPhoto(sports))
+                  : _noPhoto(sports),
             ),
           ),
           SliverToBoxAdapter(
@@ -382,6 +387,11 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                     ],
                     const SizedBox(height: 16),
                   ],
+                  // No photo the business took itself yet: customers pass over listings without one.
+                  if (canManage && '${_court!['own_photos'] ?? ''}' == '0') ...[
+                    _addPhotosCard(),
+                    const SizedBox(height: 16),
+                  ],
                   _sectionLabel(ot('Venue settings')),
                   if (canManage)
                     _menuItem(AppIcons.pencil, ot('Edit Venue'), ot('Update name, location, rate, photos'), () {
@@ -582,6 +592,46 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
       child: Text(
         text.isEmpty ? text : text[0].toUpperCase() + text.substring(1).toLowerCase(),
         style: AppFonts.display(fontSize: 16, color: AppColors.textSecondary),
+      ),
+    );
+  }
+
+  Widget _noPhoto(bool sports) => DecoratedBox(
+        decoration: BoxDecoration(gradient: context.brand.gradient),
+        child: Center(
+          child: Icon(sports ? Icons.sports_tennis_rounded : Icons.storefront_outlined, size: 64, color: Colors.white.withValues(alpha: 0.85)),
+        ),
+      );
+
+  Widget _addPhotosCard() {
+    final brand = context.brand;
+    return Material(
+      color: brand.primary.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EditVenueScreen(courtId: widget.courtId))).then((_) => _load()),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Icon(Icons.add_a_photo_outlined, color: brand.primary, size: 28),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(ot('Add photos of your place'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: brand.primary)),
+                    const SizedBox(height: 2),
+                    Text(ot('Customers choose places with real photos. Add a cover and a few more.'),
+                        style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                  ],
+                ),
+              ),
+              Icon(AppIcons.chevronRight, size: 18, color: brand.primary),
+            ],
+          ),
+        ),
       ),
     );
   }

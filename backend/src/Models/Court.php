@@ -52,6 +52,37 @@ class Court {
      * Public court searches list places booked by the hour. Every other kind (halls, caterers,
      * salons…) is found through its own list. Unknown or empty categories read as courts.
      */
+    /**
+     * The photo a card shows, as SQL: the cover the business chose, else the first photo of its
+     * gallery, else the Google Maps photo of the place it was claimed from (a "places/…" reference).
+     * Pass the value through photoUrl().
+     */
+    public static function photoSql(string $alias): string
+    {
+        $a = preg_replace('/[^a-z_]/', '', $alias);
+        return "COALESCE(NULLIF($a.image_url, ''),
+            (SELECT cp.url FROM court_photos cp WHERE cp.court_id = $a.id ORDER BY cp.sort_order, cp.id LIMIT 1),
+            (SELECT pl.photo_reference FROM places pl WHERE pl.court_id = $a.id AND pl.photo_reference IS NOT NULL AND pl.photo_reference <> '' ORDER BY pl.id LIMIT 1))";
+    }
+
+    /**
+     * A stored photo as a URL the apps can load: a Google Maps reference ("places/…/photos/…") goes
+     * through the server's photo proxy, an upload saved with a local host gets this server's host,
+     * anything else stays as it is. Empty means no photo (null).
+     */
+    public static function photoUrl(?string $stored): ?string
+    {
+        $v = trim((string)$stored);
+        if ($v === '') return null;
+        if (str_starts_with($v, 'places/')) return '/api/place-photo?ref=' . rawurlencode($v);
+        if ((str_contains($v, 'localhost') || str_contains($v, '127.0.0.1')) && preg_match('|/uploads/([^?#\s]+)$|', $v, $m) && isset($_SERVER['HTTP_HOST'])) {
+            $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+            $dir = rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/\\');
+            return ($https ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . $dir . '/uploads/' . $m[1];
+        }
+        return $v;
+    }
+
     public static function hourlyOnlySql(string $alias): string
     {
         $others = array_keys(array_filter(BusinessCategory::ALL, fn($c) => $c['model'] !== BusinessCategory::SLOT));
@@ -76,6 +107,7 @@ class Court {
             $where = implode(" AND ", $conditions);
 
             $query = "SELECT c.*,
+                " . self::photoSql('c') . " AS card_photo,
                 AVG(r.rating) AS avg_rating,
                 COUNT(r.id)   AS review_count,
                 (6371 * acos(LEAST(1.0,

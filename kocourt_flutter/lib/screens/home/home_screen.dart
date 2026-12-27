@@ -785,7 +785,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (p['distance_km'] != null) trf('{0} km away', [p['distance_km']]),
                 if (nearPriceLine(p).isNotEmpty) nearPriceLine(p),
               ].join(' · '),
-              photo: p['page'] == 'court' ? getVenueImage(p) : (p['image_url'] as String?),
+              photo: p['page'] == 'court' ? getVenueImage(p) : photoLink(p['image_url']),
               section: '${p['section'] ?? 'sports'}',
               onTap: () => _openNear(p),
             ),

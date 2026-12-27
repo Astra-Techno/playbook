@@ -1466,4 +1466,6 @@ const ownerTamil = <String, String>{
   'Give deposit back': 'வைப்புத் தொகையைத் திருப்பிக் கொடு',
   'Keep deposit': 'வைப்புத் தொகையை வைத்துக்கொள்',
   'Rent out': 'வாடகைக்குக் கொடு',
+  'Add photos of your place': 'உங்கள் இடத்தின் படங்களைச் சேர்க்கவும்',
+  'Customers choose places with real photos. Add a cover and a few more.': 'உண்மையான படங்கள் உள்ள இடங்களையே வாடிக்கையாளர்கள் தேர்வு செய்கிறார்கள். ஒரு முகப்புப் படமும் இன்னும் சிலவும் சேர்க்கவும்.',
 };

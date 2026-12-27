@@ -109,9 +109,9 @@ class ExploreController
     public static function candidates(PDO $db, ?float $lat, ?float $lng): array
     {
         $rows = [];
-        $photo = "(SELECT cp.url FROM court_photos cp WHERE cp.court_id = c.id ORDER BY cp.sort_order, cp.id LIMIT 1)";
+        $photo = Court::photoSql('c');
         $rating = "(SELECT AVG(r.rating) FROM reviews r WHERE r.court_id = c.id) AS rating, (SELECT COUNT(*) FROM reviews r WHERE r.court_id = c.id) AS reviews";
-        $stmt = $db->query("SELECT c.id, c.name, c.category, c.location, c.lat, c.lng, COALESCE(NULLIF(c.image_url, ''), $photo) AS image_url,
+        $stmt = $db->query("SELECT c.id, c.name, c.category, c.location, c.lat, c.lng, $photo AS image_url,
                 c.hourly_rate AS from_price, NULL AS service_area_km, $rating
             FROM courts c WHERE " . VenuePublicationPolicy::visibleSql('c') . ' AND ' . Court::hourlyOnlySql('c'));
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) { $r['page'] = 'court'; $rows[] = $r; }
@@ -119,7 +119,7 @@ class ExploreController
             fn($k) => BusinessCategory::bookable($k) && BusinessCategory::model($k) !== BusinessCategory::SLOT));
         if ($others) {
             $in = implode(',', array_fill(0, count($others), '?'));
-            $stmt = $db->prepare("SELECT c.id, c.name, c.category, c.location, c.lat, c.lng, COALESCE(NULLIF(c.image_url, ''), $photo) AS image_url,
+            $stmt = $db->prepare("SELECT c.id, c.name, c.category, c.location, c.lat, c.lng, $photo AS image_url,
                     COALESCE((SELECT MIN(s.price) FROM hall_sessions s WHERE s.court_id = c.id AND s.active = 1),
                              (SELECT MIN(a.price_paise) / 100 FROM appointment_services a WHERE a.court_id = c.id AND a.active = 1),
                              (SELECT MIN(cb.fee_paise) / 100 FROM class_batches cb WHERE cb.court_id = c.id AND cb.status = 'open'),
@@ -152,7 +152,7 @@ class ExploreController
                 'section' => $isSports ? 'sports' : (BusinessCategory::ALL[$kind]['sector'] ?? 'everyday'),
                 'location' => $r['location'],
                 'distance_km' => $lat !== null && $lng !== null && is_numeric($r['lat']) && is_numeric($r['lng']) ? round(self::km($lat, $lng, (float)$r['lat'], (float)$r['lng']), 1) : null,
-                'image_url' => $r['image_url'] ?: null,
+                'image_url' => Court::photoUrl($r['image_url']),
                 'rating' => $r['rating'] !== null ? round((float)$r['rating'], 1) : null,
                 'reviews' => (int)$r['reviews'],
                 'from_price' => $r['from_price'] !== null && (float)$r['from_price'] > 0 ? (float)$r['from_price'] : null,

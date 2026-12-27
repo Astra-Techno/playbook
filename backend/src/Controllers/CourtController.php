@@ -43,7 +43,7 @@ class CourtController {
                 "description"         => $row["description"],
                 "location"            => $row["location"],
                 "hourly_rate"         => $row["hourly_rate"],
-                "image_url"           => self::normalizeImageUrl($row["image_url"]),
+                "image_url"           => Court::photoUrl($row["card_photo"] ?? $row["image_url"]) ?? '',
                 "lat"                 => $row["lat"],
                 "lng"                 => $row["lng"],
                 "open_time"           => $row["open_time"]           ?? "06:00:00",
@@ -114,6 +114,7 @@ class CourtController {
         Court::ensureListing($db);
         $stmt = $db->prepare("
             SELECT c.*,
+                   " . Court::photoSql('c') . " AS card_photo,
                    AVG(r.rating) AS avg_rating,
                    COUNT(r.id)   AS review_count
             FROM courts c
@@ -140,7 +141,14 @@ class CourtController {
         $row['amenities']    = $row['amenities'] ? json_decode($row['amenities'], true) : [];
         $row['avg_rating']   = $row['avg_rating']   !== null ? round((float)$row['avg_rating'], 1) : null;
         $row['review_count'] = (int)$row['review_count'];
-        $row['image_url']    = self::normalizeImageUrl($row['image_url']);
+        // Photos the business added itself (a cover or the gallery), not one from Google Maps:
+        // the business app asks for some while there are none.
+        $own = $db->prepare('SELECT COUNT(*) FROM court_photos WHERE court_id = ?');
+        $own->execute([(int)$row['id']]);
+        $cover = trim((string)($row['image_url'] ?? ''));
+        $row['own_photos'] = (int)$own->fetchColumn() + ($cover !== '' && !str_starts_with($cover, 'places/') ? 1 : 0);
+        $row['image_url']    = Court::photoUrl($row['card_photo'] ?? $row['image_url']) ?? '';
+        unset($row['card_photo']);
         http_response_code(200);
         echo json_encode(['court' => $row]);
     }
@@ -239,7 +247,7 @@ class CourtController {
                 'type'           => $row['type'],
                 'location'       => $row['location'],
                 'hourly_rate'    => $row['hourly_rate'],
-                'image_url'      => self::normalizeImageUrl($row['image_url']),
+                'image_url'      => Court::photoUrl($row['card_photo'] ?? $row['image_url']) ?? '',
                 'lat'            => $row['lat'],
                 'lng'            => $row['lng'],
                 'distance_km'    => isset($row['distance']) ? round((float)$row['distance'], 1) : null,

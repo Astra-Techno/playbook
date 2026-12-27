@@ -11,6 +11,7 @@ import 'class_view.dart' show ClassPlaceView;
 import 'appointment_view.dart';
 import 'places_logic.dart';
 import 'service_view.dart';
+import 'place_photos.dart';
 import '../../core/lang.dart';
 
 /// A hall, farm house or studio: what it offers, how to reach it, and a month of sessions.
@@ -119,7 +120,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
     if (_data!['appointment'] != null || _data!['visit'] != null) return AppointmentView(placeId: widget.placeId, data: _data!, fields: _fields);
     if (_data!['service'] != null) return ServiceView(placeId: widget.placeId, data: _data!, fields: _fields);
     final brand = context.brand;
-    final image = '${_place['image_url'] ?? ''}';
+    final image = photoLink(_place['image_url']);
     final facts = placeFacts({
       'capacity': _profile['capacity'],
       'details': _profile['details'],
@@ -137,7 +138,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
             backgroundColor: Colors.white,
             flexibleSpace: FlexibleSpaceBar(
               background: image.isNotEmpty
-                  ? Image.network(image, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink())
+                  ? PlacePhotos(photos: placePhotos(_place))
                   : DecoratedBox(
                       decoration: BoxDecoration(color: brand.primary.withValues(alpha: 0.12)),
                       child: Icon(Icons.celebration_outlined, size: 56, color: brand.primary.withValues(alpha: 0.5)),
