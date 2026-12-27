@@ -61,12 +61,19 @@ final class DayBookingCancel
                 $refundId = (int)$db->lastInsertId();
                 $service = new RefundService($db);
                 if ($refund && $refund['advance']['venue'] + $refund['advance']['fee'] > 0) {
-                    $advanceRequest = $service->enqueue($paymentId, (int)$booking['id'], 'cancel:' . $group, 'cancellation', $refund['advance']['venue'], $refund['advance']['fee'], $actorId);
-                    $queue[] = $advanceRequest;
-                    $db->prepare('UPDATE booking_refunds SET refund_request_id = ? WHERE id = ?')->execute([$advanceRequest['id'], $refundId]);
+                    $advanceRequest = $service->enqueueLeft($paymentId, (int)$booking['id'], 'cancel:' . $group, 'cancellation', $refund['advance']['venue'], $refund['advance']['fee'], $actorId);
+                    if ($advanceRequest) {
+                        $queue[] = $advanceRequest;
+                        $db->prepare('UPDATE booking_refunds SET refund_request_id = ? WHERE id = ?')->execute([$advanceRequest['id'], $refundId]);
+                    }
                 }
                 if ($refund && $refund['balance'] > 0) {
-                    $queue[] = $service->enqueue((int)$balance['payment_id'], (int)$booking['id'], 'cancel-balance:' . $group, 'cancellation', $refund['balance'], 0, $actorId);
+                    $balanceRequest = $service->enqueueLeft((int)$balance['payment_id'], (int)$booking['id'], 'cancel-balance:' . $group, 'cancellation', $refund['balance'], 0, $actorId);
+                    if ($balanceRequest) $queue[] = $balanceRequest;
+                }
+                if ($refund && !$queue && $refund['total'] > 0) { // refunded in full already: nothing waits for review
+                    $db->prepare('DELETE FROM booking_refunds WHERE id = ?')->execute([$refundId]);
+                    $refundId = null;
                 }
             }
             $db->commit();
@@ -80,7 +87,8 @@ final class DayBookingCancel
             try { $queue[$i] = (new RefundService($db))->process((int)$request['id']); } catch (Throwable $e) { /* stays queued */ }
         }
         $status = $queue ? RefundService::publicStatus($queue[0]) : ['id' => $refundId, 'status' => $refundId ? 'manual_review' : 'not_due', 'amount' => $refund ? $refund['total'] / 100 : null];
-        $status['amount'] = $refund ? $refund['total'] / 100 : ($status['amount'] ?? null);
+        // What is refunded now: less than the terms say when part was refunded before.
+        $status['amount'] = $queue ? array_sum(array_map(fn($r) => (int)$r['amount_paise'], $queue)) / 100 : ($refund && $refundId ? $refund['total'] / 100 : ($status['amount'] ?? null));
         $status['percent'] = $refund['percent'] ?? null;
         $status['expected_business_days'] = $policy['refund.expected_days'];
         $count = count($rows);

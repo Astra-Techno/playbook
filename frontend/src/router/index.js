@@ -344,6 +344,8 @@ const router = createRouter({
                 { path: '', name: 'admin', component: () => import('../admin/AdminOverview.vue'), meta: { title: 'Overview' } },
                 { path: 'businesses', name: 'admin-businesses', component: () => import('../admin/AdminBusinesses.vue'), meta: { title: 'Businesses' } },
                 { path: 'licences', name: 'admin-licences', component: () => import('../admin/AdminLicences.vue'), meta: { title: 'Licence checks' } },
+                { path: 'bookings', name: 'admin-bookings', component: () => import('../admin/AdminBookings.vue'), meta: { title: 'Bookings' } },
+                { path: 'money', name: 'admin-money', component: () => import('../admin/AdminMoney.vue'), meta: { title: 'Money' } },
                 { path: 'tools', name: 'admin-tools', component: () => import('../admin/AdminTools.vue'), meta: { title: 'Tools' } },
                 { path: 'settings', name: 'commerce-settings', component: () => import('../admin/AdminSettings.vue'), meta: { title: 'Commercial settings' } },
             ],

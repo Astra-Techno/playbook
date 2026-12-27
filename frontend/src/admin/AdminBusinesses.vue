@@ -10,7 +10,7 @@ import { count, day, when } from './format'
 import StatusBadge from './StatusBadge.vue'
 import {
     Search, X, ChevronLeft, ChevronRight, ExternalLink, EyeOff, Eye, CheckCircle2, MessageSquareWarning,
-    Phone, MapPin, User, History, Loader2, Store, SlidersHorizontal, BadgeCheck,
+    Phone, MapPin, User, History, Loader2, Store, SlidersHorizontal, BadgeCheck, Settings2,
 } from 'lucide-vue-next'
 
 const route = useRoute()
@@ -46,6 +46,9 @@ const load = async () => {
     loading.value = true
     try {
         result.value = (await axios.get('/admin/businesses', { params: { ...filters.value, per_page: 25 } })).data
+        // Back from managing a business: open its panel again.
+        const back = route.query.open && rows.value.find(r => String(r.id) === String(route.query.open))
+        if (back && !open.value) show(back)
     } catch (e) {
         toast.error(e.response?.data?.error || 'Could not load businesses')
     } finally { loading.value = false }
@@ -60,6 +63,8 @@ const statusChips = computed(() => result.value?.statuses || [])
 const allCount = computed(() => statusChips.value.reduce((s, c) => s + c.count, 0))
 const sections = computed(() => result.value?.sections || [])
 const canEdit = computed(() => (me.value.permissions || []).includes('businesses'))
+// Only full admins pass the owner's own checks, so only they manage a business through its pages.
+const canManage = computed(() => (me.value.permissions || []).includes('staff'))
 const range = computed(() => {
     const r = result.value
     if (!r || !r.total) return ''
@@ -265,6 +270,9 @@ const initials = (name) => (name || '?').split(/\s+/).map(w => w[0]).slice(0, 2)
                         </dl>
 
                         <div class="space-y-2">
+                            <RouterLink v-if="canManage" :to="`/my-venues/${open.id}`" class="btn-solid w-full"><Settings2 :size="15" /> Manage this business</RouterLink>
+                            <p v-if="canManage" class="text-xs text-slate-500">Opens the owner's own pages: setup, calendar, enquiries, bookings and more. Each change you make there is logged below.</p>
+                            <RouterLink :to="{ path: '/admin/bookings', query: { court_id: String(open.id), when: 'all' } }" class="btn-line w-full">Bookings of this business</RouterLink>
                             <a :href="`/courts/${open.id}`" target="_blank" rel="noopener" class="btn-line w-full"><ExternalLink :size="15" /> Open the customer page</a>
                             <template v-if="canEdit">
                                 <button v-if="open.status === 'pending_review'" class="btn-solid w-full" :disabled="busy" @click="review('approve')">

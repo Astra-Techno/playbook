@@ -131,7 +131,7 @@ final class AdminDashboard
             ['key' => 'reviews', 'label' => 'Businesses waiting for review', 'count' => $n("SELECT COUNT(*) FROM courts WHERE publication_state = 'pending_review'"), 'page' => 'businesses?status=pending_review'],
             ['key' => 'claims', 'label' => 'Claims to check', 'count' => $n("SELECT COUNT(*) FROM courts WHERE claim_status = 'pending'"), 'page' => 'tools'],
             ['key' => 'refunds', 'label' => 'Refunds needing a person', 'count' => $safe("SELECT COUNT(*) FROM refund_requests WHERE status IN ('failed', 'manual_review')")
-                + $safe("SELECT COUNT(*) FROM booking_refunds WHERE status = 'manual_review' AND refund_request_id IS NULL"), 'page' => 'tools'],
+                + $safe("SELECT COUNT(*) FROM booking_refunds WHERE status = 'manual_review' AND refund_request_id IS NULL"), 'page' => 'money'],
             ['key' => 'reports', 'label' => 'Chat reports to read', 'count' => $safe("SELECT COUNT(*) FROM user_reports WHERE status = 'open'"), 'page' => 'tools'],
             ['key' => 'payouts', 'label' => 'Payout requests', 'count' => $safe("SELECT COUNT(*) FROM payout_requests WHERE status = 'requested'"), 'page' => 'tools'],
         ];

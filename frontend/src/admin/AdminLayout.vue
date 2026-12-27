@@ -6,7 +6,7 @@ import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import { useAuthStore } from '../stores/auth'
 import {
-    LayoutDashboard, Store, BadgeCheck, Wrench, Settings, Menu, X, Search, LogOut, ArrowLeft, ChevronRight,
+    LayoutDashboard, Store, BadgeCheck, Wrench, Settings, CalendarCheck, Wallet, Menu, X, Search, LogOut, ArrowLeft, ChevronRight,
 } from 'lucide-vue-next'
 
 const auth = useAuthStore()
@@ -24,6 +24,8 @@ const nav = [
         { to: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true },
         { to: '/admin/businesses', label: 'Businesses', icon: Store },
         { to: '/admin/licences', label: 'Licence checks', icon: BadgeCheck, badge: 'licences' },
+        { to: '/admin/bookings', label: 'Bookings', icon: CalendarCheck },
+        { to: '/admin/money', label: 'Money', icon: Wallet, badge: 'refunds' },
     ] },
     { group: 'More', items: [
         { to: '/admin/tools', label: 'Tools', icon: Wrench, hint: 'Users, claims, payouts, demand' },

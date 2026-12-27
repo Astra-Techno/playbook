@@ -16,6 +16,9 @@ final class AdminLog
         'licence_approve' => 'Approved the licence',
         'licence_reject' => 'Rejected the licence',
         'licence_revoke' => 'Took back the licence',
+        'business_change' => 'Changed the business',
+        'refund_sent' => 'Sent a refund through Cashfree',
+        'refund_approve' => 'Sent a waiting refund to Cashfree',
     ];
 
     public static function write(PDO $db, array $admin, string $action, ?int $courtId = null, ?int $userId = null, array $detail = []): void
@@ -40,7 +43,8 @@ final class AdminLog
             $r['court_id'] = $r['court_id'] === null ? null : (int)$r['court_id'];
             $r['user_id'] = $r['user_id'] === null ? null : (int)$r['user_id'];
             $r['detail'] = $r['detail'] === null ? null : json_decode($r['detail'], true);
-            $r['words'] = self::ACTIONS[$r['action']] ?? $r['action'];
+            // A change made through the owner's pages says what it was.
+            $r['words'] = is_array($r['detail']) && is_string($r['detail']['what'] ?? null) ? $r['detail']['what'] : (self::ACTIONS[$r['action']] ?? $r['action']);
             return $r;
         }, $s->fetchAll(PDO::FETCH_ASSOC));
     }

@@ -13,6 +13,7 @@ import { useToastStore } from './stores/toast'
 import PayReview from './components/PayReview.vue'
 import { useNotificationsStore } from './stores/notifications'
 import AppHeader from './components/AppHeader.vue'
+import AdminBar from './components/AdminBar.vue'
 
 const auth          = useAuthStore()
 const toastStore    = useToastStore()
@@ -167,6 +168,7 @@ const submitPromptRating = async () => {
 
         <!-- Global Header (hidden on profile & court detail — they use in-page headers) -->
         <AppHeader v-if="!route.meta.hideHeader" />
+        <AdminBar />
 
         <!-- Page content -->
         <main ref="mainEl" class="relative flex-1 min-h-0 scrollbar-hide overscroll-y-contain touch-pan-y overflow-x-clip"

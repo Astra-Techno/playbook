@@ -137,6 +137,54 @@ check($log[1]['words'] === 'Hid the business' && $log[1]['admin_name'] === 'Zq A
     'each entry says who, which business, what and why');
 check(AdminLog::recent($db, null, 1)[0]['action'] === 'venue_restore', 'the whole log starts with the latest change');
 
+// An admin managing a business through its own pages: which business a change is for, and
+// whether it is someone else's (the owner and the business's staff are not logged).
+require_once __DIR__ . '/../src/AdminManage.php';
+check(AdminManage::courtFor($db, ['places', (string)$hall, 'setup'], []) === $hall, 'a change under /places/:id is for that business');
+check(AdminManage::courtFor($db, ['blocked-slots'], ['court_id' => $salon]) === $salon, 'a new block names its business in the body');
+$batch = $insert('class_batches', ['court_id' => $salon, 'name' => 'Zq Batch', 'weekdays' => '1', 'start_time' => '17:00', 'end_time' => '18:00', 'seats' => 5, 'fee_paise' => 0, 'mode' => 'place', 'status' => 'open']);
+check(AdminManage::courtFor($db, ['batches', (string)$batch], []) === $salon, 'a batch change is for the business running the batch');
+check(AdminManage::courtFor($db, ['batches', '999999999'], []) === null, 'nothing is logged for a batch that is not there');
+check(AdminManage::actingAsAdmin($db, $admin, $hall), 'an admin changing a business of another owner is logged');
+$own = $court('Zq Admin Own', 'hall', ['owner_id' => $admin['id']]);
+check(!AdminManage::actingAsAdmin($db, $admin, $own), 'an admin changing their own business is not');
+check(!AdminManage::actingAsAdmin($db, ['id' => $owner, 'role' => 'user'], $hall), 'an owner is never logged as an admin');
+AdminLog::write($db, $admin, 'business_change', $hall, null, ['what' => 'Changed a session', 'path' => "places/$hall/sessions"]);
+check(AdminLog::recent($db, $hall, 1)[0]['words'] === 'Changed a session', 'the log says what was changed through the owner pages');
+$db->exec("DELETE FROM class_batches WHERE id = $batch");
+$db->exec("DELETE FROM admin_log WHERE court_id = $own");
+
+// Money: an admin refunds part of a payment, a cancel afterwards refunds only what is left.
+require_once __DIR__ . '/../src/AdminMoney.php';
+$snap = json_encode(['price' => ['venue' => ['total' => 50000], 'fee' => ['total' => 2000]], 'gateway' => ['mode' => 'demo', 'environment' => 'sandbox']]);
+$customer = $insert('users', ['name' => 'Zq Payer', 'phone' => '8' . random_int(100000000, 999999999), 'created_at' => '2031-06-10 09:00:00']);
+$pay = $insert('payments', ['user_id' => $customer, 'cf_order_id' => 'demo_zq_' . random_int(1000, 9999), 'amount' => 520, 'type' => 'booking', 'status' => 'paid', 'commerce_snapshot' => $snap, 'created_at' => '2031-06-10 09:00:00']);
+$paidBooking = $insert('bookings', ['user_id' => $customer, 'court_id' => $arena, 'start_time' => '2031-07-01 18:00:00', 'end_time' => '2031-07-01 19:00:00', 'type' => 'hourly',
+    'total_price' => 520, 'status' => 'confirmed', 'payment_status' => 'paid', 'payment_id' => $pay, 'commerce_snapshot' => $snap, 'created_at' => '2031-06-10 09:00:00']);
+$p = AdminMoney::payment($db, $pay);
+check($p['refundable'] === ['total' => 520, 'venue' => 500, 'fee' => 20, 'why' => null], 'a paid payment can be refunded in full, by part');
+$refused = function (callable $fn): string { try { $fn(); return ''; } catch (InvalidArgumentException $e) { return $e->getMessage(); } };
+check(str_contains($refused(fn() => AdminMoney::refund($db, $admin, $pay, ['amount' => 600, 'reason' => 'Zq too much'])), 'At most'), 'an admin cannot refund more than was paid');
+check(str_contains($refused(fn() => AdminMoney::refund($db, $admin, $pay, ['amount' => 10, 'reason' => 'no'])), 'Say why'), 'an admin refund needs a reason');
+$r = AdminMoney::refund($db, $admin, $pay, ['amount' => 100.5, 'reason' => 'Zq lights failed']);
+check($r['status'] === 'simulated' && $r['amount'] === 100.5 && $r['venue_paise'] === 10050 && $r['fee_paise'] === 0, 'a test payment refund is pretend, from the venue part first');
+check(AdminLog::recent($db, $arena, 1)[0]['action'] === 'refund_sent', 'the refund is in the admin log');
+$db->beginTransaction();
+$rest = (new RefundService($db))->enqueueLeft($pay, $paidBooking, 'cancel:' . $paidBooking, 'cancellation', 50000, 2000, (int)$admin['id']);
+$db->commit();
+check((int)$rest['venue_paise'] === 39950 && (int)$rest['fee_paise'] === 2000, 'a cancel after it refunds only what is left');
+$db->beginTransaction();
+$again = (new RefundService($db))->enqueueLeft($pay, $paidBooking, 'cancel:' . $paidBooking, 'cancellation', 50000, 2000, (int)$admin['id']);
+$none = (new RefundService($db))->enqueueLeft($pay, $paidBooking, 'zq-other:' . $pay, 'cancellation', 100, 0, (int)$admin['id']);
+$db->commit();
+check((int)$again['id'] === (int)$rest['id'] && $none === null, 'the same cancel again gives the same refund; nothing more is left for another');
+check(AdminMoney::payment($db, $pay)['refundable']['why'] === 'all_refunded', 'the payment then reads as refunded in full');
+check(AdminMoney::booking($db, $paidBooking)['payments'][0]['id'] === $pay, 'a booking shows its payment');
+check(AdminMoney::bookings($db, ['q' => (string)$paidBooking, 'when' => 'all'], '2031-06-20 00:00:00')['total'] === 1, 'a booking id finds that booking alone');
+$db->exec("DELETE FROM refund_events WHERE refund_request_id IN (SELECT id FROM refund_requests WHERE payment_id = $pay)");
+$db->exec("DELETE FROM refund_requests WHERE payment_id = $pay");
+$db->exec("DELETE FROM user_notifications WHERE user_id = $customer");
+
 // Leave nothing behind for the other tests or a local copy.
 $db->exec("DELETE FROM admin_log WHERE court_id IN ($hall, $arena, $spark, $salon, $hidden)");
 $db->exec("DELETE FROM bookings WHERE created_at >= '2031-01-01'");

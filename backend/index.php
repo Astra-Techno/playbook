@@ -116,6 +116,10 @@ if (strpos($uri, '/api/') === 0) {
 // Split into segments; $seg[0] = first path part (e.g. 'auth', 'courts')
 $seg = array_values(array_filter(explode('/', $uri), 'strlen'));
 
+// An admin changing a business through its owner's pages is written to the admin log.
+require_once __DIR__ . '/src/AdminManage.php';
+AdminManage::watch($seg);
+
 if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'settings') {
     require_once __DIR__ . '/src/Controllers/SettingsController.php';
     (new SettingsController())->handle(); exit();
