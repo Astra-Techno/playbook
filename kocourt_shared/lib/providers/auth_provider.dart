@@ -14,6 +14,9 @@ class AuthProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   bool get isLoggedIn => _token != null && _user != null;
   bool get isAdmin => _user?['role'] == 'admin';
+  /// Full admins and admin staff. What staff may do comes from GET /admin/me; the server
+  /// checks every call.
+  bool get isAdminTeam => _user?['role'] == 'admin' || _user?['role'] == 'admin_staff';
   String get userName => _user?['name'] ?? '';
   String get userPhone => _user?['phone'] ?? '';
   String? get avatarUrl => _user?['avatar_url'];

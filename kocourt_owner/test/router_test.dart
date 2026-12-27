@@ -7,41 +7,41 @@ import 'package:provider/provider.dart';
 void main() {
   test('logged-out visitors are sent to login, except public legal pages', () {
     expect(
-      ownerRouteRedirect(loggedIn: false, isAdmin: false, location: '/'),
+      ownerRouteRedirect(loggedIn: false, isAdminTeam: false, location: '/'),
       '/login',
     );
     expect(
-      ownerRouteRedirect(loggedIn: false, isAdmin: false, location: '/admin'),
+      ownerRouteRedirect(loggedIn: false, isAdminTeam: false, location: '/admin'),
       '/login',
     );
     expect(
-      ownerRouteRedirect(loggedIn: false, isAdmin: false, location: '/refund-policy'),
+      ownerRouteRedirect(loggedIn: false, isAdminTeam: false, location: '/refund-policy'),
       isNull,
     );
     expect(
-      ownerRouteRedirect(loggedIn: false, isAdmin: false, location: '/contact'),
+      ownerRouteRedirect(loggedIn: false, isAdminTeam: false, location: '/contact'),
       isNull,
     );
   });
 
   test('a signed-in owner stays on home', () {
     expect(
-      ownerRouteRedirect(loggedIn: true, isAdmin: false, location: '/'),
+      ownerRouteRedirect(loggedIn: true, isAdminTeam: false, location: '/'),
       isNull,
     );
     expect(
-      ownerRouteRedirect(loggedIn: true, isAdmin: false, location: '/login'),
+      ownerRouteRedirect(loggedIn: true, isAdminTeam: false, location: '/login'),
       '/',
     );
   });
 
-  test('a signed-in non-admin is sent home from admin', () {
+  test('someone outside the admin team is sent home from admin', () {
     expect(
-      ownerRouteRedirect(loggedIn: true, isAdmin: false, location: '/admin'),
+      ownerRouteRedirect(loggedIn: true, isAdminTeam: false, location: '/admin'),
       '/',
     );
     expect(
-      ownerRouteRedirect(loggedIn: true, isAdmin: true, location: '/admin'),
+      ownerRouteRedirect(loggedIn: true, isAdminTeam: true, location: '/admin'),
       isNull,
     );
   });

@@ -111,7 +111,7 @@ class _OwnerProfileScreenState extends State<OwnerProfileScreen> {
                       phone: phone,
                       initial: initial,
                       avatarUrl: avatar is String ? avatar : null,
-                      role: auth.isAdmin ? 'Admin' : 'Venue owner',
+                      role: auth.isAdmin ? 'Admin' : auth.isAdminTeam ? 'Admin staff' : 'Venue owner',
                     ),
                     const SizedBox(height: 20),
 
@@ -169,7 +169,7 @@ class _OwnerProfileScreenState extends State<OwnerProfileScreen> {
             _menuItem(Icons.account_balance_outlined, ot('Payout settings'), () {
               context.push('/payout-settings');
             }),
-            if (auth.isAdmin)
+            if (auth.isAdminTeam)
               _menuItem(Icons.admin_panel_settings_outlined, ot('Admin panel'), () {
                 context.push('/admin');
               }),
