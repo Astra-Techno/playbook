@@ -22,7 +22,12 @@ const placeName = ref('')
 async function load() {
     failed.value = ''
     try { menu.value = (await axios.get(`/places/${id.value}/menu`)).data?.menu || [] }
-    catch (e) { failed.value = e.response?.status === 404 || e.response?.status === 403 ? 'Only the owner can change the menu.' : 'Could not load the menu.' }
+    catch (e) {
+        const s = e.response?.status
+        failed.value = s === 404 || s === 403 ? 'Only the owner can change the menu.'
+            : s === 422 ? 'This page is for salons, garages, home services and similar.'
+            : 'Could not load the menu.'
+    }
 }
 onMounted(() => {
     load()

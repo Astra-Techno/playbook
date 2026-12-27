@@ -41,6 +41,18 @@ class AuthController {
         return null;
     }
 
+    private static function smsMissing(): bool { return !PING4SMS_KEY || !PING4SMS_TEMPLATE_ID; }
+
+    /**
+     * Demo sign-in (no SMS, code 1234) is for local copies and CI only: the SMS settings are
+     * missing AND .env says APP_DEBUG=true. On any other server a missing setting refuses
+     * sign-in instead of letting 1234 open every account.
+     */
+    private static function demoOtp(): bool
+    {
+        return self::smsMissing() && strtolower((string)getenv('APP_DEBUG')) === 'true';
+    }
+
     /** Generate a 4-digit OTP, store in otp_tokens, send via ping4sms.
      *  Returns true on success, false on SMS failure. Demo mode skips sending. */
     private function generateAndSendOtp(string $phone): bool {
@@ -115,7 +127,14 @@ class AuthController {
             return;
         }
 
-        $demo =!PING4SMS_KEY || !PING4SMS_TEMPLATE_ID;
+        $demo = self::demoOtp();
+        if (!$demo && self::smsMissing()) {
+            // A live server without its SMS settings must not fall back to the demo code.
+            error_log('[KoCourt] OTP refused: PING4SMS_KEY or PING4SMS_TEMPLATE_ID is not set and APP_DEBUG is not true');
+            http_response_code(503);
+            echo json_encode(["message" => "Sign-in is unavailable right now. Please try again later."]);
+            return;
+        }
         if (!$demo && ($wait = $this->otpSendWait((string)$data->phone)) !== null) {
             http_response_code(429);
             header('Retry-After: ' . $wait);
@@ -166,7 +185,7 @@ class AuthController {
 
         // OTP verification — check otp_tokens table (set by send-otp)
         // Demo fallback: if no SMS key configured, also accept "1234"
-        $demo = !PING4SMS_KEY || !PING4SMS_TEMPLATE_ID;
+        $demo = self::demoOtp();
         $valid = $this->verifyOtpFromDB($data->phone, $data->otp);
         if (!$valid && $demo && $data->otp === '1234') $valid = true;
         if (!$valid) {

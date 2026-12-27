@@ -6,6 +6,8 @@
  *
  *   php scripts/staging_rehearsal.php
  */
+// Command line only: a web request must never seed, migrate or spend API quota.
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit("Command line only.\n"); }
 
 require_once __DIR__ . '/../config/env.php';
 

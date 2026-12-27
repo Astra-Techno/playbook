@@ -1,10 +1,12 @@
 <?php
 /**
  * Seed script: creates sample users, venues, bookings, and reviews.
- * Run via: php seed.php (or visit /api/seed if routed)
+ * Run via: php seed.php (command line only; never over the web)
  *
  * Uses direct DB access to insert test data.
  */
+// Command line only: a web request must never seed, migrate or spend API quota.
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit("Command line only.\n"); }
 require_once __DIR__ . '/config/database.php';
 
 header('Content-Type: application/json');

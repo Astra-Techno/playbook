@@ -1,6 +1,13 @@
 Options -MultiViews -Indexes
 RewriteEngine On
 
+# Only index.php, uploads/ and the key-protected scripts/migrate_web.php are for the web.
+# Code, settings, migrations, tests, private files and command-line scripts are refused.
+RewriteRule ^(seed\.php|config/|src/|migrations/|tests/|lang/|private/|vendor/) - [F,L]
+RewriteCond %{REQUEST_URI} !/scripts/migrate_web\.php$
+RewriteRule ^scripts/ - [F,L]
+RewriteRule ^uploads/.*\.(php|phtml|phar|pl|py|cgi|sh)$ - [F,L,NC]
+
 # Apache/CGI/LiteSpeed often drop Authorization before PHP
 RewriteCond %{HTTP:Authorization} .
 RewriteRule ^ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

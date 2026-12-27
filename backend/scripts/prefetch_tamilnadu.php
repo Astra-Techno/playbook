@@ -11,6 +11,8 @@
  * Already-cached cities are skipped automatically.
  * A 1.5 s sleep between cities keeps us under Google's per-second rate limit.
  */
+// Command line only: a web request must never seed, migrate or spend API quota.
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit("Command line only.\n"); }
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../src/Controllers/PlacesController.php';
