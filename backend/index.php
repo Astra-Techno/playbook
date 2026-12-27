@@ -4,9 +4,10 @@
 date_default_timezone_set('Asia/Kolkata');
 
 // ── Error reporting (reads APP_DEBUG from .env) ───────────────────────────
-// Set APP_DEBUG=false in production .env to silence errors
+// Errors show only where .env says APP_DEBUG=true (local copies and CI). A missing or
+// different value keeps them hidden, so a server without the line never shows a trace.
 $_debugEnv = @file_get_contents(__DIR__ . '/.env') ?: '';
-$_debug    = !preg_match('/APP_DEBUG\s*=\s*false/i', $_debugEnv);
+$_debug    = (bool)preg_match('/^\s*APP_DEBUG\s*=\s*["\']?true["\']?\s*(#.*)?$/mi', $_debugEnv);
 
 if ($_debug) {
     ini_set('display_errors', 1);
@@ -52,7 +53,8 @@ register_shutdown_function(function () use ($_debug) {
             http_response_code(500);
             header('Content-Type: application/json; charset=UTF-8');
         }
-        $payload = ['status' => 'error', 'message' => 'Fatal error: ' . $err['message']];
+        error_log('[KoCourt] fatal: ' . $err['message'] . ' @ ' . $err['file'] . ':' . $err['line']);
+        $payload = ['status' => 'error', 'message' => $_debug ? 'Fatal error: ' . $err['message'] : 'Something went wrong. Please try again.'];
         if ($_debug) {
             $payload['file'] = str_replace(__DIR__, '', $err['file']);
             $payload['line'] = $err['line'];
@@ -72,6 +74,11 @@ if ($origin !== '' && in_array($origin, $allowedOrigins, true)) {
     header('Vary: Origin');
 }
 header("Content-Type: application/json; charset=UTF-8");
+// The API is never framed or sniffed as another type, and does not say which PHP runs it.
+header_remove('X-Powered-By');
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: strict-origin-when-cross-origin');
 header("Cache-Control: no-store, no-cache, must-revalidate");
 header("Pragma: no-cache");
 header("Access-Control-Allow-Methods: OPTIONS,GET,POST,PUT,DELETE");
