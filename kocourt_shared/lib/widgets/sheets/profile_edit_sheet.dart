@@ -31,11 +31,11 @@ class ProfileEditSheet extends StatefulWidget {
 class _ProfileEditSheetState extends State<ProfileEditSheet> {
   final _nameController = TextEditingController();
   final _bioController = TextEditingController();
+  // Kept as it was: the sheet no longer asks (Profile is for every kind of booking, not only sport).
   String? _skillLevel;
   String? _nameError;
   bool _saving = false;
 
-  static const _skillLevels = ['beginner', 'intermediate', 'advanced', 'pro'];
 
   @override
   void initState() {
@@ -154,18 +154,6 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
             controller: _bioController,
             label: 'Bio (optional)',
             maxLines: 2,
-          ),
-          DropdownButtonFormField<String>(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            value: _skillLevel,
-            decoration: const InputDecoration(labelText: 'Skill level'),
-            items: _skillLevels
-                .map((s) => DropdownMenuItem(
-                      value: s,
-                      child: Text(s[0].toUpperCase() + s.substring(1)),
-                    ))
-                .toList(),
-            onChanged: (v) => setState(() => _skillLevel = v),
           ),
           SizedBox(
             height: 52,

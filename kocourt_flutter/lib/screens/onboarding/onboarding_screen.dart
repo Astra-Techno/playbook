@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../home/widgets/day_strip.dart';
+import '../home/section_art.dart';
 import '../../core/lang.dart';
 
 /// Set once the intro has been seen, so it shows on first launch only.
@@ -20,54 +20,92 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   int _page = 0;
 
   static List<Map<String, String>> get _pages => [
-    {'title': tr('Find courts near you'), 'desc': tr('Football, badminton, cricket, tennis and more, sorted by how close they are.')},
-    {'title': tr('See free hours at a glance'), 'desc': tr('Every venue shows its day. Pick an hour, pay, and your pass is ready.')},
-    {'title': tr('Play with your crew'), 'desc': tr('Add your squad, fill open spots from Play, and rebook in one tap.')},
+    {'title': tr('Book anything near you'), 'desc': tr('Courts, halls, salons, repairs, home services, classes and more, sorted by how close they are.')},
+    {'title': tr('Free times at a glance'), 'desc': tr('Pick a time or a date, pay safely, and your booking is confirmed.')},
+    {'title': tr('Everything in one place'), 'desc': tr('Your bookings, payments and chats with each business, all in one app.')},
   ];
 
-  /// Each slide previews the real feature it describes.
+  /// Each slide previews the real thing it describes, in the app's own drawings.
   Widget _visual(int i) {
     switch (i) {
       case 0:
-        const sports = ['turf', 'shuttle', 'cricket', 'tennis', 'swimming', 'basket'];
-        return Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          alignment: WrapAlignment.center,
-          children: [
-            for (final sp in sports)
-              Container(
-                width: 72,
-                height: 72,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [sportTint(sp).bg, Colors.white]),
-                  border: Border.all(color: AppColors.playerBorder),
-                ),
-                child: SportIcon(sp, size: 36, tint: Colors.white),
-              ),
-          ],
+        const keys = ['sports', 'venues', 'beauty', 'home', 'repairs', 'vehicles', 'health', 'learning', 'pets'];
+        return SizedBox(
+          width: 252,
+          child: GridView.count(
+            crossAxisCount: 3,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            children: [for (final k in keys) SectionArt(sectionKey: k, fallbackIcon: AppIcons.layoutGrid)],
+          ),
         );
       case 1:
         return KoCard(
-          sport: 'turf',
-          kicker: tr('Free tonight'),
-          title: 'Kick Arena',
-          meta: tr('Football · 2.4 km'),
-          badge: '7 PM',
-          middle: DayStrip(strip: 'ttfftftttftftfppt', tone: Color(0xFF047857), highlightHour: 19),
+          kicker: tr('Free today'),
+          title: 'Glow Salon',
+          meta: tr('Haircut · 1.2 km'),
+          badge: '4:30 PM',
+          middle: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (t, state) in [('3:00', 0), ('3:30', 2), ('4:00', 0), ('4:30', 1), ('5:00', 0), ('5:30', 2)])
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: state == 1 ? AppColors.playerPrimary : (state == 2 ? AppColors.borderLight : Colors.white),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: state == 1 ? AppColors.playerPrimary : AppColors.playerBorder),
+                  ),
+                  child: Text(
+                    t,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: state == 1 ? Colors.white : (state == 2 ? AppColors.textDisabled : AppColors.playerInk),
+                      decoration: state == 2 ? TextDecoration.lineThrough : null,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         );
       default:
         return KoCard(
-          kicker: tr('Your squad'),
-          title: tr('Tuesday 5s'),
-          meta: tr('Kick Arena · Tue 7 PM'),
-          badge: '\u20B9240',
-          middle: JerseyRow(names: ['Arjun K', 'Ravi', 'Sam', 'Priya'], open: 1, note: tr('1 spot open')),
+          kicker: tr('Coming up'),
+          title: tr('Your bookings'),
+          middle: Column(
+            children: [
+              _row('venues', 'Lakshmi Mahal', tr('Wedding · Sun 14 Feb')),
+              _row('home', tr('AC service at home'), tr('Sat · 10 AM')),
+              _row('sports', 'Smash Arena', tr('Badminton · Tue 7 PM')),
+            ],
+          ),
         );
     }
   }
+
+  static Widget _row(String key, String title, String meta) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(
+          children: [
+            SizedBox(width: 40, child: SectionArt(sectionKey: key, fallbackIcon: AppIcons.layoutGrid, radius: 11, padding: 4)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.playerInk)),
+                  Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
+                ],
+              ),
+            ),
+            Icon(AppIcons.checkCircle, size: 18, color: AppColors.secondary),
+          ],
+        ),
+      );
 
   void _next() {
     if (_page < _pages.length - 1) {
