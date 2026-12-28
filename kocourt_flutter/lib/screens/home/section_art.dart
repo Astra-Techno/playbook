@@ -8,7 +8,7 @@ const sectionArtKeys = {
 };
 
 /// The soft lavender behind every section drawing.
-const sectionTileColor = Color(0xFFF1ECFC);
+const sectionTileColor = Color(0xFFEFE7D7);
 
 /// A section's drawing on a soft lavender rounded square, the same for every
 /// section so the grid reads as one set. A section with no drawing shows its icon.
@@ -30,7 +30,7 @@ class SectionArt extends StatelessWidget {
           padding: EdgeInsets.all(padding),
           child: sectionArtKeys.contains(sectionKey)
               ? SvgPicture.asset('assets/sections/$sectionKey.svg', fit: BoxFit.contain)
-              : Icon(fallbackIcon, size: 30, color: const Color(0xFF5B21B6)),
+              : Icon(fallbackIcon, size: 30, color: const Color(0xFF16284C)),
         ),
       ),
     );

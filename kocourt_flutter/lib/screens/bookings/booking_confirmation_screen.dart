@@ -572,13 +572,13 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(tr('Venue'), style: TextStyle(color: Color(0xFFE5DAFF), fontSize: 12, fontWeight: FontWeight.w600)),
+                          Text(tr('Venue'), style: TextStyle(color: Color(0xFFF3E7CF), fontSize: 12, fontWeight: FontWeight.w600)),
                           Text(ticket.venue,
                               style: AppFonts.display(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis),
                           if (ticket.place.isNotEmpty)
-                            Text(ticket.place, style: const TextStyle(color: Color(0xFFE5DAFF), fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            Text(ticket.place, style: const TextStyle(color: Color(0xFFF3E7CF), fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
                         ],
                       ),
                     ),

@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="112.2 33.6 246.4 246.4" width="256" height="256">
 <defs>
-<linearGradient id="sWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8B5CF6"/><stop offset="1" stop-color="#3B0F8C"/></linearGradient>
-<linearGradient id="sFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C4B5FD"/><stop offset="1" stop-color="#7C3AED"/></linearGradient>
-<radialGradient id="sLight" cx=".5" cy="0" r=".8"><stop offset="0" stop-color="#DACBFC" stop-opacity=".55"/><stop offset="1" stop-color="#DACBFC" stop-opacity="0"/></radialGradient>
-<radialGradient id="cork" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#E3DBF5"/><stop offset="1" stop-color="#A39CAF"/></radialGradient>
-<linearGradient id="feath" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#CDBFED"/></linearGradient>
-<linearGradient id="frame" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A78BFA"/><stop offset="1" stop-color="#4C1D95"/></linearGradient>
+<linearGradient id="sWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A4479"/><stop offset="1" stop-color="#1A356A"/></linearGradient>
+<linearGradient id="sFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E3C68C"/><stop offset="1" stop-color="#2A4479"/></linearGradient>
+<radialGradient id="sLight" cx=".5" cy="0" r=".8"><stop offset="0" stop-color="#98B4EB" stop-opacity=".55"/><stop offset="1" stop-color="#98B4EB" stop-opacity="0"/></radialGradient>
+<radialGradient id="cork" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#ADBDDE"/><stop offset="1" stop-color="#A39CAF"/></radialGradient>
+<linearGradient id="feath" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#97ACD5"/></linearGradient>
+<linearGradient id="frame" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8FA3C7"/><stop offset="1" stop-color="#0E1A33"/></linearGradient>
 <clipPath id="head"><ellipse cx="0" cy="0" rx="34" ry="44"/></clipPath>
 </defs>
 
@@ -23,16 +23,16 @@
 <path d="M-6 0 L-12 -44 M0 0 V-46 M6 0 L12 -44" stroke="#A39CAF" stroke-width="1.2"/>
 <path d="M-19 -24 Q0 -30 19 -24" stroke="#A39CAF" stroke-width="1.2" fill="none"/>
 <circle cx="0" cy="6" r="12" fill="url(#cork)"/>
-<path d="M-11 2 H11" stroke="#D32FD3" stroke-width="3"/>
+<path d="M-11 2 H11" stroke="#385CA3" stroke-width="3"/>
 </g>
 
 <g transform="translate(262 150) rotate(28)">
-<g clip-path="url(#head)" stroke="#E9D5FF" stroke-width="1.1" opacity=".9"><path d="M-30 -50 V50" /><path d="M-22 -50 V50" /><path d="M-14 -50 V50" /><path d="M-6 -50 V50" /><path d="M2 -50 V50" /><path d="M10 -50 V50" /><path d="M18 -50 V50" /><path d="M26 -50 V50" /><path d="M-40 -42 H40" /><path d="M-40 -34 H40" /><path d="M-40 -26 H40" /><path d="M-40 -18 H40" /><path d="M-40 -10 H40" /><path d="M-40 -2 H40" /><path d="M-40 6 H40" /><path d="M-40 14 H40" /><path d="M-40 22 H40" /><path d="M-40 30 H40" /><path d="M-40 38 H40" /></g>
+<g clip-path="url(#head)" stroke="#9DB9F1" stroke-width="1.1" opacity=".9"><path d="M-30 -50 V50" /><path d="M-22 -50 V50" /><path d="M-14 -50 V50" /><path d="M-6 -50 V50" /><path d="M2 -50 V50" /><path d="M10 -50 V50" /><path d="M18 -50 V50" /><path d="M26 -50 V50" /><path d="M-40 -42 H40" /><path d="M-40 -34 H40" /><path d="M-40 -26 H40" /><path d="M-40 -18 H40" /><path d="M-40 -10 H40" /><path d="M-40 -2 H40" /><path d="M-40 6 H40" /><path d="M-40 14 H40" /><path d="M-40 22 H40" /><path d="M-40 30 H40" /><path d="M-40 38 H40" /></g>
 <ellipse cx="0" cy="0" rx="34" ry="44" fill="none" stroke="url(#frame)" stroke-width="7"/>
 <ellipse cx="-6" cy="-10" rx="22" ry="30" fill="none" stroke="#FFFFFF" stroke-opacity=".35" stroke-width="2"/>
 <path d="M-6 42 L0 62 L6 42" fill="none" stroke="url(#frame)" stroke-width="5"/>
 <rect x="-3" y="60" width="6" height="22" fill="#736B80"/>
-<rect x="-6" y="80" width="12" height="38" rx="5" fill="#7C3AED"/>
-<path d="M-6 86 L6 92 M-6 96 L6 102 M-6 106 L6 112" stroke="#CBB5FD" stroke-width="2"/>
+<rect x="-6" y="80" width="12" height="38" rx="5" fill="#2A4479"/>
+<path d="M-6 86 L6 92 M-6 96 L6 102 M-6 106 L6 112" stroke="#86A8EB" stroke-width="2"/>
 </g>
 </svg>

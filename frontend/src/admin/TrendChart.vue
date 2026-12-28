@@ -74,15 +74,15 @@ const summary = computed(() => {
                     class="fill-slate-500 text-[11px] tabular-nums">{{ axisFormat(t) }}</text>
             </g>
             <text v-for="l in xLabels" :key="l.i" :x="x(l.i)" :y="height - 8" text-anchor="middle" class="fill-slate-500 text-[11px]">{{ l.text }}</text>
-            <path :d="area" fill="#6D28D9" fill-opacity="0.1" />
-            <path :d="line" fill="none" stroke="#6D28D9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+            <path :d="area" fill="#22396B" fill-opacity="0.1" />
+            <path :d="line" fill="none" stroke="#22396B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
             <g v-if="last">
-                <circle :cx="x(last.i)" :cy="y(last.value)" r="4.5" fill="#6D28D9" stroke="#fff" stroke-width="2" />
+                <circle :cx="x(last.i)" :cy="y(last.value)" r="4.5" fill="#22396B" stroke="#fff" stroke-width="2" />
                 <text :x="x(last.i) + 8" :y="y(last.value)" dy="0.32em" class="fill-slate-700 text-[12px] font-semibold">{{ format(last.value) }}</text>
             </g>
             <g v-if="tip">
                 <line :x1="tip.left" :x2="tip.left" :y1="pad.top" :y2="pad.top + plotH" stroke="#94A3B8" stroke-width="1" />
-                <circle :cx="tip.left" :cy="y(tip.value)" r="5" fill="#6D28D9" stroke="#fff" stroke-width="2" />
+                <circle :cx="tip.left" :cy="y(tip.value)" r="5" fill="#22396B" stroke="#fff" stroke-width="2" />
             </g>
         </svg>
         <div v-if="tip" class="pointer-events-none absolute top-2 z-10 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg"

@@ -25,7 +25,7 @@ const summary = computed(() => {
   const free = bars.value.filter((b) => (b.state === 'f' || b.state === 'p') && !b.gone).map((b) => hourLabel(b.hour))
   return free.length ? `Free at ${free.slice(0, 4).join(', ')}${free.length > 4 ? ' and more' : ''}` : 'No free hours'
 })
-const color = (s) => (s === 'f' ? props.tone : s === 'p' ? '#F59E0B' : '#D9D4E6')
+const color = (s) => (s === 'f' ? props.tone : s === 'p' ? '#F59E0B' : '#D9CFBD')
 const axis = computed(() => [props.firstHour, 12, 18, props.firstHour + props.strip.length - 1].map((h) => hourLabel(h).replace(' ', '').replace('M', '')))
 </script>
 
@@ -37,7 +37,7 @@ const axis = computed(() => [props.firstHour, 12, 18, props.firstHour + props.st
           height: b.state === 't' || b.state === 'c' ? '55%' : '100%',
           background: color(b.state),
           opacity: b.gone ? 0.3 : 1,
-          outline: b.hour === highlight ? '2px solid #5B21B6' : 'none',
+          outline: b.hour === highlight ? '2px solid #16284C' : 'none',
           outlineOffset: '1px',
         }" />
     </div>

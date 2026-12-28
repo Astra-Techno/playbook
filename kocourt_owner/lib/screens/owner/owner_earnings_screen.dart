@@ -263,7 +263,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(ot('Paid online'), style: TextStyle(color: Color(0xFFE5DAFF), fontSize: 13, fontWeight: FontWeight.w600)),
+                Text(ot('Paid online'), style: TextStyle(color: Color(0xFFF3E7CF), fontSize: 13, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,

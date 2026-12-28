@@ -951,7 +951,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFFE5DAFF),
+                            color: Color(0xFFF3E7CF),
                           ),
                         ),
                         const SizedBox(height: 2),

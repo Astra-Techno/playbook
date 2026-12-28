@@ -32,7 +32,7 @@ defineProps({
             </div>
         </div>
         <div v-else class="space-y-3 px-5 py-4">
-            <div v-for="i in rows" :key="i" class="flex items-center gap-3.5 rounded-[18px] border border-[#F1EFF5] bg-white p-3.5">
+            <div v-for="i in rows" :key="i" class="flex items-center gap-3.5 rounded-[18px] border border-[#EFE9DC] bg-white p-3.5">
                 <div class="ko-bone h-[52px] w-[52px] shrink-0 rounded-[14px]" />
                 <div class="min-w-0 flex-1 space-y-2.5">
                     <div class="ko-bone h-3.5" :class="i % 2 ? 'w-3/4' : 'w-1/2'" />

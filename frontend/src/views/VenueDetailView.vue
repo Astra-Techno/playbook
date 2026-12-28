@@ -175,7 +175,7 @@ const menuGroups = computed(() => {
             <!-- Earnings summary card -->
             <div v-if="earnings" class="mx-4 mb-5 cursor-pointer"
                 @click="router.push(`/my-venues/${court.id}/earnings`)">
-                <div class="bg-gradient-to-br from-primary to-[#4C1D95] rounded-2xl p-4 text-white shadow-lg shadow-sm">
+                <div class="bg-gradient-to-br from-primary to-[#0E1A33] rounded-2xl p-4 text-white shadow-lg shadow-sm">
                     <div class="flex items-center justify-between mb-3">
                         <div class="flex items-center gap-2">
                             <TrendingUp :size="16" />
