@@ -8,6 +8,7 @@ import 'venue_listing.dart';
 import 'location_pick.dart';
 import '../../widgets/sheets/location_sheet.dart';
 import 'owner_copy.dart';
+import 'place_setup_screen.dart';
 
 class EditVenueScreen extends StatefulWidget {
   final int? courtId;
@@ -32,6 +33,10 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
   final _phoneCtrl = TextEditingController();
   bool _payAtVenue = false;
   String _type = 'shuttle';
+  // Adding: a sports venue (booked by the hour) or another kind of business, set up
+  // next in Business setup. Null until the owner picks.
+  bool? _sports;
+  bool get _business => isCreate && _sports == false;
   String? _imageUrl;
   List<Map<String, dynamic>> _photos = [];
   bool _canManage = true;
@@ -156,9 +161,13 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
       context.toastError(ot('Enter the venue name.'));
       return;
     }
+    if (isCreate && _sports == null) {
+      context.toastError(ot('Choose a sports venue or another business.'));
+      return;
+    }
     final rate = double.tryParse(_rateCtrl.text.trim());
     if (rate == null || rate <= 0) {
-      context.toastError(ot('Enter the hourly rate as a number, like 500.'));
+      context.toastError(_business ? ot('Enter your starting price as a number, like 500.') : ot('Enter the hourly rate as a number, like 500.'));
       return;
     }
     if (!locationReady(_locationCtrl.text, _lat, _lng)) {
@@ -179,26 +188,33 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
         'location': _locationCtrl.text.trim(),
         'lat': _lat,
         'lng': _lng,
-        'type': _type,
+        'type': _business ? 'other' : _type,
         'hourly_rate': _rateCtrl.text.trim(),
         'description': _descCtrl.text.trim(),
         'image_url': _imageUrl ?? '',
         'open_time': _openTimeCtrl.text.trim(),
         'close_time': _closeTimeCtrl.text.trim(),
-        'amenities': _amenities,
+        'amenities': _business ? <String>[] : _amenities,
         'landmark': _landmarkCtrl.text.trim(),
         'contact_phone': phone,
         'pay_at_venue': _payAtVenue,
       };
+      int? newId;
       if (isCreate) {
-        await Api().post('/courts', data: data);
+        final res = await Api().post('/courts', data: data);
+        newId = int.tryParse('${res.data is Map ? res.data['id'] : ''}');
       } else {
         await Api().put('/courts/${widget.courtId}', data: data);
       }
-      if (mounted) {
-        context.toastSuccess(isCreate ? ot('Venue added.') : ot('Venue saved.'));
-        Navigator.pop(context);
+      if (!mounted) return;
+      if (_business && newId != null) {
+        // Straight on to what kind of business it is: sessions, quotes, appointments, visits or classes.
+        context.toastSuccess(ot('Saved. Now tell us what kind of business it is.'));
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => PlaceSetupScreen(courtId: newId!)));
+        return;
       }
+      context.toastSuccess(isCreate ? ot('Venue added.') : ot('Venue saved.'));
+      Navigator.pop(context);
     } catch (error) {
       if (mounted) context.toastError(Api.failureMessage(error, fallback: ot('Save failed')));
     }
@@ -207,14 +223,14 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
 
   bool get _formReady => !_loading && _loadError == null && _canManage;
 
-  bool get _canSave => _formReady && !_saving;
+  bool get _canSave => _formReady && !_saving && (!isCreate || _sports != null);
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: Text(isCreate ? ot('Add Venue') : ot('Edit Venue'), style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(isCreate ? ot('Add a business') : ot('Edit Venue'), style: const TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           TextButton(
             onPressed: _canSave ? _save : null,
@@ -268,6 +284,24 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (isCreate) ...[
+                    _label(ot('WHAT DO YOU RUN?')),
+                    _kindCard(
+                      true,
+                      Icons.sports_soccer_outlined,
+                      ot('A sports venue'),
+                      ot('Courts, turfs, pools, nets. Players book by the hour.'),
+                    ),
+                    const SizedBox(height: 10),
+                    _kindCard(
+                      false,
+                      Icons.storefront_outlined,
+                      ot('Another business'),
+                      ot('Hall, wedding service, salon, garage, home service, classes and more.'),
+                    ),
+                    const SizedBox(height: 20),
+                  ],
+                  if (!isCreate || _sports != null) ...[
                   GestureDetector(
                     onTap: _pickImage,
                     child: Container(
@@ -333,8 +367,8 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                     ),
                   ],
                   const SizedBox(height: 20),
-                  _label(ot('VENUE NAME')),
-                  TextField(controller: _nameCtrl, decoration: const InputDecoration(hintText: 'e.g. KO Sports Arena')),
+                  _label(_business ? ot('BUSINESS NAME') : ot('VENUE NAME')),
+                  TextField(controller: _nameCtrl, decoration: InputDecoration(hintText: _business ? ot('e.g. Lakshmi Mahal') : 'e.g. KO Sports Arena')),
                   const SizedBox(height: 16),
                   _label(ot('LOCATION')),
                   const SizedBox(height: 8),
@@ -404,6 +438,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                     title: Text(ot('Let customers pay at the venue')),
                     subtitle: Text(ot('They book now and pay cash or UPI at the desk. Mark each one collected in the booking.')),
                   ),
+                  if (!_business) ...[
                   const SizedBox(height: 16),
                   _label(ot('SPORT TYPE')),
                   const SizedBox(height: 8),
@@ -431,8 +466,17 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                       );
                     }).toList(),
                   ),
+                  ],
                   const SizedBox(height: 16),
-                  _label(ot('HOURLY RATE (\u20B9)')),
+                  _label(_business ? ot('STARTING PRICE (\u20B9)') : ot('HOURLY RATE (\u20B9)')),
+                  if (_business)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        ot('Your lowest price, shown on your listing. You set your full prices in the next step.'),
+                        style: TextStyle(fontSize: 12, color: AppColors.textMuted, height: 1.4),
+                      ),
+                    ),
                   TextField(
                     controller: _rateCtrl,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -442,6 +486,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                   const SizedBox(height: 16),
                   _label(ot('DESCRIPTION')),
                   TextField(controller: _descCtrl, maxLines: 3, decoration: InputDecoration(hintText: ot('Facilities, parking, etc.'))),
+                  if (!_business) ...[
                   const SizedBox(height: 16),
                   _label(ot('AMENITIES')),
                   const SizedBox(height: 8),
@@ -463,10 +508,47 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                       );
                     }).toList(),
                   ),
+                  ],
+                  ],
                   const SizedBox(height: 40),
                 ],
               ),
             ),
+    );
+  }
+
+  Widget _kindCard(bool sports, IconData icon, String title, String subtitle) {
+    final sel = _sports == sports;
+    return Material(
+      color: sel ? AppColors.primary.withValues(alpha: 0.08) : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: sel ? AppColors.primary : AppColors.border, width: sel ? 1.6 : 1),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => setState(() => _sports = sports),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Icon(icon, color: sel ? AppColors.primary : AppColors.textSecondary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 2),
+                    Text(subtitle, style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.35)),
+                  ],
+                ),
+              ),
+              Icon(sel ? Icons.radio_button_checked : Icons.radio_button_off, color: sel ? AppColors.primary : AppColors.textDisabled),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

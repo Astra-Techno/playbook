@@ -285,7 +285,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                     builder: (_) => const EditVenueScreen(),
                   )).then((_) => _load()),
                   icon: const Icon(AppIcons.plus, size: 16),
-                  label: Text(ot('Add your first venue')),
+                  label: Text(ot('Add your first business')),
                 ),
               ],
             ),
