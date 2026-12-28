@@ -14,7 +14,7 @@ class SportTint {
 
 SportTint sportTint(Object? type) => switch ('${type ?? ''}'.trim().toLowerCase()) {
       'turf' || 'football' => const SportTint(Color(0xFFE7F8F0), Color(0xFF047857)),
-      'cricket' => const SportTint(Color(0xFFF3EEFF), Color(0xFF5521B5)),
+      'cricket' => const SportTint(Color(0xFFEFE7D7), Color(0xFF5521B5)),
       'shuttle' || 'badminton' => const SportTint(Color(0xFFFFF4E5), Color(0xFFB45309)),
       'tennis' => const SportTint(Color(0xFFE8F0FE), Color(0xFF1D4ED8)),
       'swimming' => const SportTint(Color(0xFFE0F2FE), Color(0xFF0369A1)),
@@ -24,7 +24,7 @@ SportTint sportTint(Object? type) => switch ('${type ?? ''}'.trim().toLowerCase(
       'pickleball' => const SportTint(Color(0xFFF2F9E1), Color(0xFF4D7C0F)),
       'table_tennis' || 'table tennis' || 'tt' => const SportTint(Color(0xFFFDECF3), Color(0xFFBE185D)),
       'volleyball' => const SportTint(Color(0xFFE6F7F5), Color(0xFF0F766E)),
-      _ => const SportTint(Color(0xFFF3EEFF), Color(0xFF5521B5)),
+      _ => const SportTint(Color(0xFFEFE7D7), Color(0xFF5521B5)),
     };
 
 /// "Football" for "turf"; empty when the type is unknown or blank.
@@ -135,7 +135,7 @@ class TimePlate extends StatelessWidget {
               const SizedBox(height: 3),
               Text(bottom,
                   maxLines: 1,
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: filled ? (tint == null ? const Color(0xFFE5DAFF) : Colors.white.withValues(alpha: 0.85)) : brand)),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: filled ? (tint == null ? const Color(0xFFF3E7CF) : Colors.white.withValues(alpha: 0.85)) : brand)),
             ],
           ],
         ),

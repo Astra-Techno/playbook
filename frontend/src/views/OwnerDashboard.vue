@@ -773,7 +773,7 @@ const handleAvatarUpload = async (event) => {
                 <template v-else-if="analytics">
                     <!-- Summary cards -->
                     <div class="grid grid-cols-2 gap-3 mb-5">
-                        <div class="col-span-2 bg-gradient-to-br from-primary to-[#4C1D95] rounded-2xl p-4 text-white">
+                        <div class="col-span-2 bg-gradient-to-br from-primary to-[#0E1A33] rounded-2xl p-4 text-white">
                             <p class="text-xs font-semibold opacity-80 mb-1">{{ t('Total Revenue (30 days)') }}</p>
                             <p class="text-3xl font-extrabold">{{ rupees(analytics.summary?.total_revenue || 0) }}</p>
                             <p class="text-xs opacity-70 mt-1">{{ analytics.summary?.total_bookings || 0 }} {{ t('bookings') }} · {{ analytics.summary?.unique_players || 0 }} {{ t('players') }}</p>

@@ -19,7 +19,7 @@ class DayStrip extends StatelessWidget {
   final int firstHour;
 
   static const _peak = Color(0xFFF59E0B);
-  static const _taken = Color(0xFFD9D4E6);
+  static const _taken = Color(0xFFD9CFBD);
 
   @override
   Widget build(BuildContext context) {

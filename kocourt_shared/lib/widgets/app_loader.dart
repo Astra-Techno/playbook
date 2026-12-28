@@ -47,7 +47,7 @@ class SkeletonBox extends StatelessWidget {
         width: width,
         height: height,
         decoration: ShapeDecoration(
-          color: const Color(0xFFECEAF0),
+          color: const Color(0xFFE8E0D0),
           shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(radius)),
         ),
       );

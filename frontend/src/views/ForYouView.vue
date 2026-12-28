@@ -43,9 +43,9 @@ const quick = [
 
 // ── Banner: one slide per section near the customer (sports always) ──
 const ALL_SLIDES = [
-    { badge: 'WEDDING SEASON', title: 'Book your hall for the big day', line: 'See free dates and send one enquiry', cta: 'See halls', section: 'venues', icon: PartyPopper, bg: 'linear-gradient(135deg,#A78BFA,#6D28D9 45%,#2E1065)' },
-    { badge: 'PLAY TONIGHT', title: 'Courts free near you', line: 'Badminton, turf and cricket nets by the hour', cta: 'See courts', section: 'sports', icon: Trophy, bg: 'linear-gradient(135deg,#8B5CF6,#5B21B6 45%,#1E0A4A)' },
-    { badge: 'AT YOUR DOOR', title: 'AC service, plumber, electrician', line: 'They come to you; pay after the work', cta: 'Book a visit', section: 'home', icon: House, bg: 'linear-gradient(135deg,#C084FC,#7C3AED 45%,#3B0764)' },
+    { badge: 'WEDDING SEASON', title: 'Book your hall for the big day', line: 'See free dates and send one enquiry', cta: 'See halls', section: 'venues', icon: PartyPopper, bg: 'linear-gradient(135deg,#8FA3C7,#22396B 45%,#0E1A33)' },
+    { badge: 'PLAY TONIGHT', title: 'Courts free near you', line: 'Badminton, turf and cricket nets by the hour', cta: 'See courts', section: 'sports', icon: Trophy, bg: 'linear-gradient(135deg,#2A4479,#16284C 45%,#0B1529)' },
+    { badge: 'AT YOUR DOOR', title: 'AC service, plumber, electrician', line: 'They come to you; pay after the work', cta: 'Book a visit', section: 'home', icon: House, bg: 'linear-gradient(135deg,#8FA3C7,#2A4479 45%,#0E1A33)' },
     { badge: 'NEW TERM', title: 'Classes for every age', line: 'Dance, music, tuition and more, by the month', cta: 'See classes', section: 'learning', icon: GraduationCap, bg: 'linear-gradient(135deg,#A5B4FC,#4F46E5 45%,#1E1B4B)' },
 ]
 const slides = computed(() => {
@@ -79,7 +79,7 @@ const openHit = (h) => { searching.value = false; query.value = ''; open(h.secti
 const PLANS = [
     { title: 'A wedding or function', line: 'Hall, food, decor, photos', section: 'venues', icon: Heart, bg: 'linear-gradient(135deg,#F472B6,#9D174D)' },
     { title: 'Fix something at home', line: 'AC, plumber, electrician', section: 'home', icon: Wrench, bg: 'linear-gradient(135deg,#FBBF24,#C2410C)' },
-    { title: 'Look after yourself', line: 'Salon, doctor, gym', section: 'beauty', icon: Flower2, bg: 'linear-gradient(135deg,#8B5CF6,#4C1D95)' },
+    { title: 'Look after yourself', line: 'Salon, doctor, gym', section: 'beauty', icon: Flower2, bg: 'linear-gradient(135deg,#2A4479,#0E1A33)' },
     { title: 'Play and learn', line: 'Courts and classes', section: 'sports', icon: Trophy, bg: 'linear-gradient(135deg,#34D399,#047857)' },
 ]
 
@@ -166,12 +166,12 @@ onUnmounted(() => clearInterval(timer))
 <template>
     <div class="min-h-full bg-surface pb-28">
         <!-- Purple header -->
-        <header class="rounded-b-[28px] bg-primary-dark px-5 pb-5 text-white" :style="{ paddingTop: 'max(1rem, env(safe-area-inset-top, 0px))' }">
+        <header class="rounded-b-[28px] bg-gradient-to-br from-[#22396B] to-primary px-5 pb-5 text-white" :style="{ paddingTop: 'max(1rem, env(safe-area-inset-top, 0px))' }">
             <div class="flex items-center gap-2">
                 <button type="button" class="flex min-h-[44px] min-w-0 flex-1 items-center gap-1.5 text-left" @click="router.push('/sports')">
-                    <MapPin :size="17" class="shrink-0 text-[#C4B5FD]" />
+                    <MapPin :size="17" class="shrink-0 text-amber-brand" />
                     <span class="truncate text-[14px] font-bold">{{ place || t('Near you') }}</span>
-                    <ChevronDown :size="17" class="shrink-0 text-[#C4B5FD]" />
+                    <ChevronDown :size="17" class="shrink-0 text-[#E3C68C]" />
                 </button>
                 <LangSwitch class="shrink-0" />
                 <button v-if="auth.isLoggedIn" type="button" :aria-label="t('Open notifications')"
@@ -221,14 +221,14 @@ onUnmounted(() => clearInterval(timer))
         <h2 class="px-5 pb-2.5 pt-6 text-[19px] font-extrabold text-on-surface">{{ t('Browse by section') }}</h2>
         <div class="grid grid-cols-4 gap-x-2.5 gap-y-3 px-5">
             <button v-for="s in grid" :key="s.key" type="button" class="flex flex-col items-center gap-1.5 text-center active:scale-95" @click="open(s.key)">
-                <span class="flex aspect-square w-full items-center justify-center rounded-[18px] bg-[#F1ECFC] p-2">
+                <span class="flex aspect-square w-full items-center justify-center rounded-[18px] bg-[#EFE7D7] p-2">
                     <img v-if="sectionArt(s.key)" :src="sectionArt(s.key)" alt="" class="h-full w-full object-contain" loading="lazy" />
-                    <component :is="sectionIcon(s.key)" v-else :size="30" :stroke-width="1.8" class="text-[#5B21B6]" />
+                    <component :is="sectionIcon(s.key)" v-else :size="30" :stroke-width="1.8" class="text-[#16284C]" />
                 </span>
                 <span class="line-clamp-2 w-full font-semibold leading-[1.2] text-on-surface" :class="lang === 'ta' ? 'text-[9.5px] tracking-[-0.2px]' : 'text-[12px]'">{{ tab(s.key) }}</span>
             </button>
             <button v-if="sections.length > 8" type="button" class="flex flex-col items-center gap-1.5 text-center active:scale-95" @click="showAll = true">
-                <span class="flex aspect-square w-full items-center justify-center rounded-[18px] bg-[#F1ECFC] text-[#5B21B6]"><LayoutGrid :size="30" :stroke-width="1.8" /></span>
+                <span class="flex aspect-square w-full items-center justify-center rounded-[18px] bg-[#EFE7D7] text-[#16284C]"><LayoutGrid :size="30" :stroke-width="1.8" /></span>
                 <span class="line-clamp-2 w-full font-semibold leading-[1.2] text-on-surface" :class="lang === 'ta' ? 'text-[9.5px] tracking-[-0.2px]' : 'text-[12px]'">{{ t('All {0} sections').replace('{0}', sections.length) }}</span>
             </button>
         </div>

@@ -19,7 +19,7 @@ const forYouKey = 'foryou';
 /// Icon tint per section: a soft square behind a deeper icon, as in the design.
 ({Color bg, Color fg}) sectionTint(String key) => switch (key) {
   'sports' => (bg: const Color(0xFFE6F4EA), fg: const Color(0xFF15803D)),
-  'venues' => (bg: const Color(0xFFF3EEFF), fg: const Color(0xFF5B21B6)),
+  'venues' => (bg: const Color(0xFFEFE7D7), fg: const Color(0xFF16284C)),
   'events' => (bg: const Color(0xFFFDECF3), fg: const Color(0xFFBE185D)),
   'home' => (bg: const Color(0xFFFEF3E2), fg: const Color(0xFFB45309)),
   'beauty' => (bg: const Color(0xFFFCE8EF), fg: const Color(0xFF9D174D)),
@@ -29,7 +29,7 @@ const forYouKey = 'foryou';
   'repairs' => (bg: const Color(0xFFF1F1F4), fg: const Color(0xFF3F3B4A)),
   'everyday' => (bg: const Color(0xFFFEF9C3), fg: const Color(0xFF854D0E)),
   'pets' => (bg: const Color(0xFFECFCCB), fg: const Color(0xFF3F6212)),
-  _ => (bg: const Color(0xFFF1EEF8), fg: const Color(0xFF4C1D95)),
+  _ => (bg: const Color(0xFFEFE7D7), fg: const Color(0xFF0E1A33)),
 };
 
 /// Quick chips under the search: what people book most, and the section each opens.
@@ -77,7 +77,7 @@ class ForYouHeader extends StatelessWidget {
     return Container(
       padding: EdgeInsets.fromLTRB(20, top + 8, 16, 18),
       decoration: BoxDecoration(
-        color: brand.primaryDark,
+        gradient: brand.gradient,
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
       ),
       child: Column(
@@ -97,7 +97,7 @@ class ForYouHeader extends StatelessWidget {
                       constraints: const BoxConstraints(minHeight: 44),
                       child: Row(
                         children: [
-                          const Icon(AppIcons.mapPin, size: 17, color: Color(0xFFC4B5FD)),
+                          const Icon(AppIcons.mapPin, size: 17, color: AppColors.amber),
                           const SizedBox(width: 6),
                           Flexible(
                             child: Text(place,
@@ -105,7 +105,7 @@ class ForYouHeader extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
                           ),
-                          const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Color(0xFFC4B5FD)),
+                          const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Color(0xFFE3C68C)),
                         ],
                       ),
                     ),
@@ -251,11 +251,11 @@ class _HeroBannerState extends State<HeroBanner> {
     final have = {for (final s in widget.sections) '${s['key']}'};
     final all = [
       _Slide(tr('WEDDING SEASON'), tr('Book your hall for the big day'), tr('See free dates and send one enquiry'), tr('See halls'),
-          'venues', Icons.celebration_outlined, const [Color(0xFFA78BFA), Color(0xFF6D28D9), Color(0xFF2E1065)]),
+          'venues', Icons.celebration_outlined, const [Color(0xFF8FA3C7), Color(0xFF22396B), Color(0xFF0E1A33)]),
       _Slide(tr('PLAY TONIGHT'), tr('Courts free near you'), tr('Badminton, turf and cricket nets by the hour'), tr('See courts'),
-          'sports', Icons.sports_tennis_rounded, const [Color(0xFF8B5CF6), Color(0xFF5B21B6), Color(0xFF1E0A4A)]),
+          'sports', Icons.sports_tennis_rounded, const [Color(0xFF2A4479), Color(0xFF16284C), Color(0xFF0B1529)]),
       _Slide(tr('AT YOUR DOOR'), tr('AC service, plumber, electrician'), tr('They come to you; pay after the work'), tr('Book a visit'),
-          'home', Icons.home_repair_service_outlined, const [Color(0xFFC084FC), Color(0xFF7C3AED), Color(0xFF3B0764)]),
+          'home', Icons.home_repair_service_outlined, const [Color(0xFF8FA3C7), Color(0xFF2A4479), Color(0xFF0E1A33)]),
       _Slide(tr('NEW TERM'), tr('Classes for every age'), tr('Dance, music, tuition and more, by the month'), tr('See classes'),
           'learning', Icons.school_outlined, const [Color(0xFFA5B4FC), Color(0xFF4F46E5), Color(0xFF1E1B4B)]),
     ];
@@ -532,7 +532,7 @@ class PlanningRow extends StatelessWidget {
     final cards = [
       (tr('A wedding or function'), tr('Hall, food, decor, photos'), 'venues', Icons.favorite_border_rounded, const [Color(0xFFF472B6), Color(0xFF9D174D)]),
       (tr('Fix something at home'), tr('AC, plumber, electrician'), 'home', Icons.build_outlined, const [Color(0xFFFBBF24), Color(0xFFC2410C)]),
-      (tr('Look after yourself'), tr('Salon, doctor, gym'), 'beauty', Icons.spa_outlined, const [Color(0xFF8B5CF6), Color(0xFF4C1D95)]),
+      (tr('Look after yourself'), tr('Salon, doctor, gym'), 'beauty', Icons.spa_outlined, const [Color(0xFF2A4479), Color(0xFF0E1A33)]),
       (tr('Play and learn'), tr('Courts and classes'), 'sports', Icons.sports_tennis_rounded, const [Color(0xFF34D399), Color(0xFF047857)]),
     ];
     return SizedBox(

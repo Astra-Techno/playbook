@@ -4,7 +4,7 @@ import 'fonts.dart';
 import 'package:flutter/services.dart';
 import '../widgets/page_transition.dart';
 
-/// Per-app brand. Both apps share the logo violet (design v4 "Pro Light").
+/// Per-app brand. Both apps share navy, cream and amber.
 class BrandTokens extends ThemeExtension<BrandTokens> {
   final Color primary;
   final Color primaryDark;
@@ -24,16 +24,16 @@ class BrandTokens extends ThemeExtension<BrandTokens> {
     required this.gradient,
   });
 
-  // Customer app: the home redesign palette (deep purple header, lavender ground).
+  // Customer app: navy header, cream ground, amber highlights.
   static const player = BrandTokens(
-    primary: Color(0xFF5B21B6),
-    primaryDark: Color(0xFF2E1065),
-    primaryLight: Color(0xFF8B5CF6),
+    primary: Color(0xFF16284C),
+    primaryDark: Color(0xFF0E1A33),
+    primaryLight: Color(0xFF2A4479),
     onPrimary: Color(0xFFFFFFFF),
-    surface: Color(0xFFF7F6FB),
-    ink: Color(0xFF1A1530),
+    surface: Color(0xFFF8F3E9),
+    ink: Color(0xFF14213D),
     gradient: LinearGradient(
-      colors: [Color(0xFF6D28D9), Color(0xFF2E1065)],
+      colors: [Color(0xFF22396B), Color(0xFF16284C)],
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
     ),
@@ -93,49 +93,55 @@ extension BrandContext on BuildContext {
 
 class AppColors {
   // Both apps' brand (the approved home design), for call sites without context.
-  static const primary = Color(0xFF5B21B6);
-  static const primaryDark = Color(0xFF2E1065);
-  static const primaryLight = Color(0xFF8B5CF6);
+  static const primary = Color(0xFF16284C);
+  static const primaryDark = Color(0xFF0E1A33);
+  static const primaryLight = Color(0xFF2A4479);
   static const onPrimary = Color(0xFFFFFFFF);
 
   // Customer app constants (BrandTokens.player), for call sites without context.
-  static const playerPrimary = Color(0xFF5B21B6);
-  static const playerPrimaryDark = Color(0xFF2E1065);
-  static const playerPrimaryLight = Color(0xFF8B5CF6);
-  static const playerSurface = Color(0xFFF7F6FB);
-  static const playerInk = Color(0xFF1A1530);
-  static const playerBorder = Color(0xFFECEAF0);
+  static const playerPrimary = Color(0xFF16284C);
+  static const playerPrimaryDark = Color(0xFF0E1A33);
+  static const playerPrimaryLight = Color(0xFF2A4479);
+  static const playerSurface = Color(0xFFF8F3E9);
+  static const playerInk = Color(0xFF14213D);
+  static const playerBorder = Color(0xFFE8E0D0);
 
   // Owner brand constants (for owner-only hardcodes when context is awkward)
-  static const ownerPrimary = Color(0xFF5B21B6);
-  static const ownerPrimaryDark = Color(0xFF2E1065);
-  static const ownerPrimaryLight = Color(0xFF8B5CF6);
-  static const ownerSurface = Color(0xFFF7F6FB);
-  static const ownerInk = Color(0xFF1A1530);
+  static const ownerPrimary = Color(0xFF16284C);
+  static const ownerPrimaryDark = Color(0xFF0E1A33);
+  static const ownerPrimaryLight = Color(0xFF2A4479);
+  static const ownerSurface = Color(0xFFF8F3E9);
+  static const ownerInk = Color(0xFF14213D);
 
   // Secondary - forest green for success/confirmed states
   static const secondary = Color(0xFF047857);
   static const secondaryLight = Color(0xFF10B981);
   static const onSecondary = Color(0xFFFFFFFF);
 
+  // Amber highlight: offers, banner buttons, the location pin. Always with navy text.
+  static const amber = Color(0xFFFFB547);
+  // Cream ground and the deeper cream for tiles.
+  static const cream = Color(0xFFF8F3E9);
+  static const creamDeep = Color(0xFFEFE7D7);
+
   // Accent - gold for ratings/premium
   static const accent = Color(0xFFFFB800);
   static const accentDark = Color(0xFFE5A600);
 
   // Neutrals
-  static const surface = Color(0xFFF7F6FB);
+  static const surface = Color(0xFFF8F3E9);
   static const surfaceWhite = Color(0xFFFFFFFF);
   static const surfaceDim = Color(0xFFF0F1F3);
   static const surfaceMuted = Color(0xFFE8EAED);
 
   // Text
-  static const textPrimary = Color(0xFF1A1530);
+  static const textPrimary = Color(0xFF14213D);
   static const textSecondary = Color(0xFF5B6475);
   static const textMuted = Color(0xFF6B7280); // v4: small text must pass 4.5:1
   static const textDisabled = Color(0xFFD1D5DB);
 
   // Borders
-  static const border = Color(0xFFECEAF0);
+  static const border = Color(0xFFE8E0D0);
   static const borderLight = Color(0xFFF3F4F6);
 
   // States
@@ -158,13 +164,13 @@ class AppColors {
 
   // Gradients
   static const primaryGradient = LinearGradient(
-    colors: [Color(0xFF6D28D9), Color(0xFF2E1065)],
+    colors: [Color(0xFF22396B), Color(0xFF0E1A33)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const ownerGradient = LinearGradient(
-    colors: [Color(0xFF6D28D9), Color(0xFF2E1065)],
+    colors: [Color(0xFF22396B), Color(0xFF0E1A33)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );

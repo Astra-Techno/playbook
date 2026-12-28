@@ -7,7 +7,7 @@ const SVGS = Object.fromEntries(
 
 const TINTS = {
   football: ['#E7F8F0', '#047857'],
-  cricket: ['#F3EEFF', '#5521B5'],
+  cricket: ['#EFE7D7', '#5521B5'],
   badminton: ['#FFF4E5', '#B45309'],
   tennis: ['#E8F0FE', '#1D4ED8'],
   swimming: ['#E0F2FE', '#0369A1'],
@@ -29,7 +29,7 @@ export function sportKey(type) {
 
 /** { bg, fg } for a sport; violet when unknown (matches the app). */
 export function sportTint(type) {
-  const [bg, fg] = TINTS[sportKey(type)] ?? ['#F3EEFF', '#5521B5']
+  const [bg, fg] = TINTS[sportKey(type)] ?? ['#EFE7D7', '#5521B5']
   return { bg, fg }
 }
 

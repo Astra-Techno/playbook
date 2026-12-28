@@ -63,7 +63,7 @@
         position: relative;
         overflow: hidden;
         border-radius: 8px;
-        background: #ECEAF0;
+        background: #E8E0D0;
     }
     .ko-bone::after {
         content: "";
@@ -77,7 +77,7 @@
 
     /* Photos (v-photo): a soft lavender wash with a shine while loading, then the photo fades in. */
     .ko-photo {
-        background: linear-gradient(135deg, #EDE9FE, #F6F3FE);
+        background: linear-gradient(135deg, #F3EBDB, #F8F3E9);
         opacity: 1;
     }
     .ko-photo:not(.is-loaded) {
@@ -163,7 +163,7 @@
     /* Matchday card ground for blocks that can't use KoCard.vue (same look). */
     .ko-surface {
         @apply rounded-[20px] border border-outline-variant p-4;
-        background: linear-gradient(160deg, #F1EBFD, #fff 70%);
+        background: linear-gradient(160deg, #EFE7D7, #fff 70%);
     }
 
     /* ── v4 sports touches (match kocourt_shared/lib/widgets/sport_tags.dart) ── */
@@ -228,8 +228,8 @@
 /* A person's picture, as in the apps: a circle with a thin white ring and a soft shadow;
    with no photo, their initials in the brand colour on soft lavender. */
 .ko-avatar {
-    background: #F1ECFC;
-    color: #5B21B6;
+    background: #EFE7D7;
+    color: #16284C;
     border: 2px solid #fff;
     box-shadow: 0 2px 8px rgb(91 33 182 / 0.18);
 }

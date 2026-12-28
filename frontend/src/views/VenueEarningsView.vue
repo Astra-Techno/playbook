@@ -82,7 +82,7 @@ const maxMonthly = computed(() => {
         <template v-else-if="data">
 
             <!-- Summary cards -->
-            <div class="bg-gradient-to-br from-primary to-[#4C1D95] px-5 pt-5 pb-8">
+            <div class="bg-gradient-to-br from-primary to-[#0E1A33] px-5 pt-5 pb-8">
                 <p class="text-white/70 text-xs font-bold uppercase tracking-wider mb-3">{{ t('Revenue Overview') }}</p>
                 <div class="grid grid-cols-2 gap-3">
                     <div class="bg-white/15 rounded-2xl px-4 py-3">

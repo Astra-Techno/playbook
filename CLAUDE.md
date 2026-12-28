@@ -67,7 +67,7 @@ Additive-only SQL migrations in `backend/migrations/`. Each ALTER wrapped in try
 - `<script setup>` with Composition API everywhere
 - Axios with global Authorization header set from localStorage
 - CSS utility classes: `.btn-primary`, `.btn-secondary`, `.input-field`, `.card`, `.badge`, `.page-gutter` (px-5), `.glass-blur`
-- Colors: primary `#a93100` (terracotta), secondary `#006e29` (green)
+- Colors: navy `#16284C` (primary), cream `#F8F3E9` (page), amber `#FFB547` (highlights, navy text on it), green `#047857` (free/confirmed)
 - Icons: lucide-vue-next
 - Teleport pattern: child views inject into `#header-subtitle`, `#header-action`, `#header-extra` DOM slots
 
@@ -75,7 +75,7 @@ Additive-only SQL migrations in `backend/migrations/`. Each ALTER wrapped in try
 - Provider + ChangeNotifier for state
 - GoRouter with refreshListenable(authProvider) for reactive auth redirects
 - Dio with method tunneling interceptor (same as Vue)
-- Colors: primary `#E23D28`, secondary `#1B8C3D`
+- Colors: navy `#16284C`, cream `#F8F3E9`, amber `AppColors.amber` `#FFB547`; brand tokens in `kocourt_shared/lib/core/theme.dart`
 - Icons: Material Icons mapped from Lucide names via `kocourt_shared/core/icons.dart`
 - Inline `Map<String,dynamic>` models (no model classes)
 - `if (mounted)` guard after every async gap in StatefulWidgets
