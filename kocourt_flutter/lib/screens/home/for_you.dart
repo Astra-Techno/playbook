@@ -46,6 +46,7 @@ class ForYouHeader extends StatelessWidget {
     super.key,
     required this.place,
     required this.firstName,
+    this.fullName = '',
     required this.signedIn,
     required this.avatarUrl,
     required this.unread,
@@ -58,6 +59,8 @@ class ForYouHeader extends StatelessWidget {
 
   final String place;
   final String firstName;
+  /// For the avatar's initials (first and last word); the greeting uses [firstName].
+  final String fullName;
   final bool signedIn;
   final String? avatarUrl;
   final int unread;
@@ -160,17 +163,7 @@ class ForYouHeader extends StatelessWidget {
               else
                 Semantics(
                   label: trf('Signed in as {0}', [firstName]),
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    clipBehavior: Clip.antiAlias,
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                    child: avatarUrl != null
-                        ? CachedNetworkImage(imageUrl: avatarUrl!, width: 44, height: 44, fit: BoxFit.cover)
-                        : Text(firstName.isEmpty ? '?' : firstName[0].toUpperCase(),
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: brand.primaryDark)),
-                  ),
+                  child: AppAvatar(name: fullName.isEmpty ? firstName : fullName, url: avatarUrl, size: 44),
                 ),
             ],
           ),

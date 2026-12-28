@@ -42,6 +42,7 @@ export 'widgets/app_dialog.dart';
 export 'widgets/app_feedback.dart';
 export 'widgets/app_loader.dart';
 export 'widgets/app_photo.dart';
+export 'widgets/app_avatar.dart';
 export 'widgets/undo.dart';
 export 'widgets/load_error.dart';
 export 'widgets/app_nav_bar.dart';

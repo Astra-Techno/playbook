@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../core/fonts.dart';
 
 import '../core/theme.dart';
+import 'app_avatar.dart';
 import 'ko_card.dart';
 
 /// The person's card at the top of Profile in both apps: who they are (role), name,
@@ -26,22 +26,11 @@ class ProfileHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brand = context.brand.primary;
-    final hasPhoto = avatarUrl != null && avatarUrl!.isNotEmpty;
     return KoCard(
       kicker: role == null || role!.isEmpty ? null : role,
       title: name,
       meta: phone,
-      badgeWidget: Container(
-          width: 56,
-          height: 56,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(color: brand, borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white, width: 2)),
-          alignment: Alignment.center,
-          child: hasPhoto
-              ? Image.network(avatarUrl!, width: 56, height: 56, fit: BoxFit.cover)
-              : Text(initial, style: AppFonts.display(fontSize: 26, color: Colors.white)),
-      ),
+      badgeWidget: AppAvatar(name: name, url: avatarUrl, size: 60),
       stats: stats,
     );
   }
