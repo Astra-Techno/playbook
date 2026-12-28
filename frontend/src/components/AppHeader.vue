@@ -1,11 +1,12 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Bell, ChevronLeft } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationsStore } from '../stores/notifications'
 import LangSwitch from './LangSwitch.vue'
-import { t, lang } from '../i18n'
+import { sectionGreeting } from '../utils/sections'
+import { t } from '../i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -16,9 +17,39 @@ const isHome    = computed(() => route.path === '/' || !!route.meta.isHome)
 const isSection = computed(() => route.name === 'sports' || route.name === 'section')
 const isDetail  = computed(() => !isSection.value && (!!route.params.id || route.meta.isDetail))
 const firstName = computed(() => (auth.user?.name || '').trim().split(' ')[0] || '')
-const greeting  = computed(() => {
-    if (route.name === 'sports') return firstName.value ? t('Game on, {0}').replace('{0}', firstName.value) : t('Find your game')
-    return firstName.value ? t('Hello, {0}').replace('{0}', firstName.value) : t('What do you need today?')
+const greeting  = computed(() => sectionGreeting(route.name === 'sports' ? 'sports' : String(route.params.key || ''), firstName.value, t))
+// Shrinks a long greeting until it fits on its line, as the app does, rather than cutting it.
+const greetingEl = ref(null)
+const greetingSize = ref(25)
+// Too long even at the smallest size (Tamil, mostly): two lines at a readable size instead.
+const greetingWraps = ref(false)
+let fitting = 0
+async function fitGreeting() {
+    const run = ++fitting
+    greetingWraps.value = false
+    greetingSize.value = 25
+    await nextTick()
+    const el = greetingEl.value
+    while (run === fitting && el && greetingSize.value > 16 && el.scrollWidth > el.clientWidth) {
+        greetingSize.value -= 1
+        await nextTick()
+    }
+    if (run === fitting && el && el.scrollWidth > el.clientWidth) {
+        greetingWraps.value = true
+        greetingSize.value = 18
+    }
+}
+watch([greeting, isSection], fitGreeting)
+// Measure again once the fonts (Noto Sans Tamil comes later) have loaded.
+onMounted(() => {
+    fitGreeting()
+    window.addEventListener('resize', fitGreeting)
+    document.fonts?.ready.then(fitGreeting)
+    document.fonts?.addEventListener?.('loadingdone', fitGreeting)
+})
+onUnmounted(() => {
+    window.removeEventListener('resize', fitGreeting)
+    document.fonts?.removeEventListener?.('loadingdone', fitGreeting)
 })
 const initial   = computed(() => (firstName.value[0] || 'K').toUpperCase())
 const title     = computed(() => route.meta.title || '')
@@ -39,7 +70,7 @@ const hasNotifications = computed(() => notifications.count > 0)
         <div class="flex items-center gap-2.5 px-5 pb-1.5 pt-1">
             <div class="min-w-0 flex-1">
                 <div id="header-subtitle" class="flex min-h-[18px] items-center gap-1 text-[12px]"></div>
-                <h1 class="truncate font-display font-black leading-[1.12] text-on-surface" :class="lang === 'ta' ? 'text-[19px]' : 'text-[25px]'">{{ greeting }}</h1>
+                <h1 ref="greetingEl" class="font-display font-black leading-[1.15] text-on-surface" :class="greetingWraps ? 'line-clamp-2' : 'truncate'" :style="{ fontSize: greetingSize + 'px' }">{{ greeting }}</h1>
             </div>
             <button type="button" :aria-label="t('Open notifications')" @click="router.push(auth.isLoggedIn ? '/notifications' : '/login')"
                 class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-outline-variant bg-white active:scale-95">

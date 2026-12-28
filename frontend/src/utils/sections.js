@@ -85,3 +85,22 @@ export function searchSections(rows, query, { tab = (k) => SECTION_TABS[k] || k,
     }
     return out
 }
+
+// The greeting at the top of a section, as in the app: what the page is for, with the
+// customer's first name where it reads well; the same line without it when signed out.
+const GREETINGS = {
+    sports: ['Game on, {0}', 'Find your game'],
+    venues: ['Plan your event, {0}', 'Plan your event'],
+    events: ['Make it a day to remember', 'Make it a day to remember'],
+    beauty: ['Look your best, {0}', 'Look your best'],
+    home: ['Get it fixed today', 'Get it fixed today'],
+    repairs: ['Get it fixed today', 'Get it fixed today'],
+    health: ['Take care, {0}', 'Take care'],
+    learning: ['Learn something new', 'Learn something new'],
+    vehicles: ['Keep it running, {0}', 'Keep it running'],
+}
+export function sectionGreeting(key, first, tr = (s) => s) {
+    const [named, plain] = GREETINGS[key] || ['Hello, {0}', 'What do you need today?']
+    const name = String(first || '').trim()
+    return name ? tr(named).replace('{0}', name) : tr(plain)
+}
