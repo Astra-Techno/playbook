@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kocourt/screens/home/sections_logic.dart';
+import 'package:kocourt/screens/places/places_logic.dart' show placesMatching;
 
 void main() {
   final now = DateTime(2027, 2, 10, 9);
@@ -158,5 +159,36 @@ void main() {
     expect(nearPriceLine({'from_price': 500, 'unit': 'hour'}), '₹500 an hour');
     expect(nearPriceLine(near.popular.single), 'from ₹60');
     expect(nearKind(near.popular.single), 'Salon');
+  });
+
+  test('section landing: free further on names the weekday', () {
+    // 10 Feb 2027 is a Wednesday: three days on is Saturday.
+    expect(freeWhenLine({'free': {'day': 3, 'at': '09:00'}}, now: now), 'Sat 9 AM');
+    expect(freeWhenLine({'free': {'day': 3, 'at': null}}, now: now), 'Free Sat');
+    expect(freeWhenLine({'free': {'day': 1, 'at': null}}, now: now), 'Free tomorrow');
+    expect(freeWhenLine({'free': null}, now: now), '');
+  });
+
+  test('section landing: chips, sorts and which sections have a free row', () {
+    expect(sectionFreeDays.map(sectionDayChip), ['Today', 'Tomorrow', 'This weekend']);
+    expect(sectionFreeTitle('weekend'), 'Free this weekend');
+    expect(sectionFreeTitle('odd'), 'Free right now');
+    expect(sectionSorts.map(sectionSortLabel), ['Nearby', 'Best rated', 'Lowest price']);
+    expect(sectionHasFreeRow('beauty') && sectionHasFreeRow('venues'), isTrue);
+    expect(sectionHasFreeRow('learning') || sectionHasFreeRow('sports'), isFalse);
+  });
+
+  test('section landing: rating line and search', () {
+    expect(ratingLine({'rating': 4.5, 'reviews': 12}), '★ 4.5 (12)');
+    expect(ratingLine({'rating': 4, 'reviews': 0}), '★ 4');
+    expect(ratingLine({'rating': null, 'reviews': 0}), '');
+    final places = [
+      {'name': 'Style Zone Salon', 'location': 'Bazaar St, Sivakasi'},
+      {'name': 'Glow Studio', 'location': 'Virudhunagar', 'landmark': 'Near bus stand'},
+    ];
+    expect(placesMatching(places, '').length, 2);
+    expect(placesMatching(places, ' SIVAKASI ').single['name'], 'Style Zone Salon');
+    expect(placesMatching(places, 'bus').single['name'], 'Glow Studio');
+    expect(placesMatching(places, 'spa'), isEmpty);
   });
 }

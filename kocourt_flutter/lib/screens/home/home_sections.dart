@@ -8,6 +8,7 @@ import 'sections_logic.dart';
 import 'ghost_places.dart' show placesToShow;
 import 'widgets/ghost_card.dart';
 import '../places/places_body.dart';
+import 'section_landing.dart';
 import '../../core/lang.dart';
 
 /// The section of Home the customer last opened ('sports', 'venues', 'events'…), saved on
@@ -385,28 +386,47 @@ Future<List<Map<String, dynamic>>> fetchSectionPlaces(BuildContext context, Stri
   ];
 }
 
-/// A section's landing below the menu. Businesses on KoCourt near the customer first (to book
-/// or send an enquiry), then the ones on Google Maps that are not on KoCourt yet.
-class SectionLanding extends StatelessWidget {
+/// A section's landing below the menu, laid out like Sports: a search, what is free and
+/// popular, the customer's bookings, then the businesses on KoCourt near them (to book or send
+/// an enquiry) by kind, and the ones on Google Maps that are not on KoCourt yet.
+class SectionLanding extends StatefulWidget {
   const SectionLanding({super.key, required this.section});
   final Map<String, dynamic> section;
 
   @override
+  State<SectionLanding> createState() => _SectionLandingState();
+}
+
+class _SectionLandingState extends State<SectionLanding> {
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final section = widget.section;
     final key = '${section['key']}';
     final kinds = sectionKinds(section);
+    final label = section['label'] != null ? trLabel(section) : sectionTab(key);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (kinds.isNotEmpty)
-          PlacesBody(key: ValueKey('places_${key}_${kinds.join(',')}'), services: key != 'venues', kinds: kinds)
-        else
+        if (kinds.isNotEmpty) ...[
+          SectionSearchBar(controller: _search, hint: trf('Search {0}…', [label.toLowerCase()]), onChanged: (v) => setState(() => _query = v)),
+          SectionHighlights(key: ValueKey('highlights_$key'), section: key, label: label),
+          PlacesBody(key: ValueKey('places_${key}_${kinds.join(',')}'), services: key != 'venues', kinds: kinds, query: _query),
+        ] else
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(section['label'] != null ? trLabel(section) : sectionTab(key), style: AppFonts.display(fontSize: 22)),
+                Text(label, style: AppFonts.display(fontSize: 22)),
                 const SizedBox(height: 4),
                 Text(tr('Nothing here takes bookings on KoCourt near you yet.'), style: TextStyle(fontSize: 14, color: AppColors.textSecondary)),
               ],
@@ -414,6 +434,55 @@ class SectionLanding extends StatelessWidget {
           ),
         SectionGhostList(key: ValueKey('ghost_$key'), section: key, heading: kinds.isNotEmpty),
       ],
+    );
+  }
+}
+
+/// The search at the top of a section, as on Sports: narrows the list below by name or place.
+class SectionSearchBar extends StatelessWidget {
+  const SectionSearchBar({super.key, required this.controller, required this.hint, required this.onChanged});
+  final TextEditingController controller;
+  final String hint;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+      child: Container(
+        height: 50,
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(25), border: Border.all(color: AppColors.playerBorder)),
+        child: Row(
+          children: [
+            const Padding(padding: EdgeInsets.only(left: 16), child: Icon(AppIcons.search, size: 20, color: AppColors.textMuted)),
+            Expanded(
+              child: TextField(
+                controller: controller,
+                onChanged: onChanged,
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                decoration: InputDecoration(
+                  hintText: hint,
+                  hintStyle: const TextStyle(color: AppColors.textDisabled, fontWeight: FontWeight.w500, fontSize: 14),
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                ),
+              ),
+            ),
+            if (controller.text.isNotEmpty)
+              IconButton(
+                tooltip: tr('Clear'),
+                icon: const Icon(Icons.close_rounded, size: 18, color: AppColors.textMuted),
+                onPressed: () {
+                  controller.clear();
+                  onChanged('');
+                },
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
