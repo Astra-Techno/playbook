@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../court_details/venue_contact.dart';
 import 'places_logic.dart';
 import 'place_photos.dart';
+import 'place_page.dart';
 import '../../core/lang.dart';
 
 /// A wedding or event service (a caterer, a photographer…): what it offers, how far it
@@ -96,98 +97,99 @@ class _ServiceViewState extends State<ServiceView> {
 
   @override
   Widget build(BuildContext context) {
-    final brand = context.brand;
-    final image = photoLink(_place['image_url']);
     final facts = placeFacts({
-      'capacity': _profile['capacity'],
+      'capacity': null,
       'details': _profile['details'],
       'category': _category['key'],
-    }, capacityLabel: _category['capacity_label']);
+    });
     final details = detailLines(_profile['details'], widget.fields);
+    // The owner's own list says more ("Fully air-conditioned"); the short facts stand in when it is empty.
+    final highlights = details.isNotEmpty ? details : facts.split(' · ').where((f) => f.isNotEmpty).toList();
     final terms = termsLine(_profile);
-    final price = serviceFromPrice(_service['price_from']);
+    final price = num.tryParse('${_service['price_from'] ?? ''}');
     final travel = travelLine(_service['area_km']);
+    final summary = widget.data['summary'] as Map?;
+    void share() => sharePlace('${_place['name']}', '/places/${widget.placeId}');
     return Scaffold(
       backgroundColor: AppColors.playerSurface,
       body: CustomScrollView(
         slivers: [
-          SliverAppBar(
-            pinned: true,
-            expandedHeight: 180,
-            backgroundColor: Colors.white,
-            flexibleSpace: FlexibleSpaceBar(
-              background: image.isNotEmpty
-                  ? PlacePhotos(photos: placePhotos(_place))
-                  : DecoratedBox(
-                      decoration: BoxDecoration(color: brand.primary.withValues(alpha: 0.12)),
-                      child: Icon(serviceIcon('${_category['key']}'), size: 56, color: brand.primary.withValues(alpha: 0.5)),
-                    ),
-            ),
+          PlaceHeroBar(
+            photos: placePhotos(_place),
+            kind: trLabel(_category),
+            name: '${_place['name']}',
+            place: '${_place['location'] ?? ''}',
+            onShare: share,
+            fallbackIcon: serviceIcon('${_category['key']}'),
           ),
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    trLabel(_category).toUpperCase(),
-                    style: TextStyle(fontSize: 12, letterSpacing: 0.6, fontWeight: FontWeight.w800, color: brand.primary),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PlaceStatsStrip(stats: placeStats(summary, middle: capacityStat(_profile['capacity'], _category['capacity_label']))),
+                PlaceActions(place: _place, onShare: share),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                  child: PlaceHighlights(items: highlights),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                  child: Column(
+                    key: _calendarKey,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      PlaceHeading(tr('Pick your dates')),
+                      const SizedBox(height: 2),
+                      Text(
+                        tr('Tap the dates of your event, set the hours, then send one enquiry. They reply with a price.'),
+                        style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                      ),
+                      const SizedBox(height: 8),
+                      _calendar(),
+                      for (final d in (_picked.values.toList()..sort((a, b) => a.date.compareTo(b.date)))) _dateRow(d),
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  Text('${_place['name']}', style: AppFonts.display(fontSize: 26, color: brand.ink)),
-                  if ('${_place['location'] ?? ''}'.isNotEmpty) Text('${_place['location']}', style: const TextStyle(color: AppColors.textSecondary)),
-                  if (price != null || travel != null) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      [?price, ?travel].join(' · '),
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: brand.primary),
-                    ),
-                  ],
-                  if (facts.isNotEmpty) ...[const SizedBox(height: 6), Text(facts, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))],
-                  if (terms.isNotEmpty) ...[const SizedBox(height: 4), Text(terms, style: const TextStyle(color: AppColors.textSecondary))],
-                  if ('${_place['description'] ?? ''}'.trim().isNotEmpty) ...[const SizedBox(height: 10), Text('${_place['description']}')],
-                  VenueContact(court: Map<String, dynamic>.from(_place)),
-                  if (details.isNotEmpty) ...[
-                    const SizedBox(height: 20),
-                    Text(tr('What they offer'), style: AppFonts.display(fontSize: 18, color: brand.ink)),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final d in details)
-                          Container(
-                            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: AppColors.playerBorder),
-                            ),
-                            child: Text(d, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                          ),
-                      ],
-                    ),
-                  ],
-                  SizedBox(height: 24),
-                  Text(tr('Pick your dates'), style: AppFonts.display(fontSize: 18, color: brand.ink)),
-                  SizedBox(height: 2),
-                  Text(
-                    tr('Tap the dates of your event, set the hours, then send one enquiry. They reply with a price.'),
-                    style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      PlaceAbout(text: '${_place['description'] ?? ''}'),
+                      if (summaryRating(summary) != null) ...[const SizedBox(height: 20), PlaceReviews(summary: summary)],
+                      const SizedBox(height: 20),
+                      PlaceThingsToKnow(rows: [
+                        (Icons.mail_outline_rounded, tr('Send an enquiry first'), tr('They reply with a price')),
+                        if (terms.isNotEmpty) (Icons.currency_rupee_rounded, terms, ''),
+                        if (travel != null) (Icons.local_shipping_outlined, travel, ''),
+                      ]),
+                      const SizedBox(height: 20),
+                      PlaceWhere(place: _place),
+                      const SizedBox(height: 32),
+                    ],
                   ),
-                  SizedBox(height: 8),
-                  _calendar(),
-                  for (final d in (_picked.values.toList()..sort((a, b) => a.date.compareTo(b.date)))) _dateRow(d),
-                  SizedBox(height: 120),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ],
       ),
-      bottomNavigationBar: _picked.isEmpty ? null : _bar(),
+      bottomNavigationBar: _picked.isNotEmpty
+          ? _bar()
+          : PlaceBookBar(
+              price: price == null || price <= 0 ? null : rupees(price),
+              note: tr('Free to enquire'),
+              label: tr('Check dates'),
+              onTap: _toCalendar,
+            ),
     );
+  }
+
+  final _calendarKey = GlobalKey();
+
+  void _toCalendar() {
+    final target = _calendarKey.currentContext;
+    if (target != null) Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 400), curve: Curves.easeOutCubic, alignment: 0.05);
   }
 
   Widget _calendar() {

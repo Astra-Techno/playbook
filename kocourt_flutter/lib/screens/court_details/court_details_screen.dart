@@ -1,10 +1,9 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../home/home_logic.dart';
 import 'slot_block.dart';
 import 'slot_timeline.dart';
 import 'addons_sheet.dart';
-import 'venue_contact.dart';
+import '../places/place_page.dart';
 import '../places/appointment_logic.dart' show isAppointmentBusiness;
 import '../places/visit_logic.dart' show isVisitBusiness;
 import '../places/class_logic.dart' show isClassBusiness;
@@ -62,13 +61,6 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
   }
   bool _bookingLoading = false;
   final _scroll = ScrollController();
-  bool _headerCollapsed = false;
-
-  /// The photo is 300 tall; once it is mostly gone the bar shows the venue name.
-  void _onScroll() {
-    final collapsed = _scroll.hasClients && _scroll.offset > 300 - kToolbarHeight - 48;
-    if (collapsed != _headerCollapsed) setState(() => _headerCollapsed = collapsed);
-  }
   List<Map<String, dynamic>> _reviews = [];
   List<String> _photos = [];
   double? _avgRating;
@@ -80,12 +72,12 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
   Map<String, dynamic>? _membership;
   String? _memberUntil;
   late TabController _tabController;
+  final _tabsKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
     _auth = context.read<AuthProvider>()..addListener(_onAuthChanged);
-    _scroll.addListener(_onScroll);
     _tabController = TabController(length: 3, vsync: this);
     final day = widget.initialDate;
     if (day != null && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(day)) _selectedDate = day;
@@ -546,249 +538,43 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         controller: _scroll,
         physics: const BouncingScrollPhysics(),
         slivers: [
-          // Hero image
-          SliverAppBar(
-            expandedHeight: 300,
-            pinned: true,
-            backgroundColor: AppColors.playerSurface,
-            surfaceTintColor: Colors.transparent,
-            elevation: _headerCollapsed ? 1 : 0,
-            shadowColor: Colors.black26,
-            centerTitle: false,
-            titleSpacing: 0,
-            title: AnimatedOpacity(
-              opacity: _headerCollapsed ? 1 : 0,
-              duration: const Duration(milliseconds: 180),
-              child: Text(
-                '${_court!['name'] ?? ''}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppFonts.display(fontSize: 18, color: AppColors.playerInk),
-              ),
-            ),
-            leading: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Semantics(
-                label: tr('Back'),
-                button: true,
-                child: GestureDetector(
-                onTap: () => Navigator.pop(context),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                  ),
-                  child: ClipOval(
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                      child: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.playerInk, size: 18),
-                    ),
-                  ),
-                ),
-              ),
-              ),
-            ),
-            actions: [
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Semantics(
-                  label: tr('Share venue'),
-                  button: true,
-                  child: GestureDetector(
-                  onTap: _shareVenue,
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                    ),
-                    child: ClipOval(
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                        child: const Icon(Icons.share_outlined, color: AppColors.playerInk, size: 18),
-                      ),
-                    ),
-                  ),
-                ),
-                ),
-              ),
-            ],
-            flexibleSpace: FlexibleSpaceBar(
-              background: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // Photo gallery or single image
-                  // Receives the photo flying in from the Home venue card.
-                  Hero(
-                    tag: venuePhotoHeroTag(widget.courtId),
-                    child: _photos.length > 1
-                        ? PageView.builder(
-                            itemCount: _photos.length,
-                            itemBuilder: (_, i) => AppPhoto(_photos[i]),
-                          )
-                        : AppPhoto(_photos.isNotEmpty ? _photos.first : imageUrl),
-                  ),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.bottomCenter,
-                        end: Alignment.center,
-                        // v5: the photo melts into the page instead of darkening.
-                        colors: [AppColors.playerSurface, Color(0x00F6F7FB)],
-                      ),
-                    ),
-                  ),
-                  // Photo count badge
-                  if (_photos.length > 1)
-                    Positioned(
-                      top: 60,
-                      right: 16,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.92),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.photo_library_rounded, size: 13, color: AppColors.playerInk),
-                            const SizedBox(width: 5),
-                            Text(
-                              '${_photos.length} photos',
-                              style: const TextStyle(color: AppColors.playerInk, fontSize: 12, fontWeight: FontWeight.w700),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  // Bottom info on image
-                  Positioned(
-                    left: 20,
-                    right: 20,
-                    bottom: 16,
-                    child: Row(
-                      children: [
-                        if (_avgRating != null)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: AppColors.secondary,
-                              borderRadius: BorderRadius.circular(AppRadius.sm),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  _avgRating!.toStringAsFixed(1),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                                const SizedBox(width: 3),
-                                const Icon(Icons.star_rounded, size: 14, color: Colors.white),
-                              ],
-                            ),
-                          ),
-                        if (_avgRating != null) const SizedBox(width: 8),
-                        if (_reviewCount > 0)
-                          Text(
-                            _reviewCount == 1 ? tr('1 review') : trf('{0} reviews', [_reviewCount]),
-                            style: TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          // The photo with the sport, the name and the area on it.
+          PlaceHeroBar(
+            photos: _photos.isNotEmpty ? _photos : [if (imageUrl.isNotEmpty) imageUrl],
+            heroTag: venuePhotoHeroTag(widget.courtId),
+            kind: sportLabel(_court!['type']).isEmpty ? tr('Sports') : tr(sportLabel(_court!['type'])),
+            name: '${_court!['name'] ?? ''}',
+            place: '${_court!['location'] ?? ''}',
+            verified: _court!['is_verified'] == true || _court!['is_verified'] == 1,
+            onShare: _shareVenue,
+            fallbackIcon: Icons.sports_tennis_rounded,
           ),
 
-          // Court info card
+          // Rating, price an hour and bookings this month; then call, chat, directions, share.
           SliverToBoxAdapter(
-            child: Container(
-              margin: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: AppColors.playerBorder),
-                boxShadow: const [BoxShadow(color: Color(0x14111827), blurRadius: 28, offset: Offset(0, 10))],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PlaceStatsStrip(
+                  stats: placeStats(
+                    {...?(_court!['summary'] as Map?), if (_avgRating != null) 'rating': _avgRating, 'reviews': _reviewCount},
+                    middle: _court!['hourly_rate'] == null ? null : PlaceStat(rupees(_headerRate), tr('an hour')),
+                  ),
+                ),
+                PlaceActions(place: _court!, onShare: _shareVenue),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+                  child: Wrap(
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      (sportLabel(_court!['type']).isEmpty ? const SizedBox.shrink() : StatusTag(tr(sportLabel(_court!['type'])).toUpperCase(), tint: sportTint(_court!['type']))),
                       if (isOpenNow(_court!, DateTime.now()))
                         StatusTag(trf('Open till {0}', [clockLabel(_court!['close_time'] ?? '22:00:00')]), tone: TagTone.free),
+                      if ('${_court!['landmark'] ?? ''}'.trim().isNotEmpty) StatusTag('${_court!['landmark']}'.trim()),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          _court!['name'] ?? '',
-                          style: AppFonts.display(fontSize: 28, fontWeight: FontWeight.w900, height: 1.05),
-                        ),
-                      ),
-                      if (_court!['is_verified'] == true || _court!['is_verified'] == 1) ...[
-                        const SizedBox(width: 8),
-                        const Icon(Icons.verified_rounded, size: 22, color: AppColors.playerPrimary),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      const Icon(AppIcons.mapPin, size: 14, color: AppColors.playerPrimary),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          _court!['location'] ?? '',
-                          style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
-                        ),
-                      ),
-                    ],
-                  ),
-                  // Landmark and one-tap contact: call, WhatsApp, directions
-                  VenueContact(court: _court!),
-                  if (_court!['hourly_rate'] != null) ...[
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: AppColors.playerPrimary.withValues(alpha: 0.06),
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            rupees(_headerRate),
-                            style: AppFonts.score(fontSize: 26, color: AppColors.playerPrimary),
-                          ),
-                          Text(
-                            tr('/hr'),
-                            style: TextStyle(fontSize: 14, color: AppColors.textMuted),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+                ),
+              ],
             ),
           ),
 
@@ -850,6 +636,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
           // Tab bar
           SliverToBoxAdapter(
             child: Container(
+              key: _tabsKey,
               margin: const EdgeInsets.symmetric(horizontal: 20),
               decoration: BoxDecoration(
                 color: const Color(0xFFECEEF4),
@@ -996,7 +783,19 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                 ],
               ),
             )
-          : null,
+          : (_court!['hourly_rate'] == null
+              ? null
+              : PlaceBookBar(
+                  price: rupees(_headerRate),
+                  unit: tr('an hour'),
+                  note: isOpenNow(_court!, DateTime.now()) ? trf('Open till {0}', [clockLabel(_court!['close_time'] ?? '22:00:00')]) : null,
+                  label: tr('Book a slot'),
+                  onTap: () {
+                    _tabController.animateTo(0);
+                    final target = _tabsKey.currentContext;
+                    if (target != null) Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 400), curve: Curves.easeOutCubic, alignment: 0.05);
+                  },
+                )),
     );
   }
 

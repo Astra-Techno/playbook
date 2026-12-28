@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
-import '../court_details/venue_contact.dart';
 import 'appointment_logic.dart' show appointmentKindsOf;
 import 'visit_logic.dart' show visitKindsOf;
 import 'class_logic.dart' show classKindsOf;
@@ -12,6 +11,8 @@ import 'appointment_view.dart';
 import 'places_logic.dart';
 import 'service_view.dart';
 import 'place_photos.dart';
+import 'place_page.dart';
+import '../home/home_logic.dart' show clockLabel;
 import '../../core/lang.dart';
 
 /// A hall, farm house or studio: what it offers, how to reach it, and a month of sessions.
@@ -35,6 +36,9 @@ class _PlaceScreenState extends State<PlaceScreen> {
   bool _monthLoading = false;
   String? _monthError;
   String? _openDate;
+
+  /// This month and next, for the coming-dates strip; the calendar keeps its own month.
+  Map<String, Map<String, dynamic>> _soon = const {};
 
   /// Chosen sessions, keyed by their start, so a choice survives moving between months.
   final Map<String, Map<String, dynamic>> _picked = {};
@@ -69,7 +73,10 @@ class _PlaceScreenState extends State<PlaceScreen> {
         _spaceId = spaces.isNotEmpty ? int.tryParse('${(spaces.first as Map)['id']}') : null;
       });
       // A service loads its own month (dates, not sessions).
-      if (data['service'] == null && data['appointment'] == null && data['visit'] == null && data['class'] == null) _loadMonth();
+      if (data['service'] == null && data['appointment'] == null && data['visit'] == null && data['class'] == null) {
+        _loadMonth();
+        _loadSoon();
+      }
     } catch (e) {
       if (mounted) setState(() => _error = Api.failureMessage(e, fallback: tr('This place could not be loaded.')));
     }
@@ -97,6 +104,20 @@ class _PlaceScreenState extends State<PlaceScreen> {
     }
   }
 
+  Future<void> _loadSoon() async {
+    final now = DateTime.now();
+    final soon = <String, Map<String, dynamic>>{};
+    for (final m in [DateTime(now.year, now.month), DateTime(now.year, now.month + 1)]) {
+      try {
+        final res = await Api().get('/places/${widget.placeId}/calendar', params: {'month': ym(m), 'sub_court_id': ?_spaceId});
+        soon.addAll(calendarDays(res.data));
+      } catch (_) {
+        // The strip is a shortcut; the calendar below says what went wrong.
+      }
+    }
+    if (mounted) setState(() => _soon = soon);
+  }
+
   void _shiftMonth(int by) {
     setState(() {
       _month = DateTime(_month.year, _month.month + by);
@@ -119,112 +140,150 @@ class _PlaceScreenState extends State<PlaceScreen> {
     if (_data!['class'] != null) return ClassPlaceView(placeId: widget.placeId, data: _data!, fields: _fields, onChanged: _load);
     if (_data!['appointment'] != null || _data!['visit'] != null) return AppointmentView(placeId: widget.placeId, data: _data!, fields: _fields);
     if (_data!['service'] != null) return ServiceView(placeId: widget.placeId, data: _data!, fields: _fields);
-    final brand = context.brand;
-    final image = photoLink(_place['image_url']);
     final facts = placeFacts({
-      'capacity': _profile['capacity'],
+      'capacity': null,
       'details': _profile['details'],
       'category': _category['key'],
-    }, capacityLabel: _category['capacity_label']);
+    });
     final details = detailLines(_profile['details'], _fields);
-    final terms = termsLine(_profile);
+    // The owner's own list says more ("Fully air-conditioned"); the short facts stand in when it is empty.
+    final highlights = details.isNotEmpty ? details : facts.split(' · ').where((f) => f.isNotEmpty).toList();
+    final summary = _data!['summary'] as Map?;
+    final sessions = ((_data!['sessions'] as List?) ?? const []).whereType<Map>().toList();
+    final prices = sessions.map((s) => num.tryParse('${s['price']}') ?? 0).where((p) => p > 0).toList()..sort();
+    void share() => sharePlace('${_place['name']}', '/places/${widget.placeId}');
+    final dates = comingDates(_soon, DateTime.now());
     return Scaffold(
       backgroundColor: AppColors.playerSurface,
       body: CustomScrollView(
         slivers: [
-          SliverAppBar(
-            pinned: true,
-            expandedHeight: 200,
-            backgroundColor: Colors.white,
-            flexibleSpace: FlexibleSpaceBar(
-              background: image.isNotEmpty
-                  ? PlacePhotos(photos: placePhotos(_place))
-                  : DecoratedBox(
-                      decoration: BoxDecoration(color: brand.primary.withValues(alpha: 0.12)),
-                      child: Icon(Icons.celebration_outlined, size: 56, color: brand.primary.withValues(alpha: 0.5)),
-                    ),
-            ),
+          PlaceHeroBar(
+            photos: placePhotos(_place),
+            kind: trLabel(_category),
+            name: '${_place['name']}',
+            place: '${_place['location'] ?? ''}',
+            onShare: share,
+            fallbackIcon: Icons.celebration_outlined,
           ),
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    trLabel(_category).toUpperCase(),
-                    style: TextStyle(fontSize: 12, letterSpacing: 0.6, fontWeight: FontWeight.w800, color: brand.primary),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PlaceStatsStrip(stats: placeStats(summary, middle: capacityStat(_profile['capacity'], _category['capacity_label']))),
+                PlaceActions(place: _place, onShare: share),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                  child: PlaceHighlights(items: highlights),
+                ),
+                if (dates.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
+                    child: PlaceHeading(tr('Coming dates'), action: tr('Full calendar'), onAction: _toCalendar),
                   ),
-                  const SizedBox(height: 4),
-                  Text('${_place['name']}', style: AppFonts.display(fontSize: 26, color: brand.ink)),
-                  if ('${_place['location'] ?? ''}'.isNotEmpty) Text('${_place['location']}', style: const TextStyle(color: AppColors.textSecondary)),
-                  if (facts.isNotEmpty) ...[const SizedBox(height: 10), Text(facts, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))],
-                  if (terms.isNotEmpty) ...[const SizedBox(height: 4), Text(terms, style: const TextStyle(color: AppColors.textSecondary))],
-                  if ('${_place['description'] ?? ''}'.trim().isNotEmpty) ...[const SizedBox(height: 10), Text('${_place['description']}')],
-                  VenueContact(court: Map<String, dynamic>.from(_place)),
-                  if (details.isNotEmpty) ...[
-                    const SizedBox(height: 20),
-                    Text(tr('What it has'), style: AppFonts.display(fontSize: 18, color: brand.ink)),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final d in details)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: AppColors.playerBorder),
-                            ),
-                            child: Text(d, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                          ),
-                      ],
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-                  Text(tr('Pick your dates'), style: AppFonts.display(fontSize: 18, color: brand.ink)),
-                  const SizedBox(height: 2),
-                  Text(
-                    _instant
-                        ? tr('Tap a date, choose sessions, then book or ask the place first.')
-                        : tr('Tap a date and choose sessions. The place replies with its price.'),
-                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                  PlaceDateStrip(
+                    dates: dates,
+                    onPick: (d) {
+                      final when = DateTime.parse(d);
+                      final month = DateTime(when.year, when.month);
+                      setState(() => _openDate = d);
+                      if (month != _month) {
+                        setState(() => _month = month);
+                        _loadMonth();
+                      }
+                      _toCalendar();
+                    },
                   ),
-                  if (_spaces.length > 1) ...[
-                    SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final s in _spaces.whereType<Map>())
-                          ChoiceChip(
-                            label: Text('${s['name']}'),
-                            selected: '$_spaceId' == '${s['id']}',
-                            onSelected: (_) {
-                              setState(() {
-                                _spaceId = int.tryParse('${s['id']}');
-                                _picked.clear();
-                                _openDate = null;
-                              });
-                              _loadMonth();
-                            },
-                          ),
-                      ],
-                    ),
-                  ],
-                  SizedBox(height: 8),
-                  _calendar(),
-                  if (_openDate != null) _sessionsOf(_openDate!),
-                  SizedBox(height: 120),
                 ],
-              ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                  child: Column(
+                    key: _calendarKey,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      PlaceHeading(tr('Pick your dates')),
+                      const SizedBox(height: 2),
+                      Text(
+                        _instant
+                            ? tr('Tap a date, choose sessions, then book or ask the place first.')
+                            : tr('Tap a date and choose sessions. The place replies with its price.'),
+                        style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                      ),
+                      if (_spaces.length > 1) ...[
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            for (final s in _spaces.whereType<Map>())
+                              ChoiceChip(
+                                label: Text('${s['name']}'),
+                                selected: '$_spaceId' == '${s['id']}',
+                                onSelected: (_) {
+                                  setState(() {
+                                    _spaceId = int.tryParse('${s['id']}');
+                                    _picked.clear();
+                                    _openDate = null;
+                                  });
+                                  _loadMonth();
+                                  _loadSoon();
+                                },
+                              ),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      _calendar(),
+                      if (_openDate != null) _sessionsOf(_openDate!),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      PlaceAbout(text: '${_place['description'] ?? ''}'),
+                      if (summaryRating(summary) != null) ...[const SizedBox(height: 20), PlaceReviews(summary: summary)],
+                      const SizedBox(height: 20),
+                      PlaceThingsToKnow(rows: [
+                        if (termsLine(_profile).isNotEmpty) (Icons.currency_rupee_rounded, termsLine(_profile), ''),
+                        _instant
+                            ? (Icons.bolt_rounded, tr('Book online right away'), tr('Or ask the place first'))
+                            : (Icons.mail_outline_rounded, tr('Send an enquiry first'), tr('The place replies with its price')),
+                        if (sessions.isNotEmpty)
+                          (
+                            Icons.schedule_rounded,
+                            tr('Sessions'),
+                            <String>{for (final s in sessions.where((s) => s['sub_court_id'] == null || '${s['sub_court_id']}' == '$_spaceId')) '${s['name']} ${clockLabel(s['start_time'])}–${clockLabel(s['end_time'])}'}.join(' · '),
+                          ),
+                      ]),
+                      const SizedBox(height: 20),
+                      PlaceWhere(place: _place),
+                      const SizedBox(height: 32),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ],
       ),
-      bottomNavigationBar: _picked.isEmpty ? null : _bar(),
+      bottomNavigationBar: _picked.isNotEmpty
+          ? _bar()
+          : PlaceBookBar(
+              price: prices.isEmpty ? null : rupees(prices.first),
+              unit: tr('a session'),
+              note: _instant ? tr('Book online') : tr('Free to enquire'),
+              label: tr('Check dates'),
+              onTap: _toCalendar,
+            ),
     );
+  }
+
+  final _calendarKey = GlobalKey();
+
+  void _toCalendar() {
+    final target = _calendarKey.currentContext;
+    if (target != null) Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 400), curve: Curves.easeOutCubic, alignment: 0.05);
   }
 
   Widget _calendar() {

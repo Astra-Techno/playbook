@@ -4,6 +4,7 @@ require_once __DIR__ . '/../AccountLookup.php';
 
 require_once __DIR__ . '/../Models/Court.php';
 require_once __DIR__ . '/../Models/Booking.php';
+require_once __DIR__ . '/../PlaceSummary.php';
 
 class CourtController {
 
@@ -149,6 +150,7 @@ class CourtController {
         $row['own_photos'] = (int)$own->fetchColumn() + ($cover !== '' && !str_starts_with($cover, 'places/') ? 1 : 0);
         $row['image_url']    = Court::photoUrl($row['card_photo'] ?? $row['image_url']) ?? '';
         unset($row['card_photo']);
+        $row['summary']      = PlaceSummary::of($db, (int)$row['id'], (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:i:s'));
         http_response_code(200);
         echo json_encode(['court' => $row]);
     }

@@ -14,8 +14,11 @@ List<String> placePhotos(Map place) {
 
 /// The photos at the top of a place's page: swipe through them, with dots when there are several.
 class PlacePhotos extends StatefulWidget {
-  const PlacePhotos({super.key, required this.photos});
+  const PlacePhotos({super.key, required this.photos, this.counterOnTop = false});
   final List<String> photos;
+
+  /// Under the back button instead of the bottom corner, where the name is written on the photo.
+  final bool counterOnTop;
 
   @override
   State<PlacePhotos> createState() => _PlacePhotosState();
@@ -38,7 +41,8 @@ class _PlacePhotosState extends State<PlacePhotos> {
         if (photos.length > 1)
           Positioned(
             right: 12,
-            bottom: 12,
+            top: widget.counterOnTop ? MediaQuery.paddingOf(context).top + 64 : null,
+            bottom: widget.counterOnTop ? null : 12,
             child: Semantics(
               label: trf('Photo {0} of {1}', ['${_at + 1}', '${photos.length}']),
               child: Container(

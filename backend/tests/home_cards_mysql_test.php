@@ -46,6 +46,7 @@ foreach ($files as $file) {
 require_once __DIR__ . '/../src/HomeCards.php';
 require_once __DIR__ . '/../src/Controllers/ExploreController.php';
 require_once __DIR__ . '/../src/Controllers/HomeCardController.php';
+require_once __DIR__ . '/../src/PlaceSummary.php';
 
 $insert = function (string $table, array $row) use ($db): int {
     $db->prepare("INSERT INTO $table (" . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')')->execute(array_values($row));
@@ -152,6 +153,18 @@ $venues = array_values(array_filter($home['collections'], fn($c) => $c['section'
 $far = ExploreController::home($db, $lat, $lng + 5, $now); // 500 km away: the three turfs are not near
 $farSports = array_values(array_filter($far['collections'], fn($c) => $c['section'] === 'sports'))[0];
 check($sports['count'] - $farSports['count'] === 3, 'a collection counts the places near the customer in its section');
+
+// ── The summary at the top of a business page ──────────────────────────────
+$db->prepare('UPDATE reviews SET comment = ?, created_at = ? WHERE court_id = ? AND rating = 4')->execute(['  Lights were good.  ', '2026-03-01 10:00:00', $turfB]);
+$db->prepare('UPDATE users SET name = ? WHERE id = ?')->execute(['meena   sundaram', $booker['id']]);
+$sum = PlaceSummary::of($db, $turfB, $now);
+check($sum['rating'] === 4.7 && $sum['reviews'] === 3 && $sum['stars'] === [2, 1, 0, 0, 0], 'summary: rating, how many reviewed and the bars from 5 stars down');
+check($sum['latest'] === ['name' => 'meena S.', 'rating' => 4, 'comment' => 'Lights were good.', 'date' => '2026-03-01'], 'summary: the newest written review, with a short name');
+// Turf B: one booking now and one 10 days ago count; the 3 review bookings from 2020 do not.
+check($sum['booked_month'] === 2, 'summary: bookings in the last 30 days, not cancelled');
+$empty = PlaceSummary::of($db, $turfC, $now);
+check($empty['rating'] === null && $empty['reviews'] === 0 && $empty['latest'] === null && $empty['booked_month'] === 1, 'summary: no reviews, and a booking of several days counts once');
+check(PlaceSummary::shortName('Ravi') === 'Ravi' && PlaceSummary::shortName('  ') === 'Customer' && PlaceSummary::shortName('K. S. Arun') === 'K. A.', 'short names');
 
 $db->exec('DELETE FROM home_cards'); // Home goes back to the built-in cards
 echo $failed ? "\n$failed failed\n" : "\nall passed\n";

@@ -10,6 +10,7 @@ import 'places_logic.dart' show detailLines, travelLine;
 import 'visit_logic.dart';
 import 'visit_view.dart';
 import 'place_photos.dart';
+import 'place_page.dart';
 import '../../core/lang.dart';
 
 /// A salon, garage or similar: its hours and menu, then services, a day and a free time.
@@ -40,6 +41,7 @@ class _AppointmentViewState extends State<AppointmentView> {
   bool get _visit => widget.data['visit'] != null;
   Map get _appointment => (widget.data['visit'] ?? widget.data['appointment']) as Map? ?? const {};
   List<Map<String, dynamic>> get _menu => menuOf(_appointment);
+  final _menuKey = GlobalKey();
   Set<int> get _closed => closedDaysOf(_appointment);
 
   @override
@@ -189,99 +191,111 @@ class _AppointmentViewState extends State<AppointmentView> {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
-    final image = photoLink(_place['image_url']);
     final details = detailLines((widget.data['profile'] as Map?)?['details'], widget.fields);
     final today = _visit ? '' : hoursToday(_appointment);
     final travel = _visit ? travelLine(_appointment['area_km']) : null;
     final menu = _menu;
     final accepting = _place['accepting_bookings'] != false;
+    final summary = widget.data['summary'] as Map?;
+    final prices = menu.map((m) => num.tryParse('${m['price']}') ?? 0).where((p) => p > 0).toList()..sort();
+    void share() => sharePlace('${_place['name']}', '/places/${widget.placeId}');
     return Scaffold(
       backgroundColor: AppColors.playerSurface,
       body: CustomScrollView(
         slivers: [
-          SliverAppBar(
-            pinned: true,
-            expandedHeight: 170,
-            backgroundColor: Colors.white,
-            flexibleSpace: FlexibleSpaceBar(
-              background: image.isNotEmpty
-                  ? PlacePhotos(photos: placePhotos(_place))
-                  : DecoratedBox(
-                      decoration: BoxDecoration(color: brand.primary.withValues(alpha: 0.12)),
-                      child: Icon(
-                        _visit ? visitIcon('${_category['key']}') : appointmentIcon('${_category['key']}'),
-                        size: 56,
-                        color: brand.primary.withValues(alpha: 0.5),
-                      ),
-                    ),
-            ),
+          PlaceHeroBar(
+            photos: placePhotos(_place),
+            kind: trLabel(_category),
+            name: '${_place['name']}',
+            place: _visit ? [tr('Comes to your address'), ?travel].join(' · ') : '${_place['location'] ?? ''}',
+            onShare: share,
+            fallbackIcon: _visit ? visitIcon('${_category['key']}') : appointmentIcon('${_category['key']}'),
           ),
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    trLabel(_category).toUpperCase(),
-                    style: TextStyle(fontSize: 12, letterSpacing: 0.6, fontWeight: FontWeight.w800, color: brand.primary),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PlaceStatsStrip(
+                  stats: placeStats(
+                    summary,
+                    middle: prices.isEmpty ? null : PlaceStat(rupees(prices.first), tr('starting price')),
                   ),
-                  const SizedBox(height: 4),
-                  Text('${_place['name']}', style: AppFonts.display(fontSize: 26, color: brand.ink)),
-                  if ('${_place['location'] ?? ''}'.isNotEmpty) Text('${_place['location']}', style: const TextStyle(color: AppColors.textSecondary)),
-                  const SizedBox(height: 10),
-                  if (today.isNotEmpty)
-                    Text(
-                      today,
-                      style: TextStyle(fontWeight: FontWeight.w800, color: today.startsWith('Open now') ? AppColors.secondary : AppColors.playerInk),
-                    ),
-                  if (_visit)
-                    Text(
-                      [tr('Comes to your address'), ?travel].join(' · '),
-                      style: TextStyle(fontWeight: FontWeight.w800, color: brand.ink),
-                    ),
-                  Text(_visit ? trf('Works {0}', [hoursLine(_appointment)]) : hoursLine(_appointment), style: const TextStyle(color: AppColors.textSecondary)),
-                  if (details.isNotEmpty) Text(details.join(' · '), style: const TextStyle(color: AppColors.textSecondary)),
-                  const SizedBox(height: 4),
-                  Text(
-                    _visit ? tr('Pick a day and when they should arrive. Pay after the work.') : tr('Book a time, and pay at the shop.'),
-                    style: const TextStyle(color: AppColors.textSecondary),
+                ),
+                // A home service comes to you: call or message, no directions to them.
+                PlaceActions(place: _place, onShare: share, showDirections: !_visit),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (today.isNotEmpty)
+                        Text(
+                          today,
+                          style: TextStyle(fontWeight: FontWeight.w800, color: today.startsWith('Open now') ? AppColors.secondary : AppColors.playerInk),
+                        ),
+                      // Electricians and health care are listed only once KoCourt has checked their licence.
+                      LicenceBadge(licence: _place['licence']),
+                      if (details.isNotEmpty) ...[const SizedBox(height: 16), PlaceHighlights(items: details)],
+                      const SizedBox(height: 24),
+                      if (!accepting || menu.isEmpty)
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(color: AppColors.warningLight, borderRadius: BorderRadius.circular(14)),
+                          child: Text(
+                            !accepting ? tr('Not taking bookings in the app right now. Call them instead.') : tr('Their menu is not ready yet. Call them to book.'),
+                          ),
+                        )
+                      else
+                        Column(
+                          key: _menuKey,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            PlaceHeading(_visit ? tr('Choose jobs') : tr('Choose services')),
+                            const SizedBox(height: 8),
+                            for (final m in menu) _serviceRow(m),
+                            const SizedBox(height: 20),
+                            PlaceHeading(tr('Choose a day')),
+                            const SizedBox(height: 8),
+                            _dayStrip(),
+                            const SizedBox(height: 20),
+                            PlaceHeading(_visit ? tr('When should they arrive?') : tr('Choose a time')),
+                            const SizedBox(height: 8),
+                            _visit ? _windows() : _times(),
+                          ],
+                        ),
+                      const SizedBox(height: 24),
+                      PlaceAbout(text: '${_place['description'] ?? ''}'),
+                      if (summaryRating(summary) != null) ...[const SizedBox(height: 20), PlaceReviews(summary: summary)],
+                      const SizedBox(height: 20),
+                      PlaceThingsToKnow(rows: [
+                        (Icons.schedule_rounded, _visit ? trf('Works {0}', [hoursLine(_appointment)]) : hoursLine(_appointment), ''),
+                        _visit
+                            ? (Icons.payments_outlined, tr('Pay after the work'), tr('Pick a day and when they should arrive'))
+                            : (Icons.payments_outlined, tr('Pay at the shop'), tr('Book a time in the app')),
+                      ]),
+                      if (!_visit) ...[const SizedBox(height: 20), PlaceWhere(place: _place)],
+                      const SizedBox(height: 32),
+                    ],
                   ),
-                  if ('${_place['description'] ?? ''}'.trim().isNotEmpty) ...[const SizedBox(height: 10), Text('${_place['description']}')],
-                  // A home service comes to you: call or message, no directions to them.
-                  VenueContact(court: _visit ? {..._place, 'lat': null, 'lng': null, 'location': ''} : Map<String, dynamic>.from(_place)),
-                  // Electricians and health care are listed only once KoCourt has checked their licence.
-                  LicenceBadge(licence: _place['licence']),
-                  const SizedBox(height: 24),
-                  if (!accepting || menu.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(color: AppColors.warningLight, borderRadius: BorderRadius.circular(14)),
-                      child: Text(
-                        !accepting ? tr('Not taking bookings in the app right now. Call them instead.') : tr('Their menu is not ready yet. Call them to book.'),
-                      ),
-                    )
-                  else ...[
-                    Text(_visit ? tr('Choose jobs') : tr('Choose services'), style: AppFonts.display(fontSize: 18, color: brand.ink)),
-                    const SizedBox(height: 8),
-                    for (final m in menu) _serviceRow(m),
-                    const SizedBox(height: 20),
-                    Text(tr('Choose a day'), style: AppFonts.display(fontSize: 18, color: brand.ink)),
-                    const SizedBox(height: 8),
-                    _dayStrip(),
-                    const SizedBox(height: 20),
-                    Text(_visit ? tr('When should they arrive?') : tr('Choose a time'), style: AppFonts.display(fontSize: 18, color: brand.ink)),
-                    const SizedBox(height: 8),
-                    _visit ? _windows() : _times(),
-                  ],
-                  const SizedBox(height: 120),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ],
       ),
-      bottomNavigationBar: _picked.isEmpty ? null : _bar(),
+      bottomNavigationBar: _picked.isNotEmpty
+          ? _bar()
+          : (!accepting || menu.isEmpty)
+              ? null
+              : PlaceBookBar(
+                  price: prices.isEmpty ? null : rupees(prices.first),
+                  note: _visit ? tr('Pay after the work') : tr('Pay at the shop'),
+                  label: _visit ? tr('Book a visit') : tr('Book a time'),
+                  onTap: () {
+                    final target = _menuKey.currentContext;
+                    if (target != null) Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 400), curve: Curves.easeOutCubic, alignment: 0.05);
+                  },
+                ),
     );
   }
 
