@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/PlaceLook.php';
 require_once __DIR__ . '/BusinessCategory.php';
 require_once __DIR__ . '/DayBooking.php';
 require_once __DIR__ . '/SlotLock.php';
@@ -404,7 +405,7 @@ final class ClassBatch
             'next' => $active ? self::nextClass($days, $start, $end, $s['starts_on'], $now) : null,
             'location' => $s['location'], 'lat' => $s['lat'] !== null ? (float)$s['lat'] : null, 'lng' => $s['lng'] !== null ? (float)$s['lng'] : null,
             'contact_phone' => $s['contact_phone'], 'can_leave' => $active,
-        ];
+        ] + PlaceLook::of(Database::getConnection(), (int)$s['court_id']);
         if ($role === 'team') {
             $byPhone = $s['source'] === 'team';
             $out['source'] = $byPhone ? 'business' : 'app';

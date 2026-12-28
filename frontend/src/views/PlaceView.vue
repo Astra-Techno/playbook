@@ -214,7 +214,7 @@ const howToPay = computed(() => ({
                 <ClassBooking v-if="model === 'class' && batches.length" :place="place" :batches="batches" />
 
                 <!-- Booking on the web: halls by the session, services by the date -->
-                <HallBooking v-if="model === 'session' && sessions.length" ref="hall" :place="place" :spaces="data.spaces || []" :instant="!!profile.instant_booking" />
+                <HallBooking v-if="model === 'session' && sessions.length" ref="hall" :place="place" :spaces="data.spaces || []" :instant="!!profile.instant_booking" :look="{ kind: label(category), photo: photos[0] || '' }" />
                 <ServiceBooking v-if="model === 'quote'" :place="place" :kind="category.key || ''" />
                 <TimeBooking v-if="(model === 'appointment' || model === 'visit') && hours && menu.length" :place="place" :hours="hours" :visit="model === 'visit'" />
             </div>

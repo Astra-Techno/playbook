@@ -5,7 +5,7 @@ import { reactive } from 'vue'
 import axios from 'axios'
 import { dayTermLines } from './hall'
 
-export const review = reactive({ open: false, quote: null, type: '', summary: [], terms: [], resolve: null })
+export const review = reactive({ open: false, quote: null, type: '', summary: [], terms: [], place: null, start: null, end: null, resolve: null })
 
 const loadCashfree = () => new Promise((resolve) => {
     if (window.Cashfree) { resolve(true); return }
@@ -18,11 +18,30 @@ const loadCashfree = () => new Promise((resolve) => {
 
 const failure = (e, fallback) => e?.response?.data?.message || e?.response?.data?.error || fallback
 
-/** Asks the customer to accept the price; true to pay. */
-function ask(quote, type, summary, eventStart) {
+/** A sports slot's or a membership's refund terms, the same lines as the app's. */
+export function refundTermLines(policy, membership = false) {
+    const lines = []
+    if (membership) lines.push('Membership cancellations are reviewed by support.')
+    else if (policy['cancellation.enabled']) {
+        lines.push(`Full refund up to ${policy['cancellation.full_hours']} h before play`)
+        lines.push(`${policy['cancellation.partial_percent']}% refund up to ${policy['cancellation.partial_hours']} h before`)
+        lines.push(Number(policy['cancellation.late_percent']) === 0 ? 'No refund after that' : `${policy['cancellation.late_percent']}% refund after that`)
+    } else lines.push('This venue does not allow cancellations by players')
+    lines.push('If the venue cancels, you get the full amount back')
+    if (policy['refund.expected_days']) lines.push(`Refunds reach your payment method in about ${policy['refund.expected_days']} working days`)
+    return lines
+}
+
+/**
+ * Asks the customer to accept the price; true to pay. place: { name, kind, area, photo } for the
+ * card on top; start and end: the booking's time for the date block.
+ */
+export function ask(quote, type, summary, eventStart, { place = null, start = null, end = null } = {}) {
     const policy = quote.snapshot?.policy || {}
-    const terms = eventStart && (quote.snapshot?.day || type === 'balance') ? dayTermLines(policy, eventStart, new Date()) : []
-    return new Promise((resolve) => Object.assign(review, { open: true, quote, type, summary, terms, resolve }))
+    const terms = eventStart && (quote.snapshot?.day || type === 'balance')
+        ? dayTermLines(policy, eventStart, new Date())
+        : refundTermLines(policy, type === 'subscription')
+    return new Promise((resolve) => Object.assign(review, { open: true, quote, type, summary, terms, place, start: start || eventStart, end, resolve }))
 }
 
 export function closeReview(accepted) {
@@ -60,13 +79,13 @@ export async function pay(args) {
     try { return await payOnce(args) } finally { busy = false }
 }
 
-async function payOnce({ type, payload, summary = [], eventStart = null }) {
+async function payOnce({ type, payload, summary = [], eventStart = null, place = null, start = null, end = null }) {
     let quote
     try {
         quote = (await axios.post('/payments/quote', { type, payload })).data
     } catch (e) { return { ok: false, error: failure(e, 'The price could not be worked out. Try again.') } }
 
-    if (!(await ask(quote, type, summary, eventStart))) return { ok: false, cancelled: true }
+    if (!(await ask(quote, type, summary, eventStart, { place, start, end }))) return { ok: false, cancelled: true }
 
     let order
     try {

@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../court_details/court_details_screen.dart';
 import 'booking_ticket.dart' show cancelTermsBody, passCountdown, bookingPriceLabel;
+import 'wallet.dart';
 import '../home/home_logic.dart' show kickoffIn;
 import '../court_details/slot_block.dart';
 import '../chat/chat_screen.dart';
@@ -249,7 +250,24 @@ class _BookingsScreenState extends State<BookingsScreen> {
                                     if (i == 0) return _buildReviewPrompt(_reviewableBooking!);
                                     i -= 1;
                                   }
-                                  // v5: the soonest game gets the "Next up" card.
+                                  // Coming up: the next booking as a navy ticket with its QR, the rest as stubs.
+                                  if (!_showPast) {
+                                    final entry = walletEntry(shown[i]);
+                                    if (i == 0) return NextTicketCard(key: ValueKey('next-${entry.route}'), entry: entry);
+                                    final sports = !isHallRow(shown[i]) && !isAppointmentRow(shown[i]) && !isVisitRow(shown[i]) && !isClassRow(shown[i]);
+                                    return Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        if (i == 1)
+                                          Padding(
+                                            padding: const EdgeInsets.fromLTRB(2, 14, 0, 8),
+                                            child: Text(tr('Coming up').toUpperCase(),
+                                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: AppColors.textSecondary)),
+                                          ),
+                                        TicketStub(entry: entry, onLongPress: sports ? () => _showBookingActions(shown[i]) : null),
+                                      ],
+                                    );
+                                  }
                                   if (isHallRow(shown[i])) return HallBookingCard(booking: shown[i]);
                                   if (isAppointmentRow(shown[i])) return AppointmentCard(booking: shown[i]);
                                   if (isVisitRow(shown[i])) return VisitCard(booking: shown[i]);

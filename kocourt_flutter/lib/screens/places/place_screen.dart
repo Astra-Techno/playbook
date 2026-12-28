@@ -534,7 +534,13 @@ class _PlaceScreenState extends State<PlaceScreen> {
     final picked = _picked.values.toList()..sort((a, b) => '${a['start']}'.compareTo('${b['start']}'));
     final result = await showAppSheet<String>(
       context: context,
-      builder: (_) => _EventSheet(placeId: widget.placeId, sessions: picked, spaceId: _spaceId, instant: _instant, placeName: '${_place['name']}'),
+      builder: (_) => _EventSheet(placeId: widget.placeId, sessions: picked, spaceId: _spaceId, instant: _instant, placeName: '${_place['name']}',
+          review: ReviewPlace(
+            name: '${_place['name']}',
+            kind: '${_category['label'] ?? ''}',
+            area: '${_place['location'] ?? ''}',
+            photo: placePhotos(_place).firstOrNull,
+          )),
     );
     if (!mounted || result == null) return;
     setState(_picked.clear);
@@ -550,12 +556,13 @@ class _PlaceScreenState extends State<PlaceScreen> {
 /// The event: what it is, how many guests, a message; then send the enquiry, or pay the
 /// advance when the place takes instant bookings. Pops 'sent' or 'paid'.
 class _EventSheet extends StatefulWidget {
-  const _EventSheet({required this.placeId, required this.sessions, required this.spaceId, required this.instant, required this.placeName});
+  const _EventSheet({required this.placeId, required this.sessions, required this.spaceId, required this.instant, required this.placeName, this.review});
   final int placeId;
   final List<Map<String, dynamic>> sessions;
   final int? spaceId;
   final bool instant;
   final String placeName;
+  final ReviewPlace? review;
 
   @override
   State<_EventSheet> createState() => _EventSheetState();
@@ -620,6 +627,7 @@ class _EventSheetState extends State<_EventSheet> {
         }),
       ],
       eventStart: DateTime.tryParse('${widget.sessions.first['start']}'.replaceFirst(' ', 'T')),
+      place: widget.review,
     );
     if (!mounted) return;
     if (result.success) {

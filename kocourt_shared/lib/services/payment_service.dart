@@ -21,8 +21,28 @@ class PaymentResult {
   PaymentResult({required this.success, this.orderId, this.error, this.verifyData});
 }
 
+/// The place on the review sheet: its photo, kind, name and area.
+class ReviewPlace {
+  const ReviewPlace({required this.name, this.kind, this.area, this.photo});
+  final String name;
+  final String? kind;
+  final String? area;
+  final String? photo;
+}
+
 class PaymentService {
   static bool? _isDemo;
+
+  /// The customer app's translator (English → the chosen language); words pass through without it.
+  static String Function(String) translate = _same;
+  static String _same(String s) => s;
+  static String _t(String english, [List<Object?> values = const []]) {
+    var out = translate(english);
+    for (var i = 0; i < values.length; i++) {
+      out = out.replaceAll('{$i}', '${values[i] ?? ''}');
+    }
+    return out;
+  }
 
   /// Check if backend is in demo mode (no Cashfree credentials)
   static Future<bool> isDemoMode() async {
@@ -112,11 +132,14 @@ class PaymentService {
     required Map<String, dynamic> payload,
     List<String> summary = const [],
     DateTime? eventStart,
+    ReviewPlace? place,
+    DateTime? start,
+    DateTime? end,
   }) async {
     if (_busy) return PaymentResult(success: false, error: 'A payment is already in progress');
     _busy = true;
     try {
-      return await _processPayment(context: context, amount: amount, type: type, payload: payload, summary: summary, eventStart: eventStart);
+      return await _processPayment(context: context, amount: amount, type: type, payload: payload, summary: summary, eventStart: eventStart, place: place, start: start, end: end);
     } finally {
       _busy = false;
     }
@@ -131,6 +154,9 @@ class PaymentService {
     List<String> summary = const [],
     /// For a hall booking: the start of the first session, so the terms can name dates.
     DateTime? eventStart,
+    ReviewPlace? place,
+    DateTime? start,
+    DateTime? end,
   }) async {
     try {
       final quote = (await Api().post('/payments/quote', data: {
@@ -140,7 +166,6 @@ class PaymentService {
       final price = quote['snapshot']['price'];
       final policy = quote['snapshot']['policy'];
       int paise(dynamic v) => (v is num ? v : num.tryParse('$v') ?? 0).round();
-      String money(dynamic v) => rupees(paise(v) / 100);
       final total = paise(price['total']);
       final day = quote['snapshot']['day'] is Map ? quote['snapshot']['day'] as Map : null;
       final policyLines = (day != null || type == 'balance') && eventStart != null
@@ -148,112 +173,26 @@ class PaymentService {
           : refundTermLines(policy, membership: type == 'subscription');
       String dueBy(Object? at) {
         final d = DateTime.tryParse('${at ?? ''}'.replaceFirst(' ', 'T'));
-        return d == null ? '' : ', due by ${friendlyDay(d)}';
+        return d == null ? '' : _t(', due by {0}', [friendlyDay(d)]);
       }
       final accepted = await showModalBottomSheet<bool>(
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
-        backgroundColor: Colors.white,
-        builder: (sheet) {
-          final brand = sheet.brand;
-          Widget row(String label, dynamic value) {
-            if (paise(value) == 0) return const SizedBox.shrink();
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                children: [
-                  Expanded(child: Text(label, style: const TextStyle(color: AppColors.textSecondary, fontSize: 14))),
-                  Text(money(value), style: AppFonts.score(fontSize: 16, color: brand.ink)),
-                ],
-              ),
-            );
-          }
-
-          return SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Review and pay', style: AppFonts.display(fontSize: 20, color: brand.ink)),
-                  const SizedBox(height: 8),
-                  for (final (i, line) in summary.indexed)
-                    Text(line,
-                        style: TextStyle(
-                          fontSize: i == 0 ? 15 : 14,
-                          fontWeight: i == 0 ? FontWeight.w700 : FontWeight.w500,
-                          color: i == 0 ? brand.ink : AppColors.textSecondary,
-                        )),
-                  const SizedBox(height: 16),
-                  Flexible(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (day != null) ...[
-                            row('Booking price', day['full']['total']),
-                            row('Advance now (${day['advance_percent']}%)', day['advance']),
-                            row('Balance${dueBy(day['balance_due_at'])}', day['balance']),
-                            if (paise(day['balance']) > 0)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
-                                child: Text(
-                                  day['balance_online'] == true ? 'Pay the balance in the app or at the place.' : 'Pay the balance at the place.',
-                                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                                ),
-                              ),
-                            const Divider(height: 20),
-                          ],
-                          // A hall's advance is already listed above; only its tax and fee follow.
-                          if (day == null)
-                            row(type == 'subscription' ? 'Membership' : (type == 'balance' ? 'Balance' : 'Court booking'), price['venue']['base']),
-                          if (quote['snapshot']['addons'] is Map) row('   incl. kit rental', quote['snapshot']['addons']['paise']),
-                          row('GST', price['venue']['tax']),
-                          row('KoCourt fee', price['fee']['base']),
-                          row('GST on fee', price['fee']['tax']),
-                          const Divider(height: 20),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Expanded(child: Text(day != null ? 'Pay now' : 'Total', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: brand.ink))),
-                              Text(money(total), style: AppFonts.score(fontSize: 30, color: brand.ink)),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          for (final line in policyLines)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(Icons.check_circle_outline_rounded, size: 16, color: brand.primary),
-                                  const SizedBox(width: 8),
-                                  Expanded(child: Text(line, style: const TextStyle(fontSize: 13, height: 1.35, color: AppColors.textSecondary))),
-                                ],
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    height: 52,
-                    child: FilledButton(
-                      onPressed: () => Navigator.pop(sheet, true),
-                      style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                      child: Text('Pay ${money(total)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                    ),
-                  ),
-                  TextButton(onPressed: () => Navigator.pop(sheet, false), child: const Text('Not now')),
-                ],
-              ),
-            ),
-          );
-        },
+        backgroundColor: AppColors.cream,
+        builder: (sheet) => _ReviewSheet(
+          type: type,
+          summary: summary,
+          place: place,
+          start: start ?? eventStart,
+          end: end,
+          price: Map<String, dynamic>.from(price as Map),
+          day: day == null ? null : Map<String, dynamic>.from(day),
+          addonsPaise: quote['snapshot']['addons'] is Map ? paise(quote['snapshot']['addons']['paise']) : 0,
+          total: total,
+          policyLines: policyLines,
+          dueBy: dueBy,
+        ),
       );
       if (accepted != true) return PaymentResult(success: false, error: 'Payment cancelled');
       final orderRes = await _createOrder({
@@ -402,5 +341,270 @@ class PaymentService {
       return (e.response!.data as Map)['message']?.toString() ?? 'Payment failed';
     }
     return e.message ?? 'Payment failed';
+  }
+}
+
+
+/// The review before paying: the place, the booking, the price in full, the terms, one Pay button.
+class _ReviewSheet extends StatelessWidget {
+  const _ReviewSheet({
+    required this.type,
+    required this.summary,
+    required this.place,
+    required this.start,
+    required this.end,
+    required this.price,
+    required this.day,
+    required this.addonsPaise,
+    required this.total,
+    required this.policyLines,
+    required this.dueBy,
+  });
+
+  final String type;
+  final List<String> summary;
+  final ReviewPlace? place;
+  final DateTime? start;
+  final DateTime? end;
+  final Map<String, dynamic> price;
+  final Map<String, dynamic>? day;
+  final int addonsPaise;
+  final int total;
+  final List<String> policyLines;
+  final String Function(Object?) dueBy;
+
+  static String _t(String english, [List<Object?> values = const []]) => PaymentService._t(english, values);
+  static int _paise(dynamic v) => (v is num ? v : num.tryParse('$v') ?? 0).round();
+  static String _money(dynamic v) => rupees(_paise(v) / 100);
+
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  static const _days = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+
+  static String _clock(DateTime d) {
+    final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    final m = d.minute.toString().padLeft(2, '0');
+    return '$h:$m ${d.hour < 12 ? 'AM' : 'PM'}';
+  }
+
+  Widget _card({required Widget child, EdgeInsets padding = const EdgeInsets.all(14)}) => Container(
+        padding: padding,
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.playerBorder)),
+        child: child,
+      );
+
+  Widget _row(String label, dynamic value, {bool bold = false}) {
+    if (!bold && _paise(value) == 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: bold ? 15 : 14, fontWeight: bold ? FontWeight.w800 : FontWeight.w500, color: bold ? AppColors.primary : AppColors.textSecondary)),
+          ),
+          Text(_money(value), style: AppFonts.score(fontSize: bold ? 18 : 15, color: AppColors.primary)),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = place;
+    final photo = (p?.photo ?? '').trim();
+    // Lines under the place's name: the first summary line is the place itself when it is given.
+    final lines = p != null && summary.isNotEmpty ? summary.sublist(1) : summary;
+    final s = start;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(_t('Review your booking'), textAlign: TextAlign.center, style: AppFonts.display(fontSize: 18, color: AppColors.primary)),
+            const SizedBox(height: 12),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (p != null) ...[
+                      _card(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: SizedBox(
+                                width: 60,
+                                height: 60,
+                                child: photo.isEmpty
+                                    ? const ColoredBox(color: AppColors.creamDeep, child: Icon(Icons.storefront_rounded, color: AppColors.primary))
+                                    : Image.network(photo, fit: BoxFit.cover, errorBuilder: (_, _, _) => const ColoredBox(color: AppColors.creamDeep)),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if ((p.kind ?? '').isNotEmpty)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(color: AppColors.amber, borderRadius: BorderRadius.circular(5)),
+                                      child: Text(p.kind!.toUpperCase(),
+                                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: AppColors.primary)),
+                                    ),
+                                  const SizedBox(height: 3),
+                                  Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                                  if ((p.area ?? '').isNotEmpty)
+                                    Text(p.area!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (s != null || lines.isNotEmpty) ...[
+                      _card(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(_t('YOUR BOOKING'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: AppColors.textSecondary)),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                if (s != null) ...[
+                                  Container(
+                                    width: 56,
+                                    padding: const EdgeInsets.symmetric(vertical: 6),
+                                    decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(12)),
+                                    child: Column(
+                                      children: [
+                                        Text(_t(_months[s.month - 1]).toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.amber)),
+                                        Text('${s.day}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white, height: 1.1)),
+                                        Text(_t(_days[s.weekday - 1]), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xCCFFFFFF))),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                ],
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      if (s != null && day == null)
+                                        Text(end == null ? _clock(s) : '${_clock(s)} – ${_clock(end!)}',
+                                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                                      for (final (i, line) in lines.indexed)
+                                        Text(line,
+                                            style: TextStyle(
+                                              fontSize: i == 0 && (s == null || day != null) ? 15 : 13,
+                                              fontWeight: i == 0 && (s == null || day != null) ? FontWeight.w700 : FontWeight.w500,
+                                              color: i == 0 && (s == null || day != null) ? AppColors.primary : AppColors.textSecondary,
+                                            )),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    _card(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (day != null) ...[
+                            _row(_t('Booking price'), day!['full']['total']),
+                            _row(_t('Advance now ({0}%)', [day!['advance_percent']]), day!['advance']),
+                            _row('${_t('Balance')}${dueBy(day!['balance_due_at'])}', day!['balance']),
+                            if (_paise(day!['balance']) > 0)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: Text(
+                                  day!['balance_online'] == true ? _t('Pay the balance in the app or at the place.') : _t('Pay the balance at the place.'),
+                                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                ),
+                              ),
+                          ],
+                          // A hall's advance is already listed above; only its tax and fee follow.
+                          if (day == null)
+                            _row(type == 'subscription' ? _t('Membership') : (type == 'balance' ? _t('Balance') : _t('Booking')), price['venue']['base']),
+                          if (addonsPaise > 0) _row('   ${_t('incl. kit rental')}', addonsPaise),
+                          _row(_t('GST'), price['venue']['tax']),
+                          _row(_t('KoCourt fee'), price['fee']['base']),
+                          _row(_t('GST on fee'), price['fee']['tax']),
+                          const Padding(padding: EdgeInsets.symmetric(vertical: 4), child: Divider(height: 1, color: AppColors.playerBorder)),
+                          _row(day != null ? _t('Pay now') : _t('To pay'), total, bold: true),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    for (final (i, line) in policyLines.indexed)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(i == 0 ? Icons.verified_user_outlined : Icons.check_circle_outline_rounded, size: 17, color: AppColors.secondary),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(line,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    height: 1.35,
+                                    fontWeight: i == 0 ? FontWeight.w700 : FontWeight.w400,
+                                    color: i == 0 ? AppColors.secondary : AppColors.textSecondary,
+                                  )),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(day != null ? _t('Pay now') : _t('To pay'), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                      Text(_money(total), style: AppFonts.score(fontSize: 22, color: AppColors.primary)),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  height: 52,
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.amber,
+                      foregroundColor: AppColors.primary,
+                      padding: const EdgeInsets.symmetric(horizontal: 28),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text(_t('Pay {0}', [_money(total)]), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  ),
+                ),
+              ],
+            ),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(_t('Not now'))),
+          ],
+        ),
+      ),
+    );
   }
 }

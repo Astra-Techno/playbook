@@ -430,7 +430,15 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         amount: totalPrice,
         type: 'booking',
         payload: payload,
-        summary: _checkoutSummary(),
+        summary: _reviewLines(),
+        place: ReviewPlace(
+          name: '${_court?['name'] ?? ''}',
+          kind: '${_court?['kind'] ?? ''}'.isNotEmpty ? '${_court?['kind']}' : tr('Sports venue'),
+          area: '${_court?['location'] ?? ''}',
+          photo: _photos.isNotEmpty ? _photos.first : (_court == null ? null : getVenueImage(_court!)),
+        ),
+        start: _reviewWhen().$1,
+        end: _reviewWhen().$2,
       );
 
       if (!mounted) return;
@@ -460,6 +468,31 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
   }
 
   /// Venue and court, then the day and the chosen hours, joining back-to-back hours into one range.
+  /// The chosen hours as start and end when they run together; else the first start alone.
+  (DateTime?, DateTime?) _reviewWhen() {
+    final day = DateTime.tryParse(_selectedDate);
+    final hours = _selectedSlots.map((k) => int.tryParse(k.split(':').first) ?? 0).toList()..sort();
+    if (day == null || hours.isEmpty) return (null, null);
+    final together = hours.last - hours.first == hours.length - 1;
+    return (
+      DateTime(day.year, day.month, day.day, hours.first),
+      together ? DateTime(day.year, day.month, day.day, hours.last + 1) : null,
+    );
+  }
+
+  /// Under the place on the review: the space, how long, and the times when they are apart.
+  List<String> _reviewLines() {
+    final space = _spaces.firstWhere((s) => int.tryParse('${s['id']}') == _selectedSpaceId, orElse: () => const {});
+    final n = _selectedSlots.length;
+    final apart = _reviewWhen().$2 == null;
+    final summary = _checkoutSummary();
+    return [
+      '${_court?['name'] ?? ''}',
+      [if (space.isNotEmpty) '${space['name']}', n == 1 ? tr('1 hour') : trf('{0} hours', [n])].join(' · '),
+      if (apart && summary.length > 1) summary.last,
+    ];
+  }
+
   List<String> _checkoutSummary() {
     final space = _spaces.firstWhere((s) => int.tryParse('${s['id']}') == _selectedSpaceId, orElse: () => const {});
     final venue = '${_court?['name'] ?? ''}${space.isNotEmpty ? ' · ${space['name']}' : ''}';

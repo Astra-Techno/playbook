@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
-import '../court_details/venue_contact.dart';
 import 'places_logic.dart';
+import '../bookings/ko_ticket.dart';
 import '../../core/lang.dart';
 
 /// The ticket for a hall, farm house or studio booking: the sessions, what was paid,
@@ -21,6 +21,7 @@ class _HallBookingScreenState extends State<HallBookingScreen> {
   Map<String, dynamic>? _order;
   String? _error;
   bool _busy = false;
+  (String?, String?) _pass = (null, null);
 
   @override
   void initState() {
@@ -36,9 +37,57 @@ class _HallBookingScreenState extends State<HallBookingScreen> {
         _order = Map<String, dynamic>.from(res.data as Map);
         _error = null;
       });
+      // The desk scans the next session's booking; a service comes to the family, so has none.
+      final next = _nextSession(_order!);
+      if (next != null && _order!['event_venue'] == null) {
+        final pass = await loadPass(int.tryParse('${next['booking_id']}') ?? 0);
+        if (mounted) setState(() => _pass = pass);
+      }
     } catch (e) {
       if (mounted) setState(() => _error = Api.failureMessage(e, fallback: tr('This booking could not be loaded.')));
     }
+  }
+
+  /// The first session not yet over and not cancelled, else the first one.
+  static Map? _nextSession(Map<String, dynamic> o, {bool any = false}) {
+    final sessions = (o['sessions'] as List? ?? const []).whereType<Map>().toList();
+    final now = DateTime.now();
+    for (final x in sessions) {
+      final end = ticketTime(x['end']);
+      if (x['status'] == 'confirmed' && (end == null || end.isAfter(now))) return x;
+    }
+    return any && sessions.isNotEmpty ? sessions.first : null;
+  }
+
+  Widget _ticket(Map<String, dynamic> o) {
+    final x = _nextSession(o, any: true);
+    final start = ticketTime(x?['start']);
+    final end = ticketTime(x?['end']);
+    final now = DateTime.now();
+    final live = o['status'] == 'confirmed' && _nextSession(o) != null;
+    final count = (o['sessions'] as List? ?? const []).length;
+    final service = '${o['event_venue'] ?? ''}'.isNotEmpty;
+    return KoTicket(
+      name: '${o['venue'] ?? ''}',
+      photo: '${o['photo'] ?? ''}',
+      kind: '${o['kind'] ?? ''}',
+      area: '${o['location'] ?? ''}',
+      badge: live ? ticketBadge('confirmed', start, end, now) : (o['status'] == 'confirmed' ? null : tr('Cancelled')),
+      dimmed: !live,
+      facts: [
+        if (start != null) TicketFact(ticketWeekday(start), ticketDate(start)),
+        if (start != null) TicketFact(tr('Time'), ticketTimeRange(start, end)),
+        if (o['guests'] != null) TicketFact(tr('Guests'), '${o['guests']}') else if (count > 1) TicketFact(tr('Sessions'), '$count'),
+      ],
+      qrPayload: live && !service ? _pass.$1 : null,
+      code: live && !service ? _pass.$2 : null,
+      noQr: !live ? null : (service ? trf('They come to {0}', [o['event_venue']]) : trf('Show booking #{0} at the desk', [x?['booking_id'] ?? ''])),
+      footer: [
+        if ('${o['event_type'] ?? ''}'.isNotEmpty) '${o['event_type']}',
+        if (count > 1) trf('{0} sessions', [count]),
+        if (live && !service && _pass.$1 != null) tr('show this at the desk'),
+      ].join(' · '),
+    );
   }
 
   @override
@@ -62,12 +111,23 @@ class _HallBookingScreenState extends State<HallBookingScreen> {
     final past = first != null && first.isBefore(now);
     return Scaffold(
       backgroundColor: AppColors.playerSurface,
-      appBar: AppBar(title: Text(tr('Your booking'))),
+      appBar: AppBar(title: Text(tr('Your ticket'))),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
           children: [
+            _ticket(o),
+            const SizedBox(height: 16),
+            TicketActions(actions: [
+              if (!cancelled && first != null && !past)
+                (Icons.event_available_rounded, tr('Calendar'),
+                    () => openCalendar(context, calendarLink(title: [o['event_type'], o['venue']].where((v) => '${v ?? ''}'.isNotEmpty).join(' · '), start: first, end: ticketTime(_nextSession(o, any: true)?['end']), where: '${o['location'] ?? ''}'))),
+              if ('${o['contact_phone'] ?? ''}'.trim().isNotEmpty) (Icons.call_rounded, tr('Call'), () => callPlace(context, '${o['contact_phone']}')),
+              (Icons.near_me_rounded, tr('Directions'), () => openDirections(context, query: '${o['venue'] ?? ''} ${o['location'] ?? ''}')),
+              (Icons.storefront_rounded, tr('Their page'), () => context.push('/places/${o['court_id']}')),
+            ]),
+            const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
@@ -98,12 +158,6 @@ class _HallBookingScreenState extends State<HallBookingScreen> {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  InkWell(
-                    onTap: () => context.push('/places/${o['court_id']}'),
-                    child: Text('${o['venue']}', style: AppFonts.display(fontSize: 24, color: brand.ink)),
-                  ),
-                  if ('${o['location'] ?? ''}'.isNotEmpty) Text('${o['location']}', style: const TextStyle(color: AppColors.textSecondary)),
                   if ('${o['event_venue'] ?? ''}'.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
@@ -132,7 +186,6 @@ class _HallBookingScreenState extends State<HallBookingScreen> {
                         ],
                       ),
                     ),
-                  VenueContact(court: {'name': o['venue'], 'contact_phone': o['contact_phone'], 'location': o['location']}),
                 ],
               ),
             ),

@@ -5,9 +5,13 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
-import { CalendarDays, MapPin, Navigation, Phone, Truck } from 'lucide-vue-next'
+import { Navigation, Phone, Truck, CalendarPlus, Store } from 'lucide-vue-next'
+import KoTicket from '../components/ticket/KoTicket.vue'
+import TicketActions from '../components/ticket/TicketActions.vue'
+import TicketHello from '../components/ticket/TicketHello.vue'
+import { ticketTime, ticketWeekday, ticketDate, ticketTimeRange, ticketBadge, seeYouWhen, calendarLink, loadPass, fill } from '../utils/ticket'
 import { rupees } from '../utils/format'
-import { appointmentState, appointmentWhen, visitState, durationWord } from '../utils/timeslots'
+import { appointmentState, visitState, durationWord } from '../utils/timeslots'
 import { t } from '../i18n'
 import { useToastStore } from '../stores/toast'
 
@@ -19,6 +23,7 @@ const item = ref(null)
 const failed = ref(false)
 const busy = ref(false)
 
+const pass = ref({ payload: null, code: null })
 async function load() {
     failed.value = false
     try {
@@ -26,11 +31,27 @@ async function load() {
         item.value = (visit.value ? res.data?.visit : res.data?.appointment) || null
         if (!item.value) failed.value = true
     } catch { failed.value = true }
+    // The shop scans an appointment's QR; a home visit has nothing to scan.
+    if (item.value && !visit.value && item.value.status === 'confirmed') pass.value = await loadPass(item.value.id)
 }
 onMounted(load)
 
 const state = computed(() => (item.value ? (visit.value ? visitState(item.value) : appointmentState(item.value)) : ''))
-const when = computed(() => (item.value ? (visit.value ? item.value.window : appointmentWhen(item.value)) : ''))
+const start = computed(() => ticketTime(item.value?.start))
+const end = computed(() => ticketTime(item.value?.end))
+const facts = computed(() => [
+    ...(start.value ? [{ label: ticketWeekday(start.value), value: ticketDate(start.value) }, { label: visit.value ? t('Arrives') : t('Time'), value: ticketTimeRange(start.value, end.value) }] : []),
+    { label: t('To pay'), value: rupees(item.value?.total) },
+])
+const actions = computed(() => {
+    const it = item.value || {}
+    return [
+        ...(start.value && it.status !== 'cancelled' ? [{ icon: CalendarPlus, label: t('Calendar'), href: calendarLink({ title: it.place, start: start.value, end: end.value, where: visit.value ? it.address : it.location }) }] : []),
+        ...(it.contact_phone ? [{ icon: Phone, label: t('Call'), href: `tel:${it.contact_phone}` }] : []),
+        ...(!visit.value && directions.value ? [{ icon: Navigation, label: t('Directions'), href: directions.value }] : []),
+        ...(it.place_id ? [{ icon: Store, label: visit.value ? t('Their page') : t('Shop page'), onClick: () => router.push(`/places/${it.place_id}`) }] : []),
+    ]
+})
 const stampClass = computed(() => ({
     Cancelled: 'bg-error/10 text-error', Missed: 'bg-error/10 text-error', Done: 'bg-surface-container text-on-surface-variant',
     Past: 'bg-surface-container text-on-surface-variant', 'On the way': 'bg-amber-100 text-amber-800',
@@ -49,12 +70,11 @@ async function cancel() {
         toast.error(e.response?.data?.message || e.response?.data?.error || t('Could not cancel. Try again.'))
     } finally { busy.value = false }
 }
-const again = () => router.push(`/places/${item.value.place_id}`)
 </script>
 
 <template>
-    <div class="page-gutter pb-28 pt-3">
-        <Teleport to="#header-subject"><span v-if="item">{{ item.place }}</span></Teleport>
+    <div class="page-gutter min-h-full bg-cream pb-28 pt-3">
+        <Teleport to="#header-subject">{{ t('Your ticket') }}</Teleport>
 
         <div v-if="failed" class="rounded-2xl bg-surface-container-low p-6 text-center">
             <p class="text-[15px] font-semibold text-on-surface">{{ t('Could not open this booking.') }}</p>
@@ -63,23 +83,18 @@ const again = () => router.push(`/places/${item.value.place_id}`)
         <div v-else-if="!item" class="space-y-3"><div v-for="i in 3" :key="i" class="h-24 animate-pulse rounded-2xl bg-surface-container" /></div>
 
         <template v-else>
-            <article class="rounded-3xl border border-surface-variant/60 p-5">
-                <div class="flex items-start justify-between gap-3">
-                    <div class="min-w-0">
-                        <h1 class="text-[20px] font-bold leading-tight text-on-surface">{{ item.place }}</h1>
-                        <p v-if="!visit && item.location" class="mt-1 flex items-center gap-1 text-[13px] text-on-surface-variant"><MapPin :size="14" />{{ item.location }}</p>
-                    </div>
-                    <span class="shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-bold uppercase tracking-wide" :class="stampClass">{{ t(state) }}</span>
-                </div>
-                <p class="mt-4 flex items-center gap-2 text-[15px] font-semibold text-on-surface">
-                    <CalendarDays :size="17" class="text-secondary" />
-                    <span>{{ visit ? `${t('Arrives')} ${when}` : when }}</span>
-                </p>
-                <p v-if="state === 'On the way'" class="mt-2 flex items-center gap-2 rounded-xl bg-amber-50 p-2.5 text-[13.5px] font-semibold text-amber-800"><Truck :size="16" />{{ t('They are on the way to you.') }}</p>
-            </article>
+            <TicketHello v-if="start" :text="item.status === 'cancelled' ? t('Cancelled') : seeYouWhen(start)" :cancelled="item.status === 'cancelled'" />
+            <KoTicket :name="item.place" :photo="item.photo" :kind="item.kind" :area="visit ? item.address : item.location"
+                :badge="ticketBadge(item.status, start, end) || ''" :facts="facts" :dimmed="item.status === 'cancelled'"
+                :qr-payload="pass.payload || ''" :code="pass.code || ''"
+                :no-qr="visit ? t('They come to your address') : fill('Show booking #{0} at the desk', [item.id])"
+                :footer="`#${item.id} · ${visit ? t('Pay after the work') : t('Pay at the shop')}${visit ? '' : ` · ${t('show this at the desk')}`}`" />
+            <TicketActions :actions="actions" />
+            <span class="mt-4 inline-block rounded-full px-2.5 py-1 text-[11.5px] font-bold uppercase tracking-wide" :class="stampClass">{{ t(state) }}</span>
+            <p v-if="state === 'On the way'" class="mt-2 flex items-center gap-2 rounded-xl bg-amber-50 p-2.5 text-[13.5px] font-semibold text-amber-800"><Truck :size="16" />{{ t('They are on the way to you.') }}</p>
 
             <h2 class="mb-2 mt-6 text-[16px] font-bold text-on-surface">{{ visit ? t('The work') : t('Services') }}</h2>
-            <ul class="rounded-2xl bg-surface-container-low p-4 text-[14px]">
+            <ul class="rounded-2xl bg-white p-4 text-[14px]">
                 <li v-for="m in item.items || []" :key="m.id" class="flex justify-between py-1">
                     <span class="text-on-surface">{{ m.name }} <span v-if="m.minutes" class="text-on-surface-variant">· {{ durationWord(m.minutes) }}</span></span>
                     <span class="font-semibold text-on-surface">{{ rupees(m.price) }}</span>
@@ -95,12 +110,6 @@ const again = () => router.push(`/places/${item.value.place_id}`)
                 <p class="rounded-2xl bg-surface-container-low p-4 text-[14px] text-on-surface">{{ item.address }}</p>
             </template>
             <p v-if="item.note" class="mt-3 text-[13.5px] text-on-surface-variant">{{ t('Your note') }}: {{ item.note }}</p>
-
-            <div class="mt-5 flex flex-wrap gap-2">
-                <a v-if="!visit && directions" :href="directions" target="_blank" rel="noopener" class="inline-flex h-10 items-center gap-1.5 rounded-full border border-surface-variant/60 px-4 text-[13.5px] font-bold text-on-surface"><Navigation :size="15" />{{ t('Directions') }}</a>
-                <a v-if="item.contact_phone" :href="`tel:${item.contact_phone}`" class="inline-flex h-10 items-center gap-1.5 rounded-full border border-surface-variant/60 px-4 text-[13.5px] font-bold text-on-surface"><Phone :size="15" />{{ t('Call') }}</a>
-                <button v-if="item.place_id" type="button" class="inline-flex h-10 items-center rounded-full border border-surface-variant/60 px-4 text-[13.5px] font-bold text-on-surface" @click="again">{{ t('Book again') }}</button>
-            </div>
 
             <template v-if="canCancel">
                 <p class="mt-6 text-[12.5px] text-on-surface-variant">{{ t('To change the time, cancel and book again.') }}</p>

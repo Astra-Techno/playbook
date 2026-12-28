@@ -4,8 +4,11 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
-import { CalendarDays, MapPin, Navigation, Phone, Wallet } from 'lucide-vue-next'
-import { classState, feeLine, nextClassLine } from '../utils/classes'
+import { Navigation, Phone, Wallet, CalendarPlus, Store } from 'lucide-vue-next'
+import KoTicket from '../components/ticket/KoTicket.vue'
+import TicketActions from '../components/ticket/TicketActions.vue'
+import { ticketTime, ticketWeekday, ticketDate, ticketTimeRange, ticketBadge, calendarLink, fill } from '../utils/ticket'
+import { classState, feeLine } from '../utils/classes'
 import { friendlyDay } from '../utils/format'
 import { t } from '../i18n'
 import { rupees } from '../utils/format'
@@ -35,6 +38,26 @@ const stampClass = computed(() => ({
 }[state.value] || 'bg-secondary/10 text-secondary'))
 const directions = computed(() => (s.value?.lat && s.value?.lng ? `https://www.google.com/maps/dir/?api=1&destination=${s.value.lat},${s.value.lng}` : ''))
 
+const ticket = computed(() => {
+    const start = ticketTime(s.value?.next?.start)
+    const end = ticketTime(s.value?.next?.end)
+    const active = s.value?.state === 'active'
+    return {
+        start, end,
+        badge: active ? ticketBadge('confirmed', start, end) || '' : t('Left the batch'),
+        facts: [
+            ...(start ? [{ label: fill('Next · {0}', [ticketWeekday(start)]), value: ticketDate(start) }, { label: t('Time'), value: ticketTimeRange(start, end) }] : []),
+            { label: t('Fee'), value: Number(s.value?.fee) > 0 ? rupees(s.value.fee) : t('Free') },
+        ],
+    }
+})
+const actions = computed(() => [
+    ...(ticket.value.start && s.value?.state === 'active' ? [{ icon: CalendarPlus, label: t('Calendar'), href: calendarLink({ title: `${s.value.batch} · ${s.value.place}`, start: ticket.value.start, end: ticket.value.end, where: s.value.location }) }] : []),
+    ...(s.value?.contact_phone ? [{ icon: Phone, label: t('Call'), href: `tel:${s.value.contact_phone}` }] : []),
+    ...(directions.value && s.value?.mode !== 'online' ? [{ icon: Navigation, label: t('Directions'), href: directions.value }] : []),
+    ...(s.value?.place_id ? [{ icon: Store, label: t('Their page'), onClick: () => router.push(`/places/${s.value.place_id}`) }] : []),
+])
+
 async function leave() {
     if (!window.confirm(t('Leave this batch? Your seat goes to someone else.'))) return
     busy.value = true
@@ -49,8 +72,8 @@ async function leave() {
 </script>
 
 <template>
-    <div class="page-gutter pb-28 pt-3">
-        <Teleport to="#header-subject"><span v-if="s">{{ s.place }}</span></Teleport>
+    <div class="page-gutter min-h-full bg-cream pb-28 pt-3">
+        <Teleport to="#header-subject">{{ t('Your ticket') }}</Teleport>
 
         <div v-if="failed" class="rounded-2xl bg-surface-container-low p-6 text-center">
             <p class="text-[15px] font-semibold text-on-surface">{{ t('Could not open this class.') }}</p>
@@ -59,18 +82,10 @@ async function leave() {
         <div v-else-if="!s" class="space-y-3"><div v-for="i in 3" :key="i" class="h-24 animate-pulse rounded-2xl bg-surface-container" /></div>
 
         <template v-else>
-            <article class="rounded-3xl border border-surface-variant/60 p-5">
-                <div class="flex items-start justify-between gap-3">
-                    <div class="min-w-0">
-                        <h1 class="text-[20px] font-bold leading-tight text-on-surface">{{ s.batch }}</h1>
-                        <p class="mt-0.5 text-[14px] text-on-surface-variant">{{ s.place }}<template v-if="s.for_whom"> · {{ s.for_whom }}</template></p>
-                    </div>
-                    <span class="shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-bold uppercase tracking-wide" :class="stampClass">{{ t(state) }}</span>
-                </div>
-                <p class="mt-4 text-[15px] font-semibold text-on-surface">{{ s.student }}<template v-if="s.age"> · {{ s.age }} {{ t('years') }}</template></p>
-                <p class="mt-2 flex items-center gap-2 text-[14px] text-on-surface"><CalendarDays :size="16" class="text-secondary" />{{ s.when }} · {{ s.mode === 'online' ? t('Online') : t('At the class') }}</p>
-                <p v-if="nextClassLine(s)" class="mt-1 pl-6 text-[13.5px] text-on-surface-variant">{{ t('Next class') }}: {{ nextClassLine(s) }}</p>
-            </article>
+            <KoTicket :name="s.place" :photo="s.photo" :kind="s.kind" :area="s.mode === 'online' ? t('Online') : s.location" :badge="ticket.badge" :facts="ticket.facts"
+                :no-qr="[s.batch, s.student].filter(Boolean).join(' · ')" :footer="s.when" :dimmed="s.state !== 'active'" />
+            <TicketActions :actions="actions" />
+            <span class="mt-4 inline-block rounded-full px-2.5 py-1 text-[11.5px] font-bold uppercase tracking-wide" :class="stampClass">{{ t(state) }}</span>
 
             <template v-if="s.state === 'active'">
                 <h2 class="mb-2 mt-6 text-[16px] font-bold text-on-surface">{{ t('Fee') }}</h2>
@@ -81,13 +96,6 @@ async function leave() {
                 </div>
             </template>
             <p v-else class="mt-5 text-[13.5px] text-on-surface-variant">{{ t('Joined') }} {{ friendlyDay(s.joined_on) }}<template v-if="s.reason"> · {{ s.reason }}</template></p>
-
-            <p v-if="s.location" class="mt-5 flex items-center gap-1.5 text-[13.5px] text-on-surface-variant"><MapPin :size="15" />{{ s.location }}</p>
-            <div class="mt-3 flex flex-wrap gap-2">
-                <a v-if="directions && s.mode !== 'online'" :href="directions" target="_blank" rel="noopener" class="inline-flex h-10 items-center gap-1.5 rounded-full border border-surface-variant/60 px-4 text-[13.5px] font-bold text-on-surface"><Navigation :size="15" />{{ t('Directions') }}</a>
-                <a v-if="s.contact_phone" :href="`tel:${s.contact_phone}`" class="inline-flex h-10 items-center gap-1.5 rounded-full border border-surface-variant/60 px-4 text-[13.5px] font-bold text-on-surface"><Phone :size="15" />{{ t('Call') }}</a>
-                <button v-if="s.place_id" type="button" class="inline-flex h-10 items-center rounded-full border border-surface-variant/60 px-4 text-[13.5px] font-bold text-on-surface" @click="router.push(`/places/${s.place_id}`)">{{ t('See batches') }}</button>
-            </div>
 
             <button v-if="s.can_leave" type="button" class="mt-8 h-12 w-full rounded-2xl border border-error/40 text-[14.5px] font-bold text-error disabled:opacity-50" :disabled="busy" @click="leave">{{ t('Leave the batch') }}</button>
         </template>

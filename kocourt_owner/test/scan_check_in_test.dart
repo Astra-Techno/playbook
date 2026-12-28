@@ -28,4 +28,11 @@ void main() {
     expect(memberScanLine({'plan': 'Monthly', 'days_left': 1, 'visits_this_month': 1}), 'Monthly · 1 day left · 1 visit this month');
     expect(memberScanLine({'plan': 'Monthly', 'days_left': 0}), 'Monthly');
   });
+
+  test('a scan reads green, amber or red', () {
+    expect(scanTone(ok: true, already: false, message: 'Checked in.'), ScanTone.inNow);
+    expect(scanTone(ok: true, already: true, message: 'Checked in.'), ScanTone.already);
+    expect(scanTone(ok: false, already: false, message: 'Already checked in at 6:02 PM.'), ScanTone.already);
+    expect(scanTone(ok: false, already: false, message: 'This booking is for another day.'), ScanTone.refused);
+  });
 }
