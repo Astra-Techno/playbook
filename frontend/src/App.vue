@@ -5,8 +5,8 @@ import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import {
     CalendarDays, User,
     CheckCircle2, XCircle, Info,
-    House, Rss, Map, ShieldCheck,
-    Star, X, Loader2, Users
+    House, MessageCircle,
+    Star, X, Loader2
 } from 'lucide-vue-next'
 import axios from 'axios'
 import { useAuthStore } from './stores/auth'
@@ -208,11 +208,10 @@ const submitPromptRating = async () => {
             :style="{ bottom: 'max(0.625rem, env(safe-area-inset-bottom, 0px))' }">
 
             <RouterLink v-for="item in [
-                { to: '/',         icon: House,       label: 'Home'     },
-                { to: '/feed',     icon: Rss,         label: 'Posts'    },
-                { to: '/matches',  icon: Users,       label: 'Matches'  },
-                { to: '/bookings', icon: CalendarDays,label: 'Bookings' },
-                { to: '/profile',  icon: User,        label: 'Profile'  },
+                { to: '/',         icon: House,         label: 'Home'     },
+                { to: '/bookings', icon: CalendarDays,  label: 'Bookings' },
+                { to: '/chats',    icon: MessageCircle, label: 'Chats'    },
+                { to: '/profile',  icon: User,          label: 'Profile'  },
             ]" :key="item.to" :to="item.to"
                 class="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 transition-all active:scale-90"
                 :class="isActive(item.to) ? 'text-primary' : 'text-on-surface-variant'">

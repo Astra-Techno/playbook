@@ -30,7 +30,7 @@ const router = createRouter({
             path: '/bookings',
             name: 'my-bookings',
             component: () => import('../views/MyBookingsView.vue'),
-            meta: { title: 'Bookings', subtitle: 'Everything you booked', requiresAuth: true }
+            meta: { title: 'My Bookings', lang: true, requiresAuth: true }
         },
         {
             path: '/courts/:id',

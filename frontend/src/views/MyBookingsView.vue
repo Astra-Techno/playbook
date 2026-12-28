@@ -215,24 +215,23 @@ const openChat = (booking) => {
 </script>
 
 <template>
-    <div class="min-h-full bg-white">
+    <div class="min-h-full bg-surface">
         <!-- Teleport contents to Global Header -->
         <Teleport to="#header-extra">
-            <!-- Tabs -->
-            <div class="flex px-5 border-t border-slate-50 bg-white">
-                <button @click="activeFilter = 'upcoming'"
-                    class="flex-1 py-3 text-xs font-bold border-b-2 transition-all"
-                    :class="activeFilter === 'upcoming' ? 'border-black text-on-surface' : 'border-transparent text-outline'">
-                    {{ t('UPCOMING') }}
-                    <span v-if="upcoming.length" class="ml-1 bg-primary text-white text-[9px] px-1.5 py-0.5 rounded-full">
-                        {{ upcoming.length }}
-                    </span>
-                </button>
-                <button @click="activeFilter = 'past'"
-                    class="flex-1 py-3 text-xs font-bold border-b-2 transition-all"
-                    :class="activeFilter === 'past' ? 'border-black text-on-surface' : 'border-transparent text-outline'">
-                    {{ t('PAST RECORDS') }}
-                </button>
+            <!-- Upcoming and past, as the app's switch -->
+            <div class="bg-surface px-5 pb-2.5 pt-1">
+                <div class="grid grid-cols-2 gap-1 rounded-2xl bg-surface-container p-1" role="tablist">
+                    <button type="button" role="tab" :aria-selected="activeFilter === 'upcoming'" @click="activeFilter = 'upcoming'"
+                        class="h-10 rounded-xl text-[14px] font-bold transition-all"
+                        :class="activeFilter === 'upcoming' ? 'bg-white text-on-surface shadow-sm' : 'text-on-surface-variant'">
+                        {{ t('Upcoming') }}<template v-if="upcoming.length"> · {{ upcoming.length }}</template>
+                    </button>
+                    <button type="button" role="tab" :aria-selected="activeFilter === 'past'" @click="activeFilter = 'past'"
+                        class="h-10 rounded-xl text-[14px] font-bold transition-all"
+                        :class="activeFilter === 'past' ? 'bg-white text-on-surface shadow-sm' : 'text-on-surface-variant'">
+                        {{ t('Past') }}
+                    </button>
+                </div>
             </div>
         </Teleport>
 

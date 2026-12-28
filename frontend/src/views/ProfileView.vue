@@ -1,15 +1,15 @@
 <script setup>
-import { t } from '../i18n'
+import { t, lang, setLang } from '../i18n'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
 import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
 import {
-    User, Phone, LogOut, ChevronRight, Bell,
+    User, Phone, LogOut, ChevronRight,
     Shield, HelpCircle, FileText, Camera,
-    LayoutGrid, CalendarDays, Award, Pencil, Check, X, Loader2,
-    Wallet, Star, MapPin, Building2
+    LayoutGrid, Award, Pencil, Check, X, Loader2,
+    Wallet, Star, Building2, Rss, MessageCircle, Trash2
 } from 'lucide-vue-next'
 
 const router = useRouter()
@@ -241,34 +241,59 @@ const debugSendTestPush = async () => {
     }
 }
 
+// The customer app's Profile: the account first, then the business (on the website a
+// business is run from here too), then help.
 const menuGroups = computed(() => [
-    // KoCourt's own team: full admins and admin staff.
     ...(auth.isAdminTeam ? [{ group: 'KoCourt', items: [{ label: 'Admin dashboard', icon: Shield, action: () => router.push('/admin') }] }] : []),
     {
-        group: 'Activity',
+        group: 'Your account',
         items: [
-            { label: 'My Bookings',    icon: CalendarDays, action: () => router.push('/bookings') },
-            { label: 'My Venues',      icon: LayoutGrid,   action: () => router.push('/my-venues') },
-            { label: 'Earnings', icon: Wallet, action: () => router.push('/my-venues?tab=earnings') },
-            { label: 'Payout Settings', icon: Building2, action: () => router.push('/payout-settings') },
-            { label: 'Reviews',  icon: Star,   action: () => router.push('/my-venues?tab=reviews') },
-            { label: 'My Memberships', icon: Award,    action: () => router.push('/subscriptions') },
-            { label: 'Find available courts', icon: MapPin, action: () => router.push('/find-courts') },
+            { label: 'Edit profile',         icon: User,          action: () => startEditProfile() },
+            { label: 'Community feed',       icon: Rss,           action: () => router.push('/feed') },
+            { label: 'Memberships',          icon: Award,         action: () => router.push('/subscriptions') },
+            { label: 'Payments and refunds', icon: Wallet,        action: () => router.push('/bookings') },
+            { label: 'Messages',             icon: MessageCircle, action: () => router.push('/chats') },
         ],
     },
     {
-        group: 'Support',
+        group: 'Your business',
         items: [
-            { label: 'Help & FAQ',         icon: HelpCircle, action: () => router.push('/faq') },
-            { label: 'Terms & Conditions', icon: FileText,   action: () => router.push('/terms') },
-            { label: 'Privacy Policy',     icon: Shield,     action: () => router.push('/privacy') },
+            { label: 'My Venues',       icon: LayoutGrid, action: () => router.push('/my-venues') },
+            { label: 'Earnings',        icon: Wallet,     action: () => router.push('/my-venues?tab=earnings') },
+            { label: 'Payout Settings', icon: Building2,  action: () => router.push('/payout-settings') },
+            { label: 'Reviews',         icon: Star,       action: () => router.push('/my-venues?tab=reviews') },
+        ],
+    },
+    {
+        group: 'Help',
+        items: [
+            { label: 'Help and FAQ',       icon: HelpCircle, action: () => router.push('/faq') },
+            { label: 'Contact support',    icon: Phone,      action: () => router.push('/contact') },
+            { label: 'Terms and policies', icon: FileText,   action: () => router.push('/terms') },
         ],
     },
 ])
+
+const deleting = ref(false)
+const deleteAccount = async () => {
+    const ok = window.confirm(t('Delete your account?') + '\n\n' + t('Your name, number, photo and profile are removed and you are signed out. Past bookings and payments stay with the venues for their records. This cannot be undone.'))
+    if (!ok) return
+    deleting.value = true
+    try {
+        const res = await axios.delete('/auth/account')
+        toast.success(res.data?.message || t('Your account has been deleted.'))
+        auth.logout()
+        router.push('/')
+    } catch (e) {
+        toast.error(e.response?.data?.message || t('Could not delete the account.'))
+    } finally {
+        deleting.value = false
+    }
+}
 </script>
 
 <template>
-    <div class="min-h-full bg-white">
+    <div class="min-h-full bg-surface">
         <!-- Guest -->
         <div v-if="!auth.isLoggedIn" class="flex flex-col items-center text-center px-6 pt-16 pb-8">
             <div class="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-4">
@@ -282,56 +307,40 @@ const menuGroups = computed(() => [
         </div>
 
         <template v-else>
-            <header class="px-6 pt-[max(3rem,calc(env(safe-area-inset-top,0px)+1.5rem))] pb-2 flex items-start justify-between">
-                <h1 class="page-title">{{ t('Profile') }}</h1>
-                <button @click="router.push('/notifications')"
-                    class="relative w-10 h-10 flex items-center justify-center rounded-full bg-gray-100 text-on-surface active:scale-95 transition-transform mt-1">
-                    <Bell :size="18" :stroke-width="2" />
-                </button>
-            </header>
-
-            <!-- User summary: Matchday player card -->
-            <div class="ko-surface mx-5 my-4 flex flex-wrap items-center gap-5">
-                <div class="relative shrink-0">
-                    <div class="w-20 h-20 rounded-full overflow-hidden bg-gray-100 flex items-center justify-center">
-                        <img v-if="auth.user?.avatar_url" :src="auth.user.avatar_url" class="w-full h-full object-cover" />
-                        <span v-else class="text-2xl font-bold text-on-surface">{{ initials }}</span>
+            <div class="space-y-5 px-5 pb-2 pt-[max(1rem,env(safe-area-inset-top,0px))]">
+            <!-- Player card, as in the app -->
+            <div class="rounded-[22px] border border-outline-variant bg-white p-4">
+                <div class="flex items-start gap-3">
+                    <div class="min-w-0 flex-1">
+                        <p class="text-[11px] font-extrabold uppercase tracking-[1px] text-primary">{{ t('Player card') }}</p>
+                        <div v-if="!editingName" class="flex items-center gap-1.5">
+                            <h1 class="truncate font-display text-[22px] font-black leading-tight text-on-surface">{{ auth.user?.name }}</h1>
+                            <button type="button" :aria-label="t('Edit name')" @click="startEditName" class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-container">
+                                <Pencil :size="12" class="text-on-surface-variant" />
+                            </button>
+                        </div>
+                        <div v-else class="flex items-center gap-1.5 pt-1">
+                            <input v-model="nameInput" type="text" class="input-field !py-2 text-sm font-bold"
+                                @keyup.enter="saveName" @keyup.escape="editingName = false" autofocus />
+                            <button type="button" @click="saveName" :disabled="nameLoading" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary">
+                                <Check :size="14" class="text-white" />
+                            </button>
+                        </div>
+                        <p v-if="auth.user?.phone" class="text-[13px] text-on-surface-variant">+91 {{ auth.user?.phone }}</p>
                     </div>
-                    <label class="absolute -bottom-0.5 -right-0.5 w-7 h-7 bg-primary rounded-full flex items-center justify-center cursor-pointer border-2 border-white">
-                        <Camera v-if="!avatarLoading" :size="12" class="text-white" />
-                        <span v-else class="w-3 h-3 border-2 border-white/40 border-t-white rounded-full animate-spin block"></span>
+                    <label class="relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[16px] bg-primary text-[24px] font-black text-white" :aria-label="t('Change photo')">
+                        <img v-if="auth.user?.avatar_url" :src="auth.user.avatar_url" alt="" class="h-full w-full object-cover" />
+                        <span v-else>{{ (auth.user?.name || 'K')[0].toUpperCase() }}</span>
+                        <span class="absolute bottom-0.5 right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-white/90">
+                            <Camera v-if="!avatarLoading" :size="11" class="text-primary" />
+                            <span v-else class="block h-2.5 w-2.5 animate-spin rounded-full border-2 border-primary/30 border-t-primary"></span>
+                        </span>
                         <input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" @change="handleAvatarUpload" />
                     </label>
                 </div>
-                <div class="flex-1 min-w-0">
-                    <div v-if="!editingName" class="flex items-center gap-2">
-                        <h2 class="font-display text-[22px] font-extrabold tracking-tight text-on-surface leading-tight truncate">{{ auth.user?.name }}</h2>
-                        <button @click="startEditName" class="shrink-0 w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center">
-                            <Pencil :size="12" class="text-on-surface-variant" />
-                        </button>
-                    </div>
-                    <div v-else class="flex items-center gap-1.5">
-                        <input v-model="nameInput" type="text"
-                            class="flex-1 min-w-0 text-sm font-bold border border-gray-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-black outline-none"
-                            @keyup.enter="saveName" @keyup.escape="editingName = false" autofocus />
-                        <button @click="saveName" :disabled="nameLoading"
-                            class="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0">
-                            <Check :size="14" class="text-white" />
-                        </button>
-                    </div>
-                    <div v-if="auth.user?.phone" class="flex items-center gap-1.5 mt-1">
-                        <Phone :size="12" class="text-outline" />
-                        <span class="text-[14px] font-medium text-on-surface-variant">+91 {{ auth.user?.phone }}</span>
-                    </div>
-                    <button @click="editingProfile ? (editingProfile = false) : startEditProfile()"
-                        class="text-[15px] text-on-surface-variant mt-1 font-medium hover:text-on-surface transition-colors text-left">
-                        {{ editingProfile ? 'Close profile editor' : 'Show profile' }}
-                    </button>
-                </div>
-                <!-- Player card stats (GET /players/stats), same tiles as the app -->
-                <div v-if="cardStats.length" class="grid w-full grid-cols-3 gap-2">
+                <div v-if="cardStats.length" class="mt-3 grid grid-cols-3 gap-2">
                     <div v-for="s in cardStats" :key="s.label" class="min-w-0 rounded-xl border border-outline-variant bg-white p-2.5">
-                        <div class="truncate font-score text-[26px] font-bold leading-none tabular-nums text-on-surface">{{ s.value }}</div>
+                        <div class="truncate text-[22px] font-black leading-none tabular-nums text-on-surface">{{ s.value }}</div>
                         <div class="mt-1 text-[11.5px] leading-tight text-on-surface-variant">{{ t(s.label) }}</div>
                     </div>
                 </div>
@@ -339,7 +348,7 @@ const menuGroups = computed(() => [
 
             <!-- Sports profile expand -->
             <div v-if="editingProfile || auth.user?.bio || auth.user?.skill_level || (auth.user?.sport_preferences || []).length"
-                class="px-6 pb-4">
+                class="-mt-2">
                 <template v-if="!editingProfile">
                     <div v-if="auth.user?.bio" class="text-[15px] text-on-surface-variant leading-relaxed mb-3">{{ auth.user.bio }}</div>
                     <div class="flex flex-wrap gap-1.5 mb-2">
@@ -396,33 +405,44 @@ const menuGroups = computed(() => [
                 </template>
             </div>
 
-            <div class="divider-band"></div>
 
-            <!-- Menu list -->
+            <!-- Language -->
             <div>
-                <template v-for="(group, gi) in menuGroups" :key="group.group">
-                    <div v-if="gi > 0" class="divider-band"></div>
-                    <template v-for="(item, ii) in group.items" :key="item.label">
-                        <button @click="item.action" class="menu-row">
-                            <div class="flex items-center gap-4">
-                                <component :is="item.icon" :size="24" :stroke-width="1.5" class="text-on-surface shrink-0" />
-                                <span class="text-[17px] font-medium text-on-surface">{{ t(item.label) }}</span>
-                            </div>
-                            <ChevronRight :size="20" class="text-outline shrink-0" />
-                        </button>
-                        <div v-if="ii < group.items.length - 1" class="px-6"><hr class="border-gray-100"></div>
-                    </template>
-                </template>
+                <h2 class="mb-2 text-[14px] font-bold text-on-surface-variant">{{ t('Language') }}</h2>
+                <div class="grid grid-cols-2 gap-2.5" role="radiogroup" :aria-label="t('Language')">
+                    <button type="button" role="radio" :aria-checked="lang === 'en'" class="h-11 rounded-2xl border text-[15px] font-bold"
+                        :class="lang === 'en' ? 'border-primary bg-primary/10 text-primary' : 'border-outline-variant bg-white text-on-surface'" @click="setLang('en')">English</button>
+                    <button type="button" role="radio" :aria-checked="lang === 'ta'" class="h-11 rounded-2xl border text-[15px] font-bold"
+                        :class="lang === 'ta' ? 'border-primary bg-primary/10 text-primary' : 'border-outline-variant bg-white text-on-surface'" @click="setLang('ta')">தமிழ்</button>
+                </div>
             </div>
 
-            <div class="divider-band"></div>
-
-            <button @click="logout" class="menu-row">
-                <div class="flex items-center gap-4">
-                    <LogOut :size="24" :stroke-width="1.5" class="text-on-surface shrink-0" />
-                    <span class="text-[17px] font-medium text-on-surface">{{ t('Log out') }}</span>
+            <!-- Menus: white cards, a heading each -->
+            <div v-for="group in menuGroups" :key="group.group">
+                <h2 class="mb-2 text-[14px] font-bold text-on-surface-variant">{{ t(group.group) }}</h2>
+                <div class="overflow-hidden rounded-[20px] border border-outline-variant bg-white">
+                    <button v-for="(item, ii) in group.items" :key="item.label" type="button" @click="item.action"
+                        class="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-surface-container" :class="ii ? 'border-t border-outline-variant' : ''">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                            <component :is="item.icon" :size="18" :stroke-width="2" />
+                        </span>
+                        <span class="flex-1 text-[15.5px] font-bold text-on-surface">{{ t(item.label) }}</span>
+                        <ChevronRight :size="18" class="shrink-0 text-outline" />
+                    </button>
                 </div>
-            </button>
+            </div>
+
+            <div class="overflow-hidden rounded-[20px] border border-outline-variant bg-white">
+                <button type="button" @click="logout" class="flex w-full items-center gap-3 px-4 py-3.5 text-left">
+                    <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-red-50 text-red-600"><LogOut :size="18" /></span>
+                    <span class="text-[15.5px] font-bold text-red-600">{{ t('Log out') }}</span>
+                </button>
+                <button type="button" :disabled="deleting" @click="deleteAccount" class="flex w-full items-center gap-3 border-t border-outline-variant px-4 py-3.5 text-left disabled:opacity-50">
+                    <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-red-50 text-red-600"><Trash2 :size="18" /></span>
+                    <span class="text-[15.5px] font-bold text-red-600">{{ t('Delete account') }}</span>
+                </button>
+            </div>
+            </div>
 
             <p @click="tapVersion" class="text-center text-xs text-outline py-6 select-none cursor-default">
                 KoCourt v1.0 · Sports, Gym &amp; Club Booking
