@@ -9,15 +9,19 @@ import 'class_logic.dart';
 import 'places_logic.dart';
 import 'service_view.dart' show serviceIcon;
 import '../../core/lang.dart';
+import '../home/sections_logic.dart' show freeWhenLine, ratingLine, sectionSorts, sectionSortLabel;
 
 /// Halls, farm houses and studios near the player, for Home's "Halls" side: the kind of
 /// place, a date it must be free on, guests, quick filters, then the places.
 class PlacesBody extends StatefulWidget {
   /// [services]: wedding and event services instead of places; [kinds]: only these kinds
   /// (those with businesses near the customer), in this order.
-  const PlacesBody({super.key, this.services = false, this.kinds});
+  const PlacesBody({super.key, this.services = false, this.kinds, this.query = ''});
   final bool services;
   final List<String>? kinds;
+
+  /// The section's search: only places whose name or area holds it.
+  final String query;
 
   @override
   State<PlacesBody> createState() => _PlacesBodyState();
@@ -36,6 +40,7 @@ class _PlacesBodyState extends State<PlacesBody> {
   int? _guests;
   final Map<String, String> _filters = {};
   List<Map<String, dynamic>> _places = const [];
+  String _sort = 'nearby';
   bool _loading = true;
   String? _error;
   int _request = 0;
@@ -93,7 +98,10 @@ class _PlacesBodyState extends State<PlacesBody> {
     try {
       final res = await Api().get(
         '/places',
-        params: placesQuery(category: _kind, date: _date, guests: _guests, filters: _filters, lat: venues.userLat, lng: venues.userLng),
+        params: {
+          ...placesQuery(category: _kind, date: _date, guests: _guests, filters: _filters, lat: venues.userLat, lng: venues.userLng),
+          'sort': _sort,
+        },
       );
       if (!mounted || request != _request) return;
       final list = res.data is Map ? res.data['places'] : null;
@@ -162,51 +170,87 @@ class _PlacesBodyState extends State<PlacesBody> {
         (_services
             ? (_serviceKinds.isNotEmpty ? [for (final k in _serviceKinds) '${k['key']}'] : serviceKinds)
             : (_kinds.isNotEmpty ? [for (final k in _kinds) '${k['key']}'] : sessionKinds));
-    final loggedIn = context.watch<AuthProvider>().isLoggedIn;
+    final shown = placesMatching(_places, widget.query);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 12, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  _classes ? tr('Classes near you') : _visits ? tr('They come to you') : (_appointments ? tr('Book a time') : (_services ? tr('Services for your event') : tr('Book a place for your event'))),
-                  style: AppFonts.display(fontSize: 18, color: brand.ink),
+        // Each kind of the section as a tile with its icon, like Sports' sport tiles.
+        SizedBox(
+          height: 100,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+            itemCount: kinds.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, i) {
+              final k = kinds[i];
+              final on = _kind == k;
+              return Semantics(
+                button: true,
+                selected: on,
+                identifier: 'kind_$k',
+                label: _tab(k),
+                excludeSemantics: true,
+                child: GestureDetector(
+                  onTap: () {
+                    if (on) return;
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      _kind = k;
+                      _filters.clear();
+                    });
+                    _load();
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    width: inTamil ? 112 : 100,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: on ? brand.primary : brand.primary.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Icon(placeIcon(k), size: 24, color: on ? Colors.white : brand.primary),
+                        Text(_tab(k),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11.5, height: 1.15, fontWeight: FontWeight.w800, color: on ? Colors.white : brand.primary)),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-              if (loggedIn && (_appointments || _classes))
-                TextButton.icon(
-                  onPressed: () => context.push('/bookings'),
-                  icon: const Icon(Icons.event_note_outlined, size: 18),
-                  label: Text(tr('My bookings')),
-                )
-              else if (loggedIn)
-                TextButton.icon(
-                  onPressed: () => context.push('/enquiries'),
-                  icon: const Icon(Icons.forum_outlined, size: 18),
-                  label: Text(tr('My enquiries')),
-                ),
-            ],
+              );
+            },
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+          child: Text(
+            _classes ? tr('Classes near you') : _visits ? tr('They come to you') : (_appointments ? tr('Book a time') : (_services ? tr('Services for your event') : tr('Book a place for your event'))),
+            style: AppFonts.display(fontSize: 20, color: brand.ink),
+          ),
+        ),
+        // Nearby, best rated, lowest price: as Sports' Nearby / Best review.
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
           child: Row(
             children: [
-              for (final k in kinds)
+              for (final sort in sectionSorts)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
-                    label: Text(_tab(k)),
-                    selected: _kind == k,
+                    label: Text(sectionSortLabel(sort)),
+                    selected: _sort == sort,
+                    selectedColor: brand.primary,
+                    showCheckmark: false,
+                    labelStyle: TextStyle(fontWeight: FontWeight.w700, color: _sort == sort ? Colors.white : brand.ink),
                     onSelected: (_) {
-                      setState(() {
-                        _kind = k;
-                        _filters.clear();
-                      });
+                      if (_sort == sort) return;
+                      setState(() => _sort = sort);
                       _load();
                     },
                   ),
@@ -261,6 +305,11 @@ class _PlacesBodyState extends State<PlacesBody> {
           )
         else if (_loading && _places.isEmpty)
           const Padding(padding: EdgeInsets.all(40), child: AppLoader())
+        else if (shown.isEmpty && _places.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(32, 24, 32, 16),
+            child: Text(trf('Nothing matches “{0}”.', [widget.query.trim()]), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary, fontSize: 15)),
+          )
         else if (_places.isEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(32, 32, 32, 16),
@@ -283,7 +332,7 @@ class _PlacesBodyState extends State<PlacesBody> {
             ),
           )
         else
-          for (final p in _places)
+          for (final p in shown)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
               child: PlaceCard(place: p, capacityLabel: _kindInfo?['capacity_label'], date: _date),
@@ -317,6 +366,8 @@ class PlaceCard extends StatelessWidget {
     final today = appointment && !visit ? hoursToday(place['hours']) : '';
     final free = int.tryParse('${place['free_sessions'] ?? ''}');
     final travel = service || visit ? travelLine(place['area_km']) : null;
+    final rating = ratingLine(place);
+    final when = date == null ? freeWhenLine(place) : '';
     return Semantics(
       button: true,
       label: trf('Open {0}', [place['name']]),
@@ -335,14 +386,40 @@ class PlaceCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
-                  height: 132,
-                  child: image.isNotEmpty
-                      ? Image.network(
-                          image,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => _PlaceArt(category: '${place['category']}'),
-                        )
-                      : _PlaceArt(category: '${place['category']}'),
+                  height: 150,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      image.isNotEmpty
+                          ? Image.network(
+                              image,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => _PlaceArt(category: '${place['category']}'),
+                            )
+                          : _PlaceArt(category: '${place['category']}'),
+                      // The price on the photo, as on a Sports card.
+                      if (price != null)
+                        Positioned(
+                          left: 12,
+                          bottom: 12,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 6)]),
+                            child: Text(price, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: brand.ink)),
+                          ),
+                        ),
+                      if (rating.isNotEmpty)
+                        Positioned(
+                          right: 12,
+                          top: 12,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+                            child: Text(rating, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFFB45309))),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
@@ -385,13 +462,18 @@ class PlaceCard extends StatelessWidget {
                       const SizedBox(height: 6),
                       Row(
                         children: [
-                          if (price != null)
-                            Expanded(
-                              child: Text(
-                                price,
-                                style: TextStyle(fontWeight: FontWeight.w800, color: brand.primary),
-                              ),
-                            ),
+                          // When it is next free (the price is on the photo).
+                          Expanded(
+                            child: when.isEmpty
+                                ? const SizedBox.shrink()
+                                : Row(
+                                    children: [
+                                      Container(width: 8, height: 8, decoration: const BoxDecoration(color: Color(0xFF16A34A), shape: BoxShape.circle)),
+                                      const SizedBox(width: 6),
+                                      Flexible(child: Text(when, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF15803D)))),
+                                    ],
+                                  ),
+                          ),
                           if (today.isNotEmpty)
                             Text(
                               today,
@@ -429,6 +511,19 @@ class PlaceCard extends StatelessWidget {
   }
 }
 
+/// The icon of a kind of business, for its tile and a card without a photo.
+IconData placeIcon(String category) => switch (category) {
+  'farmhouse' => Icons.cottage_outlined,
+  'studio' => Icons.photo_camera_outlined,
+  'community_hall' => Icons.groups_outlined,
+  'temple_hall' => Icons.temple_hindu_outlined,
+  _ when isServiceBusiness(category) => serviceIcon(category),
+  _ when isAppointmentBusiness(category) => appointmentIcon(category),
+  _ when isVisitBusiness(category) => visitIcon(category),
+  _ when isClassBusiness(category) => classIcon(category),
+  _ => Icons.celebration_outlined,
+};
+
 /// A plain picture for a place with no photo yet.
 class _PlaceArt extends StatelessWidget {
   const _PlaceArt({required this.category});
@@ -436,17 +531,7 @@ class _PlaceArt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final icon = switch (category) {
-      'farmhouse' => Icons.cottage_outlined,
-      'studio' => Icons.photo_camera_outlined,
-      'community_hall' => Icons.groups_outlined,
-      'temple_hall' => Icons.temple_hindu_outlined,
-      _ when isServiceBusiness(category) => serviceIcon(category),
-      _ when isAppointmentBusiness(category) => appointmentIcon(category),
-      _ when isVisitBusiness(category) => visitIcon(category),
-      _ when isClassBusiness(category) => classIcon(category),
-      _ => Icons.celebration_outlined,
-    };
+    final icon = placeIcon(category);
     final brand = context.brand.primary;
     return DecoratedBox(
       decoration: BoxDecoration(

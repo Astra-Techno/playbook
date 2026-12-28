@@ -90,6 +90,16 @@ Map<String, dynamic> placesQuery({required String category, DateTime? date, int?
   if (lat != null && lng != null) ...{'lat': lat, 'lng': lng},
 };
 
+/// The places whose name, area or landmark holds [query] (any case); all of them for an empty one.
+List<Map<String, dynamic>> placesMatching(List<Map<String, dynamic>> places, String query) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) return places;
+  return [
+    for (final p in places)
+      if ('${p['name'] ?? ''} ${p['location'] ?? ''} ${p['landmark'] ?? ''}'.toLowerCase().contains(q)) p,
+  ];
+}
+
 String ymd(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 String ym(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}';

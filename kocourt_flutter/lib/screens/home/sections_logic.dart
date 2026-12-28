@@ -203,13 +203,55 @@ List<({String label, String section})> searchSections(List<Map<String, dynamic>>
 }
 
 /// "Free 9 AM", "Free today", "Tomorrow 9 AM", "Free tomorrow": when a card from /explore/near has room.
-String freeWhenLine(Map item) {
+String freeWhenLine(Map item, {DateTime? now}) {
   final free = item['free'];
   if (free is! Map) return '';
   final at = free['at'] == null ? '' : clock(free['at']);
-  final tomorrow = '${free['day']}' == '1';
-  if (tomorrow) return at.isEmpty ? tr('Free tomorrow') : trf('Tomorrow {0}', [at]);
+  final day = int.tryParse('${free['day']}') ?? 0;
+  // Further on (a section's "This weekend"): the weekday, "Sat 9 AM" or "Free Sat".
+  if (day > 1) {
+    final n = now ?? DateTime.now();
+    final weekday = trWeekday(DateTime(n.year, n.month, n.day + day));
+    return at.isEmpty ? trf('Free {0}', [weekday]) : '$weekday $at';
+  }
+  if (day == 1) return at.isEmpty ? tr('Free tomorrow') : trf('Tomorrow {0}', [at]);
   return at.isEmpty ? tr('Free today') : trf('Free {0}', [at]);
+}
+
+/// The days a section landing's free row can show, and what the server calls them.
+const sectionFreeDays = ['today', 'tomorrow', 'weekend'];
+
+/// The free row's chip for [day] and its heading.
+String sectionDayChip(String day) => switch (day) {
+  'tomorrow' => tr('Tomorrow'),
+  'weekend' => tr('This weekend'),
+  _ => tr('Today'),
+};
+
+String sectionFreeTitle(String day) => switch (day) {
+  'tomorrow' => tr('Free tomorrow'),
+  'weekend' => tr('Free this weekend'),
+  _ => tr('Free right now'),
+};
+
+/// Classes run in batches: a class section has no free row.
+bool sectionHasFreeRow(String section) => section != 'learning' && section != 'sports';
+
+/// A section list's sorts, as the server names them, with their chip labels.
+const sectionSorts = ['nearby', 'rating', 'price'];
+
+String sectionSortLabel(String sort) => switch (sort) {
+  'rating' => tr('Best rated'),
+  'price' => tr('Lowest price'),
+  _ => tr('Nearby'),
+};
+
+/// "★ 4.5 (12)" for a card with reviews, '' without.
+String ratingLine(Map item) {
+  final r = num.tryParse('${item['rating'] ?? ''}');
+  if (r == null) return '';
+  final n = int.tryParse('${item['reviews'] ?? ''}') ?? 0;
+  return n > 0 ? '★ $r ($n)' : '★ $r';
 }
 
 /// "₹500 an hour", "from ₹150", "₹299 a visit", "₹800 a month", "from ₹35,000": a card's price, or ''.
