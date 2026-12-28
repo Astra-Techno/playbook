@@ -44,7 +44,13 @@ class ExploreController
         $db = Database::getConnection();
         $what = $seg[1] ?? '';
         if ($what === 'sections') { $this->out(200, ['sections' => self::sections($db, self::coord($_GET['lat'] ?? null), self::coord($_GET['lng'] ?? null))]); return; }
-        if ($what === 'near') { $this->out(200, self::near_rows($db, self::coord($_GET['lat'] ?? null), self::coord($_GET['lng'] ?? null), DayBooking::now())); return; }
+        if ($what === 'near') {
+            // ?section=: one section's landing (Halls, Beauty…); ?day=today|tomorrow|weekend: which day "free" means.
+            $section = in_array($_GET['section'] ?? '', self::ORDER, true) ? (string)$_GET['section'] : null;
+            $now = DayBooking::now();
+            $this->out(200, self::near_rows($db, self::coord($_GET['lat'] ?? null), self::coord($_GET['lng'] ?? null), $now, $section, self::aheadDays((string)($_GET['day'] ?? 'today'), $now)));
+            return;
+        }
         if ($what === 'upcoming') { $user = Auth::require(); $this->out(200, ['items' => self::upcoming($db, (int)$user['id'], DayBooking::now())]); return; }
         $this->out(404, ['message' => 'Not found']);
     }
@@ -164,27 +170,41 @@ class ExploreController
         return $out;
     }
 
-    /** GET /explore/near: popular and free today, across every section. */
-    public static function near_rows(PDO $db, ?float $lat, ?float $lng, string $now): array
+    /** Days from today for a landing's "free" chips: today 0, tomorrow 1, this weekend the coming Saturday (0 on a weekend). */
+    public static function aheadDays(string $day, string $now): int
+    {
+        if ($day === 'tomorrow') return 1;
+        if ($day !== 'weekend') return 0;
+        $weekday = (int)date('N', strtotime(substr($now, 0, 10)));
+        return $weekday >= 6 ? 0 : 6 - $weekday;
+    }
+
+    /**
+     * GET /explore/near: popular and free today, across every section, or within one
+     * $section (its landing page) and free $ahead days on.
+     */
+    public static function near_rows(PDO $db, ?float $lat, ?float $lng, string $now, ?string $section = null, int $ahead = 0): array
     {
         $all = self::candidates($db, $lat, $lng);
-        // Popular: rated well by many, then near; a few from each section so one kind does not fill the row.
+        if ($section !== null) $all = array_values(array_filter($all, fn($r) => $r['section'] === $section));
+        // Popular: rated well by many, then near; across sections a few from each so one kind does not fill the row.
         $ranked = $all;
         usort($ranked, fn($a, $b) => self::score($b) <=> self::score($a) ?: ($a['distance_km'] ?? INF) <=> ($b['distance_km'] ?? INF));
-        $popular = self::fewEach($ranked, self::POPULAR_MAX);
+        $popular = $section !== null ? array_slice($ranked, 0, self::POPULAR_MAX) : self::fewEach($ranked, self::POPULAR_MAX);
         // Free now: the nearest that still have room today. Sports courts are left to the apps,
         // which already show each court's free hours.
         $free = [];
         foreach (array_slice(self::takeTurns(array_values(array_filter($all, fn($r) => $r['page'] === 'place'))), 0, self::FREE_CHECK) as $r) {
-            // After closing time, the first room tomorrow.
-            $f = self::freeToday($db, $r, $now) ?? self::freeToday($db, $r, $now, 1);
+            // Today, after closing time: the first room tomorrow.
+            $f = self::freeToday($db, $r, $now, $ahead) ?? ($ahead === 0 ? self::freeToday($db, $r, $now, 1) : null);
             if ($f === null) continue;
             $r['free'] = $f;
             $free[] = $r;
         }
         usort($free, fn($a, $b) => $a['free']['day'] <=> $b['free']['day'] ?: strcmp($a['free']['at'] ?? '99:99', $b['free']['at'] ?? '99:99') ?: ($a['distance_km'] ?? INF) <=> ($b['distance_km'] ?? INF));
         $clean = fn($rows) => array_values(array_map(function ($r) { unset($r['_row']); return $r; }, $rows));
-        return ['popular' => $clean($popular), 'free_now' => $clean(self::fewEach($free, self::FREE_MAX))];
+        $free = $section !== null ? array_slice($free, 0, self::FREE_MAX) : self::fewEach($free, self::FREE_MAX);
+        return ['popular' => $clean($popular), 'free_now' => $clean($free)];
     }
 
     /** The first $max rows in order, at most POPULAR_PER_SECTION from one section, so one kind does not fill a row. */

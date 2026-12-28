@@ -4,6 +4,7 @@ require_once __DIR__ . '/../src/BusinessCategory.php';
 require_once __DIR__ . '/../src/VenuePublicationPolicy.php';
 require_once __DIR__ . '/../src/Controllers/ExploreController.php';
 require_once __DIR__ . '/../src/Controllers/PlacesController.php';
+require_once __DIR__ . '/../src/Controllers/PlaceController.php';
 
 $failed = 0;
 function check(bool $ok, string $message): void
@@ -39,6 +40,23 @@ check(array_column(ExploreController::takeTurns($rows), 'id') === [0, 3, 4, 1, 5
 check(ExploreController::takeTurns([]) === [], 'no rows, no turns');
 check(ExploreController::score(['rating' => 4.8, 'reviews' => 12]) > ExploreController::score(['rating' => 5.0, 'reviews' => 1]), 'many good reviews beat one perfect one');
 check(ExploreController::score(['rating' => null, 'reviews' => 0]) === 0.0, 'a place with no reviews scores nothing');
+
+// A section landing's "free" chips: 2026-12-28 is a Monday, 2027-01-02 a Saturday.
+check(ExploreController::aheadDays('today', '2026-12-28 10:00:00') === 0 && ExploreController::aheadDays('tomorrow', '2026-12-28 10:00:00') === 1, 'today and tomorrow');
+check(ExploreController::aheadDays('weekend', '2026-12-28 10:00:00') === 5, 'this weekend from a Monday is the coming Saturday');
+check(ExploreController::aheadDays('weekend', '2027-01-02 10:00:00') === 0 && ExploreController::aheadDays('weekend', '2027-01-03 10:00:00') === 0, '… and on a weekend it is today');
+check(ExploreController::aheadDays('soon', '2026-12-28 10:00:00') === 0, 'anything else means today');
+
+// A section's list, sorted three ways.
+$list = [
+    ['name' => 'Far, liked', 'distance_km' => 9.0, 'rating' => 4.9, 'reviews' => 20, 'from_price' => 500],
+    ['name' => 'Near, cheap', 'distance_km' => 1.0, 'rating' => null, 'reviews' => 0, 'from_price' => 100],
+    ['name' => 'Middle, no price', 'distance_km' => 4.0, 'rating' => 4.0, 'reviews' => 2, 'from_price' => null],
+];
+check(array_column(PlaceController::sorted($list, 'nearby'), 'name') === ['Near, cheap', 'Middle, no price', 'Far, liked'], 'nearby: nearest first');
+check(array_column(PlaceController::sorted($list, 'rating'), 'name') === ['Far, liked', 'Middle, no price', 'Near, cheap'], 'best rated: liked by many first');
+check(array_column(PlaceController::sorted($list, 'price'), 'name') === ['Near, cheap', 'Far, liked', 'Middle, no price'], 'lowest price first, no price last');
+check(array_column(PlaceController::sorted($list, 'odd'), 'name') === array_column(PlaceController::sorted($list, 'nearby'), 'name'), 'an unknown sort is nearby');
 
 // Google Maps searches per section: every kind is a real one, of that section.
 $wrong = [];
