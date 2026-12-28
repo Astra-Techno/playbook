@@ -10,6 +10,7 @@ require_once __DIR__ . '/../ServiceBooking.php';
 require_once __DIR__ . '/../Appointment.php';
 require_once __DIR__ . '/../Visit.php';
 require_once __DIR__ . '/../ClassBatch.php';
+require_once __DIR__ . '/ExploreController.php';
 
 /**
  * Places booked by the session (halls, farm houses, studios…) and businesses priced per job
@@ -29,6 +30,8 @@ require_once __DIR__ . '/../ClassBatch.php';
 class PlaceController
 {
     private const MAX_LIST = 50;
+    /** How many cards say when they are next free (each check reads a diary). */
+    private const FREE_CHECK = 20;
 
     public function handle(array $seg): void
     {
@@ -94,7 +97,9 @@ class PlaceController
                                 (SELECT MIN(a.price_paise) / 100 FROM appointment_services a WHERE a.court_id = c.id AND a.active = 1),
                                 (SELECT MIN(cb.fee_paise) / 100 FROM class_batches cb WHERE cb.court_id = c.id AND cb.status = 'open'),
                                 p.price_from_paise / 100) AS from_price,
-                       p.closed_days, c.open_time, c.close_time
+                       p.closed_days, c.open_time, c.close_time,
+                       (SELECT AVG(r.rating) FROM reviews r WHERE r.court_id = c.id) AS rating,
+                       (SELECT COUNT(*) FROM reviews r WHERE r.court_id = c.id) AS reviews
                 FROM courts c JOIN booking_profiles p ON p.court_id = c.id
                 WHERE " . implode(' AND ', $where);
         $stmt = $db->prepare($sql);
@@ -107,6 +112,9 @@ class PlaceController
         $now = DayBooking::now();
         $out = [];
         foreach ($rows as $r) {
+            $raw = $r;
+            $r['rating'] = $r['rating'] !== null ? round((float)$r['rating'], 1) : null;
+            $r['reviews'] = (int)$r['reviews'];
             $r['details'] = self::details($r['details']);
             $r['image_url'] = Court::photoUrl($r['image_url']);
             if (!BusinessCategory::matches($r['category'], $r['details'], $q)) continue;
@@ -152,10 +160,30 @@ class PlaceController
                         : $this->freeOn($db, (int)$r['id'], $date, $now));
                 if ($r['free_sessions'] === 0) continue;
             }
+            $r['_row'] = $raw;
             $out[] = $r;
         }
-        usort($out, fn($a, $b) => ($a['distance_km'] ?? INF) <=> ($b['distance_km'] ?? INF) ?: strcmp($a['name'], $b['name']));
-        $this->json(['places' => array_slice($out, 0, self::MAX_LIST)]);
+        $out = array_slice(self::sorted($out, (string)($q['sort'] ?? 'nearby')), 0, self::MAX_LIST);
+        // The first cards say when they are next free (today, else tomorrow), as on Home.
+        foreach ($out as $i => &$r) {
+            $r['free'] = $date === null && $i < self::FREE_CHECK
+                ? (ExploreController::freeToday($db, $r, $now) ?? ExploreController::freeToday($db, $r, $now, 1)) : null;
+            unset($r['_row']);
+        }
+        unset($r);
+        $this->json(['places' => $out]);
+    }
+
+    /** ?sort=: nearby (default), rating (liked by many first) or price (lowest first, no price last). */
+    public static function sorted(array $rows, string $sort): array
+    {
+        $near = fn($a, $b) => ($a['distance_km'] ?? INF) <=> ($b['distance_km'] ?? INF) ?: strcmp($a['name'], $b['name']);
+        usort($rows, match ($sort) {
+            'rating' => fn($a, $b) => ExploreController::score($b) <=> ExploreController::score($a) ?: $near($a, $b),
+            'price' => fn($a, $b) => ($a['from_price'] ?? INF) <=> ($b['from_price'] ?? INF) ?: $near($a, $b),
+            default => $near,
+        });
+        return $rows;
     }
 
     private function freeOn(PDO $db, int $courtId, string $date, string $now): int
