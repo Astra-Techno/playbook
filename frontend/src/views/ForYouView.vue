@@ -12,7 +12,7 @@ import {
 import { useAuthStore } from '../stores/auth'
 import { useNotificationsStore } from '../stores/notifications'
 import { t, label, lang } from '../i18n'
-import { sections, loadSections, sectionIcon, sectionTint, sectionArt, sectionShape, SECTION_TABS, searchSections } from '../utils/sections'
+import { sections, loadSections, sectionIcon, sectionTint, sectionArt, SECTION_TABS, searchSections } from '../utils/sections'
 import { findSpot } from '../utils/where'
 import { rupees } from '../utils/format'
 import { freeWhen, nearPrice, nearKind } from '../utils/near'
@@ -211,22 +211,17 @@ onUnmounted(() => clearInterval(timer))
 
         <!-- Browse by section -->
         <h2 class="px-5 pb-2.5 pt-6 text-[19px] font-extrabold text-on-surface">{{ t('Browse by section') }}</h2>
-        <div class="grid grid-cols-2 gap-x-3 gap-y-3.5 px-5">
-            <button v-for="s in grid" :key="s.key" type="button" class="flex flex-col gap-1.5 text-left active:scale-[0.98]" @click="open(s.key)">
-                <span class="relative block aspect-[340/256] w-full overflow-hidden" :style="sectionShape(s.key)">
-                    <img v-if="sectionArt(s.key)" :src="sectionArt(s.key)" alt="" class="absolute inset-0 h-full w-full object-cover" loading="lazy" />
-                    <span v-else class="absolute inset-0 flex items-center justify-center bg-gradient-to-b from-[#8B5CF6] to-[#3B0F8C] text-white">
-                        <component :is="sectionIcon(s.key)" :size="40" :stroke-width="1.7" />
-                    </span>
-                    <span v-if="s.key === 'learning'" class="absolute right-0 top-0 h-[28%] w-[20%] bg-[#DDD6FE] [clip-path:polygon(0_0,0_100%,100%_100%)]"></span>
+        <div class="grid grid-cols-4 gap-x-2.5 gap-y-3 px-5">
+            <button v-for="s in grid" :key="s.key" type="button" class="flex flex-col items-center gap-1.5 text-center active:scale-95" @click="open(s.key)">
+                <span class="flex aspect-square w-full items-center justify-center rounded-[18px] bg-[#F1ECFC] p-2">
+                    <img v-if="sectionArt(s.key)" :src="sectionArt(s.key)" alt="" class="h-full w-full object-contain" loading="lazy" />
+                    <component :is="sectionIcon(s.key)" v-else :size="30" :stroke-width="1.8" class="text-[#5B21B6]" />
                 </span>
-                <span class="line-clamp-2 font-extrabold leading-[1.25] text-on-surface" :class="lang === 'ta' ? 'text-[12.5px]' : 'text-[14px]'">{{ tab(s.key) }}</span>
+                <span class="line-clamp-2 w-full font-semibold leading-[1.2] text-on-surface" :class="lang === 'ta' ? 'text-[9.5px] tracking-[-0.2px]' : 'text-[12px]'">{{ tab(s.key) }}</span>
             </button>
-            <button v-if="sections.length > 8" type="button" class="flex flex-col gap-1.5 text-left active:scale-[0.98]" @click="showAll = true">
-                <span class="flex aspect-[340/256] w-full items-center justify-center rounded-[14px] bg-gradient-to-b from-[#8B5CF6] to-[#3B0F8C] text-white">
-                    <LayoutGrid :size="40" :stroke-width="1.7" />
-                </span>
-                <span class="line-clamp-2 font-extrabold leading-[1.25] text-on-surface" :class="lang === 'ta' ? 'text-[12.5px]' : 'text-[14px]'">{{ t('All {0} sections').replace('{0}', sections.length) }}</span>
+            <button v-if="sections.length > 8" type="button" class="flex flex-col items-center gap-1.5 text-center active:scale-95" @click="showAll = true">
+                <span class="flex aspect-square w-full items-center justify-center rounded-[18px] bg-[#F1ECFC] text-[#5B21B6]"><LayoutGrid :size="30" :stroke-width="1.8" /></span>
+                <span class="line-clamp-2 w-full font-semibold leading-[1.2] text-on-surface" :class="lang === 'ta' ? 'text-[9.5px] tracking-[-0.2px]' : 'text-[12px]'">{{ t('All {0} sections').replace('{0}', sections.length) }}</span>
             </button>
         </div>
 
