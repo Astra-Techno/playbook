@@ -439,17 +439,17 @@ class SectionGrid extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: LayoutBuilder(builder: (context, box) {
-        // Two drawn tiles a row: the drawing at its own aspect, then the name.
-        final w = (box.maxWidth - 12) / 2;
-        final labelH = inTamil ? 40.0 : 24.0;
+        // Four tiles a row: the drawing on a lavender square, then the name.
+        final w = (box.maxWidth - 30) / 4;
+        final labelH = inTamil ? 30.0 : 32.0;
         return GridView.count(
-          crossAxisCount: 2,
+          crossAxisCount: 4,
           shrinkWrap: true,
           padding: EdgeInsets.zero,
           physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 14,
-          crossAxisSpacing: 12,
-          childAspectRatio: w / (w / sectionArtAspect + 6 + labelH),
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 10,
+          childAspectRatio: w / (w + 6 + labelH),
           children: tiles,
         );
       }),
@@ -469,15 +469,15 @@ class SectionGrid extends StatelessWidget {
         },
         borderRadius: BorderRadius.circular(16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SectionArt(sectionKey: key, fallbackIcon: icon),
             const SizedBox(height: 6),
             Flexible(
               child: Text(label,
+                  textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: inTamil ? 12.5 : 14, height: 1.25, fontWeight: FontWeight.w800, color: context.brand.ink)),
+                  style: TextStyle(fontSize: inTamil ? 10.5 : 12, height: 1.2, fontWeight: FontWeight.w600, color: context.brand.ink)),
             ),
           ],
         ),
