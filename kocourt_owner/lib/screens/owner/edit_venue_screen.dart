@@ -37,6 +37,10 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
   // next in Business setup. Null until the owner picks.
   bool? _sports;
   bool get _business => isCreate && _sports == false;
+  // Every kind of business the platform takes (hall, caterer, salon, plumber, tuition...),
+  // picked here so Business setup opens on it.
+  List<Map<String, dynamic>> _kinds = [];
+  Map<String, dynamic>? _kind;
   String? _imageUrl;
   List<Map<String, dynamic>> _photos = [];
   bool _canManage = true;
@@ -51,6 +55,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
   void initState() {
     super.initState();
     if (!isCreate) _loadCourt();
+    if (isCreate) _loadKinds();
   }
 
   Future<void> _loadCourt() async {
@@ -156,6 +161,34 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
     }
   }
 
+  Future<void> _loadKinds() async {
+    try {
+      final res = await Api().get('/places/categories');
+      final list = (res.data is Map ? res.data['categories'] : null) as List? ?? const [];
+      if (!mounted) return;
+      setState(() => _kinds = [
+            for (final c in list)
+              if (c is Map && c['model'] != 'slot' && c['key'] != 'sports') Map<String, dynamic>.from(c),
+          ]);
+    } catch (_) {
+      // Business setup still asks for the kind after saving.
+    }
+  }
+
+  String _kindLabel(Map c, [String key = 'label']) =>
+      ownerLanguage.value == 'ta' && '${c['${key}_ta'] ?? ''}' != '' ? '${c['${key}_ta']}' : '${c[key] ?? ''}';
+
+  Future<void> _pickKind() async {
+    final picked = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (_) => _KindSheet(kinds: _kinds, label: _kindLabel, selected: _kind?['key']),
+    );
+    if (picked != null && mounted) setState(() => _kind = picked);
+  }
+
   Future<void> _save() async {
     if (_nameCtrl.text.trim().isEmpty) {
       context.toastError(ot('Enter the venue name.'));
@@ -163,6 +196,10 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
     }
     if (isCreate && _sports == null) {
       context.toastError(ot('Choose a sports venue or another business.'));
+      return;
+    }
+    if (_business && _kind == null && _kinds.isNotEmpty) {
+      context.toastError(ot('Choose the type of business.'));
       return;
     }
     final rate = double.tryParse(_rateCtrl.text.trim());
@@ -209,8 +246,11 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
       if (!mounted) return;
       if (_business && newId != null) {
         // Straight on to what kind of business it is: sessions, quotes, appointments, visits or classes.
-        context.toastSuccess(ot('Saved. Now tell us what kind of business it is.'));
-        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => PlaceSetupScreen(courtId: newId!)));
+        context.toastSuccess(_kind == null ? ot('Saved. Now tell us what kind of business it is.') : ot('Saved. Now add your details and prices, then tap Save.'));
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => PlaceSetupScreen(courtId: newId!, initialCategory: _kind?['key'] as String?)),
+        );
         return;
       }
       context.toastSuccess(isCreate ? ot('Venue added.') : ot('Venue saved.'));
@@ -299,6 +339,41 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                       ot('Another business'),
                       ot('Hall, wedding service, salon, garage, home service, classes and more.'),
                     ),
+                    if (_business && _kinds.isNotEmpty) ...[
+                      const SizedBox(height: 20),
+                      _label(ot('TYPE OF BUSINESS')),
+                      Material(
+                        color: AppColors.surfaceDim,
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: _pickKind,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                            child: Row(
+                              children: [
+                                Icon(Icons.category_outlined, color: _kind == null ? AppColors.textSecondary : AppColors.primary),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _kind == null ? ot('Choose: hall, caterer, salon, plumber, tuition...') : _kindLabel(_kind!),
+                                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _kind == null ? AppColors.textSecondary : AppColors.textPrimary),
+                                      ),
+                                      if (_kind != null)
+                                        Text(_kindLabel(_kind!, 'sector_label'), style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(Icons.chevron_right),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 20),
                   ],
                   if (!isCreate || _sports != null) ...[
@@ -556,4 +631,82 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
     padding: const EdgeInsets.only(bottom: 8),
     child: Text(text.isEmpty ? text : text[0].toUpperCase() + text.substring(1).toLowerCase(), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
   );
+}
+
+/// Every kind of business, grouped as the customer app's sections are, with a search box.
+class _KindSheet extends StatefulWidget {
+  final List<Map<String, dynamic>> kinds;
+  final String Function(Map c, [String key]) label;
+  final Object? selected;
+  const _KindSheet({required this.kinds, required this.label, this.selected});
+
+  @override
+  State<_KindSheet> createState() => _KindSheetState();
+}
+
+class _KindSheetState extends State<_KindSheet> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _query.trim().toLowerCase();
+    final groups = <String, List<Map<String, dynamic>>>{};
+    for (final c in widget.kinds) {
+      final hay = '${c['label']} ${c['label_ta'] ?? ''} ${c['sector_label']}'.toLowerCase();
+      if (q.isNotEmpty && !hay.contains(q)) continue;
+      groups.putIfAbsent(widget.label(c, 'sector_label'), () => []).add(c);
+    }
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.85,
+      maxChildSize: 0.95,
+      builder: (context, scroll) => Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(ot('What kind of business is it?'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 12),
+                TextField(
+                  autofocus: false,
+                  onChanged: (v) => setState(() => _query = v),
+                  decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: ot('Search, like salon or caterer')),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: groups.isEmpty
+                ? Center(child: Text(ot('Nothing matches. Try another word.'), style: TextStyle(color: AppColors.textSecondary)))
+                : ListView(
+                    controller: scroll,
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                    children: [
+                      for (final g in groups.entries) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(top: 14, bottom: 8),
+                          child: Text(g.key, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.textSecondary)),
+                        ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final c in g.value)
+                              ChoiceChip(
+                                label: Text(widget.label(c)),
+                                selected: widget.selected == c['key'],
+                                onSelected: (_) => Navigator.pop(context, c),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
 }
