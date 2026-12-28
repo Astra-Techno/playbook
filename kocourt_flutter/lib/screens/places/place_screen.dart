@@ -113,7 +113,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
         body: LoadError(message: _error!, onRetry: _load),
       );
     }
-    if (_data == null) return const Scaffold(body: AppLoader());
+    if (_data == null) return const Scaffold(body: AppLoader.page());
     // A home service books like an appointment, by arrival window at the customer's address.
     // A class business shows its batches to join.
     if (_data!['class'] != null) return ClassPlaceView(placeId: widget.placeId, data: _data!, fields: _fields, onChanged: _load);

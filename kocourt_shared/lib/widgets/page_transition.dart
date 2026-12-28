@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PredictiveBackEvent, SwipeEdge;
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 
@@ -9,8 +11,10 @@ Widget pushPageTransition(
   BuildContext context,
   Animation<double> animation,
   Animation<double> secondaryAnimation,
-  Widget child,
-) {
+  Widget child, {
+  /// While the back gesture drives the page, the wipe stays open: the gesture shrinks the page instead.
+  bool backGesture = false,
+}) {
   if (MediaQuery.disableAnimationsOf(context)) return child;
 
   final incoming = CurvedAnimation(
@@ -32,10 +36,10 @@ Widget pushPageTransition(
       child: child,
       // The widget tree stays the same at every value so the page keeps its state.
       builder: (context, page) => CustomPaint(
-        foregroundPainter: _WipeStreakPainter(incoming.value, streak),
+        foregroundPainter: _WipeStreakPainter(backGesture ? 1 : incoming.value, streak),
         child: ClipPath(
-          clipper: _SlantClipper(incoming.value),
-          clipBehavior: incoming.value >= 1 ? Clip.none : Clip.antiAlias,
+          clipper: _SlantClipper(backGesture ? 1 : incoming.value),
+          clipBehavior: backGesture || incoming.value >= 1 ? Clip.none : Clip.antiAlias,
           child: page,
         ),
       ),
@@ -76,8 +80,99 @@ class SportsPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    final build = route.fullscreenDialog ? ticketPageTransition : pushPageTransition;
-    return build(context, animation, secondaryAnimation, child);
+    if (route.fullscreenDialog) return ticketPageTransition(context, animation, secondaryAnimation, child);
+    if (defaultTargetPlatform != TargetPlatform.android) return pushPageTransition(context, animation, secondaryAnimation, child);
+    return PredictiveBackPage(route: route, animation: animation, secondaryAnimation: secondaryAnimation, child: child);
+  }
+}
+
+/// Android's predictive back: while the person swipes back from the edge, the page shrinks
+/// and slides with the finger so the page underneath shows; letting go goes back, and
+/// dragging back to the edge cancels. Taps and the back button keep the normal wipe.
+class PredictiveBackPage extends StatefulWidget {
+  const PredictiveBackPage({super.key, required this.route, required this.animation, required this.secondaryAnimation, required this.child});
+
+  final PageRoute<dynamic> route;
+  final Animation<double> animation;
+  final Animation<double> secondaryAnimation;
+  final Widget child;
+
+  @override
+  State<PredictiveBackPage> createState() => _PredictiveBackPageState();
+}
+
+class _PredictiveBackPageState extends State<PredictiveBackPage> with WidgetsBindingObserver {
+  bool _dragging = false;
+  bool _leaving = false;
+  bool _fromLeft = true;
+
+  bool get _enabled => widget.route.isCurrent && widget.route.popGestureEnabled;
+
+  @override
+  bool handleStartBackGesture(PredictiveBackEvent backEvent) {
+    if (backEvent.isButtonEvent || !_enabled) return false;
+    widget.route.handleStartBackGesture(progress: 1 - backEvent.progress);
+    setState(() {
+      _dragging = true;
+      _fromLeft = backEvent.swipeEdge == SwipeEdge.left;
+    });
+    return true;
+  }
+
+  @override
+  void handleUpdateBackGestureProgress(PredictiveBackEvent backEvent) {
+    widget.route.handleUpdateBackGestureProgress(progress: 1 - backEvent.progress);
+  }
+
+  @override
+  void handleCancelBackGesture() {
+    widget.route.handleCancelBackGesture();
+    setState(() => _dragging = false);
+  }
+
+  @override
+  void handleCommitBackGesture() {
+    widget.route.handleCommitBackGesture();
+    setState(() {
+      _dragging = false;
+      _leaving = true;
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final gesture = _dragging || _leaving;
+    // The same widgets at every moment, so the page keeps its state when a gesture starts or stops.
+    return AnimatedBuilder(
+      animation: widget.animation,
+      child: pushPageTransition(context, widget.animation, widget.secondaryAnimation, widget.child, backGesture: gesture),
+      builder: (context, page) {
+        final t = gesture ? (1 - widget.animation.value).clamp(0.0, 1.0) : 0.0;
+        final width = MediaQuery.sizeOf(context).width;
+        return Opacity(
+          opacity: _leaving ? widget.animation.value.clamp(0.0, 1.0) : 1,
+          child: Transform.translate(
+            offset: Offset((_fromLeft ? 1 : -1) * t * width * 0.06, 0),
+            child: Transform.scale(
+              scale: 1 - 0.1 * t,
+              child: ClipRRect(borderRadius: BorderRadius.circular(32 * t), clipBehavior: t > 0 ? Clip.antiAlias : Clip.none, child: page),
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 

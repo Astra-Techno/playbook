@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../court_details/court_details_screen.dart';
 import 'court_list_params.dart';
 import '../home/home_logic.dart' show isOpenNow;
@@ -166,12 +165,12 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
                                     children: [
                                       ClipRRect(
                                         borderRadius: BorderRadius.circular(14),
-                                        child: CachedNetworkImage(
-                                          imageUrl: img,
+                                        child: AppPhoto(
+                                          img,
                                           width: 88,
                                           height: 88,
-                                          fit: BoxFit.cover,
-                                          errorWidget: (_, _, _) => Container(width: 88, height: 88, color: tint.bg, alignment: Alignment.center, child: SportIcon(c['type'], size: 36)),
+                                          tint: tint.bg,
+                                          error: Container(width: 88, height: 88, color: tint.bg, alignment: Alignment.center, child: SportIcon(c['type'], size: 36)),
                                         ),
                                       ),
                                       const SizedBox(width: 12),

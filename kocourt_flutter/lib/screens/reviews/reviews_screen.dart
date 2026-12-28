@@ -63,24 +63,23 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
     }
   }
 
+  /// Gone at once, with Undo for five seconds; the server is told when the bar goes.
   Future<void> _delete(Map<String, dynamic> r) async {
-    final ok = await AppConfirmDialog.show(
+    final at = _reviews.indexOf(r);
+    await undoable(
       context,
-      title: tr('Delete this review?'),
-      body: trf('It is removed from {0} and its rating.', [r['court_name'] ?? 'the venue']),
-      cancelLabel: tr('Keep'),
-      confirmLabel: tr('Delete'),
-      destructive: true,
-      icon: Icons.delete_outline_rounded,
+      message: tr('Review deleted'),
+      undoLabel: tr('Undo'),
+      failed: tr('Could not delete the review.'),
+      hide: () => setState(() => _reviews.remove(r)),
+      restore: () {
+        if (mounted) setState(() => _reviews.insert(at.clamp(0, _reviews.length), r));
+      },
+      commit: () async {
+        await Api().delete('/reviews/${r['id']}');
+        if (mounted) _load();
+      },
     );
-    if (ok != true || !mounted) return;
-    try {
-      await Api().delete('/reviews/${r['id']}');
-      if (mounted) context.toastSuccess(tr('Review deleted'));
-      _load();
-    } catch (error) {
-      if (mounted) context.toastError(Api.failureMessage(error, fallback: tr('Could not delete the review.')));
-    }
   }
 
   @override
