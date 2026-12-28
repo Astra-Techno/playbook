@@ -48,7 +48,6 @@ const distance = (p) => (p.distance_km == null ? '' : `${Number(p.distance_km) <
 
 <template>
     <div class="min-h-full bg-white pb-8">
-        <Teleport to="#header-subject">{{ t(SECTION_TABS[key] || key) }}</Teleport>
         <SectionMenu :spot="spot" />
 
         <div class="px-5 pt-3">

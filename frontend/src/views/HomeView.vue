@@ -8,7 +8,7 @@ import axios from 'axios'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import {
-    Search, MapPin, SlidersHorizontal, Heart, ChevronRight,
+    Search, MapPin, SlidersHorizontal, Heart, ChevronRight, Users,
     Wind, CircleDot, Target, Flag, Activity, Layers3,
     Dumbbell, Waves, Swords, Loader2, Star, Flame, Map,
     Lock, Bell, X, RotateCcw, KeyRound, Clock
@@ -346,6 +346,17 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
         <!-- Sections near the customer: Sports is this page, the rest open their own -->
         <SectionMenu :spot="userLat && userLng ? { lat: userLat, lng: userLng } : null" />
         <UpcomingStrip v-if="auth.isLoggedIn" />
+
+        <!-- Games, events and classes: the app's way in to matches (no longer a tab) -->
+        <button type="button" class="mx-5 mt-3 flex w-[calc(100%-2.5rem)] items-center gap-3 rounded-[18px] border border-outline-variant bg-white px-4 py-3 text-left active:scale-[0.99]"
+            @click="router.push('/matches')">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Users :size="20" /></span>
+            <span class="min-w-0 flex-1">
+                <span class="block text-[15px] font-bold text-on-surface">{{ t('Games, events and classes') }}</span>
+                <span class="block truncate text-[12.5px] text-on-surface-variant">{{ t('Join a game, find a tournament or a coach') }}</span>
+            </span>
+            <ChevronRight :size="18" class="shrink-0 text-outline" />
+        </button>
 
         <!-- ── Search bar (inside scroll — Zomato pattern) ── -->
         <div class="px-5 mt-2">

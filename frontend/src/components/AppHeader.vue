@@ -5,14 +5,22 @@ import { Bell, ChevronLeft } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationsStore } from '../stores/notifications'
 import LangSwitch from './LangSwitch.vue'
-import { t } from '../i18n'
+import { t, lang } from '../i18n'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
 const isHome    = computed(() => route.path === '/' || !!route.meta.isHome)
-const isDetail  = computed(() => !!route.params.id || route.meta.isDetail)
+// Sports and the other section pages: the customer app's header (place, greeting, bell, avatar).
+const isSection = computed(() => route.name === 'sports' || route.name === 'section')
+const isDetail  = computed(() => !isSection.value && (!!route.params.id || route.meta.isDetail))
+const firstName = computed(() => (auth.user?.name || '').trim().split(' ')[0] || '')
+const greeting  = computed(() => {
+    if (route.name === 'sports') return firstName.value ? t('Game on, {0}').replace('{0}', firstName.value) : t('Find your game')
+    return firstName.value ? t('Hello, {0}').replace('{0}', firstName.value) : t('What do you need today?')
+})
+const initial   = computed(() => (firstName.value[0] || 'K').toUpperCase())
 const title     = computed(() => route.meta.title || '')
 
 const userInitials = computed(() => {
@@ -25,8 +33,31 @@ const hasNotifications = computed(() => notifications.count > 0)
 </script>
 
 <template>
+    <!-- Sports and section pages: as in the customer app -->
+    <header v-if="isSection" class="sticky top-0 z-40 bg-surface"
+        :style="{ paddingTop: 'max(0.5rem, env(safe-area-inset-top, 0px))' }">
+        <div class="flex items-center gap-2.5 px-5 pb-1.5 pt-1">
+            <div class="min-w-0 flex-1">
+                <div id="header-subtitle" class="flex min-h-[18px] items-center gap-1 text-[12px]"></div>
+                <h1 class="truncate font-display font-black leading-[1.12] text-on-surface" :class="lang === 'ta' ? 'text-[19px]' : 'text-[25px]'">{{ greeting }}</h1>
+            </div>
+            <button type="button" :aria-label="t('Open notifications')" @click="router.push(auth.isLoggedIn ? '/notifications' : '/login')"
+                class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-outline-variant bg-white active:scale-95">
+                <Bell :size="20" class="text-on-surface" />
+                <span v-if="notifications.count > 0" class="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-extrabold text-white">
+                    {{ notifications.count > 9 ? '9+' : notifications.count }}</span>
+            </button>
+            <button v-if="auth.isLoggedIn" type="button" :aria-label="t('Profile')" @click="router.push('/profile')"
+                class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[13px] bg-primary text-[17px] font-black text-white active:scale-95">
+                <img v-if="auth.user?.avatar_url" :src="auth.user.avatar_url" alt="" class="h-full w-full object-cover" />
+                <span v-else>{{ initial }}</span>
+            </button>
+            <button v-else type="button" class="h-11 shrink-0 rounded-[13px] bg-primary px-3.5 text-[14px] font-bold text-white" @click="router.push('/login')">{{ t('Sign in') }}</button>
+        </div>
+    </header>
+
     <!-- Frosted glass header — matches Kinetic Stadium design -->
-    <header class="sticky top-0 z-40 border-b border-surface-variant/30"
+    <header v-else class="sticky top-0 z-40 border-b border-surface-variant/30"
         style="background:rgba(248,249,250,0.85);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)">
 
         <div class="px-5 flex items-center justify-between gap-3"
@@ -61,7 +92,8 @@ const hasNotifications = computed(() => notifications.count > 0)
             <!-- Right: actions -->
             <div class="flex items-center gap-2 shrink-0">
                 <div id="header-action" class="flex items-center gap-2"></div>
-                <LangSwitch v-if="isHome || route.meta.lang" />
+                <!-- Language lives on Profile (and For you), as in the app -->
+                <LangSwitch v-if="isHome" />
 
                 <template v-if="auth.isLoggedIn">
                     <button @click="router.push('/notifications')"
