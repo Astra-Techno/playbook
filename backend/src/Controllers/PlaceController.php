@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/../PlaceLook.php';
 require_once __DIR__ . '/../DayBooking.php';
 require_once __DIR__ . '/../Models/Court.php';
 require_once __DIR__ . '/../VenuePublicationPolicy.php';
@@ -317,7 +318,7 @@ class PlaceController
             'installments' => $parts,
             // The booking's own cancellation terms, so the ticket can show them as dates.
             'cancellation' => self::terms($rows[0]['commerce_snapshot'] ?? null),
-        ]);
+        ] + PlaceLook::of($db, (int)$rows[0]['court_id']));
     }
 
     /** The cancellation part of a booking's stored terms, or null when it has none. */

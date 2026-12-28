@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import '../bookings/ko_ticket.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
-import '../court_details/venue_contact.dart';
 import 'class_logic.dart';
 import 'places_logic.dart' show detailLines;
 import 'place_photos.dart';
@@ -312,13 +312,36 @@ class _ClassScreenState extends State<ClassScreen> {
     }
   }
 
+  /// A seat in a batch: the next class on the ticket; the teacher marks who came.
+  Widget _ticket(Map<String, dynamic> s) {
+    final next = s['next'] is Map ? s['next'] as Map : const {};
+    final start = ticketTime(next['start']);
+    final end = ticketTime(next['end']);
+    final active = s['state'] == 'active';
+    return KoTicket(
+      name: '${s['place'] ?? ''}',
+      photo: '${s['photo'] ?? ''}',
+      kind: '${s['kind'] ?? ''}',
+      area: s['mode'] == 'online' ? tr('Online') : '${s['location'] ?? ''}',
+      badge: active ? ticketBadge('confirmed', start, end, DateTime.now()) : tr('Left the batch'),
+      dimmed: !active,
+      facts: [
+        if (start != null) TicketFact(trf('Next · {0}', [ticketWeekday(start)]), ticketDate(start)),
+        if (start != null) TicketFact(tr('Time'), ticketTimeRange(start, end)),
+        TicketFact(tr('Fee'), monthlyFee(s['fee'])),
+      ],
+      noQr: '${s['batch']}',
+      footer: '${s['when'] ?? ''}',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = _s;
-    final brand = context.brand;
+    final next = s != null && s['next'] is Map ? ticketTime((s['next'] as Map)['start']) : null;
     return Scaffold(
       backgroundColor: AppColors.playerSurface,
-      appBar: AppBar(title: Text(tr('Class')), backgroundColor: Colors.white, surfaceTintColor: Colors.transparent),
+      appBar: AppBar(title: Text(tr('Your ticket')), backgroundColor: Colors.white, surfaceTintColor: Colors.transparent),
       body: _error != null
           ? LoadError(message: _error!, onRetry: _load)
           : s == null
@@ -328,6 +351,17 @@ class _ClassScreenState extends State<ClassScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
+                  _ticket(s),
+                  const SizedBox(height: 16),
+                  TicketActions(actions: [
+                    if (next != null && s['state'] == 'active')
+                      (Icons.event_available_rounded, tr('Calendar'),
+                          () => openCalendar(context, calendarLink(title: '${s['batch']} · ${s['place'] ?? ''}', start: next, end: ticketTime((s['next'] as Map)['end']), where: '${s['location'] ?? ''}'))),
+                    if ('${s['contact_phone'] ?? ''}'.trim().isNotEmpty) (Icons.call_rounded, tr('Call'), () => callPlace(context, '${s['contact_phone']}')),
+                    if (s['mode'] != 'online') (Icons.near_me_rounded, tr('Directions'), () => openDirections(context, lat: s['lat'], lng: s['lng'], query: '${s['place'] ?? ''} ${s['location'] ?? ''}')),
+                    if (s['place_id'] != null) (Icons.school_rounded, tr('Their page'), () => context.push('/places/${s['place_id']}')),
+                  ]),
+                  const SizedBox(height: 16),
                   Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
@@ -340,18 +374,8 @@ class _ClassScreenState extends State<ClassScreen> {
                       children: [
                         ClassStateBadge(state: classState(s)),
                         const SizedBox(height: 10),
-                        Text('${s['batch']}', style: AppFonts.display(fontSize: 22, color: brand.ink)),
                         Text([s['student'], if (s['age'] != null) '${s['age']} years'].join(' · '), style: const TextStyle(fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 4),
-                        InkWell(
-                          onTap: s['place_id'] == null ? null : () => context.push('/places/${s['place_id']}'),
-                          child: Text(
-                            '${s['place'] ?? ''}',
-                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: brand.primary),
-                          ),
-                        ),
-                        if ('${s['location'] ?? ''}'.isNotEmpty) Text('${s['location']}', style: const TextStyle(color: AppColors.textSecondary)),
-                        const Divider(height: 28),
+                        const SizedBox(height: 6),
                         Text([s['when'], s['mode'] == 'online' ? tr('Online') : tr('At the class')].join(' · '), style: const TextStyle(fontWeight: FontWeight.w700)),
                         if (nextClassLine(s).isNotEmpty) Text(trf('Next class {0}', [nextClassLine(s)]), style: const TextStyle(color: AppColors.textSecondary)),
                         const SizedBox(height: 10),
@@ -376,15 +400,6 @@ class _ClassScreenState extends State<ClassScreen> {
                         ],
                       ],
                     ),
-                  ),
-                  VenueContact(
-                    court: {
-                      'name': s['place'],
-                      'location': s['mode'] == 'online' ? '' : s['location'],
-                      'lat': s['mode'] == 'online' ? null : s['lat'],
-                      'lng': s['mode'] == 'online' ? null : s['lng'],
-                      'contact_phone': s['contact_phone'],
-                    },
                   ),
                   const SizedBox(height: 20),
                   if (s['can_leave'] == true)

@@ -405,6 +405,8 @@ class BookingController {
         ];
         require_once __DIR__ . '/../BookingAddons.php';
         $booking['addons'] = BookingAddons::forBooking($db, (int)$booking['id']);
+        require_once __DIR__ . '/../PlaceLook.php';
+        $booking += PlaceLook::of($db, $courtId);
         http_response_code(200);
         echo json_encode(['booking' => $booking]);
     }
@@ -477,6 +479,17 @@ class BookingController {
         echo json_encode(['code' => $code, 'payload' => BookingCheckIn::payload($id, $code)]);
     }
 
+    /** How many of the place's bookings today have arrived, for the scan screen's count. */
+    private static function arrivalsToday(PDO $db, int $courtId, string $now): array
+    {
+        $day = substr($now, 0, 10);
+        $stmt = $db->prepare("SELECT COUNT(*) AS total, SUM(attendance = 'checked_in') AS here FROM bookings
+            WHERE court_id = ? AND status = 'confirmed' AND start_time >= ? AND start_time < ?");
+        $stmt->execute([$courtId, "$day 00:00:00", date('Y-m-d', strtotime("$day +1 day")) . ' 00:00:00']);
+        $r = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+        return ['here' => (int)($r['here'] ?? 0), 'total' => (int)($r['total'] ?? 0)];
+    }
+
     // POST /bookings/check-in-scan { payload } — venue staff scan a player's pass
     public function scanCheckIn(): void
     {
@@ -492,7 +505,8 @@ class BookingController {
         $db = Database::getConnection();
         $stmt = $db->prepare("
             SELECT b.id, b.status, b.start_time, b.end_time, b.attendance, b.court_id, b.check_in_code,
-                   c.owner_id, c.name AS court_name, sc.name AS space_name, u.name AS player_name
+                   b.total_price, b.payment_status, b.collection_method,
+                   c.owner_id, c.name AS court_name, sc.name AS space_name, u.name AS player_name, u.phone AS player_phone
             FROM bookings b
             JOIN courts c ON c.id = b.court_id
             LEFT JOIN sub_courts sc ON sc.id = b.sub_court_id
@@ -509,13 +523,18 @@ class BookingController {
             http_response_code(422); echo json_encode(['message' => 'This pass code does not match the booking.']); return;
         }
 
+        $paid = in_array((string)$booking['payment_status'], ['paid', 'demo'], true);
         $summary = [
             'id' => (int)$booking['id'],
             'player' => $booking['player_name'] ?: 'Player',
+            'phone' => $booking['player_phone'],
             'venue' => $booking['court_name'],
             'space' => $booking['space_name'],
             'start_time' => $booking['start_time'],
             'end_time' => $booking['end_time'],
+            'amount' => (float)$booking['total_price'],
+            // Money the desk still takes: a booking paid at the place, not yet marked paid.
+            'to_collect' => $paid ? 0.0 : (float)$booking['total_price'],
         ];
         $now = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:i:s');
         $decision = Attendance::decide(
@@ -536,7 +555,7 @@ class BookingController {
         }
         require_once __DIR__ . '/../BookingAddons.php';
         BookingAddons::handOver($db, (int)$booking['id']);
-        echo json_encode(['message' => 'Checked in.', 'attendance' => 'checked_in', 'booking' => $summary]);
+        echo json_encode(['message' => 'Checked in.', 'attendance' => 'checked_in', 'booking' => $summary, 'today' => self::arrivalsToday($db, (int)$booking['court_id'], $now)]);
     }
 
     // POST /bookings/:id/attendance  { action: check_in|no_show }
@@ -684,6 +703,12 @@ class BookingController {
         foreach ($records as &$record) unset($record['check_in_code']);
         unset($record);
         // The public availability grid needs times only — not who booked or what they paid.
+        if (empty($publicSlots)) {
+            // Each ticket shows its place's photo and kind.
+            require_once __DIR__ . '/../PlaceLook.php';
+            foreach ($records as &$record) $record += PlaceLook::of(Database::getConnection(), (int)$record['court_id']);
+            unset($record);
+        }
         if (!empty($publicSlots)) {
             require_once __DIR__ . '/../SlotPrivacy.php';
             $records = array_map([SlotPrivacy::class, 'publicRow'], $records);

@@ -5,7 +5,11 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
-import { MapPin, Phone, CalendarCheck, Check } from 'lucide-vue-next'
+import { Phone, CalendarCheck, Check, CalendarPlus, Navigation, Store } from 'lucide-vue-next'
+import KoTicket from '../components/ticket/KoTicket.vue'
+import TicketActions from '../components/ticket/TicketActions.vue'
+import TicketHello from '../components/ticket/TicketHello.vue'
+import { ticketTime, ticketWeekday, ticketDate, ticketTimeRange, ticketBadge, seeYouWhen, calendarLink, directionsLink, loadPass, fill } from '../utils/ticket'
 import { useToastStore } from '../stores/toast'
 import { rupees } from '../utils/format'
 import { installment, paidSoFar, balanceLine, canPayBalance, refundPercentNow, orderSessionLines, orderFirstStart, dayTermLines } from '../utils/hall'
@@ -19,9 +23,13 @@ const order = ref(null)
 const failed = ref(false)
 const busy = ref(false)
 
+const pass = ref({ payload: null, code: null })
 async function load() {
     failed.value = false
-    try { order.value = (await axios.get(`/places/orders/${route.params.paymentId}`)).data } catch { failed.value = true }
+    try { order.value = (await axios.get(`/places/orders/${route.params.paymentId}`)).data } catch { failed.value = true; return }
+    // A session at the place gets a QR for the desk; a service that comes to the event does not.
+    const next = nextSession.value
+    pass.value = next?.booking_id && !order.value.event_venue && !cancelled.value ? await loadPass(next.booking_id) : { payload: null, code: null }
 }
 onMounted(load)
 
@@ -35,6 +43,32 @@ const due = computed(() => balanceLine(o.value))
 const terms = computed(() => o.value.cancellation || null)
 const termLines = computed(() => (terms.value && first.value ? dayTermLines(terms.value, first.value, new Date()) : []))
 const stamp = computed(() => (cancelled.value ? t('Cancelled') : past.value ? t('Done') : t('Booked')))
+// The ticket shows the next session still to come, else the first.
+const nextSession = computed(() => {
+    const live = (o.value.sessions || []).filter(x => x.status !== 'cancelled')
+    const any = live.length ? live : (o.value.sessions || [])
+    return any.find(x => (ticketTime(x.end) || 0) > new Date()) || any[0] || null
+})
+const ticket = computed(() => {
+    const n = nextSession.value
+    const start = ticketTime(n?.start)
+    const end = ticketTime(n?.end)
+    const count = (o.value.sessions || []).length
+    return {
+        start, end,
+        badge: ticketBadge(cancelled.value ? 'cancelled' : 'confirmed', start, end) || '',
+        facts: [
+            ...(start ? [{ label: ticketWeekday(start), value: ticketDate(start) }, { label: t('Time'), value: ticketTimeRange(start, end) }] : []),
+            o.value.guests ? { label: t('Guests'), value: String(o.value.guests) } : { label: t('Sessions'), value: String(count) },
+        ],
+    }
+})
+const actions = computed(() => [
+    ...(ticket.value.start && !cancelled.value ? [{ icon: CalendarPlus, label: t('Calendar'), href: calendarLink({ title: o.value.venue, start: ticket.value.start, end: ticket.value.end, where: o.value.event_venue || o.value.location }) }] : []),
+    ...(tel.value ? [{ icon: Phone, label: t('Call'), href: tel.value }] : []),
+    ...(!o.value.event_venue && o.value.location ? [{ icon: Navigation, label: t('Directions'), href: directionsLink({ lat: o.value.lat, lng: o.value.lng, query: [o.value.venue, o.value.location].join(', ') }) }] : []),
+    { icon: Store, label: t('Their page'), onClick: () => router.push(`/places/${o.value.court_id}`) },
+])
 const tel = computed(() => (o.value.contact_phone ? `tel:${String(o.value.contact_phone).replace(/[^\d+]/g, '')}` : null))
 
 async function payBalance() {
@@ -67,7 +101,7 @@ async function cancel() {
 </script>
 
 <template>
-    <div class="min-h-full bg-white px-5 pb-10 pt-3">
+    <div class="min-h-full bg-cream px-5 pb-10 pt-3">
         <div v-if="failed" class="py-16 text-center">
             <p class="text-[15px] text-on-surface-variant">{{ t('This booking could not be loaded.') }}</p>
             <button type="button" class="btn-secondary mt-4" @click="load">{{ t('Try again') }}</button>
@@ -75,23 +109,20 @@ async function cancel() {
         <div v-else-if="!order" class="space-y-3"><div class="h-40 animate-pulse rounded-3xl bg-surface-container" /><div class="h-24 animate-pulse rounded-2xl bg-surface-container" /></div>
 
         <template v-else>
-            <Teleport to="#header-subject">{{ o.venue }}</Teleport>
-            <article class="rounded-3xl border border-surface-variant/50 p-5">
-                <div class="flex items-start justify-between gap-3">
-                    <button type="button" class="min-w-0 text-left" @click="router.push(`/places/${o.court_id}`)">
-                        <p class="text-[20px] font-bold leading-tight text-on-surface">{{ o.venue }}</p>
-                        <p v-if="o.location" class="mt-0.5 flex items-center gap-1 text-[13px] text-on-surface-variant"><MapPin :size="13" />{{ o.location }}</p>
-                    </button>
-                    <span class="shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-bold uppercase tracking-wide"
-                        :class="cancelled ? 'bg-error-container text-error' : 'bg-secondary/10 text-secondary'">{{ stamp }}</span>
-                </div>
-                <p class="mt-3 text-[14px] font-semibold text-on-surface">{{ o.event_type }}<template v-if="o.guests"> · {{ o.guests }} {{ t('guests') }}</template></p>
-                <p v-if="o.event_venue" class="text-[13px] text-on-surface-variant">{{ t('At') }} {{ o.event_venue }}</p>
-                <ul class="mt-3 space-y-1.5">
+            <Teleport to="#header-subject">{{ t('Your ticket') }}</Teleport>
+            <TicketHello v-if="ticket.start" :text="cancelled ? t('Cancelled') : past ? t('Done') : seeYouWhen(ticket.start)" :cancelled="cancelled" />
+            <KoTicket :name="o.venue" :photo="o.photo" :kind="o.kind" :area="o.location" :badge="ticket.badge" :facts="ticket.facts"
+                :qr-payload="pass.payload || ''" :code="pass.code || ''" :dimmed="cancelled"
+                :no-qr="o.event_venue ? fill('They come to {0}', [o.event_venue]) : fill('Show booking #{0} at the desk', [nextSession?.booking_id || route.params.paymentId])"
+                :footer="[o.event_type, `#${route.params.paymentId}`, stamp].filter(Boolean).join(' · ')" />
+            <TicketActions :actions="actions" />
+
+            <section class="mt-5">
+                <h2 class="mb-2 text-[17px] font-bold text-on-surface">{{ t('Sessions') }}</h2>
+                <ul class="space-y-1.5 rounded-2xl bg-white p-4">
                     <li v-for="l in orderSessionLines(o, new Date(), cancelled)" :key="l" class="flex items-center gap-2 text-[14px] text-on-surface"><CalendarCheck :size="15" class="text-secondary" />{{ l }}</li>
                 </ul>
-                <a v-if="tel" :href="tel" class="mt-4 inline-flex h-10 items-center gap-1.5 rounded-full border border-surface-variant/60 px-4 text-[14px] font-bold text-on-surface"><Phone :size="15" />{{ t('Call') }}</a>
-            </article>
+            </section>
 
             <section class="mt-5" aria-labelledby="pay-h">
                 <h2 id="pay-h" class="mb-2 text-[17px] font-bold text-on-surface">{{ t('Payments') }}</h2>

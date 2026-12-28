@@ -14,6 +14,9 @@ import ChatSheet from '../components/ChatSheet.vue'
 import { foldHallBookings, isSportsRow, bookingCard } from '../utils/bookingRows'
 import { classRows } from '../utils/classes'
 import KoCard from '../components/KoCard.vue'
+import NextTicket from '../components/ticket/NextTicket.vue'
+import TicketStub from '../components/ticket/TicketStub.vue'
+import { walletEntry } from '../utils/ticket'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -271,6 +274,17 @@ const openChat = (booking) => {
                 <button v-if="activeFilter === 'upcoming'" @click="router.push('/')" class="btn-primary text-sm px-6 py-2.5">
                     {{ t('Explore') }}
                 </button>
+            </div>
+
+            <!-- Coming up: the next booking as a navy ticket with its QR, the rest as stubs (as in the app) -->
+            <div v-else-if="activeFilter === 'upcoming'">
+                <template v-for="(booking, i) in displayedBookings" :key="rowKey(booking)">
+                    <NextTicket v-if="i === 0" :entry="walletEntry(booking)" />
+                    <template v-else>
+                        <p v-if="i === 1" class="mb-2 ml-0.5 mt-4 text-[12px] font-extrabold uppercase tracking-[0.08em] text-on-surface-variant">{{ t('Coming up') }}</p>
+                        <TicketStub :entry="walletEntry(booking)" />
+                    </template>
+                </template>
             </div>
 
             <!-- Booking Cards -->

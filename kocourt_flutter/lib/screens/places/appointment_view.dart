@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import '../bookings/ko_ticket.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
-import '../court_details/venue_contact.dart';
 import 'appointment_logic.dart';
 import 'licence_badge.dart';
 import 'places_logic.dart' show detailLines, travelLine;
@@ -586,6 +586,7 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
   Map<String, dynamic>? _a;
   String? _error;
   bool _busy = false;
+  (String?, String?) _pass = (null, null);
 
   @override
   void initState() {
@@ -601,6 +602,10 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
         _a = Map<String, dynamic>.from(res.data['appointment'] as Map);
         _error = null;
       });
+      if (_a?['status'] == 'confirmed') {
+        final pass = await loadPass(widget.appointmentId);
+        if (mounted) setState(() => _pass = pass);
+      }
     } catch (e) {
       if (mounted) setState(() => _error = Api.failureMessage(e, fallback: tr('This appointment could not be loaded.')));
     }
@@ -635,13 +640,39 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
     }
   }
 
+  Widget _ticket(Map<String, dynamic> a) {
+    final start = ticketTime(a['start']);
+    final end = ticketTime(a['end']);
+    final now = DateTime.now();
+    final live = ticketLive('${a['status']}', end, now) && a['status'] == 'confirmed';
+    return KoTicket(
+      name: '${a['place'] ?? ''}',
+      photo: '${a['photo'] ?? ''}',
+      kind: '${a['kind'] ?? ''}',
+      area: '${a['location'] ?? ''}',
+      badge: ticketBadge('${a['status']}', start, end, now),
+      dimmed: !live,
+      facts: [
+        if (start != null) TicketFact(ticketWeekday(start), ticketDate(start)),
+        if (start != null) TicketFact(tr('Time'), ticketTimeRange(start, end)),
+        TicketFact(tr('To pay'), rupees(a['total'])),
+      ],
+      qrPayload: live ? _pass.$1 : null,
+      code: live ? _pass.$2 : null,
+      noQr: live ? trf('Show booking #{0} at the desk', [a['id']]) : null,
+      footer: ['#${a['id']}', tr('Pay at the shop'), if (live && _pass.$1 != null) tr('show this at the desk')].join(' · '),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final a = _a;
-    final brand = context.brand;
+    final start = a == null ? null : ticketTime(a['start']);
+    final end = a == null ? null : ticketTime(a['end']);
+    final live = a != null && a['status'] == 'confirmed' && ticketLive('${a['status']}', end, DateTime.now());
     return Scaffold(
       backgroundColor: AppColors.playerSurface,
-      appBar: AppBar(title: Text(tr('Appointment')), backgroundColor: Colors.white, surfaceTintColor: Colors.transparent),
+      appBar: AppBar(title: Text(tr('Your ticket')), backgroundColor: Colors.white, surfaceTintColor: Colors.transparent),
       body: _error != null
           ? LoadError(message: _error!, onRetry: _load)
           : a == null
@@ -649,6 +680,17 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
           : ListView(
               padding: const EdgeInsets.all(20),
               children: [
+                _ticket(a),
+                const SizedBox(height: 16),
+                TicketActions(actions: [
+                  if (live && start != null)
+                    (Icons.event_available_rounded, tr('Calendar'),
+                        () => openCalendar(context, calendarLink(title: '${a['place'] ?? ''}', start: start, end: end, where: '${a['location'] ?? ''}', details: '${a['services'] ?? ''}'))),
+                  if ('${a['contact_phone'] ?? ''}'.trim().isNotEmpty) (Icons.call_rounded, tr('Call'), () => callPlace(context, '${a['contact_phone']}')),
+                  (Icons.near_me_rounded, tr('Directions'), () => openDirections(context, lat: a['lat'], lng: a['lng'], query: '${a['place'] ?? ''} ${a['location'] ?? ''}')),
+                  if (a['place_id'] != null) (Icons.storefront_rounded, tr('Shop page'), () => context.push('/places/${a['place_id']}')),
+                ]),
+                const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
@@ -660,18 +702,7 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _StateBadge(state: appointmentState(a)),
-                      const SizedBox(height: 10),
-                      Text(appointmentWhen(a), style: AppFonts.display(fontSize: 22, color: brand.ink)),
-                      const SizedBox(height: 4),
-                      InkWell(
-                        onTap: a['place_id'] == null ? null : () => context.push('/places/${a['place_id']}'),
-                        child: Text(
-                          '${a['place'] ?? ''}',
-                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: brand.primary),
-                        ),
-                      ),
-                      if ('${a['location'] ?? ''}'.isNotEmpty) Text('${a['location']}', style: const TextStyle(color: AppColors.textSecondary)),
-                      const Divider(height: 28),
+                      const SizedBox(height: 12),
                       for (final i in (a['items'] as List? ?? const []))
                         if (i is Map)
                           Padding(
@@ -702,7 +733,6 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                     ],
                   ),
                 ),
-                VenueContact(court: {'name': a['place'], 'location': a['location'], 'lat': a['lat'], 'lng': a['lng'], 'contact_phone': a['contact_phone']}),
                 const SizedBox(height: 20),
                 if (a['can_cancel'] == true)
                   OutlinedButton(

@@ -18,6 +18,8 @@ void main() async {
 
   await Api().init();
   await loadPlayerLanguage();
+  // The shared review-before-paying sheet speaks the chosen language.
+  PaymentService.translate = tr;
 
   final authProvider = AuthProvider();
   // Resolve persisted identity before the router evaluates role-protected

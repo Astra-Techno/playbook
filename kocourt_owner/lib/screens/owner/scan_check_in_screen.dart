@@ -52,12 +52,23 @@ String checkInTimeRange(Object? start, Object? end) {
 }
 
 class _ScanResult {
-  const _ScanResult({required this.ok, required this.message, this.booking, this.member, this.already = false});
+  const _ScanResult({required this.ok, required this.message, this.booking, this.member, this.already = false, this.today});
   final bool ok;
   final String message;
   final Map<String, dynamic>? booking;
   final Map<String, dynamic>? member;
   final bool already;
+
+  /// {here, total}: how many of today's bookings have arrived.
+  final Map<String, dynamic>? today;
+}
+
+/// How a scan reads at a glance: green in, amber already in, red not in.
+enum ScanTone { inNow, already, refused }
+
+ScanTone scanTone({required bool ok, required bool already, required String message}) {
+  if (already || message.toLowerCase().contains('already')) return ScanTone.already;
+  return ok ? ScanTone.inNow : ScanTone.refused;
 }
 
 Map<String, dynamic>? _mapOf(Object? body, String key) =>
@@ -104,6 +115,7 @@ class _ScanCheckInScreenState extends State<ScanCheckInScreen> {
         booking: _mapOf(data, 'booking'),
         member: _mapOf(data, 'member'),
         already: data['already'] == true,
+        today: _mapOf(data, 'today'),
       );
       HapticFeedback.heavyImpact();
     } catch (caught) {
@@ -230,7 +242,7 @@ class _ScanCheckInScreenState extends State<ScanCheckInScreen> {
                     child: FadeTransition(opacity: animation, child: child),
                   ),
                   child: _result != null
-                      ? _ResultCard(key: ValueKey(_result), result: _result!, onNext: _scanNext)
+                      ? const SizedBox.shrink(key: ValueKey('result'))
                       : _busy
                           ? const Padding(
                               key: ValueKey('busy'),
@@ -261,14 +273,16 @@ class _ScanCheckInScreenState extends State<ScanCheckInScreen> {
               ),
             ),
           ),
+          if (_result != null) Positioned.fill(child: _ResultPage(key: ValueKey(_result), result: _result!, onNext: _scanNext)),
         ],
       ),
     );
   }
 }
 
-class _ResultCard extends StatelessWidget {
-  const _ResultCard({super.key, required this.result, required this.onNext});
+/// The whole screen after a scan: the colour says in, already in or not in from across the desk.
+class _ResultPage extends StatelessWidget {
+  const _ResultPage({super.key, required this.result, required this.onNext});
   final _ScanResult result;
   final VoidCallback onNext;
 
@@ -276,57 +290,157 @@ class _ResultCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final booking = result.booking;
     final member = result.member;
-    final colour = result.ok ? AppColors.secondary : AppColors.error;
-    final where = [booking?['venue'], booking?['space']].where((v) => '${v ?? ''}'.isNotEmpty).join(' · ');
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    final tone = scanTone(ok: result.ok, already: result.already, message: result.message);
+    final (bg, icon, title) = switch (tone) {
+      ScanTone.inNow => (AppColors.secondary, Icons.check_rounded, member != null ? ot('Member checked in') : ot('Checked in')),
+      ScanTone.already => (const Color(0xFFB45309), Icons.history_rounded, ot('Already checked in')),
+      ScanTone.refused => (AppColors.error, Icons.close_rounded, ot('Not checked in')),
+    };
+    final name = '${booking?['player'] ?? member?['member'] ?? ''}'.trim();
+    final phone = '${booking?['phone'] ?? ''}'.trim();
+    final collect = num.tryParse('${booking?['to_collect'] ?? 0}') ?? 0;
+    final amount = num.tryParse('${booking?['amount'] ?? 0}') ?? 0;
+    final today = result.today;
+    final here = int.tryParse('${today?['here'] ?? ''}');
+    final total = int.tryParse('${today?['total'] ?? ''}');
+    Widget row(String k, String v, {Color? colour}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(
             children: [
-              Transform(
-                transform: Matrix4.skewX(-0.17),
-                alignment: Alignment.center,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(color: colour, borderRadius: BorderRadius.circular(6)),
-                  child: Text(!result.ok ? 'NOT CHECKED IN' : result.already ? 'ALREADY IN TODAY' : member != null ? 'MEMBER CHECKED IN' : 'CHECKED IN',
-                      style: AppFonts.display(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13, letterSpacing: 0.8)),
-                ),
+              Expanded(child: Text(k, style: const TextStyle(color: AppColors.textSecondary, fontSize: 14))),
+              Flexible(
+                child: Text(v,
+                    textAlign: TextAlign.end,
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: colour ?? AppColors.ownerInk)),
               ),
-              const Spacer(),
-              if (booking?['id'] != null) Text('#${booking!['id']}', style: const TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w700)),
             ],
           ),
-          const SizedBox(height: 12),
-          if (booking != null) ...[
-            Text('${booking['player'] ?? 'Player'}', style: AppFonts.display(fontSize: 22, fontWeight: FontWeight.w900)),
-            if (where.isNotEmpty || booking['start_time'] != null)
-              Text(
-                [where, checkInTimeRange(booking['start_time'], booking['end_time'])].where((s) => s.isNotEmpty).join(' · '),
-                style: const TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+        );
+    return ColoredBox(
+      color: AppColors.cream,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            color: bg,
+            padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 8, 20, 26),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    _RoundButton(icon: Icons.close_rounded, label: ot('Close'), onTap: () => Navigator.of(context).maybePop()),
+                    Expanded(child: Text(ot('Check-in'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+                    const SizedBox(width: 48),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  width: 84,
+                  height: 84,
+                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                  child: Icon(icon, size: 48, color: bg),
+                ),
+                const SizedBox(height: 12),
+                Text(title, textAlign: TextAlign.center, style: AppFonts.display(fontSize: 28, color: Colors.white, fontWeight: FontWeight.w800)),
+                if (tone != ScanTone.inNow)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(result.message, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xE6FFFFFF), fontSize: 14)),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(18),
+              children: [
+                if (booking != null || member != null)
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.playerBorder)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 24,
+                              backgroundColor: AppColors.primary,
+                              child: Text(
+                                name.isEmpty ? '?' : name.split(RegExp(r'\s+')).take(2).map((w) => w.isEmpty ? '' : w[0].toUpperCase()).join(),
+                                style: const TextStyle(color: AppColors.amber, fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(name.isEmpty ? ot('Customer') : name, style: AppFonts.display(fontSize: 19, fontWeight: FontWeight.w800)),
+                                  if (phone.isNotEmpty) Text(phone, style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                                  if (member != null && memberScanLine(member).isNotEmpty)
+                                    Text(memberScanLine(member), style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                                ],
+                              ),
+                            ),
+                            if (booking?['id'] != null) Text('#${booking!['id']}', style: const TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w800)),
+                          ],
+                        ),
+                        if (booking != null) ...[
+                          const Divider(height: 24, color: AppColors.playerBorder),
+                          if ('${booking['space'] ?? ''}'.isNotEmpty) row(ot('Space'), '${booking['space']}'),
+                          if (booking['start_time'] != null) row(ot('Time'), checkInTimeRange(booking['start_time'], booking['end_time'])),
+                          if (collect > 0)
+                            row(ot('Payment'), otf('{0} to collect', [rupees(collect)]), colour: const Color(0xFFB45309))
+                          else if (amount > 0)
+                            row(ot('Payment'), otf('{0} paid', [rupees(amount)]), colour: AppColors.secondary),
+                        ],
+                      ],
+                    ),
+                  ),
+                if (here != null && total != null && total > 0) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.playerBorder)),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(child: Text(ot('Today'), style: const TextStyle(fontWeight: FontWeight.w800))),
+                            Text(otf('{0} of {1} here', [here, total]), style: const TextStyle(fontWeight: FontWeight.w800)),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: (here / total).clamp(0, 1).toDouble(),
+                            minHeight: 8,
+                            backgroundColor: AppColors.creamDeep,
+                            color: AppColors.secondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+              child: SizedBox(
+                height: 54,
+                child: FilledButton.icon(
+                  onPressed: onNext,
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.amber, foregroundColor: AppColors.primary, shape: const StadiumBorder()),
+                  icon: const Icon(Icons.qr_code_scanner_rounded),
+                  label: Text(ot('Scan next'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                ),
               ),
-            const SizedBox(height: 8),
-          ],
-          if (member != null) ...[
-            Text('${member['member'] ?? 'Member'}', style: AppFonts.display(fontSize: 22, fontWeight: FontWeight.w900)),
-            if (memberScanLine(member).isNotEmpty)
-              Text(memberScanLine(member), style: const TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-          ],
-          if (!result.ok || (booking == null && member == null)) Text(result.message, style: TextStyle(color: colour, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: ElevatedButton.icon(
-              onPressed: onNext,
-              icon: const Icon(Icons.qr_code_scanner_rounded),
-              label: Text(ot('Scan next pass')),
             ),
           ),
         ],

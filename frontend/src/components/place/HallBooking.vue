@@ -12,7 +12,7 @@ import { monthWeeks, calendarDays, dayState, dayLabel, sessionWord, listedTotal,
 import { pay } from '../../utils/checkout'
 import { t, lang } from '../../i18n'
 
-const props = defineProps({ place: { type: Object, required: true }, spaces: { type: Array, default: () => [] }, instant: Boolean })
+const props = defineProps({ place: { type: Object, required: true }, spaces: { type: Array, default: () => [] }, instant: Boolean, look: { type: Object, default: () => ({}) } })
 const auth = useAuthStore()
 const toast = useToastStore()
 const route = useRoute()
@@ -118,6 +118,7 @@ async function payAdvance() {
         payload: { court_id: props.place.id, ...b },
         summary: [props.place.name, ...lines.value],
         eventStart: new Date(String(chosen.value[0].start).replace(' ', 'T')),
+        place: { name: props.place.name, kind: props.look.kind || '', area: props.place.location || '', photo: props.look.photo || '' },
     })
     busy.value = false
     if (r.ok) {

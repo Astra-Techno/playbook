@@ -372,7 +372,7 @@ const router = createRouter({
             path: '/booking-confirmation/:bookingId',
             name: 'booking-confirmation',
             component: () => import('../views/BookingConfirmationView.vue'),
-            meta: { title: 'Booking Confirmed', requiresAuth: true },
+            meta: { title: 'Your ticket', requiresAuth: true },
         },
         {
             path: '/notifications',

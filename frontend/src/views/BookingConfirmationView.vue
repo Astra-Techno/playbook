@@ -5,7 +5,11 @@ import { rupees } from '../utils/format'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
-import { CheckCircle2, CalendarDays, Clock, MapPin, Hash } from 'lucide-vue-next'
+import { CalendarPlus, Navigation, Share2 } from 'lucide-vue-next'
+import KoTicket from '../components/ticket/KoTicket.vue'
+import TicketActions from '../components/ticket/TicketActions.vue'
+import TicketHello from '../components/ticket/TicketHello.vue'
+import { ticketTime, ticketWeekday, ticketDate, ticketTimeRange, ticketBadge, seeYouWhen, calendarLink, directionsLink, loadPass, fill } from '../utils/ticket'
 import KoCard from '../components/KoCard.vue'
 import JerseyRow from '../components/JerseyRow.vue'
 import { useAuthStore } from '../stores/auth'
@@ -108,11 +112,58 @@ const parseLocal = (dt) => { const [d, t] = String(dt).split(' '); return new Da
 const fmtDate = (dt) => parseLocal(dt).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 const fmtTime = (dt) => parseLocal(dt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
 
+// The ticket: the QR the desk scans, the facts, and Calendar, Directions, Share.
+const pass = ref({ payload: null, code: null })
+const start = computed(() => ticketTime(booking.value?.start_time))
+const end = computed(() => ticketTime(booking.value?.end_time))
+const cancelled = computed(() => booking.value?.status === 'cancelled')
+const upcoming = computed(() => !cancelled.value && !!start.value && start.value > new Date())
+const spaceName = computed(() => booking.value?.sub_court_name || booking.value?.space_name || '')
+const facts = computed(() => (start.value ? [
+    { label: ticketWeekday(start.value), value: ticketDate(start.value) },
+    { label: t('Time'), value: ticketTimeRange(start.value, end.value) },
+    ...(spaceName.value ? [{ label: t('Space'), value: spaceName.value }] : []),
+] : []))
+const paidLine = computed(() => {
+    const b = booking.value || {}
+    const paid = ['paid', 'demo'].includes(String(b.payment_status))
+    return `${rupees(b.total_price)} ${paid ? t('paid') : t('payment pending')}`
+})
+const share = async () => {
+    const text = inviteText()
+    try {
+        if (navigator.share) await navigator.share({ text })
+        else { await navigator.clipboard.writeText(text); toast.success(t('Copied. Paste it in any chat.')) }
+    } catch { /* closed the share sheet */ }
+}
+const actions = computed(() => {
+    const b = booking.value || {}
+    return [
+        ...(start.value && !cancelled.value ? [{ icon: CalendarPlus, label: t('Calendar'), href: calendarLink({ title: b.court_name, start: start.value, end: end.value, where: b.court_location, details: spaceName.value }) }] : []),
+        { icon: Navigation, label: t('Directions'), href: directionsLink({ lat: b.latitude || b.lat, lng: b.longitude || b.lng, query: [b.court_name, b.court_location].filter(Boolean).join(', ') }) },
+        ...(!cancelled.value ? [{ icon: Share2, label: t('Share'), onClick: share }] : []),
+    ]
+})
+const cancelling = ref(false)
+const cancelBooking = async () => {
+    if (!window.confirm(fill('Cancel booking at {0}? This cannot be undone.', [booking.value.court_name]))) return
+    cancelling.value = true
+    try {
+        const res = await axios.delete(`/bookings/${booking.value.id}`)
+        toast.success(res.data?.message || t('Booking cancelled'))
+        booking.value = { ...booking.value, status: 'cancelled' }
+        pass.value = { payload: null, code: null }
+    } catch (e) {
+        toast.error(e.response?.data?.message || t('Could not cancel booking'))
+    } finally { cancelling.value = false }
+}
+
 onMounted(async () => {
     try {
         const res = await axios.get(`/bookings/${route.params.bookingId}`)
         booking.value = res.data.booking
         loadSquad()
+        if (booking.value?.status === 'confirmed') pass.value = await loadPass(booking.value.id)
     } catch {
         notFound.value = true
     } finally {
@@ -122,7 +173,7 @@ onMounted(async () => {
 </script>
 
 <template>
-    <div class="min-h-full bg-white flex flex-col items-center justify-start pt-10 px-5 pb-8">
+    <div class="min-h-full bg-cream flex flex-col items-center justify-start pt-4 px-5 pb-8">
 
         <!-- Loading -->
         <SkeletonBlock v-if="loading" kind="page" />
@@ -134,76 +185,12 @@ onMounted(async () => {
         </div>
 
         <template v-else-if="booking">
-            <!-- Success icon with animation -->
-            <div class="flex flex-col items-center mb-8">
-                <div class="w-24 h-24 bg-emerald-100 rounded-full flex items-center justify-center mb-5 animate-bounce-once">
-                    <CheckCircle2 :size="52" class="text-free" stroke-width="1.5" />
-                </div>
-                <h1 class="text-2xl font-black text-on-surface">{{ t('Booking Confirmed!') }}</h1>
-                <p class="text-on-surface-variant text-sm mt-1 text-center">{{ t('Your slot has been successfully reserved.') }}</p>
-            </div>
-
-            <!-- Booking details card -->
-            <div class="w-full bg-white rounded-2xl shadow-sm ring-1 ring-slate-100 overflow-hidden mb-6">
-                <!-- Header band -->
-                <div class="bg-primary px-5 py-4">
-                    <p class="font-score text-white/70 text-[11px] font-bold uppercase tracking-[0.08em] mb-0.5">{{ t('Venue') }}</p>
-                    <p class="text-white font-black text-lg leading-tight">{{ booking.court_name }}</p>
-                    <p v-if="booking.space_name" class="text-white/80 text-sm mt-0.5">{{ booking.space_name }}</p>
-                </div>
-
-                <div class="px-5 py-4 space-y-4">
-                    <!-- Booking ID -->
-                    <div class="flex items-center gap-3">
-                        <div class="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center shrink-0">
-                            <Hash :size="16" class="text-on-surface-variant" />
-                        </div>
-                        <div>
-                            <p class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em]">{{ t('Booking ID') }}</p>
-                            <p class="text-sm font-black text-on-surface">#{{ booking.id }}</p>
-                        </div>
-                    </div>
-
-                    <!-- Date -->
-                    <div class="flex items-center gap-3">
-                        <div class="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center shrink-0">
-                            <CalendarDays :size="16" class="text-on-surface" />
-                        </div>
-                        <div>
-                            <p class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em]">{{ t('Date') }}</p>
-                            <p class="text-sm font-black text-on-surface">{{ fmtDate(booking.start_time) }}</p>
-                        </div>
-                    </div>
-
-                    <!-- Time -->
-                    <div class="flex items-center gap-3">
-                        <div class="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center shrink-0">
-                            <Clock :size="16" class="text-on-surface" />
-                        </div>
-                        <div>
-                            <p class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em]">{{ t('Time') }}</p>
-                            <p class="text-sm font-black text-on-surface">{{ fmtTime(booking.start_time) }} – {{ fmtTime(booking.end_time) }}</p>
-                        </div>
-                    </div>
-
-                    <!-- Location -->
-                    <div v-if="booking.court_location" class="flex items-center gap-3">
-                        <div class="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center shrink-0">
-                            <MapPin :size="16" class="text-on-surface-variant" />
-                        </div>
-                        <div>
-                            <p class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em]">{{ t('Location') }}</p>
-                            <p class="text-sm font-semibold text-on-surface-variant">{{ booking.court_location }}</p>
-                        </div>
-                    </div>
-
-                    <!-- Total price -->
-                    <div class="border-t border-gray-100 pt-4 flex items-center justify-between">
-                        <p class="text-sm font-bold text-on-surface-variant">{{ t('Total Paid') }}</p>
-                        <p class="text-xl font-black text-free">{{ rupees(booking.total_price) }}</p>
-                    </div>
-                </div>
-            </div>
+            <TicketHello v-if="start" class="w-full" :text="cancelled ? t('Cancelled') : `${t('Booked!')} ${seeYouWhen(start)}${auth.user?.name ? `, ${auth.user.name.split(' ')[0]}` : ''}`" :cancelled="cancelled" />
+            <KoTicket class="w-full" :name="booking.court_name" :photo="booking.photo" :kind="booking.kind" :area="booking.court_location"
+                :badge="ticketBadge(booking.status, start, end) || ''" :facts="facts" :dimmed="cancelled"
+                :qr-payload="pass.payload || ''" :code="pass.code || ''" :no-qr="fill('Show booking #{0} at the desk', [booking.id])"
+                :footer="`#${booking.id} · ${paidLine} · ${t('show this at the desk')}`" />
+            <TicketActions class="mb-6 w-full" :actions="actions" />
 
             <!-- Matchday squad card -->
             <KoCard class="w-full mb-6"
@@ -264,6 +251,9 @@ onMounted(async () => {
 
             <!-- Actions -->
             <div class="w-full flex flex-col gap-3">
+                <button v-if="isBooker && upcoming" type="button" class="w-full rounded-xl border border-error/40 py-3 text-sm font-bold text-error disabled:opacity-50" :disabled="cancelling" @click="cancelBooking">
+                    {{ t('Cancel booking') }}
+                </button>
                 <button @click="router.replace('/bookings')" class="btn-primary w-full py-3.5 text-sm font-bold">
                     {{ t('View My Bookings') }}
                 </button>
@@ -275,14 +265,3 @@ onMounted(async () => {
 
     </div>
 </template>
-
-<style scoped>
-@keyframes bounce-once {
-    0%, 100% { transform: translateY(0); }
-    40%       { transform: translateY(-12px); }
-    60%       { transform: translateY(-6px); }
-}
-.animate-bounce-once {
-    animation: bounce-once 0.7s ease-out;
-}
-</style>

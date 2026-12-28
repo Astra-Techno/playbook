@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/PlaceLook.php';
 require_once __DIR__ . '/BusinessCategory.php';
 require_once __DIR__ . '/ServiceBooking.php';
 require_once __DIR__ . '/DayBooking.php';
@@ -475,7 +476,7 @@ final class Appointment
             'can_cancel' => $a['status'] === 'confirmed' && $a['start_time'] > $now,
             'location' => $a['location'], 'lat' => $a['lat'], 'lng' => $a['lng'], 'contact_phone' => $a['contact_phone'],
             'created_at' => $a['created_at'],
-        ];
+        ] + PlaceLook::of($db, (int)$a['court_id']);
         if ($role === 'team') {
             $walkIn = ($a['guest_name'] ?? null) !== null;
             $out['source'] = $walkIn ? 'business' : 'app';

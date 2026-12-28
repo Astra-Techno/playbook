@@ -5,12 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'booking_ticket.dart';
+import 'ko_ticket.dart';
 import '../feed/create_post_screen.dart';
 
 /// Booking pass: kick-off countdown, jersey-striped ticket, desk check-in code and squad.
@@ -392,8 +392,6 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     final booking = _booking!;
     final ticket = ticketFromBooking(booking);
     final brand = context.brand.primary;
-    // v5: the pass wears the venue's sport colour.
-    final tint = sportTint(booking['court_type']);
     final first = context.read<AuthProvider>().userName.split(' ').first;
     final cancelled = ticket.status == 'cancelled';
     final countdown = cancelled
@@ -403,83 +401,61 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
             DateTime.tryParse('${booking['end_time'] ?? ''}'),
             DateTime.now(),
           );
-    final times = ticket.time.split(' – ');
+    final start = DateTime.tryParse('${booking['start_time'] ?? ''}');
+    final end = DateTime.tryParse('${booking['end_time'] ?? ''}');
 
     return Scaffold(
-      backgroundColor: tint.bg,
+      backgroundColor: AppColors.playerSurface,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: true,
+        title: Text(tr('Your ticket'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
         leading: IconButton(tooltip: tr('Close'), icon: const Icon(Icons.close_rounded), onPressed: () => context.go('/')),
         actions: [
           IconButton(tooltip: tr('Share game'), icon: const Icon(Icons.ios_share_rounded), onPressed: () => _shareGame(ticket)),
         ],
       ),
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [tint.bg, AppColors.playerSurface],
-            stops: const [0, 0.3],
-          ),
-        ),
+      body: SizedBox.expand(
         child: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
           children: [
-            // Pops in like a whistle blast.
-            Center(
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1),
-                duration: const Duration(milliseconds: 700),
-                curve: Curves.elasticOut,
-                builder: (_, v, child) => Transform.scale(scale: v, child: child),
-                child: Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: [BoxShadow(color: tint.fg.withValues(alpha: 0.2), blurRadius: 20, offset: const Offset(0, 8))],
-                  ),
-                  child: Icon(cancelled ? Icons.close_rounded : Icons.check_rounded,
-                      size: 32, color: cancelled ? AppColors.error : AppColors.secondary),
-                ),
-              ),
+            TicketHello(
+              cancelled: cancelled,
+              text: cancelled
+                  ? tr('Booking cancelled')
+                  : [tr('Booked!'), if (start != null) seeYouWhen(start, DateTime.now())].join(' ') + (first.isEmpty ? '' : ', $first'),
             ),
-            const SizedBox(height: 10),
-            Text(
-              cancelled ? tr('Booking cancelled') : (first.isEmpty ? "You're in" : "You're in, $first"),
-              textAlign: TextAlign.center,
-              style: AppFonts.display(fontSize: 26, fontWeight: FontWeight.w900),
+            const SizedBox(height: 12),
+            KoTicket(
+              name: ticket.venue,
+              photo: '${booking['photo'] ?? ''}',
+              kind: '${booking['kind'] ?? ''}',
+              area: ticket.place,
+              badge: countdown == tr('Finished') ? null : countdown,
+              dimmed: cancelled || countdown == tr('Finished'),
+              facts: [
+                if (start != null) TicketFact(ticketWeekday(start), ticketDate(start)),
+                if (start != null) TicketFact(tr('Time'), ticketTimeRange(start, end)),
+                if (ticket.space.isNotEmpty) TicketFact(tr('Space'), ticket.space),
+              ],
+              qrPayload: cancelled ? null : _passPayload,
+              code: cancelled ? null : _passCode,
+              noQr: cancelled ? null : trf('Show booking #{0} at the desk', [ticket.id]),
+              footer: [
+                if (ticket.id > 0) '#${ticket.id}',
+                bookingPaymentLine(booking),
+                if (!cancelled && _passPayload != null) tr('show this at the desk'),
+              ].where((s) => s.isNotEmpty).join(' · '),
             ),
-            const SizedBox(height: 4),
-            Text(
-              bookingPaymentLine(booking),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w500),
-            ),
-            if (countdown.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Center(
-                child: _Slanted(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    decoration: BoxDecoration(color: brand, borderRadius: BorderRadius.circular(8)),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.timer_outlined, size: 16, color: Colors.white),
-                        const SizedBox(width: 6),
-                        Text(countdown, style: AppFonts.score(fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 18),
-            _pass(ticket, booking, tint.fg, times),
+            const SizedBox(height: 16),
+            TicketActions(actions: [
+              if (start != null && !cancelled)
+                (Icons.event_available_rounded, tr('Calendar'), () => openCalendar(context, calendarLink(title: ticket.venue, start: start, end: end, where: ticket.place, details: ticket.space))),
+              (Icons.near_me_rounded, tr('Directions'), () => _directions(ticket)),
+              (Icons.ios_share_rounded, tr('Share'), () => _shareGame(ticket)),
+            ]),
             const SizedBox(height: 16),
             _squadCard(ticket, brand),
             // Opt-in recap once the game is over: opens the post editor prefilled.
@@ -506,22 +482,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                 label: Text(tr('Share a game recap')),
               ),
             ],
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _directions(ticket),
-                    icon: const Icon(Icons.directions_rounded),
-                    label: Text(tr('Directions')),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ElevatedButton(onPressed: () => context.go('/'), child: Text(tr('Done'))),
-                ),
-              ],
-            ),
+            const SizedBox(height: 8),
             TextButton(
               onPressed: () => context.go('/bookings'),
               child: Text(tr('View my bookings'), style: TextStyle(fontWeight: FontWeight.w700)),
@@ -533,167 +494,8 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     );
   }
 
-  /// Same rule as [bookingPaymentLine]: only paid (or demo) bookings say "Paid".
-  static String _amountLabel(Map<String, dynamic> booking) {
-    if (paysAtVenue(booking)) return tr('To pay');
-    final status = '${booking['payment_status'] ?? 'paid'}';
-    return status == 'paid' || status == 'demo' ? tr('Paid') : tr('Amount');
-  }
 
-  Widget _pass(BookingTicket ticket, Map<String, dynamic> booking, Color brand, List<String> times) {
-    final facts = <(String, String)>[
-      (tr('Date'), ticket.date),
-      (tr('Starts'), times.first),
-      (tr('Ends'), times.length > 1 ? times.last : '—'),
-      (_amountLabel(booking), ticket.amount.isEmpty ? '—' : ticket.amount),
-      (tr('Booking'), ticket.id > 0 ? '#${ticket.id}' : '—'),
-      (tr('Status'), ticket.status[0].toUpperCase() + ticket.status.substring(1)),
-    ];
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.playerBorder),
-        boxShadow: [BoxShadow(color: brand.withValues(alpha: 0.2), blurRadius: 40, offset: const Offset(0, 16))],
-      ),
-      child: Column(
-        children: [
-          // Jersey-sash header
-          Container(
-            color: brand,
-            child: CustomPaint(
-              painter: const _SashPainter(),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(tr('Venue'), style: TextStyle(color: Color(0xFFF3E7CF), fontSize: 12, fontWeight: FontWeight.w600)),
-                          Text(ticket.venue,
-                              style: AppFonts.display(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis),
-                          if (ticket.place.isNotEmpty)
-                            Text(ticket.place, style: const TextStyle(color: Color(0xFFF3E7CF), fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
-                        ],
-                      ),
-                    ),
-                    if (ticket.space.isNotEmpty)
-                      _Slanted(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6)),
-                          child: Text(ticket.space.toUpperCase(),
-                              style: AppFonts.display(color: brand, fontSize: 15, fontWeight: FontWeight.w900)),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
-            child: GridView.count(
-              crossAxisCount: 3,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              childAspectRatio: 2.1,
-              children: [
-                for (final (label, value) in facts)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 2),
-                      Text(value, style: AppFonts.display(fontSize: 15, fontWeight: FontWeight.w800), maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-          const _TearLine(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
-            child: _checkIn(ticket, brand),
-          ),
-        ],
-      ),
-    );
-  }
 
-  /// QR the desk scans; falls back to the booking number when no code is available.
-  Widget _checkIn(BookingTicket ticket, Color brand) {
-    final payload = _passPayload;
-    final code = _passCode;
-    if (payload == null || code == null) {
-      return Row(
-        children: [
-          _Slanted(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(color: brand.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
-              child: Text(ticket.id > 0 ? '#${ticket.id}' : '—',
-                  style: AppFonts.score(fontSize: 24, fontWeight: FontWeight.w900, color: brand, letterSpacing: 1)),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(
-              tr('Show this booking number at the desk to check in.'),
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.35),
-            ),
-          ),
-        ],
-      );
-    }
-    return Row(
-      children: [
-        Semantics(
-          label: tr('Check-in QR code'),
-          image: true,
-          child: Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.playerBorder),
-            ),
-            child: QrImageView(
-              data: payload,
-              size: 124,
-              padding: EdgeInsets.zero,
-              eyeStyle: QrEyeStyle(eyeShape: QrEyeShape.square, color: brand),
-              dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: AppColors.playerInk),
-            ),
-          ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(tr('Check-in code'), style: TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 2),
-              Text(
-                '${code.substring(0, 4)} ${code.substring(4)}',
-                style: AppFonts.display(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1.5),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                trf('Booking #{0} · show the QR at the desk. Check-in opens 30 min before it starts.', [ticket.id]),
-                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.35),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 
   /// Matchday squad card: jerseys (open spots dashed), share per head, one invite action.
   Widget _squadCard(BookingTicket ticket, Color brand) {
@@ -749,84 +551,4 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
       onAction: () => _inviteOnWhatsApp(ticket),
     );
   }
-}
-
-class _Slanted extends StatelessWidget {
-  const _Slanted({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) =>
-      Transform(transform: Matrix4.skewX(-0.17), alignment: Alignment.center, child: child);
-}
-
-class _SashPainter extends CustomPainter {
-  const _SashPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.white.withValues(alpha: 0.14);
-    Path band(double right, double width) => Path()
-      ..moveTo(size.width - right - width + 20, 0)
-      ..lineTo(size.width - right + 20, 0)
-      ..lineTo(size.width - right - 20, size.height)
-      ..lineTo(size.width - right - width - 20, size.height)
-      ..close();
-    canvas.drawPath(band(90, 40), paint);
-    canvas.drawPath(band(140, 10), paint);
-  }
-
-  @override
-  bool shouldRepaint(_SashPainter oldDelegate) => false;
-}
-
-/// Dashed perforation with notches, like a ticket stub.
-class _TearLine extends StatelessWidget {
-  const _TearLine();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 24,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: CustomPaint(painter: _DashPainter()),
-          ),
-          const Positioned(left: -12, top: 0, child: _Notch()),
-          const Positioned(right: -12, top: 0, child: _Notch()),
-        ],
-      ),
-    );
-  }
-}
-
-class _Notch extends StatelessWidget {
-  const _Notch();
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 24,
-        height: 24,
-        decoration: BoxDecoration(
-          color: AppColors.playerSurface,
-          shape: BoxShape.circle,
-          border: Border.all(color: AppColors.playerBorder),
-        ),
-      );
-}
-
-class _DashPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = AppColors.playerBorder
-      ..strokeWidth = 2;
-    for (double x = 20; x < size.width - 20; x += 10) {
-      canvas.drawLine(Offset(x, size.height / 2), Offset(x + 5, size.height / 2), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashPainter oldDelegate) => false;
 }

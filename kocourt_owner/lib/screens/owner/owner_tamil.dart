@@ -1491,4 +1491,12 @@ const ownerTamil = <String, String>{
   'Rent out': 'வாடகைக்குக் கொடு',
   'Add photos of your place': 'உங்கள் இடத்தின் படங்களைச் சேர்க்கவும்',
   'Customers choose places with real photos. Add a cover and a few more.': 'உண்மையான படங்கள் உள்ள இடங்களையே வாடிக்கையாளர்கள் தேர்வு செய்கிறார்கள். ஒரு முகப்புப் படமும் இன்னும் சிலவும் சேர்க்கவும்.',
+  'Member checked in': 'உறுப்பினர் வந்துவிட்டார்',
+  'Already checked in': 'ஏற்கெனவே வந்துவிட்டார்',
+  'Not checked in': 'வருகை பதிவாகவில்லை',
+  'Check-in': 'வருகைப் பதிவு',
+  'Scan next': 'அடுத்ததை ஸ்கேன் செய்',
+  '{0} to collect': '{0} வசூலிக்க வேண்டும்',
+  '{0} paid': '{0} செலுத்தப்பட்டது',
+  '{0} of {1} here': '{1} பேரில் {0} வந்துள்ளனர்',
 };

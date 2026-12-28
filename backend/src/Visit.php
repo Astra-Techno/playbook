@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/PlaceLook.php';
 require_once __DIR__ . '/Appointment.php';
 
 /**
@@ -396,7 +397,7 @@ final class Visit
             'address' => $v['venue_text'], 'lat' => $v['visit_lat'] !== null ? (float)$v['visit_lat'] : null, 'lng' => $v['visit_lng'] !== null ? (float)$v['visit_lng'] : null,
             'can_cancel' => $v['status'] === 'confirmed' && $v['start_time'] > $now,
             'contact_phone' => $v['contact_phone'], 'created_at' => $v['created_at'],
-        ];
+        ] + PlaceLook::of(Database::getConnection(), (int)$v['court_id']);
         if ($role === 'team') {
             $byPhone = ($v['guest_name'] ?? null) !== null;
             $out['source'] = $byPhone ? 'business' : 'app';

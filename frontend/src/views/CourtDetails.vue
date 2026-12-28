@@ -19,7 +19,7 @@ import {
 import MatchSheet from '../components/MatchSheet.vue'
 import AddonsSheet from '../components/AddonsSheet.vue'
 import { weeklyDates } from '../utils/weekly'
-import { createOrder, idempotencyKey } from '../utils/checkout'
+import { createOrder, idempotencyKey, ask } from '../utils/checkout'
 
 const route = useRoute()
 const router = useRouter()
@@ -658,21 +658,19 @@ const openCashfree = async (...args) => {
     paying = true
     try { await openCashfreeOnce(...args) } finally { paying = false }
 }
-const openCashfreeOnce = async (amount, type, payload, onSuccess) => {
+const openCashfreeOnce = async (amount, type, payload, onSuccess, info = {}) => {
     // The API recalculates prices and snapshots the accepted commercial policy.
     let orderData
     try {
         const quote = (await axios.post('/payments/quote', { type, payload })).data
-        const price = quote.snapshot.price
-        const policy = quote.snapshot.policy
-        const money = paise => (paise / 100).toFixed(2)
-        const terms = type === 'subscription'
-            ? 'Subscription cancellations require support review.'
-            : policy['cancellation.enabled']
-                ? `Venue refund: 100% at least ${policy['cancellation.full_hours']} hours before play; ${policy['cancellation.partial_percent']}% at least ${policy['cancellation.partial_hours']} hours before; otherwise ${policy['cancellation.late_percent']}%. Platform fee refund: ${policy['cancellation.fee_refund'].replaceAll('_', ' ')}. Venue cancellations refund the full payment.`
-                : 'Customer cancellation is disabled. Venue cancellations refund the full payment.'
-        const kit = quote.snapshot.addons ? `  incl. kit rental: INR ${money(quote.snapshot.addons.paise)}\n` : ''
-        if (!window.confirm(`Review payment\nVenue: INR ${money(price.venue.base)}\n${kit}Venue GST: INR ${money(price.venue.tax)}\nKoCourt fee: INR ${money(price.fee.base)}\nFee GST: INR ${money(price.fee.tax)}\nTotal: INR ${money(price.total)}\n\n${terms}\nEligible refunds require support review; expected credit ${policy['refund.expected_days']} business days after initiation.\n\nContinue?`)) return
+        // The same review sheet as halls and the app: the place, when, the price, the terms.
+        const place = {
+            name: court.value?.name || '',
+            kind: court.value?.kind || t('Sports venue'),
+            area: court.value?.location || '',
+            photo: lightboxImages.value?.[0]?.url || heroImg.value || '',
+        }
+        if (!(await ask(quote, type, info.summary || [], null, { place, start: info.start || null, end: info.end || null }))) return
         amount = quote.amount
         orderData = await createOrder({ amount, type, payload, quote_hash: quote.quote_hash, idempotency_key: idempotencyKey() })
     } catch (e) {
@@ -710,6 +708,24 @@ const openCashfreeOnce = async (amount, type, payload, onSuccess) => {
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────────
+
+/** The review sheet's lines for the chosen hours: start and end when they run together. */
+const reviewInfo = (days) => {
+    const hours = selectedSlots.value.map(s => Number(s.hour)).filter(n => !Number.isNaN(n)).sort((a, b) => a - b)
+    const day = days[0] ? new Date(`${days[0]}T00:00:00`) : null
+    if (!day || !hours.length) return {}
+    const at = (h) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), h)
+    const together = hours[hours.length - 1] - hours[0] === hours.length - 1
+    const n = hours.length
+    return {
+        start: at(hours[0]),
+        end: together ? at(hours[hours.length - 1] + 1) : null,
+        summary: [
+            court.value?.name || '',
+            [selectedSpace.value?.name, n === 1 ? t('1 hour') : `${n} ${t('hours')}`, days.length > 1 ? `${days.length} ${t('days')}` : ''].filter(Boolean).join(' · '),
+        ],
+    }
+}
 
 const handleSlotClick = (slot) => {
     const state = slotState(slot)
@@ -816,7 +832,8 @@ const confirmBooking = async (dates = null) => {
                     toast.error(err.response?.data?.message || 'Booking failed after payment')
                 }
             } finally { bookingLoading.value = false }
-        }
+        },
+        reviewInfo(days)
     )
 
     bookingLoading.value = false
@@ -896,7 +913,8 @@ const subscribePlan = async (plan) => {
             } catch (err) {
                 toast.error(err.response?.data?.message || 'Subscription failed after payment')
             } finally { subscribeLoading.value = null }
-        }
+        },
+        { summary: [court.value?.name || '', `${plan.name || t('Membership')} · ${plan.duration_days || 30} ${t('days')}`] }
     )
 
     subscribeLoading.value = null

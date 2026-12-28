@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import '../bookings/ko_ticket.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
-import '../court_details/venue_contact.dart';
 import 'appointment_logic.dart' show durationWord;
 import 'visit_logic.dart';
 import 'visit_pin_screen.dart';
@@ -283,13 +283,38 @@ class _VisitScreenState extends State<VisitScreen> {
     }
   }
 
+  /// They come to the customer: nothing to scan, so the ticket says when they arrive.
+  Widget _ticket(Map<String, dynamic> v) {
+    final start = ticketTime(v['start']);
+    final end = ticketTime(v['end']);
+    final now = DateTime.now();
+    final live = v['status'] == 'confirmed' && ticketLive('${v['status']}', end, now);
+    return KoTicket(
+      name: '${v['place'] ?? ''}',
+      photo: '${v['photo'] ?? ''}',
+      kind: '${v['kind'] ?? ''}',
+      area: '${v['address'] ?? ''}',
+      badge: ticketBadge('${v['status']}', start, end, now),
+      dimmed: !live,
+      facts: [
+        if (start != null) TicketFact(ticketWeekday(start), ticketDate(start)),
+        if (start != null) TicketFact(tr('Arrives'), ticketTimeRange(start, end)),
+        TicketFact(tr('To pay'), rupees(v['total'])),
+      ],
+      noQr: live ? tr('They come to your address') : null,
+      footer: ['#${v['id']}', tr('Pay after the work')].join(' · '),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final v = _v;
-    final brand = context.brand;
+    final start = v == null ? null : ticketTime(v['start']);
+    final end = v == null ? null : ticketTime(v['end']);
+    final live = v != null && v['status'] == 'confirmed' && ticketLive('${v['status']}', end, DateTime.now());
     return Scaffold(
       backgroundColor: AppColors.playerSurface,
-      appBar: AppBar(title: Text(tr('Visit')), backgroundColor: Colors.white, surfaceTintColor: Colors.transparent),
+      appBar: AppBar(title: Text(tr('Your ticket')), backgroundColor: Colors.white, surfaceTintColor: Colors.transparent),
       body: _error != null
           ? LoadError(message: _error!, onRetry: _load)
           : v == null
@@ -299,6 +324,16 @@ class _VisitScreenState extends State<VisitScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
+                  _ticket(v),
+                  const SizedBox(height: 16),
+                  TicketActions(actions: [
+                    if (live && start != null)
+                      (Icons.event_available_rounded, tr('Calendar'),
+                          () => openCalendar(context, calendarLink(title: '${v['place'] ?? ''}', start: start, end: end, where: '${v['address'] ?? ''}', details: '${v['services'] ?? ''}'))),
+                    if ('${v['contact_phone'] ?? ''}'.trim().isNotEmpty) (Icons.call_rounded, tr('Call'), () => callPlace(context, '${v['contact_phone']}')),
+                    if (v['place_id'] != null) (Icons.storefront_rounded, tr('Their page'), () => context.push('/places/${v['place_id']}')),
+                  ]),
+                  const SizedBox(height: 16),
                   Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
@@ -310,17 +345,6 @@ class _VisitScreenState extends State<VisitScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         VisitStateBadge(state: visitState(v)),
-                        const SizedBox(height: 10),
-                        Text(visitWhen(v), style: AppFonts.display(fontSize: 22, color: brand.ink)),
-                        Text(tr('They arrive in this window.'), style: TextStyle(color: AppColors.textSecondary)),
-                        const SizedBox(height: 6),
-                        InkWell(
-                          onTap: v['place_id'] == null ? null : () => context.push('/places/${v['place_id']}'),
-                          child: Text(
-                            '${v['place'] ?? ''}',
-                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: brand.primary),
-                          ),
-                        ),
                         if ('${v['address'] ?? ''}'.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(top: 6),
@@ -368,8 +392,7 @@ class _VisitScreenState extends State<VisitScreen> {
                       ],
                     ),
                   ),
-                  // Their phone, to call; no directions: they come to you.
-                  VenueContact(court: {'name': v['place'], 'contact_phone': v['contact_phone']}),
+
                   const SizedBox(height: 20),
                   if (v['can_cancel'] == true)
                     OutlinedButton(
