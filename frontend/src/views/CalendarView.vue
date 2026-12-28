@@ -1,12 +1,12 @@
 <script setup>
+import SkeletonBlock from '../components/ui/SkeletonBlock.vue'
 import { t } from '../i18n'
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import { useToastStore } from '../stores/toast'
 import {
-    ChevronLeft, ChevronRight, CalendarDays, Loader2,
-    Plus, Ban, X, RefreshCw
+    ChevronLeft, ChevronRight, CalendarDays, Plus, Ban, X, RefreshCw
 } from 'lucide-vue-next'
 import BookingDetailSheet from '../components/BookingDetailSheet.vue'
 import BlockDetailSheet   from '../components/BlockDetailSheet.vue'
@@ -285,6 +285,18 @@ const onUnblocked = (id) => {
     if (!calendarData.value?.blocked_slots) return
     calendarData.value.blocked_slots = calendarData.value.blocked_slots.filter(b => b.id !== id)
 }
+// Reopening a closed time: gone at once with Undo; the server is told when the toast goes.
+const onUnblock = (block) => {
+    const list = calendarData.value?.blocked_slots
+    if (!list) return
+    const at = list.findIndex(b => b.id === block.id)
+    toast.undo(t('Time reopened for bookings'), {
+        hide: () => onUnblocked(block.id),
+        restore: () => calendarData.value?.blocked_slots?.splice(Math.max(at, 0), 0, block),
+        commit: () => axios.delete(`/blocked-slots/${block.id}`),
+        failed: t('Could not remove this closure.'),
+    })
+}
 </script>
 
 <template>
@@ -361,9 +373,7 @@ const onUnblocked = (id) => {
         </div>
 
         <!-- ── Loading ──────────────────────────────────────────────────── -->
-        <div v-if="loading" class="flex-1 flex items-center justify-center">
-            <Loader2 :size="32" class="text-on-surface animate-spin" />
-        </div>
+        <SkeletonBlock v-if="loading" class="flex-1" :rows="6" />
 
         <!-- ── WEEK VIEW ────────────────────────────────────────────────── -->
         <template v-else-if="view === 'week'">
@@ -628,5 +638,6 @@ const onUnblocked = (id) => {
         v-model="blockDetail.show"
         :block="blockDetail.block"
         @unblocked="onUnblocked"
+        @unblock="onUnblock"
     />
 </template>

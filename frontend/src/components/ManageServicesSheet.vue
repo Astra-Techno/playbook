@@ -187,7 +187,7 @@ const remove = async (svc) => {
             <div v-if="modelValue && venue" class="absolute inset-0 bg-black/50 z-[160]" @click.self="close">
                 <Transition enter-active-class="transition duration-300 ease-out" enter-from-class="translate-y-full" enter-to-class="translate-y-0"
                             leave-active-class="transition duration-200 ease-in"  leave-from-class="translate-y-0"    leave-to-class="translate-y-full">
-                    <div v-if="modelValue" class="absolute bottom-0 inset-x-0 bg-white rounded-t-3xl max-h-[90vh] flex flex-col">
+                    <div v-swipe-close="close" v-if="modelValue" class="absolute bottom-0 inset-x-0 bg-white rounded-t-3xl max-h-[90vh] flex flex-col">
 
                         <!-- Handle + Header -->
                         <div class="shrink-0 pt-3">

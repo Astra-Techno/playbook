@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonBlock from '../components/ui/SkeletonBlock.vue'
 import { t } from '../i18n'
 import { rupees } from '../utils/format'
 import { ref, onMounted, watch, computed } from 'vue'
@@ -605,14 +606,20 @@ const submitReview = async () => {
 
 // ── Favorites ─────────────────────────────────────────────────────────────────
 
+// The heart changes at once; the server answer settles it, and a failure turns it back.
 const toggleFavorite = async () => {
     if (!auth.isLoggedIn) { router.push('/login'); return }
+    if (favLoading.value) return
+    const before = isFavorited.value
+    isFavorited.value = !before
     favLoading.value = true
     try {
         const res = await axios.post('/favorites', { user_id: auth.user?.id, court_id: court.value.id })
         isFavorited.value = res.data.favorited
-        toast.success(isFavorited.value ? 'Added to saved!' : 'Removed from saved')
-    } catch { toast.error('Could not update favorites') }
+    } catch {
+        isFavorited.value = before
+        toast.error('Could not update favorites')
+    }
     finally { favLoading.value = false }
 }
 
@@ -891,9 +898,7 @@ const subscribePlan = async (plan) => {
     <div class="min-h-full bg-white">
 
         <!-- Loading -->
-        <div v-if="loading" class="flex items-center justify-center h-64">
-            <div class="w-8 h-8 border-2 border-black/20 border-t-black rounded-full animate-spin"></div>
-        </div>
+        <SkeletonBlock v-if="loading" kind="page" />
 
         <!-- Not found -->
         <div v-else-if="!court" class="flex flex-col items-center justify-center py-24 gap-3">
@@ -907,7 +912,7 @@ const subscribePlan = async (plan) => {
         <template v-else>
             <!-- Hero (square, prototype style) -->
             <div class="relative w-full aspect-square bg-gray-100" @click="openLightbox(0)">
-                <img :src="heroImg" :alt="court.name" class="w-full h-full object-cover cursor-pointer"
+                <img v-photo :src="heroImg" :alt="court.name" class="w-full h-full object-cover cursor-pointer"
                     onerror="this.src='https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=600&q=80'" />
                 <!-- Photo count badge -->
                 <div v-if="lightboxImages.length > 1"
@@ -925,7 +930,7 @@ const subscribePlan = async (plan) => {
                         <button @click="shareCourt" class="w-11 h-11 rounded-full bg-white shadow-premium flex items-center justify-center text-on-surface hover:scale-105 active:scale-95 transition-transform">
                             <Share2 :size="20" />
                         </button>
-                        <button @click="toggleFavorite" :disabled="favLoading"
+                        <button @click="toggleFavorite" :aria-pressed="isFavorited"
                             class="w-11 h-11 rounded-full bg-white shadow-premium flex items-center justify-center text-on-surface hover:scale-105 active:scale-95 transition-transform">
                             <Heart :size="20" :class="isFavorited ? 'fill-red-500 text-due' : 'text-on-surface'" />
                         </button>
@@ -939,7 +944,7 @@ const subscribePlan = async (plan) => {
                     <div v-for="(photo, i) in courtPhotos" :key="photo.id"
                         class="shrink-0 w-28 h-20 rounded-xl overflow-hidden bg-gray-100 cursor-pointer active:opacity-80 transition-opacity"
                         @click="openLightbox(i + 1)">
-                        <img :src="photo.url" :alt="court.name"
+                        <img v-photo :src="photo.url" :alt="court.name"
                             class="w-full h-full object-cover"
                             onerror="this.style.display='none'" />
                     </div>
@@ -1028,7 +1033,7 @@ const subscribePlan = async (plan) => {
                         class="shrink-0 flex flex-col items-start rounded-2xl border-2 overflow-hidden w-36 transition-all active:scale-[0.97]"
                         :class="selectedSpace?.id === sp.id ? 'border-black shadow-md shadow-sm' : 'border-gray-200 bg-white'">
                         <div class="w-full h-20 bg-gray-100 flex items-center justify-center overflow-hidden">
-                            <img v-if="sp.image_url" :src="sp.image_url" class="w-full h-full object-cover" onerror="this.style.display='none'" />
+                            <img v-photo v-if="sp.image_url" :src="sp.image_url" class="w-full h-full object-cover" onerror="this.style.display='none'" />
                             <LayoutGrid v-else :size="22" class="text-gray-300" />
                         </div>
                         <div class="p-2.5 w-full" :class="selectedSpace?.id === sp.id ? 'bg-primary text-white' : 'bg-white'">

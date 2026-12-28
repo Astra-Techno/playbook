@@ -5,6 +5,7 @@ import { ref, computed, watch, onMounted, provide } from 'vue'
 import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import { useAuthStore } from '../stores/auth'
+import AdminCommand from './AdminCommand.vue'
 import {
     LayoutDashboard, Store, BadgeCheck, Settings, HandCoins, FileCheck2, MapPinned, CalendarCheck, Wallet, Users, Flag, ShieldCheck, History, Menu, X, Search, LogOut, ArrowLeft, ChevronRight,
 } from 'lucide-vue-next'
@@ -13,6 +14,8 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const menuOpen = ref(false)
+const commandOpen = ref(false)
+const modKey = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘' : 'Ctrl'
 const query = ref('')
 const me = ref({ permissions: [] })
 const pending = ref({ licences: 0 })
@@ -21,30 +24,32 @@ provide('adminMe', me)
 
 const nav = [
     { group: 'Dashboard', items: [
-        { to: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true },
-        { to: '/admin/businesses', label: 'Businesses', icon: Store },
-        { to: '/admin/licences', label: 'Licence checks', icon: BadgeCheck, badge: 'licences' },
-        { to: '/admin/bookings', label: 'Bookings', icon: CalendarCheck },
-        { to: '/admin/money', label: 'Money', icon: Wallet, badge: 'refunds' },
-        { to: '/admin/payouts', label: 'Owner payouts', icon: HandCoins, badge: 'payouts' },
-        { to: '/admin/claims', label: 'Ownership claims', icon: FileCheck2, badge: 'claims' },
-        { to: '/admin/demand', label: 'Demand', icon: MapPinned },
+        { to: '/admin', label: 'Overview', key: 'o', icon: LayoutDashboard, exact: true },
+        { to: '/admin/businesses', label: 'Businesses', key: 'b', icon: Store },
+        { to: '/admin/licences', label: 'Licence checks', key: 'l', icon: BadgeCheck, badge: 'licences' },
+        { to: '/admin/bookings', label: 'Bookings', key: 'k', icon: CalendarCheck },
+        { to: '/admin/money', label: 'Money', key: 'm', icon: Wallet, badge: 'refunds' },
+        { to: '/admin/payouts', label: 'Owner payouts', key: 'p', icon: HandCoins, badge: 'payouts' },
+        { to: '/admin/claims', label: 'Ownership claims', key: 'c', icon: FileCheck2, badge: 'claims' },
+        { to: '/admin/demand', label: 'Demand', key: 'd', icon: MapPinned },
     ] },
     { group: 'People', items: [
-        { to: '/admin/users', label: 'Users', icon: Users },
-        { to: '/admin/reports', label: 'Reports', icon: Flag, badge: 'reports' },
-        { to: '/admin/team', label: 'Admin team', icon: ShieldCheck, need: 'staff' },
-        { to: '/admin/log', label: 'Admin log', icon: History },
+        { to: '/admin/users', label: 'Users', key: 'u', icon: Users },
+        { to: '/admin/reports', label: 'Reports', key: 'r', icon: Flag, badge: 'reports' },
+        { to: '/admin/team', label: 'Admin team', key: 't', icon: ShieldCheck, need: 'staff' },
+        { to: '/admin/log', label: 'Admin log', key: 'h', icon: History },
     ] },
     // Fees, taxes and policies: still calls only full admins may make.
     { group: 'More', items: [
-        { to: '/admin/settings', label: 'Commercial settings', icon: Settings, need: 'staff' },
+        { to: '/admin/settings', label: 'Commercial settings', key: 's', icon: Settings, need: 'staff' },
     ] },
 ]
 // Each person sees what they may use; the server checks every call again.
 const shownNav = computed(() => nav
     .map(g => ({ ...g, items: g.items.filter(i => !i.need || (me.value.permissions || []).includes(i.need)) }))
     .filter(g => g.items.length))
+
+const allPages = computed(() => shownNav.value.flatMap(g => g.items))
 
 const active = (item) => item.exact ? route.path === item.to : route.path.startsWith(item.to)
 const title = computed(() => route.meta.title || 'Admin')
@@ -92,6 +97,8 @@ onMounted(loadCounts)
                 <div v-for="g in shownNav" :key="g.group" class="mb-6">
                     <p class="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{{ g.group }}</p>
                     <RouterLink v-for="item in g.items" :key="item.to" :to="item.to"
+                        :title="`${item.label} (G then ${item.key.toUpperCase()})`"
+                        :aria-keyshortcuts="`g ${item.key}`"
                         class="group mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
                         :class="active(item) ? 'bg-primary/10 text-primary' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
                         :aria-current="active(item) ? 'page' : undefined">
@@ -99,6 +106,7 @@ onMounted(loadCounts)
                         <span class="flex-1 truncate">{{ item.label }}</span>
                         <span v-if="item.badge && pending[item.badge]"
                             class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{{ pending[item.badge] }}</span>
+                        <span v-else class="hidden text-[10px] font-semibold uppercase tracking-wider text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 lg:inline">G {{ item.key }}</span>
                     </RouterLink>
                 </div>
             </nav>
@@ -128,7 +136,10 @@ onMounted(loadCounts)
                         <span class="sr-only">Search businesses</span>
                         <Search :size="16" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                         <input v-model="query" type="search" placeholder="Search businesses, owners, phone, ID"
-                            class="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/20" />
+                            aria-keyshortcuts="Control+K Meta+K"
+                            class="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-16 text-sm outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/20" />
+                        <button type="button" class="absolute right-1.5 top-1/2 flex min-h-7 -translate-y-1/2 items-center gap-0.5 rounded-md border border-slate-200 bg-white px-1.5 text-[11px] font-semibold text-slate-500 hover:text-slate-800"
+                            :title="`Command menu (${modKey} K)`" @click="commandOpen = true">{{ modKey }} K</button>
                     </label>
                 </form>
                 <div class="ml-auto flex items-center gap-2 md:ml-2">
@@ -150,6 +161,7 @@ onMounted(loadCounts)
                         class="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm outline-none focus:border-primary focus:bg-white" />
                 </label>
             </form>
+            <AdminCommand v-model:open="commandOpen" :pages="allPages" />
             <main class="flex-1 overflow-y-auto">
                 <div class="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 sm:py-6">
                     <RouterView @counts="loadCounts" />

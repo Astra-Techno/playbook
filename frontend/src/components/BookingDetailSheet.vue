@@ -85,7 +85,7 @@ const cancelBooking = async () => {
                     leave-from-class="translate-y-0"
                     leave-to-class="translate-y-full">
                     <div v-if="modelValue && booking"
-                         class="absolute bottom-0 inset-x-0 bg-white rounded-t-3xl pb-10">
+                         v-swipe-close="close" class="absolute bottom-0 inset-x-0 bg-white rounded-t-3xl pb-10">
 
                         <!-- Handle + header -->
                         <div class="pt-3 pb-4 px-5 border-b border-gray-100">

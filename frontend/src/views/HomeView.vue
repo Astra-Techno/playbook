@@ -499,7 +499,7 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
 
                     <!-- Image h-52 with gradient overlay -->
                     <div class="relative h-52 w-full overflow-hidden">
-                        <img :src="getImage(venue)" :alt="venue.name"
+                        <img v-photo :src="getImage(venue)" :alt="venue.name"
                             class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                             loading="lazy"
                             onerror="this.src='https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=600&q=80'" />
@@ -612,7 +612,7 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
 
                         <!-- Image with desaturated overlay -->
                         <div class="relative w-full aspect-[4/3] rounded-3xl overflow-hidden mb-4 bg-gray-100">
-                            <img :src="place.image_url" :alt="place.name"
+                            <img v-photo :src="place.image_url" :alt="place.name"
                                 class="w-full h-full object-cover grayscale-[40%] brightness-90 group-hover:scale-[1.03] transition-transform duration-500"
                                 loading="lazy"
                                 onerror="this.src='https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=600&q=80'" />

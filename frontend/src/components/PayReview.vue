@@ -29,7 +29,7 @@ const rows = computed(() => {
     <Teleport to="body">
         <div v-if="review.open" class="fixed inset-0 z-[400] flex items-end justify-center bg-black/50 sm:items-center" @click.self="closeReview(false)">
             <section role="dialog" aria-modal="true" aria-labelledby="pay-h"
-                class="max-h-[92vh] w-full max-w-[430px] overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl">
+                v-swipe-close="() => closeReview(false)" class="max-h-[92vh] w-full max-w-[430px] overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl">
                 <div class="flex items-start justify-between gap-3">
                     <h2 id="pay-h" class="text-[20px] font-bold text-on-surface">Review and pay</h2>
                     <button type="button" class="-mr-1 rounded-full p-1.5 hover:bg-surface-container" aria-label="Close" @click="closeReview(false)"><X :size="20" /></button>

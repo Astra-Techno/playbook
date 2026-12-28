@@ -6,6 +6,7 @@ import axios from 'axios'
 
 import App from './App.vue'
 import router from './router'
+import { swipeClose } from './utils/swipeClose'
 
 // Base URL for all API requests — set VITE_API_BASE in .env to override
 axios.defaults.baseURL = import.meta.env.VITE_API_BASE || '/api'
@@ -80,6 +81,20 @@ requestAnimationFrame(() => {
 })
 
 const app = createApp(App)
+// v-photo on an <img>: a soft lavender wash with a shine while it loads, then the photo fades in
+// (styles in assets/main.css). A photo already in the cache shows at once.
+app.directive('photo', {
+    mounted(el) {
+        el.classList.add('ko-photo')
+        const done = () => el.classList.add('is-loaded')
+        if (el.complete && el.naturalWidth) { done(); return }
+        el.addEventListener('load', done, { once: true })
+        el.addEventListener('error', done, { once: true })
+    },
+})
+
+app.directive('swipe-close', swipeClose)
+
 app.use(createPinia())
 app.use(router)
 app.mount('#app')

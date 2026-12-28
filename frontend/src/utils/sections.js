@@ -5,9 +5,10 @@ import axios from 'axios'
 import {
     Trophy, Building2, PartyPopper, Car, House, Sparkles, HeartPulse, GraduationCap, Hammer, ShoppingBasket, PawPrint, Store,
 } from 'lucide-vue-next'
+import { recall, remember } from './swr'
 
 const SPORTS = { key: 'sports', label: 'Sports and fitness', count: 0, kinds: [] }
-export const sections = ref([SPORTS])
+export const sections = ref(recall('sections') || [SPORTS])
 let asked = null
 
 export const SECTION_TABS = {
@@ -34,6 +35,7 @@ export async function loadSections(spot) {
     try {
         const res = await axios.get('/explore/sections', { params: spot ? { lat: spot.lat, lng: spot.lng } : {} })
         sections.value = sectionRows(res.data)
+        remember('sections', sections.value)
     } catch { /* keep what we have: at least Sports */ }
     return sections.value
 }

@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonBlock from '../components/ui/SkeletonBlock.vue'
 import { t } from '../i18n'
 import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -127,9 +128,7 @@ const addSelectedMembers = async () => {
       <button v-if="isAdmin && !isDm" @click="editGroup" class="text-primary"><Edit :size="20" /></button>
     </div>
 
-    <div v-if="loading" class="flex justify-center py-20">
-      <div class="animate-spin rounded-full h-8 w-8 border-2 border-primary border-t-transparent" />
-    </div>
+    <SkeletonBlock v-if="loading" :rows="4" />
 
     <div v-else class="page-gutter">
       <!-- Group header -->

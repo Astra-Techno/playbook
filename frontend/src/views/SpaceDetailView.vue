@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonBlock from '../components/ui/SkeletonBlock.vue'
 import { t } from '../i18n'
 import { rupees } from '../utils/format'
 import { ref, computed, onMounted } from 'vue'
@@ -7,7 +8,7 @@ import axios from 'axios'
 import { useToastStore } from '../stores/toast'
 import {
     Tag, Award, Ban, CalendarCheck, CalendarDays, Users, Lock,
-    ChevronRight, Loader2, LayoutGrid, UserCheck
+    ChevronRight, LayoutGrid, UserCheck
 } from 'lucide-vue-next'
 
 const route  = useRoute()
@@ -78,9 +79,7 @@ const menuItems = computed(() => [
 
     <div class="min-h-full bg-white">
 
-        <div v-if="loading" class="flex items-center justify-center h-64">
-            <Loader2 :size="28" class="text-on-surface animate-spin" />
-        </div>
+        <SkeletonBlock v-if="loading" kind="page" />
 
         <template v-else-if="space">
             <!-- Space info card -->

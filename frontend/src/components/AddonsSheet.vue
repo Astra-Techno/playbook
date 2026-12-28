@@ -22,7 +22,7 @@ const change = (id, delta) => {
 <template>
   <Teleport to="#app-root">
     <div v-if="open" class="absolute inset-0 z-[200] flex items-end bg-black/50" @click.self="emit('done', null)">
-      <div class="w-full rounded-t-3xl bg-white px-5 pb-8 pt-5" role="dialog" aria-labelledby="addons-title">
+      <div v-swipe-close="() => emit('done', null)" class="w-full rounded-t-3xl bg-white px-5 pb-8 pt-5" role="dialog" aria-labelledby="addons-title">
         <h3 id="addons-title" class="font-display text-xl font-extrabold text-on-surface">Add kit?</h3>
         <p class="mt-1 text-xs leading-relaxed text-on-surface-variant">Rent from the venue. Paid now with your slot; any deposit is taken at the counter.</p>
         <div class="mt-3 divide-y divide-outline-variant">
