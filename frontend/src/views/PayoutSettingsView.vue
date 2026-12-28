@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonBlock from '../components/ui/SkeletonBlock.vue'
 import { t } from '../i18n'
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
@@ -70,7 +71,7 @@ const save = async () => {
       <p class="font-bold flex-1">{{ t('Payout Settings') }}</p>
     </div>
 
-    <div v-if="loading" class="py-20 text-center text-outline">{{ t('Loading...') }}</div>
+    <SkeletonBlock v-if="loading" :rows="3" />
 
     <div v-else class="page-gutter py-4 max-w-lg mx-auto">
       <!-- Status -->

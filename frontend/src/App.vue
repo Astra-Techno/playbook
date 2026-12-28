@@ -164,7 +164,8 @@ const submitPromptRating = async () => {
                 <div v-for="tst in toastStore.toasts" :key="tst.id"
                     :class="[toastBg[tst.type], 'flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl text-white text-sm font-semibold pointer-events-auto']">
                     <component :is="toastIcon[tst.type]" :size="17" class="shrink-0" />
-                    <span>{{ tst.message }}</span>
+                    <span class="flex-1">{{ tst.message }}</span>
+                    <button v-if="tst.action" type="button" class="-my-2 -mr-2 min-h-11 shrink-0 rounded-xl px-3 font-extrabold underline-offset-2 hover:underline" @click="tst.action.run">{{ t(tst.action.label) }}</button>
                 </div>
             </TransitionGroup>
         </div>

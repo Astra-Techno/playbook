@@ -154,7 +154,7 @@ const open = (p) => router.push(`/places/${p.id}`)
                 <button v-for="x in near.popular.slice(0, 4)" :key="`p${x.id}`" type="button" class="flex w-full items-center gap-3.5 px-5 py-[7px] text-left" @click="open(x)">
                     <span class="relative flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-2xl" :style="{ background: sectionTint(key).fg }">
                         <component :is="sectionIcon(key)" :size="30" class="text-white" />
-                        <img v-if="x.image_url" :src="x.image_url" alt="" class="absolute inset-0 h-full w-full object-cover" @error="$event.target.remove()" />
+                        <img v-photo v-if="x.image_url" :src="x.image_url" alt="" class="absolute inset-0 h-full w-full object-cover" @error="$event.target.remove()" />
                     </span>
                     <span class="min-w-0 flex-1">
                         <span class="block truncate text-[11px] font-extrabold uppercase tracking-[0.8px]" :style="{ color: sectionTint(key).fg }">{{ nearKind(x) }}</span>
@@ -200,7 +200,7 @@ const open = (p) => router.push(`/places/${p.id}`)
                             <span class="absolute inset-0 flex items-center justify-center text-primary/60">
                                 <component :is="kindIcon(kinds.find(k => k.key === p.category)?.icon, key)" :size="44" :stroke-width="1.6" />
                             </span>
-                            <img v-if="p.image_url" :src="p.image_url" alt="" loading="lazy" class="absolute inset-0 h-full w-full object-cover" @error="p.image_url = null" />
+                            <img v-photo v-if="p.image_url" :src="p.image_url" alt="" loading="lazy" class="absolute inset-0 h-full w-full object-cover" @error="p.image_url = null" />
                             <span v-if="Number(p.from_price) > 0" class="absolute bottom-3 left-3 rounded-[10px] bg-white px-2.5 py-1 text-[13px] font-extrabold text-on-surface shadow">{{ t('From') }} {{ rupees(p.from_price) }}</span>
                             <span v-if="ratingLine(p)" class="absolute right-3 top-3 rounded-[10px] bg-white px-2 py-0.5 text-[12px] font-extrabold text-[#B45309]">{{ ratingLine(p) }}</span>
                         </span>

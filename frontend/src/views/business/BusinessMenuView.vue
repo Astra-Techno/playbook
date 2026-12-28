@@ -59,11 +59,15 @@ async function toggle(m) {
     try { await axios.put(`/places/${id.value}/menu/${m.id}`, { name: m.name, minutes: m.minutes, price: m.price, active: !m.active }); toast.success(m.active ? 'Hidden from customers.' : 'Shown to customers.'); await load() }
     catch (e) { fail(e, 'Could not change the service.') } finally { busy.value = false }
 }
-async function remove(m) {
-    if (!window.confirm(`Remove "${m.name}" from the menu? Bookings already made keep it.`)) return
-    busy.value = true
-    try { await axios.delete(`/places/${id.value}/menu/${m.id}`); toast.success('Service removed.'); await load() }
-    catch (e) { fail(e, 'Could not remove the service.') } finally { busy.value = false }
+// Gone at once with Undo for five seconds; the server is told when the toast goes.
+function remove(m) {
+    const at = menu.value.indexOf(m)
+    toast.undo(t('Service removed.'), {
+        hide: () => { menu.value = menu.value.filter(x => x !== m) },
+        restore: () => { menu.value.splice(Math.max(at, 0), 0, m) },
+        commit: async () => { await axios.delete(`/places/${id.value}/menu/${m.id}`); await load() },
+        failed: t('Could not remove the service.'),
+    })
 }
 </script>
 

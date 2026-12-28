@@ -43,6 +43,54 @@
         @apply outline-none;
         font-size: 16px; /* prevent iOS zoom */
     }
+
+    /* Every digit the same width, so prices, times and counters don't jiggle as they change. */
+    body { font-variant-numeric: tabular-nums; }
+
+    /* Headings break into even lines (no single word left on the last line); text avoids lone words. */
+    h1, h2, h3, h4 { text-wrap: balance; }
+    p, li, figcaption { text-wrap: pretty; }
+
+    /* Smooth (continuous) corners where the browser can draw them, like iOS icons. */
+    @supports (corner-shape: squircle) {
+        .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl, [class*="rounded-["] { corner-shape: squircle; }
+    }
+}
+
+@layer components {
+    /* Loading shapes (components/ui/SkeletonBlock.vue): grey bones with a soft shine passing over. */
+    .ko-bone {
+        position: relative;
+        overflow: hidden;
+        border-radius: 8px;
+        background: #ECEAF0;
+    }
+    .ko-bone::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        transform: translateX(-100%);
+        background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .65) 50%, transparent 70%);
+        animation: ko-shine 1.4s ease-in-out infinite;
+    }
+    @keyframes ko-shine { to { transform: translateX(100%); } }
+
+    /* Photos (v-photo): a soft lavender wash with a shine while loading, then the photo fades in. */
+    .ko-photo {
+        background: linear-gradient(135deg, #EDE9FE, #F6F3FE);
+        opacity: 1;
+    }
+    .ko-photo:not(.is-loaded) {
+        color: transparent; /* no broken-image icon or alt text flash */
+        animation: ko-wash 1.4s ease-in-out infinite;
+    }
+    .ko-photo.is-loaded { animation: ko-fade-in .28s ease-out; }
+    @keyframes ko-wash { 50% { background-position: 100% 0; filter: brightness(1.04); } }
+    @keyframes ko-fade-in { from { opacity: 0; } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ko-bone::after, .ko-photo:not(.is-loaded), .ko-photo.is-loaded { animation: none; }
 }
 
 @layer components {

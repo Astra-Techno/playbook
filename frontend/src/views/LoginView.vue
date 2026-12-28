@@ -38,10 +38,18 @@ const handlePhoneSubmit = async () => {
     }
 }
 
+// The code the keyboard offers from the SMS (or a pasted one) lands in the first box
+// whole; it is spread across the boxes. A single typed digit moves on to the next box.
 const handleOtpInput = (i, e) => {
     const val = e.target.value.replace(/\D/g, '')
-    otp.value[i] = val.slice(-1)
-    if (val && i < 3) otpRefs.value[i + 1]?.focus()
+    if (val.length > 1) {
+        val.slice(0, 4 - i).split('').forEach((d, k) => { otp.value[i + k] = d })
+        e.target.value = otp.value[i]
+        otpRefs.value[Math.min(i + val.length, 3)]?.focus()
+    } else {
+        otp.value[i] = val
+        if (val && i < 3) otpRefs.value[i + 1]?.focus()
+    }
     if (otpString.value.length === 4) verifyOtp()
 }
 
@@ -138,7 +146,7 @@ const categories = ['🏸 Badminton', '⚽ Football', '🏋️ Gym', '🎾 Tenni
                         <span class="text-base">🇮🇳</span>
                         <span class="text-sm font-bold text-on-surface-variant">+91</span>
                     </div>
-                    <input v-model="phone" type="tel" inputmode="numeric" maxlength="10"
+                    <input v-model="phone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel-national"
                         placeholder="98765 43210"
                         @keyup.enter="handlePhoneSubmit"
                         class="flex-1 px-4 py-4 text-2xl font-bold tracking-widest bg-transparent border-none focus:ring-0 focus:outline-none placeholder:text-gray-300 placeholder:font-normal placeholder:text-lg placeholder:tracking-normal" />
@@ -194,7 +202,8 @@ const categories = ['🏸 Badminton', '⚽ Football', '🏋️ Gym', '🎾 Tenni
                     <input v-for="(_, i) in otp" :key="i"
                         :ref="el => otpRefs[i] = el"
                         v-model="otp[i]"
-                        type="tel" inputmode="numeric" maxlength="1"
+                        type="tel" inputmode="numeric" :maxlength="i === 0 ? 4 : 1"
+                        :autocomplete="i === 0 ? 'one-time-code' : 'off'"
                         @input="handleOtpInput(i, $event)"
                         @keydown="handleOtpKeydown(i, $event)"
                         class="aspect-square w-full text-center text-3xl font-extrabold border-2 rounded-2xl focus:outline-none transition-all"

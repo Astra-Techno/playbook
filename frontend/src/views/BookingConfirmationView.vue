@@ -1,10 +1,11 @@
 <script setup>
+import SkeletonBlock from '../components/ui/SkeletonBlock.vue'
 import { t } from '../i18n'
 import { rupees } from '../utils/format'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
-import { CheckCircle2, CalendarDays, Clock, MapPin, Hash, Loader2 } from 'lucide-vue-next'
+import { CheckCircle2, CalendarDays, Clock, MapPin, Hash } from 'lucide-vue-next'
 import KoCard from '../components/KoCard.vue'
 import JerseyRow from '../components/JerseyRow.vue'
 import { useAuthStore } from '../stores/auth'
@@ -124,9 +125,7 @@ onMounted(async () => {
     <div class="min-h-full bg-white flex flex-col items-center justify-start pt-10 px-5 pb-8">
 
         <!-- Loading -->
-        <div v-if="loading" class="flex flex-col items-center justify-center py-32">
-            <Loader2 :size="32" class="text-on-surface animate-spin" />
-        </div>
+        <SkeletonBlock v-if="loading" kind="page" />
 
         <!-- Not Found -->
         <div v-else-if="notFound" class="text-center py-16">

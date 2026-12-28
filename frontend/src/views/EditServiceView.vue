@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonBlock from '../components/ui/SkeletonBlock.vue'
 import { t } from '../i18n'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -203,9 +204,7 @@ const save = async () => {
         </div>
 
         <!-- Loading -->
-        <div v-if="loading" class="flex items-center justify-center py-24">
-            <Loader2 :size="32" class="animate-spin text-on-surface" />
-        </div>
+        <SkeletonBlock v-if="loading" />
 
         <div v-else class="px-4 py-5 space-y-4 pb-8">
 

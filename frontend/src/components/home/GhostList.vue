@@ -68,7 +68,7 @@ async function ask(p) {
         <p v-else-if="!shown.length" class="mt-3 rounded-2xl bg-surface-container-low p-4 text-[14px] text-on-surface-variant">{{ t('Nothing found nearby.') }}</p>
         <ul v-else class="mt-3 space-y-3">
             <li v-for="p in shown" :key="p.id" class="flex gap-3 rounded-2xl border border-surface-variant/50 bg-surface-container-lowest p-3">
-                <img v-if="p.image_url" :src="p.image_url" alt="" loading="lazy" class="h-20 w-20 shrink-0 rounded-xl object-cover grayscale-[40%]" @error="p.image_url = null" />
+                <img v-photo v-if="p.image_url" :src="p.image_url" alt="" loading="lazy" class="h-20 w-20 shrink-0 rounded-xl object-cover grayscale-[40%]" @error="p.image_url = null" />
                 <div v-else class="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-surface-container text-[24px] font-bold text-on-surface-variant" aria-hidden="true">{{ (p.name || '?')[0] }}</div>
                 <div class="min-w-0 flex-1">
                     <p class="truncate text-[15px] font-bold text-on-surface">{{ p.name }}</p>

@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonBlock from '../components/ui/SkeletonBlock.vue'
 import { t } from '../i18n'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
@@ -110,7 +111,7 @@ const create = async () => {
       </label>
 
       <!-- Loading -->
-      <p v-if="loading" class="text-center text-outline text-sm py-8">{{ t('Loading connections...') }}</p>
+      <SkeletonBlock v-if="loading" :rows="6" />
 
       <!-- Empty state -->
       <div v-else-if="allConnected.length === 0" class="text-center py-16">

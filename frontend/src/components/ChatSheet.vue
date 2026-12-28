@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonBlock from './ui/SkeletonBlock.vue'
 import { ref, watch, nextTick, onUnmounted } from 'vue'
 import axios from 'axios'
 import { useAuthStore } from '../stores/auth'
@@ -101,7 +102,7 @@ const fmtTime = (dt) => {
             leave-from-class="opacity-100"
             leave-to-class="opacity-0">
             <div v-if="modelValue" class="absolute inset-0 bg-black/50 z-[200] flex items-end" @click.self="close">
-                <div class="bg-white w-full rounded-t-3xl flex flex-col" style="max-height: 80vh;">
+                <div v-swipe-close="close" class="bg-white w-full rounded-t-3xl flex flex-col" style="max-height: 80vh;">
 
                     <!-- Header -->
                     <div class="flex items-center gap-3 px-5 pt-5 pb-4 border-b border-gray-100 shrink-0">
@@ -119,9 +120,7 @@ const fmtTime = (dt) => {
 
                     <!-- Messages -->
                     <div ref="listRef" class="flex-1 overflow-y-auto px-4 py-4 space-y-3 min-h-0">
-                        <div v-if="loading" class="flex items-center justify-center py-8">
-                            <Loader2 :size="24" class="animate-spin text-on-surface" />
-                        </div>
+                        <SkeletonBlock v-if="loading" kind="chat" :rows="4" />
                         <div v-else-if="messages.length === 0"
                             class="flex flex-col items-center justify-center py-10 text-outline">
                             <MessageCircle :size="36" class="mb-2 text-slate-200" />

@@ -12,6 +12,7 @@ import {
 import { useAuthStore } from '../stores/auth'
 import { useNotificationsStore } from '../stores/notifications'
 import { t, label, lang } from '../i18n'
+import { recall, remember } from '../utils/swr'
 import { sections, loadSections, sectionIcon, sectionTint, sectionArt, SECTION_TABS, searchSections } from '../utils/sections'
 import { findSpot } from '../utils/where'
 import { rupees } from '../utils/format'
@@ -103,7 +104,8 @@ const fetchNear = async () => {
         const params = spot.value ? { lat: spot.value.lat, lng: spot.value.lng } : {}
         const res = await axios.get('/explore/near', { params })
         near.value = { popular: res.data.popular || [], free_now: res.data.free_now || [] }
-    } catch { near.value = { popular: [], free_now: [] } }
+        remember('home_near', near.value)
+    } catch { if (!near.value.popular.length && !near.value.free_now.length) near.value = { popular: [], free_now: [] } }
 }
 const nearLink = (x) => (x.page === 'court' ? `/courts/${x.id}` : `/places/${x.id}`)
 // Courts with a free hour first (their own strips), then places and services of every section.
@@ -130,11 +132,17 @@ const fetchCourts = async () => {
         const params = spot.value ? { lat: spot.value.lat, lng: spot.value.lng, radius: 25 } : {}
         const res = await axios.get('/courts', { params })
         courts.value = res.data.records || []
+        remember('home_courts', courts.value.slice(0, 12))
         ensureStrips(target.value.date, courts.value.slice(0, 8).map(c => c.id))
-    } catch { courts.value = [] }
+    } catch { /* keep the last list we showed */ }
 }
 
 onMounted(async () => {
+    // Last visit's lists show at once while the location and fresh lists load.
+    const seenNear = recall('home_near')
+    if (seenNear) near.value = seenNear
+    const seenCourts = recall('home_courts')
+    if (seenCourts && !courts.value.length) courts.value = seenCourts
     timer = setInterval(() => {
         if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
         if (slides.value.length > 1) goSlide((slide.value + 1) % slides.value.length)
@@ -268,7 +276,7 @@ onUnmounted(() => clearInterval(timer))
             <button v-for="c in popularCards" :key="c.key" type="button" class="flex w-full items-center gap-3.5 px-5 py-[7px] text-left" @click="router.push(c.to)">
                 <span class="relative flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-2xl" :style="{ background: sectionTint(c.section).fg }">
                     <component :is="sectionIcon(c.section)" :size="30" class="text-white" />
-                    <img v-if="c.photo" :src="c.photo" alt="" class="absolute inset-0 h-full w-full object-cover" @error="$event.target.remove()" />
+                    <img v-photo v-if="c.photo" :src="c.photo" alt="" class="absolute inset-0 h-full w-full object-cover" @error="$event.target.remove()" />
                 </span>
                 <span class="min-w-0 flex-1">
                     <span class="block truncate text-[11px] font-extrabold uppercase tracking-[0.8px]" :style="{ color: sectionTint(c.section).fg }">{{ c.kind }}</span>

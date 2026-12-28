@@ -96,7 +96,7 @@ const howToPay = computed(() => ({
         <template v-else>
             <!-- Photos -->
             <div v-if="photos.length" class="mt-2 flex snap-x snap-mandatory gap-2 overflow-x-auto px-5 scrollbar-hide">
-                <img v-for="(src, i) in photos" :key="i" :src="src" :alt="i === 0 ? place.name : ''" :loading="i ? 'lazy' : 'eager'"
+                <img v-photo v-for="(src, i) in photos" :key="i" :src="src" :alt="i === 0 ? place.name : ''" :loading="i ? 'lazy' : 'eager'"
                     class="h-52 w-full shrink-0 snap-center rounded-3xl object-cover" :class="photos.length > 1 ? 'w-[88%]' : ''" @error="broken.push(src)" />
             </div>
 

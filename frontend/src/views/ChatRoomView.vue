@@ -1,4 +1,5 @@
 <script setup>
+import SkeletonBlock from '../components/ui/SkeletonBlock.vue'
 import { ref, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
@@ -168,9 +169,7 @@ onBeforeUnmount(() => {
 
     <!-- Messages -->
     <div class="flex-1 overflow-y-auto px-4 py-4 scrollbar-hide">
-      <div v-if="loading" class="flex justify-center py-20">
-        <div class="animate-spin rounded-full h-8 w-8 border-2 border-primary border-t-transparent" />
-      </div>
+      <SkeletonBlock v-if="loading" kind="chat" :rows="6" />
       <div v-else-if="messages.length === 0" class="text-center py-20 text-outline">
         <p class="text-sm">No messages yet. Say hello!</p>
       </div>

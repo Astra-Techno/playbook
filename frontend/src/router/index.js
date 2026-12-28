@@ -467,4 +467,20 @@ router.beforeEach(async (to, from, next) => {
     next()
 })
 
+// The pages people open most are fetched while the browser is idle after the first page,
+// so opening a section, a place, a court or My Bookings needs no wait for its code.
+// Skipped on a slow or data-saving connection.
+router.isReady().then(() => {
+    const net = navigator.connection
+    if (net?.saveData || /2g/.test(net?.effectiveType || '')) return
+    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500))
+    idle(() => {
+        for (const name of ['section', 'place', 'court-details', 'my-bookings', 'login']) {
+            const route = router.getRoutes().find(r => r.name === name)
+            const load = route?.components?.default
+            if (typeof load === 'function') load().catch(() => {})
+        }
+    })
+})
+
 export default router

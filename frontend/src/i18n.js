@@ -15,6 +15,10 @@ export function setLang(value) {
 document.documentElement.lang = lang.value
 
 const TA = {
+    'Time reopened for bookings': 'முன்பதிவுக்கு நேரம் மீண்டும் திறக்கப்பட்டது',
+    'Could not remove this closure.': 'இந்த மூடலை நீக்க முடியவில்லை.',
+    'Service removed.': 'சேவை நீக்கப்பட்டது.',
+    'Could not remove the service.': 'சேவையை நீக்க முடியவில்லை.',
     // Home, "For you" (ForYouView.vue)
     "Plan your event, {0}": "உங்கள் நிகழ்வைத் திட்டமிடுங்கள், {0}",
     "Plan your event": "உங்கள் நிகழ்வைத் திட்டமிடுங்கள்",

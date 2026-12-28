@@ -95,7 +95,7 @@ const submit = async () => {
             <div v-if="modelValue && place" class="absolute inset-0 bg-black/50 z-[160]" @click.self="close">
                 <Transition enter-active-class="transition duration-300 ease-out" enter-from-class="translate-y-full" enter-to-class="translate-y-0"
                             leave-active-class="transition duration-200 ease-in"  leave-from-class="translate-y-0"    leave-to-class="translate-y-full">
-                    <div v-if="modelValue" class="absolute bottom-0 inset-x-0 bg-white rounded-t-3xl overflow-hidden max-h-[92vh] flex flex-col">
+                    <div v-swipe-close="close" v-if="modelValue" class="absolute bottom-0 inset-x-0 bg-white rounded-t-3xl overflow-hidden max-h-[92vh] flex flex-col">
 
                         <!-- Handle -->
                         <div class="pt-3 pb-1 flex justify-center shrink-0">

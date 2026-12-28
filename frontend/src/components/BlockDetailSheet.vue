@@ -1,15 +1,12 @@
 <script setup>
 import { computed, ref } from 'vue'
-import axios from 'axios'
-import { useToastStore } from '../stores/toast'
 import { X, Clock, FileText, Loader2, ShieldAlert } from 'lucide-vue-next'
 
 const props = defineProps({
     modelValue: { type: Boolean, default: false },
     block:      { type: Object, default: null },
 })
-const emit = defineEmits(['update:modelValue', 'unblocked'])
-const toast = useToastStore()
+const emit = defineEmits(['update:modelValue', 'unblocked', 'unblock'])
 
 const close = () => emit('update:modelValue', false)
 const unblockLoading = ref(false)
@@ -40,19 +37,10 @@ const formatDate = (dt) => {
     })
 }
 
-const unblock = async () => {
-    if (!confirm('Remove this block?')) return
-    unblockLoading.value = true
-    try {
-        await axios.delete(`/blocked-slots/${props.block.id}`)
-        toast.success('Block removed')
-        emit('unblocked', props.block.id)
-        close()
-    } catch {
-        toast.error('Could not remove block')
-    } finally {
-        unblockLoading.value = false
-    }
+// Reopened at once with Undo (the page does it, see CalendarView onUnblock), no pop-up.
+const unblock = () => {
+    emit('unblock', props.block)
+    close()
 }
 </script>
 
@@ -74,7 +62,7 @@ const unblock = async () => {
                     leave-from-class="translate-y-0"
                     leave-to-class="translate-y-full">
                     <div v-if="modelValue && block"
-                         class="absolute bottom-0 inset-x-0 bg-white rounded-t-3xl pb-10">
+                         v-swipe-close="close" class="absolute bottom-0 inset-x-0 bg-white rounded-t-3xl pb-10">
 
                         <!-- Handle + header -->
                         <div class="pt-3 pb-4 px-5 border-b border-gray-100">
