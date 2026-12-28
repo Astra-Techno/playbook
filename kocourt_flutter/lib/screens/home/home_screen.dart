@@ -949,8 +949,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 label: trf('Signed in as {0}', [auth.userName]),
                 child: GestureDetector(
                   onTap: auth.isLoggedIn ? null : () => context.push('/login'),
-                  child: Slanted(
-                    child: Container(
+                  child: Container(
                       width: 44,
                       height: 44,
                       clipBehavior: Clip.antiAlias,
@@ -962,7 +961,6 @@ class _HomeScreenState extends State<HomeScreen> {
                               auth.isLoggedIn && auth.userName.isNotEmpty ? auth.userName[0].toUpperCase() : '?',
                               style: AppFonts.display(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white),
                             ),
-                    ),
                   ),
                 ),
               ),

@@ -26,6 +26,13 @@ check($s['hours'] === 4.5, 'hours add up (1.5 + 1 + 1 + 1)');
 check($s['show_up_rate'] === 67 && $s['marked'] === 3, 'show-up rate over marked games only (2 of 3)');
 check($s['sports'] === ['turf', 'shuttle', 'tennis'], 'top sports by games');
 check(PlayerStats::compute([$rows[4]], $now)['show_up_rate'] === null, 'no rate until a venue marks a game');
-check(PlayerStats::compute([], $now) === ['hours' => 0.0, 'games' => 0, 'show_up_rate' => null, 'marked' => 0, 'sports' => []], 'empty season');
+check(PlayerStats::compute([], $now) === ['hours' => 0.0, 'games' => 0, 'show_up_rate' => null, 'marked' => 0, 'sports' => [], 'bookings' => 0, 'places' => 0], 'empty season');
+$mixed = [
+    ['court_id' => 3, 'start_time' => '2026-12-14 06:00:00', 'end_time' => '2026-12-14 23:00:00', 'court_type' => 'hall'], // a hall day still to come
+    ['court_id' => 9, 'start_time' => '2026-11-02 10:00:00', 'end_time' => '2026-11-02 10:45:00', 'court_type' => 'salon'],
+    ['court_id' => 9, 'start_time' => '2026-10-02 10:00:00', 'end_time' => '2026-10-02 10:45:00', 'court_type' => 'salon'],
+];
+$m = PlayerStats::compute($mixed, $now);
+check($m['bookings'] === 3 && $m['places'] === 2, 'every kind of booking counts, and each place once');
 
 exit($failed ? 1 : 0);

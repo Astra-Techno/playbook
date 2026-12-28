@@ -1409,7 +1409,8 @@ if (isset($seg[0]) && $seg[0] === 'players' && ($seg[1] ?? '') === 'crew' && !is
 }
 
 // ── Player card stats  GET /players/stats ─────────────────────────────────────
-// This season (calendar year): hours played, games, show-up rate, squad mates, top sports.
+// This year: bookings of every kind and the places they were at, reviews written; plus the
+// sports numbers (hours, games, show-up rate, squad mates, top sports) for the Play pages.
 if (isset($seg[0]) && $seg[0] === 'players' && ($seg[1] ?? '') === 'stats' && !isset($seg[2]) && $_SERVER['REQUEST_METHOD'] === 'GET') {
     $authUser = Auth::require();
     $me = (int)$authUser['id'];
@@ -1425,6 +1426,13 @@ if (isset($seg[0]) && $seg[0] === 'players' && ($seg[1] ?? '') === 'stats' && !i
     }
     $stats = PlayerStats::compute($bookings, $now);
     $stats['squad_mates'] = count(PlayerCrew::build($bookings, $playersByBooking, $people, $me, $now)['mates']);
+    try {
+        $r = $db->prepare('SELECT COUNT(*) FROM reviews WHERE user_id = ?');
+        $r->execute([$me]);
+        $stats['reviews'] = (int)$r->fetchColumn();
+    } catch (PDOException $e) {
+        $stats['reviews'] = 0;
+    }
     $stats['since'] = substr($since, 0, 10);
     echo json_encode($stats);
     exit();

@@ -1,18 +1,18 @@
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../../core/lang.dart';
 
-/// Player card tiles from GET /players/stats: hours this season, show-up rate
-/// (games played until a venue has marked one), squad mates. Empty before the first game.
-List<KoStat> playerCardStats(Map<String, dynamic>? stats) {
+/// The profile card's numbers from GET /players/stats, for every kind of booking (a hall,
+/// a haircut, a home visit, a court): bookings this year, the places they were at, and
+/// reviews written. Empty before the first booking, so a new customer sees just their name.
+List<KoStat> profileCardStats(Map<String, dynamic>? stats) {
   if (stats == null) return const [];
-  final games = (stats['games'] as num?)?.toInt() ?? 0;
-  if (games == 0) return const [];
-  final hours = (stats['hours'] as num?)?.toDouble() ?? 0;
-  final rate = (stats['show_up_rate'] as num?)?.toInt();
-  final mates = (stats['squad_mates'] as num?)?.toInt() ?? 0;
+  final bookings = (stats['bookings'] as num?)?.toInt() ?? 0;
+  if (bookings == 0) return const [];
+  final places = (stats['places'] as num?)?.toInt() ?? 0;
+  final reviews = (stats['reviews'] as num?)?.toInt() ?? 0;
   return [
-    KoStat(hours == hours.roundToDouble() ? '${hours.round()}' : hours.toStringAsFixed(1), tr('hours this year')),
-    rate == null ? KoStat('$games', games == 1 ? tr('game played') : tr('games played')) : KoStat('$rate%', tr('show-up rate')),
-    KoStat('$mates', tr('played with')),
+    KoStat('$bookings', bookings == 1 ? tr('booking this year') : tr('bookings this year')),
+    KoStat('$places', places == 1 ? tr('place') : tr('places')),
+    KoStat('$reviews', reviews == 1 ? tr('review') : tr('reviews')),
   ];
 }

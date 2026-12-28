@@ -13,19 +13,21 @@ const sectionTileColor = Color(0xFFF1ECFC);
 /// A section's drawing on a soft lavender rounded square, the same for every
 /// section so the grid reads as one set. A section with no drawing shows its icon.
 class SectionArt extends StatelessWidget {
-  const SectionArt({super.key, required this.sectionKey, required this.fallbackIcon});
+  const SectionArt({super.key, required this.sectionKey, required this.fallbackIcon, this.radius = 18, this.padding = 8});
 
   final String sectionKey;
   final IconData fallbackIcon;
+  final double radius;
+  final double padding;
 
   @override
   Widget build(BuildContext context) {
     return AspectRatio(
       aspectRatio: 1,
       child: DecoratedBox(
-        decoration: BoxDecoration(color: sectionTileColor, borderRadius: BorderRadius.circular(18)),
+        decoration: BoxDecoration(color: sectionTileColor, borderRadius: BorderRadius.circular(radius)),
         child: Padding(
-          padding: const EdgeInsets.all(8),
+          padding: EdgeInsets.all(padding),
           child: sectionArtKeys.contains(sectionKey)
               ? SvgPicture.asset('assets/sections/$sectionKey.svg', fit: BoxFit.contain)
               : Icon(fallbackIcon, size: 30, color: const Color(0xFF5B21B6)),

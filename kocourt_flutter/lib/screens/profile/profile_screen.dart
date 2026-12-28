@@ -19,7 +19,7 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  // Player card numbers (GET /players/stats); the card shows without them.
+  // The card's numbers (GET /players/stats); the card shows without them.
   Map<String, dynamic>? _stats;
 
   @override
@@ -112,8 +112,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         phone: auth.userPhone.isEmpty ? '' : '+91 ${auth.userPhone}',
                         initial: auth.userName.isNotEmpty ? auth.userName[0].toUpperCase() : '?',
                         avatarUrl: auth.avatarUrl,
-                        role: tr('Player'),
-                        stats: playerCardStats(_stats),
+                        role: tr('KoCourt member'),
+                        stats: profileCardStats(_stats),
                       ),
                     ),
 
@@ -211,14 +211,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 }
 
 /// Terms, privacy and refunds in one place instead of three rows.
-/// Play Store rule: players can delete their account in the app.
+/// Play Store rule: customers can delete their account in the app.
 Future<void> _deleteAccount(BuildContext context, AuthProvider auth) async {
   final ok = await AppConfirmDialog.show(
     context,
     title: tr('Delete your account?'),
     body: 'Your name, number, photo and profile are removed and you are signed out. '
         'Past bookings and payments stay with the venues for their records. This cannot be undone.\n\n'
-        'Cancel any upcoming bookings first: an account with games still to play cannot be deleted.',
+        'Cancel any upcoming bookings first: an account with bookings still to come cannot be deleted.',
     cancelLabel: tr('Keep'),
     confirmLabel: tr('Delete'),
     destructive: true,

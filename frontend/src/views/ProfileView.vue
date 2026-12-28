@@ -15,7 +15,8 @@ import {
 const router = useRouter()
 const auth = useAuthStore()
 
-// Player card numbers: hours this season, show-up rate (games until a venue marks one), squad mates.
+// The card's numbers, for every kind of booking (a hall, a haircut, a home visit, a court):
+// bookings this year, the places they were at, reviews written. None before the first booking.
 const stats = ref(null)
 onMounted(async () => {
     if (!auth.isLoggedIn) return
@@ -23,15 +24,14 @@ onMounted(async () => {
 })
 const cardStats = computed(() => {
     const st = stats.value
-    if (!st || !st.games) return []
-    const hours = Number(st.hours) || 0
-    const mates = Number(st.squad_mates) || 0
+    const bookings = Number(st?.bookings) || 0
+    if (!bookings) return []
+    const places = Number(st.places) || 0
+    const reviews = Number(st.reviews) || 0
     return [
-        { value: Number.isInteger(hours) ? String(hours) : hours.toFixed(1), label: 'hours this season' },
-        st.show_up_rate == null
-            ? { value: String(st.games), label: st.games === 1 ? 'game played' : 'games played' }
-            : { value: `${st.show_up_rate}%`, label: 'show-up rate' },
-        { value: String(mates), label: mates === 1 ? 'squad mate' : 'squad mates' },
+        { value: String(bookings), label: bookings === 1 ? 'booking this year' : 'bookings this year' },
+        { value: String(places), label: places === 1 ? 'place' : 'places' },
+        { value: String(reviews), label: reviews === 1 ? 'review' : 'reviews' },
     ]
 })
 const toast = useToastStore()
@@ -48,9 +48,6 @@ const bioInput       = ref('')
 const skillInput     = ref('')   // 'beginner' | 'intermediate' | 'advanced'
 const sportsInput    = ref([])   // string[]
 
-const SPORT_OPTIONS = ['Badminton', 'Football', 'Cricket', 'Tennis', 'Basketball', 'Swimming', 'Boxing', 'Gym']
-const SKILL_LEVELS  = ['beginner', 'intermediate', 'advanced']
-
 const startEditProfile = () => {
     bioInput.value    = auth.user?.bio || ''
     skillInput.value  = auth.user?.skill_level || ''
@@ -58,11 +55,6 @@ const startEditProfile = () => {
     editingProfile.value = true
 }
 
-const toggleSport = (s) => {
-    const idx = sportsInput.value.indexOf(s)
-    if (idx >= 0) sportsInput.value.splice(idx, 1)
-    else sportsInput.value.push(s)
-}
 
 const saveProfile = async () => {
     profileLoading.value = true
@@ -308,11 +300,11 @@ const deleteAccount = async () => {
 
         <template v-else>
             <div class="space-y-5 px-5 pb-2 pt-[max(1rem,env(safe-area-inset-top,0px))]">
-            <!-- Player card, as in the app -->
+            <!-- The person's card, as in the app -->
             <div class="rounded-[22px] border border-outline-variant bg-white p-4">
                 <div class="flex items-start gap-3">
                     <div class="min-w-0 flex-1">
-                        <p class="text-[11px] font-extrabold uppercase tracking-[1px] text-primary">{{ t('Player card') }}</p>
+                        <p class="text-[11px] font-extrabold uppercase tracking-[1px] text-primary">{{ t('KoCourt member') }}</p>
                         <div v-if="!editingName" class="flex items-center gap-1.5">
                             <h1 class="truncate font-display text-[22px] font-black leading-tight text-on-surface">{{ auth.user?.name }}</h1>
                             <button type="button" :aria-label="t('Edit name')" @click="startEditName" class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-container">
@@ -346,21 +338,11 @@ const deleteAccount = async () => {
                 </div>
             </div>
 
-            <!-- Sports profile expand -->
-            <div v-if="editingProfile || auth.user?.bio || auth.user?.skill_level || (auth.user?.sport_preferences || []).length"
+            <!-- About: a short bio (sport level and sports are no longer asked: Profile is for every kind of booking) -->
+            <div v-if="editingProfile || auth.user?.bio"
                 class="-mt-2">
                 <template v-if="!editingProfile">
                     <div v-if="auth.user?.bio" class="text-[15px] text-on-surface-variant leading-relaxed mb-3">{{ auth.user.bio }}</div>
-                    <div class="flex flex-wrap gap-1.5 mb-2">
-                        <span v-if="auth.user?.skill_level"
-                            class="text-[11px] font-bold px-2.5 py-1 rounded-full capitalize bg-gray-100 text-on-surface">
-                            {{ auth.user.skill_level }}
-                        </span>
-                        <span v-for="s in (auth.user?.sport_preferences || [])" :key="s"
-                            class="bg-gray-100 text-on-surface-variant text-[11px] font-semibold px-2.5 py-1 rounded-full">
-                            {{ s }}
-                        </span>
-                    </div>
                 </template>
                 <template v-else>
                     <div class="space-y-3 rounded-2xl bg-gray-50 p-4">
@@ -369,26 +351,6 @@ const deleteAccount = async () => {
                             <textarea v-model="bioInput" rows="2" :placeholder="t('Tell others about yourself...')"
                                 class="w-full text-sm rounded-xl bg-white border border-gray-200 px-3 py-2 resize-none focus:ring-2 focus:ring-black outline-none placeholder:text-gray-300">
                             </textarea>
-                        </div>
-                        <div>
-                            <label class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em] block mb-2">{{ t('Skill Level') }}</label>
-                            <div class="flex gap-2">
-                                <button v-for="l in SKILL_LEVELS" :key="l" @click="skillInput = l"
-                                    class="flex-1 py-2 rounded-full text-xs font-bold capitalize transition-all"
-                                    :class="skillInput === l ? 'bg-primary text-white' : 'bg-white text-on-surface-variant border border-gray-200'">
-                                    {{ l }}
-                                </button>
-                            </div>
-                        </div>
-                        <div>
-                            <label class="font-score text-[10px] font-bold text-outline uppercase tracking-[0.08em] block mb-2">{{ t('Sports I Play') }}</label>
-                            <div class="flex flex-wrap gap-1.5">
-                                <button v-for="s in SPORT_OPTIONS" :key="s" @click="toggleSport(s)"
-                                    class="px-3 py-1.5 rounded-full text-xs font-bold transition-all"
-                                    :class="sportsInput.includes(s) ? 'bg-primary text-white' : 'bg-white text-on-surface-variant border border-gray-200'">
-                                    {{ s }}
-                                </button>
-                            </div>
                         </div>
                         <div class="flex gap-2 pt-1">
                             <button @click="editingProfile = false"

@@ -3,10 +3,9 @@ import '../core/fonts.dart';
 
 import '../core/theme.dart';
 import 'ko_card.dart';
-import 'sport_tags.dart';
 
-/// Matchday player card shared by both apps: role, name, phone, and the
-/// jersey-plate avatar in the badge spot. [stats] fill in once player stats exist.
+/// The person's card at the top of Profile in both apps: who they are (role), name,
+/// phone and photo, and a few numbers about their year once there are any.
 class ProfileHeader extends StatelessWidget {
   const ProfileHeader({
     super.key,
@@ -30,11 +29,10 @@ class ProfileHeader extends StatelessWidget {
     final brand = context.brand.primary;
     final hasPhoto = avatarUrl != null && avatarUrl!.isNotEmpty;
     return KoCard(
-      kicker: role == null || role!.isEmpty ? null : (role == 'Player' ? 'Player card' : role),
+      kicker: role == null || role!.isEmpty ? null : role,
       title: name,
       meta: phone,
-      badgeWidget: Slanted(
-        child: Container(
+      badgeWidget: Container(
           width: 56,
           height: 56,
           clipBehavior: Clip.antiAlias,
@@ -43,7 +41,6 @@ class ProfileHeader extends StatelessWidget {
           child: hasPhoto
               ? Image.network(avatarUrl!, width: 56, height: 56, fit: BoxFit.cover)
               : Text(initial, style: AppFonts.display(fontSize: 26, color: Colors.white)),
-        ),
       ),
       stats: stats,
     );

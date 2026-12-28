@@ -8,6 +8,7 @@ import 'sections_logic.dart';
 import 'ghost_places.dart' show placesToShow;
 import 'widgets/ghost_card.dart';
 import '../places/places_body.dart';
+import 'section_art.dart';
 import 'section_landing.dart';
 import '../../core/lang.dart';
 
@@ -97,7 +98,7 @@ class SectionMenu extends StatefulWidget {
 }
 
 class _SectionMenuState extends State<SectionMenu> {
-  static const _tile = 92.0; // width 84 + 8 padding
+  static double get _tile => (inTamil ? 84 : 72) + 8.0; // tile width + 8 padding
   final _scroll = ScrollController();
   String? _shown;
 
@@ -135,7 +136,7 @@ class _SectionMenuState extends State<SectionMenu> {
         final rows = [<String, dynamic>{'key': 'foryou'}, ...sections.sections];
         _reveal(rows);
         return SizedBox(
-          height: 86,
+          height: inTamil ? 100 : 96,
           child: ListView(
             controller: _scroll,
             scrollDirection: Axis.horizontal,
@@ -155,32 +156,46 @@ class _SectionMenuState extends State<SectionMenu> {
                         label: sectionTab(key),
                         excludeSemantics: true,
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(14),
                           onTap: () {
                             if (on) return;
                             HapticFeedback.selectionClick();
                             chooseHomeSection(key);
                           },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 160),
+                          // The section's drawing on its lavender square, the name under it, and a
+                          // short bar under the chosen one: light, like a tab, not a solid block.
+                          child: SizedBox(
                             // Tamil words are longer: a wider tile keeps each on whole lines.
-                            width: inTamil ? 100 : 84,
-                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                            decoration: BoxDecoration(
-                              color: on ? brand.primary : Colors.white,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: on ? brand.primary : AppColors.playerBorder),
-                            ),
+                            width: inTamil ? 84 : 72,
                             child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(sectionIcon(key), size: 24, color: on ? Colors.white : brand.primary),
-                                const SizedBox(height: 4),
+                                AnimatedContainer(
+                                  duration: const Duration(milliseconds: 160),
+                                  width: 54,
+                                  height: 54,
+                                  padding: const EdgeInsets.all(2),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(color: on ? brand.primary : Colors.transparent, width: 2),
+                                  ),
+                                  child: SectionArt(
+                                    sectionKey: key,
+                                    fallbackIcon: sectionIcon(key),
+                                    radius: 13,
+                                    padding: 5,
+                                  ),
+                                ),
+                                const SizedBox(height: 5),
                                 Text(
                                   sectionTab(key),
                                   textAlign: TextAlign.center,
                                   maxLines: 2,
-                                  style: TextStyle(fontSize: inTamil ? 11 : 11.5, height: 1.15, fontWeight: FontWeight.w800, color: on ? Colors.white : AppColors.playerInk),
+                                  style: TextStyle(
+                                    fontSize: inTamil ? 10.5 : 11.5,
+                                    height: 1.15,
+                                    fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                                    color: on ? brand.primary : AppColors.playerInk,
+                                  ),
                                 ),
                               ],
                             ),

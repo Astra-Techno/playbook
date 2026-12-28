@@ -15,6 +15,12 @@ export function setLang(value) {
 document.documentElement.lang = lang.value
 
 const TA = {
+    'KoCourt member': 'KoCourt உறுப்பினர்',
+    'booking this year': 'இந்த ஆண்டு முன்பதிவு',
+    'bookings this year': 'இந்த ஆண்டு முன்பதிவுகள்',
+    'place': 'இடம்',
+    'places': 'இடங்கள்',
+    'review': 'மதிப்பீடு',
     'Time reopened for bookings': 'முன்பதிவுக்கு நேரம் மீண்டும் திறக்கப்பட்டது',
     'Could not remove this closure.': 'இந்த மூடலை நீக்க முடியவில்லை.',
     'Service removed.': 'சேவை நீக்கப்பட்டது.',
