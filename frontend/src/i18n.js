@@ -16,6 +16,17 @@ document.documentElement.lang = lang.value
 
 const TA = {
     // Home, "For you" (ForYouView.vue)
+    "Plan your event, {0}": "உங்கள் நிகழ்வைத் திட்டமிடுங்கள், {0}",
+    "Plan your event": "உங்கள் நிகழ்வைத் திட்டமிடுங்கள்",
+    "Make it a day to remember": "நினைவில் நிற்கும் நாளாக்குங்கள்",
+    "Look your best, {0}": "அழகாக ஜொலியுங்கள், {0}",
+    "Look your best": "அழகாக ஜொலியுங்கள்",
+    "Get it fixed today": "இன்றே சரிசெய்யுங்கள்",
+    "Take care, {0}": "உடல்நலம் காத்திடுங்கள், {0}",
+    "Take care": "உடல்நலம் காத்திடுங்கள்",
+    "Learn something new": "புதிதாகக் கற்றுக்கொள்ளுங்கள்",
+    "Keep it running, {0}": "உங்கள் வாகனம் சீராக ஓடட்டும்",
+    "Keep it running": "உங்கள் வாகனம் சீராக ஓடட்டும்",
     "This weekend": "இந்த வார இறுதி",
     "Free this weekend": "இந்த வார இறுதியில் காலி",
     "Tomorrow": "நாளை",

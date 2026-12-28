@@ -191,4 +191,14 @@ void main() {
     expect(placesMatching(places, 'bus').single['name'], 'Glow Studio');
     expect(placesMatching(places, 'spa'), isEmpty);
   });
+
+  test('section greeting: says what each section is for', () {
+    expect(sectionGreeting('sports', 'Ravi'), 'Game on, Ravi');
+    expect(sectionGreeting('venues', 'Ravi'), 'Plan your event, Ravi');
+    expect(sectionGreeting('events', 'Ravi'), 'Make it a day to remember');
+    expect(sectionGreeting('repairs', 'Ravi'), sectionGreeting('home', 'Ravi'));
+    expect(sectionGreeting('pets', 'Ravi'), 'Hello, Ravi');
+    expect(sectionGreeting('beauty', ''), 'Look your best');
+    expect(sectionGreeting('everyday', '  '), 'What do you need today?');
+  });
 }

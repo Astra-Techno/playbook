@@ -24,7 +24,7 @@ import 'home_logic.dart';
 import '../events/events_screen.dart';
 import 'home_sections.dart';
 import 'for_you.dart';
-import 'sections_logic.dart' show freeWhenLine, nearKind, nearPriceLine;
+import 'sections_logic.dart' show freeWhenLine, nearKind, nearPriceLine, sectionGreeting;
 import '../../core/lang.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -855,15 +855,24 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(height: 2),
                       // Shrinks a little rather than cutting the greeting when the
                       // header is shared with the Sign in button or a long name.
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          first.isNotEmpty ? trf('Game on, {0}', [first]) : tr('Find your game'),
-                          maxLines: 1,
-                          style: AppFonts.display(fontSize: 26, fontWeight: FontWeight.w900, height: 1.05, color: AppColors.playerInk),
+                      // Tamil runs long: up to two lines at a readable size instead of shrinking.
+                      if (inTamil)
+                        Text(
+                          sectionGreeting(homeSection.value, first),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppFonts.display(fontSize: 20, fontWeight: FontWeight.w900, height: 1.15, color: AppColors.playerInk),
+                        )
+                      else
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            sectionGreeting(homeSection.value, first),
+                            maxLines: 1,
+                            style: AppFonts.display(fontSize: 26, fontWeight: FontWeight.w900, height: 1.05, color: AppColors.playerInk),
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),

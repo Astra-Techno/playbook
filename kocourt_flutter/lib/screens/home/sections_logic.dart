@@ -269,3 +269,20 @@ String nearPriceLine(Map item) {
 
 /// The kind on a card, in the customer's language: "Salon", "Badminton"…
 String nearKind(Map item) => '${(inTamil ? item['kind_ta'] : null) ?? item['kind'] ?? ''}';
+
+/// The greeting at the top of a section: what the page is for, with the customer's first
+/// name where it reads well ("Plan your event, Ravi"); the same line without it when signed out.
+String sectionGreeting(String section, String first) {
+  final (named, plain) = switch (section) {
+    'sports' => ('Game on, {0}', 'Find your game'),
+    'venues' => ('Plan your event, {0}', 'Plan your event'),
+    'events' => ('Make it a day to remember', 'Make it a day to remember'),
+    'beauty' => ('Look your best, {0}', 'Look your best'),
+    'home' || 'repairs' => ('Get it fixed today', 'Get it fixed today'),
+    'health' => ('Take care, {0}', 'Take care'),
+    'learning' => ('Learn something new', 'Learn something new'),
+    'vehicles' => ('Keep it running, {0}', 'Keep it running'),
+    _ => ('Hello, {0}', 'What do you need today?'),
+  };
+  return first.trim().isEmpty ? tr(plain) : trf(named, [first.trim()]);
+}
