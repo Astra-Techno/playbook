@@ -15,7 +15,9 @@ import 'place_fields.dart';
 /// and their prices, and special-date rates (muhurtham days, seasons).
 class PlaceSetupScreen extends StatefulWidget {
   final int courtId;
-  const PlaceSetupScreen({super.key, required this.courtId});
+  /// The kind chosen while adding the business: shown as chosen until the owner saves.
+  final String? initialCategory;
+  const PlaceSetupScreen({super.key, required this.courtId, this.initialCategory});
 
   @override
   State<PlaceSetupScreen> createState() => _PlaceSetupScreenState();
@@ -27,6 +29,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
   bool _saving = false;
 
   String? _category;
+  bool _startApplied = false;
   final _capacity = TextEditingController();
   final _advance = TextEditingController();
   final _dueDays = TextEditingController();
@@ -76,6 +79,11 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
     _setup = data;
     final category = '${data['category']}';
     _category = categoryOf(data, category) != null ? category : null;
+    final start = widget.initialCategory;
+    if (!_startApplied && start != null && categoryOf(data, start) != null) {
+      _startApplied = true;
+      _category = start;
+    }
     final p = data['profile'] is Map ? Map<String, dynamic>.from(data['profile']) : <String, dynamic>{};
     _capacity.text = p['capacity'] == null ? '' : '${p['capacity']}';
     // A venue with no saved details yet has no advance: start from 25%.
@@ -118,6 +126,8 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
       _areaKm.text = text(visit['area_km'] ?? 10);
       _menuCount = (visit['menu'] as List? ?? const []).where((m) => m is Map && m['active'] == true).length;
     }
+    // A new home service starts at the usual travel distance, as picking its chip does.
+    if (categoryOf(data, _category)?['model'] == 'visit' && _areaKm.text.trim().isEmpty) _areaKm.text = '10';
   }
 
   /// A salon, garage or similar, booked by time and paid at the shop.
