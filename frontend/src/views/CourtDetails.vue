@@ -16,6 +16,7 @@ import {
 import MatchSheet from '../components/MatchSheet.vue'
 import AddonsSheet from '../components/AddonsSheet.vue'
 import { weeklyDates } from '../utils/weekly'
+import { createOrder, idempotencyKey } from '../utils/checkout'
 
 const route = useRoute()
 const router = useRouter()
@@ -634,7 +635,14 @@ const loadCashfreeScript = () =>
  * @param {object}   payload   - stored in DB for the verify step
  * @param {Function} onSuccess - called with { order_id } after payment succeeds
  */
-const openCashfree = async (amount, type, payload, onSuccess) => {
+let paying = false
+// A double tap on Pay never opens two payments.
+const openCashfree = async (...args) => {
+    if (paying) return
+    paying = true
+    try { await openCashfreeOnce(...args) } finally { paying = false }
+}
+const openCashfreeOnce = async (amount, type, payload, onSuccess) => {
     // The API recalculates prices and snapshots the accepted commercial policy.
     let orderData
     try {
@@ -650,10 +658,7 @@ const openCashfree = async (amount, type, payload, onSuccess) => {
         const kit = quote.snapshot.addons ? `  incl. kit rental: INR ${money(quote.snapshot.addons.paise)}\n` : ''
         if (!window.confirm(`Review payment\nVenue: INR ${money(price.venue.base)}\n${kit}Venue GST: INR ${money(price.venue.tax)}\nKoCourt fee: INR ${money(price.fee.base)}\nFee GST: INR ${money(price.fee.tax)}\nTotal: INR ${money(price.total)}\n\n${terms}\nEligible refunds require support review; expected credit ${policy['refund.expected_days']} business days after initiation.\n\nContinue?`)) return
         amount = quote.amount
-        const res = await axios.post('/payments/create-order', {
-            amount, type, payload, quote_hash: quote.quote_hash,
-        })
-        orderData = res.data
+        orderData = await createOrder({ amount, type, payload, quote_hash: quote.quote_hash, idempotency_key: idempotencyKey() })
     } catch (e) {
         toast.error(e.response?.data?.message || 'Could not initiate payment. Try again.')
         return
