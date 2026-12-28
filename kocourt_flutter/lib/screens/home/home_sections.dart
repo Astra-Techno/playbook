@@ -49,6 +49,11 @@ class HomeSections extends ChangeNotifier {
   /// Home's rows across every section (GET /explore/near): the best liked, and those with room today.
   List<Map<String, dynamic>> popular = const [];
   List<Map<String, dynamic>> freeNow = const [];
+  /// The rest of Home (GET /explore/home): admin banners and collections, trending and top rated.
+  List<Map<String, dynamic>> banners = const [];
+  List<Map<String, dynamic>> collections = const [];
+  List<Map<String, dynamic>> trending = const [];
+  List<Map<String, dynamic>> topRated = const [];
   bool loaded = false;
   String? _asked;
 
@@ -79,6 +84,21 @@ class HomeSections extends ChangeNotifier {
       freeNow = near.freeNow;
     } catch (_) {
       // Home falls back to the courts it already has.
+    }
+    try {
+      final res = await Api().get(
+        '/explore/home',
+        params: {
+          if (lat != null && lng != null) ...{'lat': lat, 'lng': lng},
+        },
+      );
+      final home = homeRows(res.data);
+      banners = home.banners;
+      collections = home.collections;
+      trending = home.trending;
+      topRated = home.topRated;
+    } catch (_) {
+      // Home shows its built-in banners and leaves these rows out.
     }
     loaded = true;
     if (homeSection.value != 'foryou') homeSection.value = pickSection(homeSection.value, sections);

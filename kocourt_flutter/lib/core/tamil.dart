@@ -2,6 +2,16 @@
 // Generated; a test checks that every key in the screens has a row here.
 
 const playerTamil = <String, String>{
+  // New Home: trending, collections, top rated
+  '{0} places': '{0} இடங்கள்',
+  '1 place': '1 இடம்',
+  'Booked once this week': 'இந்த வாரம் ஒரு முறை பதிவானது',
+  'Booked {0} times this week': 'இந்த வாரம் {0} முறை பதிவானது',
+  'Trending near you': 'அருகில் பிரபலமாகிறவை',
+  'Trending in {0}': '{0}-இல் பிரபலமாகிறவை',
+  'Collections': 'தொகுப்புகள்',
+  'Top rated near you': 'அருகில் சிறந்த மதிப்பீடு',
+  'Top rated in {0}': '{0}-இல் சிறந்த மதிப்பீடு',
   'reviews': 'மதிப்பீடுகள்',
   'review': 'மதிப்பீடு',
   'places': 'இடங்கள்',

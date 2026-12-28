@@ -1,3 +1,4 @@
+import 'package:flutter/painting.dart' show Color;
 // Home's main menu (sections near the customer) and the Upcoming strip. Plain logic, no
 // widgets, so it is unit-tested. Replies come from GET /explore/sections and
 // GET /explore/upcoming (backend/src/Controllers/ExploreController.php).
@@ -285,4 +286,54 @@ String sectionGreeting(String section, String first) {
     _ => ('Hello, {0}', 'What do you need today?'),
   };
   return first.trim().isEmpty ? tr(plain) : trf(named, [first.trim()]);
+}
+
+/// The rest of Home, from GET /explore/home: banners and collections (set by admins),
+/// trending (booked most this week) and top rated.
+({
+  List<Map<String, dynamic>> banners,
+  List<Map<String, dynamic>> collections,
+  List<Map<String, dynamic>> trending,
+  List<Map<String, dynamic>> topRated,
+}) homeRows(Object? reply) {
+  List<Map<String, dynamic>> rows(Object? v) =>
+      v is List ? [for (final r in v) if (r is Map) Map<String, dynamic>.from(r)] : <Map<String, dynamic>>[];
+  final data = reply is Map ? reply : const {};
+  return (
+    banners: rows(data['banners']).where((b) => '${b['title'] ?? ''}'.trim().isNotEmpty).toList(),
+    collections: rows(data['collections']).where((c) => '${c['title'] ?? ''}'.trim().isNotEmpty).toList(),
+    trending: rows(data['trending']),
+    topRated: rows(data['top_rated']),
+  );
+}
+
+/// A Home card's words in the reader's language: `<field>_ta` in Tamil when the admin gave one.
+String cardText(Map<String, dynamic> card, String field) {
+  final en = '${card[field] ?? ''}'.trim();
+  final ta = '${card['${field}_ta'] ?? ''}'.trim();
+  return inTamil && ta.isNotEmpty ? ta : en;
+}
+
+/// The two colours of a Home card's gradient, by the tone an admin chose (navy when unknown).
+List<Color> cardTone(Object? tone) => switch ('$tone') {
+      'blue' => const [Color(0xFF2E5C9A), Color(0xFF1B3A6B)],
+      'bronze' => const [Color(0xFFA86A1C), Color(0xFF6E4110)],
+      'wine' => const [Color(0xFF8A2846), Color(0xFF5A1E2E)],
+      'green' => const [Color(0xFF1F7A55), Color(0xFF14523A)],
+      'plum' => const [Color(0xFF5B3A7A), Color(0xFF2D1B3D)],
+      _ => const [Color(0xFF22396B), Color(0xFF16284C)],
+    };
+
+/// "Booked 12 times this week" for a trending card, or '' when it was not booked.
+String bookedLine(Object? n) {
+  final count = n is num ? n.toInt() : int.tryParse('$n') ?? 0;
+  if (count <= 0) return '';
+  return count == 1 ? tr('Booked once this week') : trf('Booked {0} times this week', [count]);
+}
+
+/// "12 places" under a collection (near the customer), or '' when the count is unknown or zero.
+String collectionCountLine(Object? n) {
+  final count = n is num ? n.toInt() : int.tryParse('$n') ?? 0;
+  if (count <= 0) return '';
+  return count == 1 ? tr('1 place') : trf('{0} places', [count]);
 }

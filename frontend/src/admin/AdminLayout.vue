@@ -7,7 +7,7 @@ import axios from 'axios'
 import { useAuthStore } from '../stores/auth'
 import AdminCommand from './AdminCommand.vue'
 import {
-    LayoutDashboard, Store, BadgeCheck, Settings, HandCoins, FileCheck2, MapPinned, CalendarCheck, Wallet, Users, Flag, ShieldCheck, History, Menu, X, Search, LogOut, ArrowLeft, ChevronRight,
+    LayoutDashboard, GalleryHorizontal, Store, BadgeCheck, Settings, HandCoins, FileCheck2, MapPinned, CalendarCheck, Wallet, Users, Flag, ShieldCheck, History, Menu, X, Search, LogOut, ArrowLeft, ChevronRight,
 } from 'lucide-vue-next'
 
 const auth = useAuthStore()
@@ -32,6 +32,7 @@ const nav = [
         { to: '/admin/payouts', label: 'Owner payouts', key: 'p', icon: HandCoins, badge: 'payouts' },
         { to: '/admin/claims', label: 'Ownership claims', key: 'c', icon: FileCheck2, badge: 'claims' },
         { to: '/admin/demand', label: 'Demand', key: 'd', icon: MapPinned },
+        { to: '/admin/home', label: 'Customer Home', key: 'n', icon: GalleryHorizontal },
     ] },
     { group: 'People', items: [
         { to: '/admin/users', label: 'Users', key: 'u', icon: Users },

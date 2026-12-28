@@ -15,6 +15,18 @@ export function setLang(value) {
 document.documentElement.lang = lang.value
 
 const TA = {
+    // New Home: trending, collections, top rated
+    "{0} places": "{0} இடங்கள்",
+    "1 place": "1 இடம்",
+    "Booked once this week": "இந்த வாரம் ஒரு முறை பதிவானது",
+    "Booked {0} times this week": "இந்த வாரம் {0} முறை பதிவானது",
+    "Trending near you": "அருகில் பிரபலமாகிறவை",
+    "Trending in {0}": "{0}-இல் பிரபலமாகிறவை",
+    "Collections": "தொகுப்புகள்",
+    "Top rated near you": "அருகில் சிறந்த மதிப்பீடு",
+    "Top rated in {0}": "{0}-இல் சிறந்த மதிப்பீடு",
+    "{0} reviews": "{0} மதிப்புரைகள்",
+    "1 review": "1 மதிப்புரை",
     'KoCourt member': 'KoCourt உறுப்பினர்',
     'booking this year': 'இந்த ஆண்டு முன்பதிவு',
     'bookings this year': 'இந்த ஆண்டு முன்பதிவுகள்',

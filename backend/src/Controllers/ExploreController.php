@@ -10,6 +10,7 @@ require_once __DIR__ . '/PlacesController.php';
 require_once __DIR__ . '/../Appointment.php';
 require_once __DIR__ . '/../Visit.php';
 require_once __DIR__ . '/../ServiceBooking.php';
+require_once __DIR__ . '/../HomeCards.php';
 
 /**
  * The customer app's Home: which sections have businesses near the customer, and what is
@@ -26,6 +27,10 @@ require_once __DIR__ . '/../ServiceBooking.php';
  *                                   image_url, rating, reviews, from_price, unit, page (court|place), free}
  *   GET /explore/upcoming           (signed in) bookings still to come, with balances due, and
  *                                   quotes to pay: [{kind, ...}]
+ *   GET /explore/home?lat&lng       the rest of Home: banners and collections (set by admins; each
+ *                                   collection with how many places near the customer it holds),
+ *                                   trending: the most booked this week, top_rated: the best liked.
+ *                                   Cards as above, with booked_week.
  */
 class ExploreController
 {
@@ -49,6 +54,10 @@ class ExploreController
             $section = in_array($_GET['section'] ?? '', self::ORDER, true) ? (string)$_GET['section'] : null;
             $now = DayBooking::now();
             $this->out(200, self::near_rows($db, self::coord($_GET['lat'] ?? null), self::coord($_GET['lng'] ?? null), $now, $section, self::aheadDays((string)($_GET['day'] ?? 'today'), $now)));
+            return;
+        }
+        if ($what === 'home') {
+            $this->out(200, self::home($db, self::coord($_GET['lat'] ?? null), self::coord($_GET['lng'] ?? null), DayBooking::now()));
             return;
         }
         if ($what === 'upcoming') { $user = Auth::require(); $this->out(200, ['items' => self::upcoming($db, (int)$user['id'], DayBooking::now())]); return; }
@@ -137,6 +146,7 @@ class ExploreController
             $stmt->execute($others);
             foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) { $r['page'] = 'place'; $rows[] = $r; }
         }
+        $booked = self::bookedThisWeek($db, DayBooking::now());
         $out = [];
         foreach ($rows as $r) {
             $isSports = $r['page'] === 'court';
@@ -164,6 +174,7 @@ class ExploreController
                 'reviews' => (int)$r['reviews'],
                 'from_price' => $r['from_price'] !== null && (float)$r['from_price'] > 0 ? (float)$r['from_price'] : null,
                 'unit' => $unit, 'page' => $r['page'], 'free' => null,
+                'booked_week' => $booked[(int)$r['id']] ?? 0,
                 '_row' => $r,
             ];
         }
@@ -206,6 +217,54 @@ class ExploreController
         $clean = fn($rows) => array_values(array_map(function ($r) { unset($r['_row']); return $r; }, $rows));
         $free = $section !== null ? array_slice($free, 0, self::FREE_MAX) : self::fewEach($free, self::FREE_MAX);
         return ['popular' => $clean($popular), 'free_now' => $clean($free)];
+    }
+
+    private const TRENDING_MAX = 8;
+    private const TOP_RATED_MAX = 5;
+
+    /** Bookings made in the 7 days to $now for each business (a day booking of several days counts once). */
+    public static function bookedThisWeek(PDO $db, string $now): array
+    {
+        $s = $db->prepare("SELECT court_id, COUNT(DISTINCT COALESCE(booking_group, CONCAT('b', id))) AS n FROM bookings
+            WHERE created_at >= ? AND status <> 'cancelled' GROUP BY court_id");
+        $s->execute([date('Y-m-d H:i:s', strtotime($now) - 7 * 86400)]);
+        $out = [];
+        foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $r) $out[(int)$r['court_id']] = (int)$r['n'];
+        return $out;
+    }
+
+    /** GET /explore/home: banners, collections with their counts near the customer, trending and top rated. */
+    public static function home(PDO $db, ?float $lat, ?float $lng, string $now): array
+    {
+        $all = self::candidates($db, $lat, $lng);
+        $cards = HomeCards::live($db, substr($now, 0, 10));
+        $collections = array_map(function ($c) use ($all) {
+            $c['count'] = count(array_filter($all, fn($r) => $r['section'] === $c['section'] && ($c['kind'] === null || $r['category'] === $c['kind'])));
+            return $c;
+        }, $cards['collection']);
+        $clean = fn($rows) => array_values(array_map(function ($r) { unset($r['_row']); return $r; }, $rows));
+        return [
+            'banners' => $cards['banner'],
+            'collections' => $collections,
+            'trending' => $clean(self::trending($all)),
+            'top_rated' => $clean(self::topRated($all)),
+        ];
+    }
+
+    /** Booked most this week, then better liked, then nearer; a few from each section. */
+    public static function trending(array $rows): array
+    {
+        $rows = array_values(array_filter($rows, fn($r) => $r['booked_week'] > 0));
+        usort($rows, fn($a, $b) => $b['booked_week'] <=> $a['booked_week'] ?: self::score($b) <=> self::score($a) ?: ($a['distance_km'] ?? INF) <=> ($b['distance_km'] ?? INF));
+        return self::fewEach($rows, self::TRENDING_MAX);
+    }
+
+    /** The best liked with at least one review, by rating weighted by how many reviewed, then nearer. */
+    public static function topRated(array $rows): array
+    {
+        $rows = array_values(array_filter($rows, fn($r) => $r['rating'] !== null && $r['reviews'] > 0));
+        usort($rows, fn($a, $b) => self::score($b) <=> self::score($a) ?: $b['reviews'] <=> $a['reviews'] ?: ($a['distance_km'] ?? INF) <=> ($b['distance_km'] ?? INF));
+        return array_slice($rows, 0, self::TOP_RATED_MAX);
     }
 
     /** The first $max rows in order, at most POPULAR_PER_SECTION from one section, so one kind does not fill a row. */
