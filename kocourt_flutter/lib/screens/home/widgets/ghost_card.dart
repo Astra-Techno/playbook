@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/lang.dart';
 
 import '../ghost_places.dart';
+import '../ghost_place_screen.dart';
 
 /// A place near the player that isn't on KoCourt yet. It reads as "not bookable"
 /// (no price, no rating, grey label) but stays useful: call them, get
@@ -23,7 +24,7 @@ class GhostRow extends StatelessWidget {
     final distance = distanceLabel(placeDistanceKm(place, venues.userLat, venues.userLng));
     final image = placeImageUrl(place, Api.baseUrl);
     final call = placeCallUri(place['phone']);
-    final directions = _directions();
+    final directions = ghostDirections(place);
     final mine = place['user_requested'] == true;
     final asked = askedCount(place);
 
@@ -37,7 +38,11 @@ class GhostRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          // Tap the photo or name for the place's page: address, rating, website.
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => GhostPlaceScreen(place: place))),
+            child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ClipRRect(
@@ -49,7 +54,7 @@ class GhostRow extends StatelessWidget {
                       ? _placeholder()
                       : ColorFiltered(
                           // Slightly washed out, so it never passes for a bookable venue.
-                          colorFilter: const ColorFilter.matrix(_softGrey),
+                          colorFilter: const ColorFilter.matrix(ghostSoftGrey),
                           child: CachedNetworkImage(
                             imageUrl: image,
                             fit: BoxFit.cover,
@@ -88,22 +93,24 @@ class GhostRow extends StatelessWidget {
                   ],
                 ),
               ),
+              const Icon(Icons.chevron_right, color: AppColors.textSecondary),
             ],
+          ),
           ),
           const SizedBox(height: 10),
           Row(
             children: [
               if (call != null) ...[
-                Expanded(flex: 3, child: _ActionButton(icon: Icons.call_outlined, label: tr('Call'), onTap: () => _open(context, call))),
+                Expanded(flex: 3, child: GhostActionButton(icon: Icons.call_outlined, label: tr('Call'), onTap: () => openExternal(context, call))),
                 const SizedBox(width: 8),
               ],
               if (directions != null) ...[
-                Expanded(flex: 3, child: _ActionButton(icon: Icons.directions_outlined, label: tr('Map'), onTap: () => _open(context, directions))),
+                Expanded(flex: 3, child: GhostActionButton(icon: Icons.directions_outlined, label: tr('Map'), onTap: () => openExternal(context, directions))),
                 const SizedBox(width: 8),
               ],
               Expanded(
                 flex: 4,
-                child: _ActionButton(
+                child: GhostActionButton(
                   icon: Icons.campaign_outlined,
                   label: mine ? tr('Ask again') : tr('Ask to join'),
                   filled: !mine,
@@ -117,24 +124,37 @@ class GhostRow extends StatelessWidget {
     );
   }
 
-  Uri? _directions() {
-    final lat = double.tryParse('${place['lat'] ?? ''}');
-    final lng = double.tryParse('${place['lng'] ?? ''}');
-    if (lat != null && lng != null) return Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$lat,$lng');
-    final address = '${place['address'] ?? ''}'.trim();
-    return address.isEmpty ? null : Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}');
-  }
+  Widget _placeholder() => GhostPlaceholder(place: place, size: 26);
+}
 
-  static Future<void> _open(BuildContext context, Uri uri) async {
-    final toast = context.read<ToastProvider>();
-    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) toast.error("Couldn't open that on this phone");
-  }
+/// No photo: the kind's icon (a sport's own icon, or one for a clinic, salon, plumber...).
+class GhostPlaceholder extends StatelessWidget {
+  const GhostPlaceholder({super.key, required this.place, this.size = 26});
+  final Map<String, dynamic> place;
+  final double size;
 
-  Widget _placeholder() => Container(
+  @override
+  Widget build(BuildContext context) => Container(
         color: AppColors.surfaceDim,
         alignment: Alignment.center,
-        child: SportIcon(place['type'], size: 26, tint: AppColors.surfaceDim, fallback: Icons.place_outlined),
+        child: place['kind_label'] != null
+            ? Icon(ghostKindIcon('${place['type'] ?? ''}'), size: size, color: AppColors.textSecondary)
+            : SportIcon(place['type'], size: size, tint: AppColors.surfaceDim, fallback: Icons.place_outlined),
       );
+}
+
+/// Directions to the place: its pin, or else its address.
+Uri? ghostDirections(Map<String, dynamic> place) {
+  final lat = double.tryParse('${place['lat'] ?? ''}');
+  final lng = double.tryParse('${place['lng'] ?? ''}');
+  if (lat != null && lng != null) return Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$lat,$lng');
+  final address = '${place['address'] ?? ''}'.trim();
+  return address.isEmpty ? null : Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}');
+}
+
+Future<void> openExternal(BuildContext context, Uri uri) async {
+  final toast = context.read<ToastProvider>();
+  if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) toast.error(tr("Couldn't open that on this phone"));
 }
 
 /// Counts the player's interest (once), then opens WhatsApp with an invite the
@@ -153,8 +173,8 @@ Future<void> askToJoin(BuildContext context, Map<String, dynamic> place) async {
   if (!opened) toast.success("Noted. We'll let you know when $name joins.");
 }
 
-class _ActionButton extends StatelessWidget {
-  const _ActionButton({required this.icon, required this.label, required this.onTap, this.filled = false});
+class GhostActionButton extends StatelessWidget {
+  const GhostActionButton({super.key, required this.icon, required this.label, required this.onTap, this.filled = false});
 
   final IconData icon;
   final String label;
@@ -188,7 +208,7 @@ class _ActionButton extends StatelessWidget {
 }
 
 /// 60% saturation.
-const List<double> _softGrey = [
+const List<double> ghostSoftGrey = [
   0.6855, 0.2861, 0.0284, 0, 0,
   0.0855, 0.8861, 0.0284, 0, 0,
   0.0855, 0.2861, 0.6284, 0, 0,

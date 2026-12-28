@@ -150,6 +150,11 @@ class PlacesController
         'other'    => 'https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=600&q=80',
     ];
 
+    public static function fallbackImage(string $type): ?string
+    {
+        return $type !== 'other' ? (self::FALLBACK_IMAGES[$type] ?? null) : null;
+    }
+
     public function __construct()
     {
         $this->db         = Database::getConnection();
@@ -204,9 +209,11 @@ class PlacesController
         $requestedIds = $userId ? $this->getUserRequestedIds($userId) : [];
 
         foreach ($places as &$p) {
+            // No Google photo: a stock picture only for a known sport. A clinic or salon
+            // would otherwise show a golfer; the apps draw the kind's icon instead.
             $p['image_url']      = !empty($p['photo_reference'])
                 ? '/api/place-photo?ref=' . urlencode($p['photo_reference'])
-                : (self::FALLBACK_IMAGES[$p['type']] ?? self::FALLBACK_IMAGES['other']);
+                : self::fallbackImage((string)($p['type'] ?? ''));
             $p['user_requested'] = in_array((int)$p['id'], $requestedIds, true);
             unset($p['photo_reference']);
         }

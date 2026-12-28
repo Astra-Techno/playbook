@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../app_loader.dart';
 import 'package:flutter/services.dart';
@@ -69,8 +70,9 @@ class _ReviewSheetState extends State<ReviewSheet> {
       _submitting = true;
       _error = null;
     });
+    final existingIdOrNull = positiveId(widget.existing?['id']);
     try {
-      final existingId = positiveId(widget.existing?['id']);
+      final existingId = existingIdOrNull;
       if (existingId != null) {
         await Api().put('/reviews/$existingId', data: {'rating': _rating, 'comment': _commentController.text});
       } else {
@@ -85,6 +87,12 @@ class _ReviewSheetState extends State<ReviewSheet> {
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
+      // Already reviewed (one review per venue): close with false, so the caller
+      // stops asking instead of showing the same error again.
+      if (existingIdOrNull == null && e is DioException && e.response?.statusCode == 409) {
+        Navigator.pop(context, false);
+        return;
+      }
       setState(() {
         _submitting = false;
         _error = Api.failureMessage(e);

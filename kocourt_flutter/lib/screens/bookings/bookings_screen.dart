@@ -442,6 +442,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
       }
       final key = '${b['id']}';
       if (_dismissedReviews.contains(key)) continue;
+      // A venue reviewed already, from any of its bookings.
+      if (_dismissedReviews.contains('v${b['court_id']}')) continue;
       return b;
     }
     return null;
@@ -504,10 +506,13 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   courtName: courtName,
                   bookingId: positiveId(booking['id']),
                 );
-                if (result == true) {
+                if (result == true || result == false) {
                   _dismissReview('${booking['id']}');
-                  if (mounted) context.read<ToastProvider>().success(tr('Review submitted!'));
+                  _dismissReview('v${booking['court_id']}');
                 }
+                if (!mounted) return;
+                if (result == true) context.read<ToastProvider>().success(tr('Review submitted!'));
+                if (result == false) context.read<ToastProvider>().success(tr("You've already reviewed this venue. Thanks!"));
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.accent,
