@@ -1,0 +1,77 @@
+<script setup>
+// The top of every business page, as in the app: a big photo with the kind, name and area on
+// it, a white strip of numbers, and Call, Chat, Directions and Share.
+import { computed, ref } from 'vue'
+import { MapPin, Phone, MessageCircle, Navigation, Share2, Star, BadgeCheck } from 'lucide-vue-next'
+import { t } from '../../i18n'
+import { callLink, whatsAppLink, directionsLink } from '../../utils/placePage'
+
+const props = defineProps({
+    photos: { type: Array, default: () => [] },
+    kind: { type: String, default: '' },
+    name: { type: String, required: true },
+    where: { type: String, default: '' },
+    verified: { type: Boolean, default: false },
+    stats: { type: Array, default: () => [] },
+    /** contact_phone, lat, lng, location */
+    place: { type: Object, default: () => ({}) },
+    showDirections: { type: Boolean, default: true },
+})
+const emit = defineEmits(['share', 'open'])
+
+const broken = ref([])
+const shown = computed(() => props.photos.filter(src => src && !broken.value.includes(src)))
+const at = ref(0)
+const onScroll = (e) => { at.value = Math.round(e.target.scrollLeft / Math.max(1, e.target.clientWidth)) }
+
+const call = computed(() => callLink(props.place.contact_phone))
+const chat = computed(() => whatsAppLink(props.place.contact_phone, props.name, t))
+const route = computed(() => (props.showDirections ? directionsLink(props.place.lat, props.place.lng, props.place.location) : null))
+</script>
+
+<template>
+    <div>
+        <div class="relative h-[300px] overflow-hidden bg-gradient-to-br from-[#22396B] to-primary">
+            <div v-if="shown.length" class="flex h-full snap-x snap-mandatory overflow-x-auto scrollbar-hide" @scroll.passive="onScroll">
+                <img v-photo v-for="(src, i) in shown" :key="src" :src="src" :alt="i === 0 ? name : ''" :loading="i ? 'lazy' : 'eager'"
+                    class="h-full w-full shrink-0 snap-center cursor-pointer object-cover" @error="broken.push(src)" @click="emit('open', i)" />
+            </div>
+            <div class="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(14,26,51,.35)_0%,rgba(14,26,51,0)_30%,rgba(14,26,51,0)_45%,rgba(14,26,51,.92)_100%)]" />
+            <!-- Back, share and save, where the page has its own -->
+            <div v-if="$slots.top" class="absolute inset-x-0 top-0 z-10"><slot name="top" /></div>
+            <span v-if="shown.length > 1" class="absolute right-4 rounded-full bg-black/55 px-2.5 py-1 text-[12px] font-bold text-white tabular-nums"
+                :class="$slots.top ? 'top-[calc(max(3rem,env(safe-area-inset-top,0px)+0.75rem)+3.5rem)]' : 'top-4'">
+                {{ at + 1 }} / {{ shown.length }}
+            </span>
+            <div class="pointer-events-none absolute inset-x-5 text-white" :class="stats.length ? 'bottom-14' : 'bottom-7'">
+                <span v-if="kind" class="rounded-md bg-amber-brand px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-[.08em] text-primary">{{ kind }}</span>
+                <h1 class="mt-2 line-clamp-2 text-[28px] font-extrabold leading-[1.15]">
+                    {{ name }}<BadgeCheck v-if="verified" :size="22" class="ml-1.5 inline -translate-y-0.5 text-amber-brand" :aria-label="t('Verified')" />
+                </h1>
+                <p v-if="where" class="mt-1 flex items-center gap-1.5 truncate text-[14px] text-white/90"><MapPin :size="15" class="shrink-0 text-amber-brand" />{{ where }}</p>
+            </div>
+        </div>
+
+        <!-- Over the bottom edge of the photo, as in the design -->
+        <div v-if="stats.length" class="relative z-10 mx-4 -mt-9 flex rounded-[18px] border border-outline-variant bg-white px-1 py-3 shadow-[0_8px_22px_rgba(22,40,76,.10)]">
+            <div v-for="(s, i) in stats" :key="i" class="flex-1 text-center" :class="i ? 'border-l border-outline-variant' : ''">
+                <p class="flex items-center justify-center gap-1 text-[18px] font-extrabold tabular-nums" :class="s.green ? 'text-secondary' : 'text-on-surface'">
+                    <Star v-if="s.star" :size="16" class="fill-amber-brand text-amber-brand" />{{ s.value }}
+                </p>
+                <p class="px-1 text-[12px] leading-tight text-on-surface-variant">{{ s.label }}</p>
+            </div>
+        </div>
+
+        <div class="mt-4 flex justify-around px-3">
+            <a v-if="call" :href="call" class="place-action"><span class="place-action-i"><Phone :size="20" /></span>{{ t('Call') }}</a>
+            <a v-if="chat" :href="chat" target="_blank" rel="noopener" class="place-action"><span class="place-action-i"><MessageCircle :size="20" /></span>{{ t('Chat') }}</a>
+            <a v-if="route" :href="route" target="_blank" rel="noopener" class="place-action"><span class="place-action-i"><Navigation :size="20" /></span>{{ t('Directions') }}</a>
+            <button type="button" class="place-action" @click="emit('share')"><span class="place-action-i"><Share2 :size="20" /></span>{{ t('Share') }}</button>
+        </div>
+    </div>
+</template>
+
+<style scoped>
+.place-action { @apply flex min-w-[64px] flex-1 flex-col items-center gap-1.5 rounded-2xl py-1 text-[12px] font-bold text-on-surface; }
+.place-action-i { @apply flex h-12 w-12 items-center justify-center rounded-2xl bg-cream-deep text-primary; }
+</style>

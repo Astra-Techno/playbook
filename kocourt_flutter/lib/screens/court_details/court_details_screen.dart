@@ -533,13 +533,17 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
     final totalPrice = selectionTotal(_slots, _selectedSlots, _hourPrices, _fallbackRate);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.playerSurface,
       body: CustomScrollView(
         controller: _scroll,
         physics: const BouncingScrollPhysics(),
         slivers: [
           // The photo with the sport, the name and the area on it.
           PlaceHeroBar(
+            stats: placeStats(
+                    {...?(_court!['summary'] as Map?), if (_avgRating != null) 'rating': _avgRating, 'reviews': _reviewCount},
+                    middle: _court!['hourly_rate'] == null ? null : PlaceStat(rupees(_headerRate), tr('an hour')),
+                  ),
             photos: _photos.isNotEmpty ? _photos : [if (imageUrl.isNotEmpty) imageUrl],
             heroTag: venuePhotoHeroTag(widget.courtId),
             kind: sportLabel(_court!['type']).isEmpty ? tr('Sports') : tr(sportLabel(_court!['type'])),
@@ -555,12 +559,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PlaceStatsStrip(
-                  stats: placeStats(
-                    {...?(_court!['summary'] as Map?), if (_avgRating != null) 'rating': _avgRating, 'reviews': _reviewCount},
-                    middle: _court!['hourly_rate'] == null ? null : PlaceStat(rupees(_headerRate), tr('an hour')),
-                  ),
-                ),
+                const SizedBox(height: 16),
                 PlaceActions(place: _court!, onShare: _shareVenue),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
@@ -571,6 +570,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                       if (isOpenNow(_court!, DateTime.now()))
                         StatusTag(trf('Open till {0}', [clockLabel(_court!['close_time'] ?? '22:00:00')]), tone: TagTone.free),
                       if ('${_court!['landmark'] ?? ''}'.trim().isNotEmpty) StatusTag('${_court!['landmark']}'.trim()),
+                      for (final a in (_court!['amenities'] is List ? _court!['amenities'] as List : const [])) StatusTag('$a'),
                     ],
                   ),
                 ),

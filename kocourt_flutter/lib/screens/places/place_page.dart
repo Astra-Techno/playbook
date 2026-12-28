@@ -83,6 +83,7 @@ class PlaceHeroBar extends StatelessWidget {
     this.heroTag,
     this.onShare,
     this.fallbackIcon = Icons.storefront_outlined,
+    this.stats = const [],
   });
 
   final List<String> photos;
@@ -96,14 +97,20 @@ class PlaceHeroBar extends StatelessWidget {
   final VoidCallback? onShare;
   final IconData fallbackIcon;
 
+  /// The numbers strip, drawn over the bottom edge of the photo as in the design.
+  final List<PlaceStat> stats;
+
   static const double height = 320;
+
+  /// Room under the photo for the strip's lower half.
+  static const double _under = 44;
 
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
     return SliverAppBar(
       pinned: true,
-      expandedHeight: height,
+      expandedHeight: height + (stats.isEmpty ? 0 : _under),
       backgroundColor: AppColors.playerSurface,
       surfaceTintColor: Colors.transparent,
       automaticallyImplyLeading: false,
@@ -114,7 +121,8 @@ class PlaceHeroBar extends StatelessWidget {
       ],
       flexibleSpace: LayoutBuilder(builder: (context, c) {
         final top = MediaQuery.paddingOf(context).top;
-        final open = ((c.maxHeight - kToolbarHeight - top) / (height - kToolbarHeight)).clamp(0.0, 1.0);
+        final under = stats.isEmpty ? 0.0 : _under;
+        final open = ((c.maxHeight - kToolbarHeight - top - under) / (height - kToolbarHeight)).clamp(0.0, 1.0);
         Widget picture = photos.isEmpty
             ? DecoratedBox(
                 decoration: BoxDecoration(gradient: brand.gradient),
@@ -130,8 +138,10 @@ class PlaceHeroBar extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  picture,
-                  const IgnorePointer(
+                  Positioned.fill(bottom: under, child: picture),
+                  Positioned.fill(
+                    bottom: under,
+                    child: const IgnorePointer(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
@@ -143,10 +153,11 @@ class PlaceHeroBar extends StatelessWidget {
                       ),
                     ),
                   ),
+                  ),
                   Positioned(
                     left: 20,
                     right: 20,
-                    bottom: 30,
+                    bottom: stats.isEmpty ? 30 : under + 52,
                     child: IgnorePointer(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -190,6 +201,7 @@ class PlaceHeroBar extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (stats.isNotEmpty) Positioned(left: 0, right: 0, bottom: 0, child: PlaceStatsStrip(stats: stats, overPhoto: true)),
                 ],
               ),
             ),
@@ -240,15 +252,18 @@ class _Round extends StatelessWidget {
 
 /// The white strip of numbers that sits over the bottom of the photo.
 class PlaceStatsStrip extends StatelessWidget {
-  const PlaceStatsStrip({super.key, required this.stats});
+  const PlaceStatsStrip({super.key, required this.stats, this.overPhoto = false});
   final List<PlaceStat> stats;
+
+  /// Inside the photo's bar: no space around it, the bar places it.
+  final bool overPhoto;
 
   @override
   Widget build(BuildContext context) {
     if (stats.isEmpty) return const SizedBox(height: 16);
     final brand = context.brand;
     return Padding(
-      padding: const EdgeInsets.only(top: 14, bottom: 16),
+      padding: overPhoto ? EdgeInsets.zero : const EdgeInsets.only(top: 14, bottom: 16),
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 16),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),

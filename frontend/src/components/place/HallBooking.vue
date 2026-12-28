@@ -60,6 +60,15 @@ function openDay(d) {
     if (s === 'none' || s === 'past') return
     date.value = ymd(d)
 }
+// The page's coming-dates strip opens a date here.
+function openDate(ymdText) {
+    const d = new Date(`${ymdText}T00:00:00`)
+    if (Number.isNaN(d.getTime())) return
+    month.value = new Date(d.getFullYear(), d.getMonth(), 1)
+    date.value = ymdText
+}
+defineExpose({ openDate })
+
 function toggle(s) {
     if (s.status !== 'free') return
     const next = { ...picked.value }

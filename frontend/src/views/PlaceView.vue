@@ -7,7 +7,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
-import { MapPin, Phone, Navigation, BadgeCheck, Users, Clock, Home, Zap, Smartphone } from 'lucide-vue-next'
+import { BadgeCheck, Clock, Home, Zap, Smartphone, IndianRupee, Mail, Wallet } from 'lucide-vue-next'
 import { rupees, clockRange } from '../utils/format'
 import { hhmm, weekday } from '../utils/when'
 import { detailLines, termsLine, licenceLine, bookingModel } from '../utils/place'
@@ -16,6 +16,12 @@ import HallBooking from '../components/place/HallBooking.vue'
 import ServiceBooking from '../components/place/ServiceBooking.vue'
 import TimeBooking from '../components/place/TimeBooking.vue'
 import ClassBooking from '../components/place/ClassBooking.vue'
+import PlaceHero from '../components/place/PlaceHero.vue'
+import PlaceReviews from '../components/place/PlaceReviews.vue'
+import PlaceKnow from '../components/place/PlaceKnow.vue'
+import PlaceBookBar from '../components/place/PlaceBookBar.vue'
+import { placeStats, capacityStat, sharePlace, comingDates } from '../utils/placePage'
+import { calendarDays, ym } from '../utils/hall'
 
 const route = useRoute()
 const router = useRouter()
@@ -64,13 +70,82 @@ async function load() {
 onMounted(load)
 watch(() => route.params.id, (id) => { if (id) load() })
 
-const tel = computed(() => (place.value.contact_phone ? `tel:${String(place.value.contact_phone).replace(/[^\d+]/g, '')}` : null))
-const maps = computed(() => (place.value.lat && place.value.lng ? `https://www.google.com/maps/dir/?api=1&destination=${place.value.lat},${place.value.lng}` : null))
 const closedDays = computed(() => (hours.value?.closed_days || []).map(weekday).join(', '))
 const sessionTime = (s) => clockRange(`2000-01-01 ${s.start_time}`, `2000-01-01 ${s.end_time}`) + (s.ends_next_day ? ' (next day)' : '')
 const booksHere = computed(() => (model.value === 'session' && sessions.value.length > 0) || model.value === 'quote'
     || ((model.value === 'appointment' || model.value === 'visit') && menu.value.length > 0)
     || (model.value === 'class' && batches.value.length > 0))
+
+// The top and the bottom bar, as in the app: the kind's own number, its lowest price and the next step.
+const lowest = (list) => list.map(Number).filter(n => n > 0).sort((a, b) => a - b)[0] || null
+const fromPrice = computed(() => ({
+    session: lowest(sessions.value.map(s => s.price)),
+    quote: lowest([data.value?.service?.price_from]),
+    appointment: lowest(menu.value.map(m => m.price)),
+    visit: lowest(menu.value.map(m => m.price)),
+    class: lowest(batches.value.map(b => b.fee)),
+}[model.value] || null))
+const middle = computed(() => {
+    if (model.value === 'session' || model.value === 'quote') return capacityStat(profile.value.capacity, category.value.capacity_label, t)
+    if (model.value === 'class') return batches.value.length ? { value: String(batches.value.length), label: batches.value.length === 1 ? t('batch open') : t('batches open') } : null
+    return fromPrice.value ? { value: rupees(fromPrice.value), label: t('starting price') } : null
+})
+const stats = computed(() => placeStats(data.value?.summary, middle.value, t))
+const where = computed(() => (model.value === 'visit'
+    ? [t('Comes to your address'), hours.value?.area_km ? t('Travels up to {0} km').replace('{0}', hours.value.area_km) : ''].filter(Boolean).join(' · ')
+    : place.value.location || ''))
+const bar = computed(() => ({
+    session: { unit: t('a session'), note: profile.value.instant_booking ? t('Book online') : t('Free to enquire'), label: t('Check dates') },
+    quote: { unit: '', note: t('Free to enquire'), label: t('Check dates') },
+    appointment: { unit: '', note: t('Pay at the shop'), label: t('Book a time') },
+    visit: { unit: '', note: t('Pay after the work'), label: t('Book a visit') },
+    class: { unit: t('a month'), note: t('Pay at the class'), label: t('See batches') },
+}[model.value] || null))
+const know = computed(() => {
+    const rows = []
+    if (model.value === 'session' || model.value === 'quote') {
+        if (terms.value) rows.push({ icon: IndianRupee, title: terms.value })
+        rows.push(profile.value.instant_booking && model.value === 'session'
+            ? { icon: Zap, title: t('Book online right away'), sub: t('Or ask the place first') }
+            : { icon: Mail, title: t('Send an enquiry first'), sub: model.value === 'quote' ? t('They reply with a price') : t('The place replies with its price') })
+        if (model.value === 'session' && sessions.value.length) rows.push({ icon: Clock, title: t('Sessions'), sub: [...new Set(sessions.value.map(s => `${s.name} ${sessionTime(s)}`))].join(' · ') })
+        if (model.value === 'quote' && data.value?.service?.area_km) rows.push({ icon: Home, title: t('Serves within') + ` ${data.value.service.area_km} km` })
+    }
+    if ((model.value === 'appointment' || model.value === 'visit') && hours.value) {
+        rows.push({ icon: Clock, title: `${hhmm(hours.value.open_time)} – ${hhmm(hours.value.close_time)}`, sub: closedDays.value ? `${t('Closed on')} ${closedDays.value}` : '' })
+        rows.push(model.value === 'visit'
+            ? { icon: Wallet, title: t('Pay after the work'), sub: t('Pick a day and when they should arrive') }
+            : { icon: Wallet, title: t('Pay at the shop'), sub: t('Book a time in the app') })
+    }
+    if (model.value === 'class') rows.push({ icon: Wallet, title: t('Pay the fee at the class'), sub: t('Each month, to the teacher') })
+    return rows
+})
+const bookAt = ref(null)
+const hall = ref(null)
+
+// A hall's next dates (this month and next) for the strip under the highlights, as in the app.
+const soon = ref({})
+async function loadSoon() {
+    soon.value = {}
+    if (model.value !== 'session') return
+    const now = new Date()
+    const out = {}
+    for (const m of [new Date(now.getFullYear(), now.getMonth(), 1), new Date(now.getFullYear(), now.getMonth() + 1, 1)]) {
+        try {
+            const res = await axios.get(`/places/${route.params.id}/calendar`, { params: { month: ym(m), ...(data.value?.spaces?.[0]?.id ? { sub_court_id: data.value.spaces[0].id } : {}) } })
+            Object.assign(out, calendarDays(res.data))
+        } catch { /* the calendar below says what went wrong */ }
+    }
+    soon.value = out
+}
+watch(data, (d) => { if (d) loadSoon() })
+const dates = computed(() => comingDates(soon.value, new Date(), t))
+const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
+const dayOf = (d) => t(DAYS[new Date(`${d}T00:00:00`).getDay()])
+const pickDate = (d) => { hall.value?.openDate(d); toBooking() }
+const toBooking = () => bookAt.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+const share = () => sharePlace(place.value.name, `/places/${route.params.id}`)
+
 const howToPay = computed(() => ({
     appointment: t('Pay at the shop after the service.'),
     visit: t('Pay after the work is done.'),
@@ -79,7 +154,7 @@ const howToPay = computed(() => ({
 </script>
 
 <template>
-    <div class="min-h-full bg-white pb-28">
+    <div class="min-h-full bg-cream pb-28">
         <Teleport v-if="data" to="#header-subject">{{ place.name }}</Teleport>
 
         <div v-if="failed" class="px-5 py-16 text-center">
@@ -94,27 +169,11 @@ const howToPay = computed(() => ({
         </div>
 
         <template v-else>
-            <!-- Photos -->
-            <div v-if="photos.length" class="mt-2 flex snap-x snap-mandatory gap-2 overflow-x-auto px-5 scrollbar-hide">
-                <img v-photo v-for="(src, i) in photos" :key="i" :src="src" :alt="i === 0 ? place.name : ''" :loading="i ? 'lazy' : 'eager'"
-                    class="h-52 w-full shrink-0 snap-center rounded-3xl object-cover" :class="photos.length > 1 ? 'w-[88%]' : ''" @error="broken.push(src)" />
-            </div>
-
-            <!-- Name, kind, where -->
-            <div class="px-5 pt-4">
-                <p class="text-[12.5px] font-bold uppercase tracking-wide text-primary">{{ label(category) }}</p>
-                <h1 class="mt-0.5 text-[24px] font-bold leading-tight text-on-surface">{{ place.name }}</h1>
-                <p v-if="place.location" class="mt-1 flex items-start gap-1 text-[14px] text-on-surface-variant">
-                    <MapPin :size="15" class="mt-0.5 shrink-0" />{{ place.location }}<template v-if="place.landmark">, {{ place.landmark }}</template>
-                </p>
-                <div class="mt-3 flex flex-wrap gap-2">
-                    <a v-if="tel" :href="tel" class="place-act"><Phone :size="15" />{{ t('Call') }}</a>
-                    <a v-if="maps" :href="maps" target="_blank" rel="noopener" class="place-act"><Navigation :size="15" />{{ t('Directions') }}</a>
-                </div>
-            </div>
+            <PlaceHero :photos="photos" :kind="label(category)" :name="place.name" :where="where" :stats="stats"
+                :place="place" :show-directions="model !== 'visit'" @share="share" />
 
             <!-- Licence -->
-            <div v-if="licence" class="mx-5 mt-4 flex gap-3 rounded-2xl border border-secondary/30 bg-secondary/5 p-3.5">
+            <div v-if="licence" class="mx-5 mt-5 flex gap-3 rounded-2xl border border-secondary/30 bg-secondary/5 p-3.5">
                 <BadgeCheck :size="22" class="shrink-0 text-secondary" />
                 <div>
                     <p class="text-[14px] font-bold text-on-surface">{{ t('Licence checked by KoCourt') }}</p>
@@ -122,75 +181,53 @@ const howToPay = computed(() => ({
                 </div>
             </div>
 
-            <!-- What it offers, by its booking model -->
-            <section v-if="model === 'session' && sessions.length" class="place-block">
-                <h2 class="place-h">{{ t('Halls and spaces') }}</h2>
-                <p v-if="profile.capacity" class="mb-2 flex items-center gap-1.5 text-[14px] text-on-surface-variant"><Users :size="15" />{{ profile.capacity }} {{ t('guests') }}</p>
-                <ul class="divide-y divide-surface-variant/40 rounded-2xl border border-surface-variant/50">
-                    <li v-for="s in sessions" :key="s.id" class="flex items-center justify-between gap-3 p-3.5">
-                        <div>
-                            <p class="text-[15px] font-bold text-on-surface">{{ s.name }}</p>
-                            <p class="text-[13px] text-on-surface-variant">{{ sessionTime(s) }}</p>
-                        </div>
-                        <p v-if="s.price" class="text-[15px] font-bold text-on-surface">{{ rupees(s.price) }}</p>
-                    </li>
+            <section v-if="details.length" class="place-block">
+                <h2 class="place-h">{{ t('Highlights') }}</h2>
+                <ul class="flex flex-wrap gap-2">
+                    <li v-for="d in details" :key="d" class="rounded-full border border-outline-variant bg-white px-3 py-1.5 text-[13px] font-semibold text-on-surface">{{ d }}</li>
                 </ul>
             </section>
 
-            <section v-if="model === 'quote'" class="place-block">
-                <div class="grid grid-cols-2 gap-3">
-                    <div v-if="data.service?.price_from" class="place-stat">
-                        <p class="place-stat-k">{{ t('From') }}</p>
-                        <p class="place-stat-v">{{ rupees(data.service.price_from) }}</p>
-                    </div>
-                    <div v-if="data.service?.area_km" class="place-stat">
-                        <p class="place-stat-k">{{ t('Serves within') }}</p>
-                        <p class="place-stat-v">{{ data.service.area_km }} km</p>
-                    </div>
-                    <div v-if="profile.capacity" class="place-stat">
-                        <p class="place-stat-k">{{ category.capacity_label ? t(category.capacity_label) : t('guests') }}</p>
-                        <p class="place-stat-v">{{ profile.capacity }}</p>
-                    </div>
+            <section v-if="dates.length" class="mt-6">
+                <div class="flex items-end justify-between px-5">
+                    <h2 class="place-h">{{ t('Coming dates') }}</h2>
+                    <button type="button" class="mb-2.5 text-[14px] font-bold text-primary" @click="toBooking">{{ t('Full calendar') }}</button>
+                </div>
+                <div class="flex gap-2 overflow-x-auto px-5 scrollbar-hide">
+                    <button v-for="d in dates" :key="d.date" type="button" :disabled="d.state === 'full'" @click="pickDate(d.date)"
+                        class="flex h-[84px] w-[76px] shrink-0 flex-col items-center justify-center rounded-[14px] border-[1.5px]"
+                        :class="d.state === 'full' ? 'border-[#EFE9DC] bg-[#EFE9DC]' : d.state === 'free' ? 'border-secondary bg-white' : 'border-outline-variant bg-white'">
+                        <span class="text-[11px] font-bold text-on-surface-variant">{{ dayOf(d.date) }}</span>
+                        <span class="text-[20px] font-extrabold" :class="d.state === 'full' ? 'text-on-surface-variant' : 'text-on-surface'">{{ Number(d.date.slice(8)) }}</span>
+                        <span class="max-w-full truncate px-1 text-[11px] font-extrabold" :class="d.state === 'full' ? 'text-on-surface-variant' : d.state === 'free' ? 'text-secondary' : 'text-[#B45309]'">{{ d.word }}</span>
+                    </button>
                 </div>
             </section>
 
-            <section v-if="(model === 'appointment' || model === 'visit') && hours" class="place-block">
-                <div class="grid grid-cols-2 gap-3">
-                    <div class="place-stat">
-                        <p class="place-stat-k flex items-center gap-1"><Clock :size="13" />{{ t('Open') }}</p>
-                        <p class="place-stat-v">{{ hhmm(hours.open_time) }} – {{ hhmm(hours.close_time) }}</p>
-                    </div>
-                    <div v-if="closedDays" class="place-stat">
-                        <p class="place-stat-k">{{ t('Closed on') }}</p>
-                        <p class="place-stat-v">{{ closedDays }}</p>
-                    </div>
-                    <div v-if="model === 'visit' && hours.area_km" class="place-stat">
-                        <p class="place-stat-k flex items-center gap-1"><Home :size="13" />{{ t('Comes to you within') }}</p>
-                        <p class="place-stat-v">{{ hours.area_km }} km</p>
-                    </div>
-                </div>
-                <p v-if="!menu.length" class="mt-4 text-[13.5px] text-on-surface-variant">{{ t('No services listed yet. Call them to book.') }}</p>
-            </section>
+            <!-- Booking, by its booking model -->
+            <div ref="bookAt" class="scroll-mt-20">
 
-            <ClassBooking v-if="model === 'class' && batches.length" :place="place" :batches="batches" />
+                <section v-if="(model === 'appointment' || model === 'visit') && hours && !menu.length" class="place-block">
+                    <p class="rounded-2xl bg-[#FFF4E5] p-3.5 text-[13.5px] text-on-surface">{{ t('No services listed yet. Call them to book.') }}</p>
+                </section>
 
-            <!-- Booking on the web: halls by the session, services by the date -->
-            <HallBooking v-if="model === 'session' && sessions.length" :place="place" :spaces="data.spaces || []" :instant="!!profile.instant_booking" />
-            <ServiceBooking v-if="model === 'quote'" :place="place" :kind="category.key || ''" />
-            <TimeBooking v-if="(model === 'appointment' || model === 'visit') && hours && menu.length" :place="place" :hours="hours" :visit="model === 'visit'" />
+                <ClassBooking v-if="model === 'class' && batches.length" :place="place" :batches="batches" />
 
-            <!-- About and details -->
+                <!-- Booking on the web: halls by the session, services by the date -->
+                <HallBooking v-if="model === 'session' && sessions.length" ref="hall" :place="place" :spaces="data.spaces || []" :instant="!!profile.instant_booking" />
+                <ServiceBooking v-if="model === 'quote'" :place="place" :kind="category.key || ''" />
+                <TimeBooking v-if="(model === 'appointment' || model === 'visit') && hours && menu.length" :place="place" :hours="hours" :visit="model === 'visit'" />
+            </div>
+
             <section v-if="place.description" class="place-block">
                 <h2 class="place-h">{{ t('About') }}</h2>
                 <p class="whitespace-pre-line text-[14.5px] leading-relaxed text-on-surface-variant">{{ place.description }}</p>
             </section>
-            <section v-if="details.length" class="place-block">
-                <h2 class="place-h">{{ t('Details') }}</h2>
-                <ul class="flex flex-wrap gap-2">
-                    <li v-for="d in details" :key="d" class="rounded-full bg-surface-container px-3 py-1.5 text-[13px] font-medium text-on-surface">{{ d }}</li>
-                </ul>
-            </section>
+            <PlaceReviews v-if="data.summary?.reviews" :summary="data.summary" class="place-block" />
+            <PlaceKnow :rows="know" :place="model === 'visit' ? null : place" class="place-block" />
         </template>
+
+        <PlaceBookBar v-if="data && booksHere && bar" :price="fromPrice ? rupees(fromPrice) : ''" :unit="bar.unit" :note="bar.note" :label="bar.label" @go="toBooking" />
 
         <!-- Booking in the app, for the kinds the web can't book yet -->
         <div v-if="data && !booksHere" class="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[430px] border-t border-surface-variant/40 bg-white/95 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
@@ -206,10 +243,6 @@ const howToPay = computed(() => ({
 </template>
 
 <style scoped>
-.place-act { @apply inline-flex h-10 items-center gap-1.5 rounded-full border border-surface-variant/60 px-4 text-[14px] font-bold text-on-surface; }
 .place-block { @apply mt-6 px-5; }
-.place-h { @apply mb-2.5 text-[17px] font-bold text-on-surface; }
-.place-stat { @apply rounded-2xl bg-surface-container-low p-3.5; }
-.place-stat-k { @apply text-[12px] font-semibold text-on-surface-variant; }
-.place-stat-v { @apply mt-0.5 text-[16px] font-bold text-on-surface; }
+.place-h { @apply mb-2.5 text-[19px] font-extrabold text-on-surface; }
 </style>

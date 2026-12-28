@@ -115,6 +115,7 @@ class _ServiceViewState extends State<ServiceView> {
       body: CustomScrollView(
         slivers: [
           PlaceHeroBar(
+            stats: placeStats(summary, middle: capacityStat(_profile['capacity'], _category['capacity_label'])),
             photos: placePhotos(_place),
             kind: trLabel(_category),
             name: '${_place['name']}',
@@ -126,7 +127,7 @@ class _ServiceViewState extends State<ServiceView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PlaceStatsStrip(stats: placeStats(summary, middle: capacityStat(_profile['capacity'], _category['capacity_label']))),
+                const SizedBox(height: 16),
                 PlaceActions(place: _place, onShare: share),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),

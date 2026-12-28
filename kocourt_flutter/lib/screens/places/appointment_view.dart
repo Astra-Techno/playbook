@@ -204,6 +204,10 @@ class _AppointmentViewState extends State<AppointmentView> {
       body: CustomScrollView(
         slivers: [
           PlaceHeroBar(
+            stats: placeStats(
+                    summary,
+                    middle: prices.isEmpty ? null : PlaceStat(rupees(prices.first), tr('starting price')),
+                  ),
             photos: placePhotos(_place),
             kind: trLabel(_category),
             name: '${_place['name']}',
@@ -215,12 +219,7 @@ class _AppointmentViewState extends State<AppointmentView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PlaceStatsStrip(
-                  stats: placeStats(
-                    summary,
-                    middle: prices.isEmpty ? null : PlaceStat(rupees(prices.first), tr('starting price')),
-                  ),
-                ),
+                const SizedBox(height: 16),
                 // A home service comes to you: call or message, no directions to them.
                 PlaceActions(place: _place, onShare: share, showDirections: !_visit),
                 Padding(

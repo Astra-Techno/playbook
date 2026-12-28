@@ -52,6 +52,7 @@ class ClassPlaceView extends StatelessWidget {
       body: CustomScrollView(
         slivers: [
           PlaceHeroBar(
+            stats: placeStats(summary, middle: batches.isEmpty ? null : PlaceStat('${batches.length}', batches.length == 1 ? tr('batch open') : tr('batches open'))),
             photos: placePhotos(place),
             kind: trLabel(_category),
             name: '${place['name']}',
@@ -63,9 +64,7 @@ class ClassPlaceView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PlaceStatsStrip(
-                  stats: placeStats(summary, middle: batches.isEmpty ? null : PlaceStat('${batches.length}', batches.length == 1 ? tr('batch open') : tr('batches open'))),
-                ),
+                const SizedBox(height: 16),
                 PlaceActions(place: place, onShare: share),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
