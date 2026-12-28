@@ -190,7 +190,6 @@ class _AppointmentViewState extends State<AppointmentView> {
 
   @override
   Widget build(BuildContext context) {
-    final brand = context.brand;
     final details = detailLines((widget.data['profile'] as Map?)?['details'], widget.fields);
     final today = _visit ? '' : hoursToday(_appointment);
     final travel = _visit ? travelLine(_appointment['area_km']) : null;

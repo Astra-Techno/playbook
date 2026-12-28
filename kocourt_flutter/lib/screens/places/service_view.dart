@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
-import '../court_details/venue_contact.dart';
 import 'places_logic.dart';
 import 'place_photos.dart';
 import 'place_page.dart';
