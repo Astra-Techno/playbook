@@ -258,7 +258,7 @@ class AppTheme {
     // Noto Sans with Noto Sans Tamil, bundled (see fonts.dart).
     final body = AppFonts.bodyTheme();
     TextStyle head(TextStyle? s) => AppFonts.display(textStyle: s, fontWeight: FontWeight.w700);
-    final textTheme = body.copyWith(
+    final shaped = body.copyWith(
       displayLarge: head(body.displayLarge),
       displayMedium: head(body.displayMedium),
       displaySmall: head(body.displaySmall),
@@ -267,8 +267,18 @@ class AppTheme {
       headlineSmall: head(body.headlineSmall),
       titleLarge: head(body.titleLarge),
     );
+    // Every digit takes the same width, so prices, times and counters don't jiggle as they change.
+    TextStyle? tab(TextStyle? s) => s?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    final textTheme = shaped.copyWith(
+      displayLarge: tab(shaped.displayLarge), displayMedium: tab(shaped.displayMedium), displaySmall: tab(shaped.displaySmall),
+      headlineLarge: tab(shaped.headlineLarge), headlineMedium: tab(shaped.headlineMedium), headlineSmall: tab(shaped.headlineSmall),
+      titleLarge: tab(shaped.titleLarge), titleMedium: tab(shaped.titleMedium), titleSmall: tab(shaped.titleSmall),
+      bodyLarge: tab(shaped.bodyLarge), bodyMedium: tab(shaped.bodyMedium), bodySmall: tab(shaped.bodySmall),
+      labelLarge: tab(shaped.labelLarge), labelMedium: tab(shaped.labelMedium), labelSmall: tab(shaped.labelSmall),
+    );
     final radius = BorderRadius.circular(AppRadius.md);
 
+    // Smooth (continuous) corners on buttons, cards, dialogs and sheets, like iOS app icons.
     OutlineInputBorder border(Color color, {double width = 1}) => OutlineInputBorder(
           borderRadius: radius,
           borderSide: BorderSide(color: color, width: width),
@@ -355,7 +365,7 @@ class AppTheme {
           foregroundColor: brand.onPrimary,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-          shape: RoundedRectangleBorder(borderRadius: radius),
+          shape: RoundedSuperellipseBorder(borderRadius: radius),
           textStyle: AppFonts.body(fontSize: 15, fontWeight: FontWeight.w700),
         ),
       ),
@@ -365,7 +375,7 @@ class AppTheme {
           foregroundColor: brand.onPrimary,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape: RoundedRectangleBorder(borderRadius: radius),
+          shape: RoundedSuperellipseBorder(borderRadius: radius),
           textStyle: AppFonts.body(fontSize: 15, fontWeight: FontWeight.w700),
         ),
       ),
@@ -380,7 +390,7 @@ class AppTheme {
           foregroundColor: brand.ink,
           side: const BorderSide(color: AppColors.border),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape: RoundedRectangleBorder(borderRadius: radius),
+          shape: RoundedSuperellipseBorder(borderRadius: radius),
           textStyle: AppFonts.body(fontSize: 15, fontWeight: FontWeight.w700),
         ),
       ),
@@ -421,7 +431,7 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: AppColors.surfaceWhite,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
+        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
         titleTextStyle: AppFonts.display(
           color: brand.ink,
           fontSize: 19,
@@ -437,7 +447,7 @@ class AppTheme {
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: AppColors.surfaceWhite,
         elevation: 0,
-        shape: const RoundedRectangleBorder(
+        shape: const RoundedSuperellipseBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
         ),
         showDragHandle: false,
@@ -451,14 +461,14 @@ class AppTheme {
           fontWeight: FontWeight.w600,
           fontSize: 14,
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
         elevation: 0,
       ),
       cardTheme: CardThemeData(
         color: Colors.white,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
+        shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
           side: const BorderSide(color: AppColors.border),
         ),
@@ -478,7 +488,7 @@ class AppTheme {
         backgroundColor: brand.primary,
         foregroundColor: brand.onPrimary,
         elevation: 2,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
         extendedTextStyle: AppFonts.body(fontSize: 15, fontWeight: FontWeight.w700),
       ),
       listTileTheme: ListTileThemeData(

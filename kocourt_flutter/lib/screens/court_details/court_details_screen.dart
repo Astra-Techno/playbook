@@ -18,7 +18,6 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:intl/intl.dart';
 import '../../core/lang.dart';
 
@@ -527,7 +526,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
   Widget build(BuildContext context) {
     if (_loading) {
       return const Scaffold(
-        body: AppLoader(),
+        body: AppLoader.page(),
       );
     }
 
@@ -626,9 +625,9 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                     child: _photos.length > 1
                         ? PageView.builder(
                             itemCount: _photos.length,
-                            itemBuilder: (_, i) => CachedNetworkImage(imageUrl: _photos[i], fit: BoxFit.cover),
+                            itemBuilder: (_, i) => AppPhoto(_photos[i]),
                           )
-                        : CachedNetworkImage(imageUrl: _photos.isNotEmpty ? _photos.first : imageUrl, fit: BoxFit.cover),
+                        : AppPhoto(_photos.isNotEmpty ? _photos.first : imageUrl),
                   ),
                   const DecoratedBox(
                     decoration: BoxDecoration(

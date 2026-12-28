@@ -263,6 +263,8 @@ const ownerTamil = <String, String>{
   'Fee': 'கட்டணம்',
   'Hours without a rule use the hourly rate.': 'விதி இல்லாத மணி நேரங்களுக்கு மணிநேரக் கட்டணமே பொருந்தும்.',
   'Keep': 'வைத்திரு',
+  'Price rule deleted': 'விலை விதி நீக்கப்பட்டது',
+  'Time reopened for bookings': 'முன்பதிவுக்கு நேரம் மீண்டும் திறக்கப்பட்டது',
   'Keep closed': 'மூடியே வை',
   'Kind': 'வகை',
   'Landmark (optional)': 'அடையாளம் (விருப்பம்)',

@@ -367,7 +367,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(body: AppLoader());
+      return const Scaffold(body: AppLoader.page());
     }
 
     if (_booking == null) {

@@ -391,11 +391,7 @@ class PlaceCard extends StatelessWidget {
                     fit: StackFit.expand,
                     children: [
                       image.isNotEmpty
-                          ? Image.network(
-                              image,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => _PlaceArt(category: '${place['category']}'),
-                            )
+                          ? AppPhoto(image, error: _PlaceArt(category: '${place['category']}'))
                           : _PlaceArt(category: '${place['category']}'),
                       // The price on the photo, as on a Sports card.
                       if (price != null)

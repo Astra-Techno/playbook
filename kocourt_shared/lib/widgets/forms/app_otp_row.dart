@@ -54,6 +54,9 @@ class AppOtpRow extends StatelessWidget {
             focusNode: focusNodes[i],
             textAlign: TextAlign.center,
             keyboardType: TextInputType.number,
+            // The keyboard offers the code from the SMS (iOS and Android); it lands in the
+            // first box and is spread across the rest.
+            autofillHints: i == 0 ? const [AutofillHints.oneTimeCode] : null,
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w800,

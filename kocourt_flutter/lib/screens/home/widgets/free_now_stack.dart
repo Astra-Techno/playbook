@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../../../core/lang.dart';
@@ -171,11 +170,7 @@ class _VenueCard extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      CachedNetworkImage(
-                        imageUrl: getVenueImage(venue),
-                        fit: BoxFit.cover,
-                        errorWidget: (_, _, _) => ColoredBox(color: sportTint(venue['type']).bg),
-                      ),
+                      AppPhoto(getVenueImage(venue), tint: sportTint(venue['type']).bg),
                       // v5: photos fade into the white card instead of darkening.
                       const Align(
                         alignment: Alignment.bottomCenter,

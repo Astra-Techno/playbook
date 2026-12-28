@@ -41,6 +41,8 @@ export 'widgets/sheets/profile_edit_sheet.dart';
 export 'widgets/app_dialog.dart';
 export 'widgets/app_feedback.dart';
 export 'widgets/app_loader.dart';
+export 'widgets/app_photo.dart';
+export 'widgets/undo.dart';
 export 'widgets/load_error.dart';
 export 'widgets/app_nav_bar.dart';
 export 'widgets/forms/form_gap.dart';

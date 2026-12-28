@@ -236,17 +236,25 @@ class _BlockSlotsScreenState extends State<BlockSlotsScreen> {
     );
   }
 
+  /// Reopened at once, with Undo for five seconds; the server is told when the bar goes.
   Future<void> _removeBlock(int id) async {
-    final ok = await AppConfirmDialog.show(context,
-        title: ot('Reopen this time?'), body: ot('Players can book these hours again.'), confirmLabel: ot('Reopen'), cancelLabel: ot('Keep closed'));
-    if (ok != true || !mounted) return;
-    try {
-      await Api().delete('/blocked-slots/$id');
-      _load();
-    } catch (caught) {
-      if (!mounted) return;
-      context.toastError(Api.failureMessage(caught, fallback: ot('Could not remove this closure.')));
-    }
+    final at = _blocked.indexWhere((b) => b['id'] == id);
+    if (at < 0) return;
+    final block = _blocked[at];
+    await undoable(
+      context,
+      message: ot('Time reopened for bookings'),
+      undoLabel: ot('Undo'),
+      failed: ot('Could not remove this closure.'),
+      hide: () => setState(() => _blocked.removeAt(at)),
+      restore: () {
+        if (mounted) setState(() => _blocked.insert(at.clamp(0, _blocked.length), block));
+      },
+      commit: () async {
+        await Api().delete('/blocked-slots/$id');
+        if (mounted) _load();
+      },
+    );
   }
 
   @override

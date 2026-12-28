@@ -33,7 +33,7 @@ class _PlacePhotosState extends State<PlacePhotos> {
         PageView.builder(
           itemCount: photos.length,
           onPageChanged: (i) => setState(() => _at = i),
-          itemBuilder: (_, i) => Image.network(photos[i], fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+          itemBuilder: (_, i) => AppPhoto(photos[i]),
         ),
         if (photos.length > 1)
           Positioned(

@@ -50,7 +50,7 @@ class _HallBookingScreenState extends State<HallBookingScreen> {
       );
     }
     final o = _order;
-    if (o == null) return const Scaffold(body: AppLoader());
+    if (o == null) return const Scaffold(body: AppLoader.page());
     final brand = context.brand;
     final now = DateTime.now();
     final cancelled = o['status'] != 'confirmed';

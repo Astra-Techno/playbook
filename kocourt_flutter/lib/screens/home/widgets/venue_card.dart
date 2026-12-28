@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'day_strip.dart';
 import '../home_logic.dart';
@@ -143,16 +142,9 @@ class _VenueCardState extends State<VenueCard> with TickerProviderStateMixin {
                         aspectRatio: 16 / 10,
                         child: Hero(
                           tag: venuePhotoHeroTag(widget.venue['id']),
-                          child: CachedNetworkImage(
-                          imageUrl: imageUrl,
-                          fit: BoxFit.cover,
-                          placeholder: (_, __) => Container(
-                            color: AppColors.surfaceDim,
-                            child: Center(
-                              child: Icon(Icons.sports_tennis, size: 40, color: AppColors.textDisabled),
-                            ),
-                          ),
-                          errorWidget: (_, __, ___) => Container(
+                          child: AppPhoto(
+                          imageUrl,
+                          error: Container(
                             color: AppColors.surfaceDim,
                             child: Center(
                               child: Icon(Icons.image_not_supported_outlined, size: 40, color: AppColors.textDisabled),

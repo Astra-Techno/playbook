@@ -168,17 +168,25 @@ class _PricingScreenState extends State<PricingScreen> {
     );
   }
 
+  /// Gone at once, with Undo for five seconds; the server is told when the bar goes.
   Future<void> _deleteRule(int id) async {
-    final ok = await AppConfirmDialog.show(context,
-        title: ot('Delete this price rule?'), body: ot('New bookings will use the venue rate for these hours.'), confirmLabel: ot('Delete'), cancelLabel: ot('Keep'));
-    if (ok != true || !mounted) return;
-    try {
-      await Api().delete('/pricing-rules/$id');
-      _load();
-    } catch (caught) {
-      if (!mounted) return;
-      context.toastError(Api.failureMessage(caught, fallback: ot('Could not delete this rule.')));
-    }
+    final at = _rules.indexWhere((r) => r['id'] == id);
+    if (at < 0) return;
+    final rule = _rules[at];
+    await undoable(
+      context,
+      message: ot('Price rule deleted'),
+      undoLabel: ot('Undo'),
+      failed: ot('Could not delete this rule.'),
+      hide: () => setState(() => _rules.removeAt(at)),
+      restore: () {
+        if (mounted) setState(() => _rules.insert(at.clamp(0, _rules.length), rule));
+      },
+      commit: () async {
+        await Api().delete('/pricing-rules/$id');
+        if (mounted) _load();
+      },
+    );
   }
 
   @override

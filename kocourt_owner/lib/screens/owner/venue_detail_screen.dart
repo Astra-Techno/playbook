@@ -84,7 +84,7 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(body: AppLoader());
+      return const Scaffold(body: AppLoader.page());
     }
     if (_court == null) {
       return Scaffold(
