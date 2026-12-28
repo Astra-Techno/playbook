@@ -12,6 +12,8 @@ dependencies:
   cupertino_icons: ^1.0.8
   kocourt_shared:
     path: ../kocourt_shared
+  # Section drawings on Home
+  flutter_svg: ^2.5.1
   # State management
   provider: ^6.1.2
   # HTTP
@@ -81,3 +83,4 @@ flutter:
   assets:
     - assets/
     - assets/images/
+    - assets/sections/

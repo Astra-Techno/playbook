@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'home_sections.dart';
+import 'section_art.dart';
 import 'sections_logic.dart';
 import '../../core/lang.dart';
 
@@ -437,58 +438,48 @@ class SectionGrid extends StatelessWidget {
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: GridView.count(
-        crossAxisCount: 4,
-        shrinkWrap: true,
-        padding: EdgeInsets.zero,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        childAspectRatio: inTamil ? 0.74 : 0.86,
-        children: tiles,
-      ),
+      child: LayoutBuilder(builder: (context, box) {
+        // Two drawn tiles a row: the drawing at its own aspect, then the name.
+        final w = (box.maxWidth - 12) / 2;
+        final labelH = inTamil ? 40.0 : 24.0;
+        return GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          padding: EdgeInsets.zero,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 14,
+          crossAxisSpacing: 12,
+          childAspectRatio: w / (w / sectionArtAspect + 6 + labelH),
+          children: tiles,
+        );
+      }),
     );
   }
 
   Widget _tile(BuildContext context, String key, String label, IconData icon, VoidCallback onTap) {
-    final t = sectionTint(key);
     return Semantics(
       button: true,
       identifier: 'section_$key',
       label: label,
       excludeSemantics: true,
-      child: Material(
-        color: Colors.white,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
         borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onTap();
-          },
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.playerBorder)),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(color: t.bg, borderRadius: BorderRadius.circular(12)),
-                  child: Icon(icon, size: 22, color: t.fg),
-                ),
-                const SizedBox(height: 6),
-                Flexible(
-                  child: Text(label,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: inTamil ? 10.5 : 12, height: 1.2, fontWeight: FontWeight.w600, color: context.brand.ink)),
-                ),
-              ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SectionArt(sectionKey: key, fallbackIcon: icon),
+            const SizedBox(height: 6),
+            Flexible(
+              child: Text(label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: inTamil ? 12.5 : 14, height: 1.25, fontWeight: FontWeight.w800, color: context.brand.ink)),
             ),
-          ),
+          ],
         ),
       ),
     );

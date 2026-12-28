@@ -104,3 +104,22 @@ export function sectionGreeting(key, first, tr = (s) => s) {
     const name = String(first || '').trim()
     return name ? tr(named).replace('{0}', name) : tr(plain)
 }
+
+// Each section's drawing (public/section-art/<key>.svg) and its own cut-out shape,
+// the same shapes as the customer app's section_art.dart.
+const ART = new Set(['sports', 'venues', 'events', 'beauty', 'home', 'health', 'learning', 'vehicles', 'repairs', 'pets', 'everyday'])
+const SHAPES = {
+    sports: { clipPath: 'polygon(0 0, 100% 0, 100% 38%, 93% 50%, 100% 62%, 100% 100%, 0 100%, 0 62%, 7% 50%, 0 38%)', borderRadius: '14px' },
+    venues: { borderRadius: '50% 50% 14px 14px / 44% 44% 14px 14px' },
+    events: { clipPath: 'polygon(0 100%, 0 34%, 14% 34%, 14% 22%, 28% 22%, 28% 11%, 40% 11%, 40% 0, 60% 0, 60% 11%, 72% 11%, 72% 22%, 86% 22%, 86% 34%, 100% 34%, 100% 100%)', borderRadius: '0 0 14px 14px' },
+    beauty: { borderRadius: '38% 14px 38% 14px / 50% 14px 50% 14px' },
+    home: { clipPath: 'polygon(18% 0, 82% 0, 100% 50%, 82% 100%, 18% 100%, 0 50%)' },
+    health: { borderRadius: '9999px' },
+    learning: { clipPath: 'polygon(0 0, 80% 0, 100% 28%, 100% 100%, 0 100%)', borderRadius: '14px 0 14px 14px' },
+    vehicles: { clipPath: 'polygon(11% 0, 100% 0, 89% 100%, 0 100%)', borderRadius: '14px' },
+    repairs: { clipPath: 'polygon(12% 0, 88% 0, 100% 16%, 100% 84%, 88% 100%, 12% 100%, 0 84%, 0 16%)', borderRadius: '14px' },
+    pets: { borderRadius: '50% 50% 30% 30% / 50% 50% 30% 30%' },
+    everyday: { clipPath: 'polygon(10% 0, 100% 0, 100% 100%, 10% 100%, 0 50%)', borderRadius: '14px' },
+}
+export const sectionArt = (key) => (ART.has(key) ? `/section-art/${key}.svg` : '')
+export const sectionShape = (key) => SHAPES[key] || { borderRadius: '14px' }
