@@ -15,6 +15,7 @@ import { t, label, lang } from '../i18n'
 import { sections, loadSections, sectionIcon, sectionTint, SECTION_TABS, searchSections } from '../utils/sections'
 import { findSpot } from '../utils/where'
 import { rupees } from '../utils/format'
+import { freeWhen, nearPrice, nearKind } from '../utils/near'
 import { playTarget, ensureStrips, strips, nextFreeHour, hourLabel } from '../utils/playTime'
 import UpcomingStrip from '../components/home/UpcomingStrip.vue'
 import LangSwitch from '../components/LangSwitch.vue'
@@ -104,23 +105,6 @@ const fetchNear = async () => {
         near.value = { popular: res.data.popular || [], free_now: res.data.free_now || [] }
     } catch { near.value = { popular: [], free_now: [] } }
 }
-const clock = (hhmm) => {
-    const [h, m] = `${hhmm}`.split(':').map(Number)
-    if (Number.isNaN(h)) return ''
-    return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h < 12 ? 'AM' : 'PM'}`
-}
-const freeWhen = (x) => {
-    const f = x.free || {}
-    const at = f.at ? clock(f.at) : ''
-    if (Number(f.day) === 1) return at ? t('Tomorrow {0}').replace('{0}', at) : t('Free tomorrow')
-    return at ? t('Free {0}').replace('{0}', at) : t('Free today')
-}
-const nearPrice = (x) => {
-    if (!(Number(x.from_price) > 0)) return ''
-    const r = rupees(x.from_price)
-    return ({ hour: t('{0} an hour'), visit: t('{0} a visit'), month: t('{0} a month') }[x.unit] || t('from {0}')).replace('{0}', r)
-}
-const nearKind = (x) => (lang.value === 'ta' && x.kind_ta) || x.kind || ''
 const nearLink = (x) => (x.page === 'court' ? `/courts/${x.id}` : `/places/${x.id}`)
 // Courts with a free hour first (their own strips), then places and services of every section.
 const freeCards = computed(() => [

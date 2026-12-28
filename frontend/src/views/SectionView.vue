@@ -1,27 +1,38 @@
 <script setup>
-// One section of Home (Halls, Wedding services, Classes…): its menu, then KoCourt businesses
-// near the customer by kind, then the places not on KoCourt yet. Sports stays on Home.
+// One section of Home (Halls, Wedding services, Beauty, Classes…), laid out like Sports and
+// like the app: the menu, a search, what is free today / tomorrow / this weekend, the
+// customer's bookings and enquiries, popular in the section, each kind as an icon tile,
+// sorts, picture cards, then the places not on KoCourt yet. Sports stays on /sports.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
-import { MapPin, Zap, Users } from 'lucide-vue-next'
+import { MapPin, Users, Search, X, CalendarDays, MessagesSquare, ChevronRight } from 'lucide-vue-next'
 import SectionMenu from '../components/home/SectionMenu.vue'
 import GhostList from '../components/home/GhostList.vue'
-import { sections, loadSections, SECTION_TABS } from '../utils/sections'
+import { sections, loadSections, SECTION_TABS, sectionIcon, sectionTint } from '../utils/sections'
 import { findSpot } from '../utils/where'
+import { useAuthStore } from '../stores/auth'
 import { rupees } from '../utils/format'
 import { t, label } from '../i18n'
+import {
+    kindIcon, freeWhen, nearPrice, nearKind, ratingLine, placesMatching,
+    FREE_DAYS, dayChip, freeTitle, hasFreeRow, SORTS, sortLabel,
+} from '../utils/near'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 const spot = ref(null)
 const kind = ref(null)
 const places = ref(null)
 const failed = ref(false)
+const query = ref('')
+const sort = ref('nearby')
 
 const key = computed(() => String(route.params.key || ''))
 const section = computed(() => sections.value.find(s => s.key === key.value) || null)
 const kinds = computed(() => (section.value?.kinds || []).filter(k => k.key))
+const title = computed(() => (section.value ? label(section.value) : t(SECTION_TABS[key.value] || key.value)))
 
 onMounted(async () => {
     spot.value = await findSpot()
@@ -31,65 +42,181 @@ onMounted(async () => {
 watch([key, kinds], () => {
     if (!kinds.value.some(k => k.key === kind.value)) kind.value = kinds.value[0]?.key || null
 }, { immediate: true })
+watch(key, () => { query.value = ''; sort.value = 'nearby'; day.value = 'today' })
 
+// The list: one kind at a time, sorted as chosen (GET /places).
 async function load() {
     if (!kind.value) { places.value = []; return }
     places.value = null
     failed.value = false
     try {
-        const res = await axios.get('/places', { params: { category: kind.value, ...(spot.value || {}) } })
+        const res = await axios.get('/places', { params: { category: kind.value, sort: sort.value, ...(spot.value || {}) } })
         places.value = res.data?.places || []
     } catch { places.value = []; failed.value = true }
 }
-watch([kind, spot], load)
+watch([kind, spot, sort], load)
+const shown = computed(() => placesMatching(places.value || [], query.value))
+
+// Free and popular in this section (GET /explore/near?section=&day=).
+const day = ref('today')
+const near = ref({ popular: [], free_now: [] })
+const nearLoading = ref(true)
+let nearRequest = 0
+async function loadNear() {
+    if (!key.value) return
+    const request = ++nearRequest
+    nearLoading.value = true
+    try {
+        const res = await axios.get('/explore/near', { params: { section: key.value, day: day.value, ...(spot.value || {}) } })
+        if (request !== nearRequest) return
+        near.value = { popular: res.data?.popular || [], free_now: res.data?.free_now || [] }
+    } catch {
+        if (request === nearRequest) near.value = { popular: [], free_now: [] }
+    } finally {
+        if (request === nearRequest) nearLoading.value = false
+    }
+}
+watch([key, spot, day], loadNear, { immediate: true })
 
 const distance = (p) => (p.distance_km == null ? '' : `${Number(p.distance_km) < 10 ? Number(p.distance_km).toFixed(1) : Math.round(p.distance_km)} ${t('km away')}`)
+const kindTitle = computed(() => {
+    if (key.value === 'learning') return t('Classes near you')
+    if (key.value === 'home') return t('They come to you')
+    if (key.value === 'venues') return t('Book a place for your event')
+    if (key.value === 'events') return t('Services for your event')
+    return t('Book a time')
+})
+const open = (p) => router.push(`/places/${p.id}`)
 </script>
 
 <template>
-    <div class="min-h-full bg-white pb-8">
+    <div class="min-h-full bg-surface pb-8">
         <SectionMenu :spot="spot" />
 
-        <div class="px-5 pt-3">
-            <h1 class="text-[22px] font-bold leading-tight text-on-surface">{{ section ? label(section) : t(SECTION_TABS[key] || key) }}</h1>
-            <p v-if="section && !kinds.length" class="mt-1 text-[14px] text-on-surface-variant">{{ t('Nothing here takes bookings on KoCourt near you yet.') }}</p>
+        <div v-if="section && !kinds.length" class="px-5 pt-3">
+            <h1 class="text-[22px] font-bold leading-tight text-on-surface">{{ title }}</h1>
+            <p class="mt-1 text-[14px] text-on-surface-variant">{{ t('Nothing here takes bookings on KoCourt near you yet.') }}</p>
         </div>
 
         <template v-if="kinds.length">
-            <div v-if="kinds.length > 1" class="mt-3 flex gap-2 overflow-x-auto px-5 pb-1 scrollbar-hide" role="tablist">
-                <button v-for="k in kinds" :key="k.key" type="button" role="tab" :aria-selected="kind === k.key"
-                    class="h-9 shrink-0 rounded-full border px-3.5 text-[13px] font-semibold"
-                    :class="kind === k.key ? 'border-on-surface bg-on-surface text-white' : 'border-surface-variant/60 bg-surface-container-lowest text-on-surface-variant'"
-                    @click="kind = k.key">
-                    {{ label(k) }}<span v-if="k.count" class="ml-1 opacity-70">{{ k.count }}</span>
+            <h1 class="sr-only">{{ title }}</h1>
+            <!-- Search, as on Sports: narrows the list below -->
+            <label class="mx-5 mt-2 flex h-[50px] items-center gap-3 rounded-full border border-outline-variant bg-white px-4">
+                <Search :size="20" class="shrink-0 text-outline" />
+                <input v-model="query" type="search" :placeholder="t('Search {0}…').replace('{0}', title.toLowerCase())"
+                    class="min-w-0 flex-1 bg-transparent text-[14px] font-medium outline-none placeholder:text-outline" />
+                <button v-if="query" type="button" :aria-label="t('Clear')" class="text-outline" @click="query = ''"><X :size="18" /></button>
+            </label>
+
+            <!-- Free today / tomorrow / this weekend -->
+            <template v-if="hasFreeRow(key)">
+                <h2 class="px-5 pt-5 text-[20px] font-extrabold text-on-surface">{{ freeTitle(day) }}</h2>
+                <div class="flex gap-2 overflow-x-auto px-5 pt-2 scrollbar-hide" role="radiogroup" :aria-label="freeTitle(day)">
+                    <button v-for="d in FREE_DAYS" :key="d" type="button" role="radio" :aria-checked="day === d"
+                        class="h-9 shrink-0 rounded-full border px-4 text-[13.5px] font-bold"
+                        :class="day === d ? 'border-primary bg-primary text-white' : 'border-outline-variant bg-white text-on-surface'"
+                        @click="day = d">{{ dayChip(d) }}</button>
+                </div>
+                <p v-if="!near.free_now.length" class="px-5 pt-3 text-[14px] text-on-surface-variant">
+                    {{ nearLoading ? t('Checking who is free…') : t('Nothing free nearby on that day. Try another day.') }}</p>
+                <div v-else class="flex gap-2.5 overflow-x-auto px-5 pb-1 pt-3 scrollbar-hide">
+                    <button v-for="x in near.free_now" :key="x.id" type="button"
+                        class="flex h-[128px] w-[168px] shrink-0 flex-col rounded-[18px] border border-outline-variant bg-white p-3.5 text-left"
+                        @click="open(x)">
+                        <span class="flex items-center gap-1.5 text-[12px] font-extrabold text-[#15803D]"><span class="h-2 w-2 rounded-full bg-[#16A34A]"></span>{{ freeWhen(x) }}</span>
+                        <span class="mt-2 truncate text-[11px] font-extrabold uppercase tracking-[0.8px] text-on-surface-variant">{{ nearKind(x) }}</span>
+                        <span class="line-clamp-2 text-[15px] font-bold leading-[1.25] text-on-surface">{{ x.name }}</span>
+                        <span class="mt-auto truncate text-[12.5px] text-on-surface-variant">{{ nearPrice(x) || x.location }}</span>
+                    </button>
+                </div>
+            </template>
+
+            <!-- The customer's own bookings and enquiries, in Sports' "Games, events and classes" place -->
+            <div v-if="auth.isLoggedIn" class="space-y-2 px-5 pt-4">
+                <button v-for="tile in [
+                    { to: '/bookings', icon: CalendarDays, title: 'Your bookings', line: 'Times and payments' },
+                    { to: '/enquiries', icon: MessagesSquare, title: 'Your enquiries', line: 'Prices and replies' },
+                ]" :key="tile.to" type="button"
+                    class="flex w-full items-center gap-3 rounded-2xl border border-outline-variant bg-white px-3.5 py-3 text-left active:scale-[0.99]"
+                    @click="router.push(tile.to)">
+                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-primary/10 text-primary"><component :is="tile.icon" :size="19" /></span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-[14px] font-extrabold text-on-surface">{{ t(tile.title) }}</span>
+                        <span class="block truncate text-[12px] text-on-surface-variant">{{ t(tile.line) }}</span>
+                    </span>
+                    <ChevronRight :size="18" class="shrink-0 text-outline" />
                 </button>
             </div>
 
-            <h2 class="mt-4 px-5 text-[15px] font-bold text-on-surface-variant">{{ t('On KoCourt near you') }}</h2>
-            <div v-if="places === null" class="mt-2 space-y-3 px-5">
-                <div v-for="i in 3" :key="i" class="h-28 animate-pulse rounded-2xl bg-surface-container" />
+            <!-- Popular in the section -->
+            <template v-if="near.popular.length">
+                <h2 class="px-5 pb-1 pt-6 text-[19px] font-extrabold text-on-surface">{{ t('Popular in {0}').replace('{0}', title) }}</h2>
+                <button v-for="x in near.popular.slice(0, 4)" :key="`p${x.id}`" type="button" class="flex w-full items-center gap-3.5 px-5 py-[7px] text-left" @click="open(x)">
+                    <span class="relative flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-2xl" :style="{ background: sectionTint(key).fg }">
+                        <component :is="sectionIcon(key)" :size="30" class="text-white" />
+                        <img v-if="x.image_url" :src="x.image_url" alt="" class="absolute inset-0 h-full w-full object-cover" @error="$event.target.remove()" />
+                    </span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block truncate text-[11px] font-extrabold uppercase tracking-[0.8px]" :style="{ color: sectionTint(key).fg }">{{ nearKind(x) }}</span>
+                        <span class="block truncate text-[16px] font-bold text-on-surface">{{ x.name }}</span>
+                        <span class="mt-0.5 block truncate text-[13px] text-on-surface-variant">{{ [ratingLine(x), x.distance_km != null ? t('{0} km away').replace('{0}', x.distance_km) : '', nearPrice(x)].filter(Boolean).join(' · ') }}</span>
+                    </span>
+                </button>
+            </template>
+
+            <!-- Each kind as an icon tile, like the sport tiles -->
+            <div class="flex gap-2 overflow-x-auto px-5 pt-5 scrollbar-hide" role="tablist" :aria-label="title">
+                <button v-for="k in kinds" :key="k.key" type="button" role="tab" :aria-selected="kind === k.key"
+                    class="flex h-[84px] w-[100px] shrink-0 flex-col justify-between rounded-[18px] p-2.5 text-left transition-colors"
+                    :class="kind === k.key ? 'bg-primary text-white' : 'bg-primary/[0.08] text-primary'"
+                    @click="kind = k.key">
+                    <component :is="kindIcon(k.icon, key)" :size="24" />
+                    <span class="line-clamp-2 text-[11.5px] font-extrabold leading-[1.15]">{{ label(k) }}</span>
+                </button>
             </div>
-            <div v-else-if="failed" class="mx-5 mt-2 rounded-2xl bg-surface-container-low p-4 text-[14px]">
+
+            <h2 class="px-5 pt-5 text-[20px] font-extrabold text-on-surface">{{ kindTitle }}</h2>
+            <div class="flex gap-2 overflow-x-auto px-5 pt-2 scrollbar-hide" role="radiogroup" :aria-label="t('Sort')">
+                <button v-for="s in SORTS" :key="s" type="button" role="radio" :aria-checked="sort === s"
+                    class="h-9 shrink-0 rounded-full border px-4 text-[13.5px] font-bold"
+                    :class="sort === s ? 'border-primary bg-primary text-white' : 'border-outline-variant bg-white text-on-surface'"
+                    @click="sort = s">{{ sortLabel(s) }}</button>
+            </div>
+
+            <div v-if="places === null" class="mt-3 space-y-3 px-5">
+                <div v-for="i in 3" :key="i" class="h-60 animate-pulse rounded-[18px] bg-surface-container" />
+            </div>
+            <div v-else-if="failed" class="mx-5 mt-3 rounded-2xl bg-surface-container-low p-4 text-[14px]">
                 {{ t('This business could not be loaded.') }}
                 <button type="button" class="ml-2 font-bold text-primary" @click="load">{{ t('Try again') }}</button>
             </div>
-            <p v-else-if="!places.length" class="mx-5 mt-2 rounded-2xl bg-surface-container-low p-4 text-[14px] text-on-surface-variant">{{ t('Nothing found nearby.') }}</p>
-            <ul v-else class="mt-2 space-y-3 px-5">
-                <li v-for="p in places" :key="p.id">
-                    <button type="button" class="flex w-full gap-3 rounded-2xl border border-surface-variant/50 bg-surface-container-lowest p-3 text-left transition active:scale-[0.99]"
-                        @click="router.push(`/places/${p.id}`)">
-                        <img v-if="p.image_url" :src="p.image_url" alt="" loading="lazy" class="h-24 w-24 shrink-0 rounded-xl object-cover" @error="p.image_url = null" />
-                        <div v-else class="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-[28px] font-bold text-primary" aria-hidden="true">{{ (p.name || '?')[0] }}</div>
-                        <div class="min-w-0 flex-1">
-                            <p class="truncate text-[15.5px] font-bold text-on-surface">{{ p.name }}</p>
-                            <p class="mt-0.5 flex items-center gap-1 truncate text-[12.5px] text-on-surface-variant"><MapPin :size="12" class="shrink-0" />{{ p.location }}</p>
-                            <p class="mt-1 flex flex-wrap gap-x-3 text-[12.5px] text-on-surface-variant">
-                                <span v-if="distance(p)">{{ distance(p) }}</span>
-                                <span v-if="p.capacity" class="inline-flex items-center gap-1"><Users :size="12" />{{ p.capacity }}</span>
-                                <span v-if="p.instant_booking" class="inline-flex items-center gap-1 font-semibold text-secondary"><Zap :size="12" />Instant</span>
-                            </p>
-                            <p v-if="p.from_price" class="mt-1.5 text-[14px] font-bold text-on-surface">{{ t('From') }} {{ rupees(p.from_price) }}</p>
-                        </div>
+            <p v-else-if="!places.length" class="mx-5 mt-3 rounded-2xl bg-surface-container-low p-4 text-[14px] text-on-surface-variant">{{ t('Nothing found nearby.') }}</p>
+            <p v-else-if="!shown.length" class="mx-5 mt-3 rounded-2xl bg-surface-container-low p-4 text-center text-[14px] text-on-surface-variant">{{ t('Nothing matches “{0}”.').replace('{0}', query.trim()) }}</p>
+            <ul v-else class="mt-3 space-y-3 px-5">
+                <li v-for="p in shown" :key="p.id">
+                    <!-- Picture card, as on Sports: price and rating on the photo, when it is next free -->
+                    <button type="button" class="w-full overflow-hidden rounded-[18px] border border-outline-variant bg-white text-left transition active:scale-[0.99]" @click="open(p)">
+                        <span class="relative block h-[150px] bg-gradient-to-br from-primary/15 to-primary/5">
+                            <span class="absolute inset-0 flex items-center justify-center text-primary/60">
+                                <component :is="kindIcon(kinds.find(k => k.key === p.category)?.icon, key)" :size="44" :stroke-width="1.6" />
+                            </span>
+                            <img v-if="p.image_url" :src="p.image_url" alt="" loading="lazy" class="absolute inset-0 h-full w-full object-cover" @error="p.image_url = null" />
+                            <span v-if="Number(p.from_price) > 0" class="absolute bottom-3 left-3 rounded-[10px] bg-white px-2.5 py-1 text-[13px] font-extrabold text-on-surface shadow">{{ t('From') }} {{ rupees(p.from_price) }}</span>
+                            <span v-if="ratingLine(p)" class="absolute right-3 top-3 rounded-[10px] bg-white px-2 py-0.5 text-[12px] font-extrabold text-[#B45309]">{{ ratingLine(p) }}</span>
+                        </span>
+                        <span class="block px-3.5 pb-3.5 pt-3">
+                            <span class="flex items-center gap-2">
+                                <span class="min-w-0 flex-1 truncate text-[18px] font-extrabold text-on-surface">{{ p.name }}</span>
+                                <span v-if="p.instant_booking" class="shrink-0 rounded-full bg-secondary/10 px-2 py-0.5 text-[11px] font-extrabold text-secondary">{{ key === 'learning' ? t('Join now') : t('Book now') }}</span>
+                            </span>
+                            <span class="mt-0.5 flex items-center gap-1 truncate text-[13px] text-on-surface-variant">
+                                <MapPin :size="12" class="shrink-0" />{{ [p.location, distance(p)].filter(Boolean).join(' · ') }}
+                            </span>
+                            <span class="mt-1.5 flex items-center gap-3 text-[13px]">
+                                <span v-if="freeWhen(p)" class="flex items-center gap-1.5 font-extrabold text-[#15803D]"><span class="h-2 w-2 rounded-full bg-[#16A34A]"></span>{{ freeWhen(p) }}</span>
+                                <span v-if="p.capacity" class="inline-flex items-center gap-1 text-on-surface-variant"><Users :size="13" />{{ p.capacity }}</span>
+                            </span>
+                        </span>
                     </button>
                 </li>
             </ul>
