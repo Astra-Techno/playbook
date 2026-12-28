@@ -114,8 +114,9 @@ const saveName = async () => {
 }
 
 const initials = computed(() => {
-    if (!auth.user?.name) return '?'
-    return auth.user?.name?.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
+    const parts = (auth.user?.name || '').trim().split(/\s+/).filter(Boolean)
+    if (!parts.length) return '?'
+    return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase()
 })
 
 const logout = () => {
@@ -320,9 +321,9 @@ const deleteAccount = async () => {
                         </div>
                         <p v-if="auth.user?.phone" class="text-[13px] text-on-surface-variant">+91 {{ auth.user?.phone }}</p>
                     </div>
-                    <label class="relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[16px] bg-primary text-[24px] font-black text-white" :aria-label="t('Change photo')">
+                    <label class="ko-avatar relative flex h-[60px] w-[60px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full text-[21px] font-extrabold" :aria-label="t('Change photo')">
                         <img v-if="auth.user?.avatar_url" :src="auth.user.avatar_url" alt="" class="h-full w-full object-cover" />
-                        <span v-else>{{ (auth.user?.name || 'K')[0].toUpperCase() }}</span>
+                        <span v-else>{{ initials }}</span>
                         <span class="absolute bottom-0.5 right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-white/90">
                             <Camera v-if="!avatarLoading" :size="11" class="text-primary" />
                             <span v-else class="block h-2.5 w-2.5 animate-spin rounded-full border-2 border-primary/30 border-t-primary"></span>

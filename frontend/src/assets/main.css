@@ -224,3 +224,12 @@
         #E0E3EA 10px
     );
 }
+
+/* A person's picture, as in the apps: a circle with a thin white ring and a soft shadow;
+   with no photo, their initials in the brand colour on soft lavender. */
+.ko-avatar {
+    background: #F1ECFC;
+    color: #5B21B6;
+    border: 2px solid #fff;
+    box-shadow: 0 2px 8px rgb(91 33 182 / 0.18);
+}

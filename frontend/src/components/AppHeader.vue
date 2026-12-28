@@ -51,12 +51,13 @@ onUnmounted(() => {
     window.removeEventListener('resize', fitGreeting)
     document.fonts?.removeEventListener?.('loadingdone', fitGreeting)
 })
-const initial   = computed(() => (firstName.value[0] || 'K').toUpperCase())
 const title     = computed(() => route.meta.title || '')
 
+// First and last word, as the apps do: "Ravi Kumar" → RK, "S. R. Lakshmi Narayanan" → SN.
 const userInitials = computed(() => {
-    const parts = (auth.user?.name || 'KO').split(' ')
-    return parts.map(p => p[0]).join('').toUpperCase().slice(0, 2)
+    const parts = (auth.user?.name || '').trim().split(/\s+/).filter(Boolean)
+    if (!parts.length) return '?'
+    return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase()
 })
 
 const notifications    = useNotificationsStore()
@@ -79,9 +80,9 @@ const hasNotifications = computed(() => notifications.count > 0)
                     {{ notifications.count > 9 ? '9+' : notifications.count }}</span>
             </button>
             <button v-if="auth.isLoggedIn" type="button" :aria-label="t('Profile')" @click="router.push('/profile')"
-                class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[13px] bg-primary text-[17px] font-black text-white active:scale-95">
+                class="ko-avatar flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full text-[15px] font-extrabold active:scale-95">
                 <img v-if="auth.user?.avatar_url" :src="auth.user.avatar_url" alt="" class="h-full w-full object-cover" />
-                <span v-else>{{ initial }}</span>
+                <span v-else>{{ userInitials }}</span>
             </button>
             <button v-else type="button" class="h-11 shrink-0 rounded-[13px] bg-primary px-3.5 text-[14px] font-bold text-white" @click="router.push('/login')">{{ t('Sign in') }}</button>
         </div>

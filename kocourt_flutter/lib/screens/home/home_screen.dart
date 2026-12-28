@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart' as geocoding;
 import 'package:shimmer/shimmer.dart';
@@ -662,6 +661,7 @@ class _HomeScreenState extends State<HomeScreen> {
             key: _headerKey,
             place: _locating ? tr('Detecting...') : tr(_locationLabel),
             firstName: first,
+            fullName: auth.isLoggedIn ? auth.userName : '',
             signedIn: auth.isLoggedIn,
             avatarUrl: auth.avatarUrl,
             unread: _unreadNotifications,
@@ -949,18 +949,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 label: trf('Signed in as {0}', [auth.userName]),
                 child: GestureDetector(
                   onTap: auth.isLoggedIn ? null : () => context.push('/login'),
-                  child: Container(
-                      width: 44,
-                      height: 44,
-                      clipBehavior: Clip.antiAlias,
-                      decoration: BoxDecoration(color: brand, borderRadius: BorderRadius.circular(13)),
-                      alignment: Alignment.center,
-                      child: auth.isLoggedIn && auth.avatarUrl != null
-                          ? CachedNetworkImage(imageUrl: auth.avatarUrl!, width: 44, height: 44, fit: BoxFit.cover)
-                          : Text(
-                              auth.isLoggedIn && auth.userName.isNotEmpty ? auth.userName[0].toUpperCase() : '?',
-                              style: AppFonts.display(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white),
-                            ),
+                  child: AppAvatar(
+                    name: auth.isLoggedIn ? auth.userName : '',
+                    url: auth.isLoggedIn ? auth.avatarUrl : null,
+                    size: 44,
                   ),
                 ),
               ),
