@@ -97,7 +97,8 @@ class ExploreController
             $sector = BusinessCategory::ALL[$kind]['sector'] ?? 'sports';
             if (!isset($sections[$sector])) continue;
             $sections[$sector]['count'] += $n;
-            $sections[$sector]['kinds'][] = ['key' => $kind, 'label' => BusinessCategory::label($kind), 'label_ta' => BusinessCategory::label($kind, 'ta'), 'count' => $n];
+            $sections[$sector]['kinds'][] = ['key' => $kind, 'label' => BusinessCategory::label($kind), 'label_ta' => BusinessCategory::label($kind, 'ta'), 'count' => $n,
+                'icon' => BusinessCategory::ALL[$kind]['icon'] ?? null];
         }
         $kindOrder = array_flip(array_keys(BusinessCategory::ALL));
         foreach ($sections as &$s) usort($s['kinds'], fn($a, $b) => ($kindOrder[$a['key']] ?? 999) <=> ($kindOrder[$b['key']] ?? 999));
