@@ -138,6 +138,12 @@ if (AdminController::matches($seg)) {
     (new AdminController())->handle($seg); exit();
 }
 
+// The customer Home's banners and collections, set by admins
+if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'home-cards') {
+    require_once __DIR__ . '/src/Controllers/HomeCardController.php';
+    (new HomeCardController())->handle($seg); exit();
+}
+
 // Licence checks: electricians and health care send a licence; admins approve it
 if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'licences') {
     require_once __DIR__ . '/src/Controllers/LicenceController.php';

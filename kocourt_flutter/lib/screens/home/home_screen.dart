@@ -23,6 +23,7 @@ import 'widgets/day_strip.dart' show DayStripLegend;
 import 'home_logic.dart';
 import '../events/events_screen.dart';
 import 'home_sections.dart';
+import 'home_rows.dart';
 import 'for_you.dart';
 import 'sections_logic.dart' show freeWhenLine, nearKind, nearPriceLine, sectionGreeting;
 import '../../core/lang.dart';
@@ -678,7 +679,7 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.only(top: 18),
           child: ListenableBuilder(
             listenable: _sections,
-            builder: (_, _) => HeroBanner(sections: _sections.sections, onOpen: _openSection),
+            builder: (_, _) => HeroBanner(sections: _sections.sections, banners: _sections.banners, onOpen: _openSection),
           ),
         ),
       ),
@@ -690,10 +691,10 @@ class _HomeScreenState extends State<HomeScreen> {
           builder: (_, _) => SectionGrid(sections: _sections.sections, onOpen: _openSection),
         ),
       ),
+      SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildTrending())),
+      SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildCollections())),
       SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildFreeRow())),
-      SliverToBoxAdapter(child: ForYouHeading(tr('What are you planning?'), sub: tr('Everything for one job, in one place'))),
-      SliverToBoxAdapter(child: PlanningRow(onOpen: _openSection)),
-      SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildPopular())),
+      SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildTopRated())),
       _buildGhostSection(),
       const SliverToBoxAdapter(child: SizedBox(height: 120)),
     ];
@@ -713,6 +714,57 @@ class _HomeScreenState extends State<HomeScreen> {
     } else {
       context.push('/places/${item['id']}');
     }
+  }
+
+  String get _placeName => _locationLabel == 'All Venues' ? '' : tr(_locationLabel);
+
+  /// Trending: booked most this week near the customer (GET /explore/home).
+  Widget _buildTrending() {
+    final items = _sections.trending;
+    if (items.isEmpty) return const SizedBox.shrink();
+    final place = _placeName;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ForYouHeading(place.isEmpty ? tr('Trending near you') : trf('Trending in {0}', [place])),
+        TrendingRow(items: items, onOpen: _openNear),
+      ],
+    );
+  }
+
+  /// Collections set by admins, each opening its section; the planning cards until the server answers.
+  Widget _buildCollections() {
+    final items = _sections.collections;
+    if (items.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ForYouHeading(tr('What are you planning?'), sub: tr('Everything for one job, in one place')),
+          PlanningRow(onOpen: _openSection),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ForYouHeading(tr('Collections')),
+        CollectionGrid(items: items, onOpen: (c) => _openSection('${c['section'] ?? 'sports'}')),
+      ],
+    );
+  }
+
+  /// Top rated: a numbered list of the best liked near the customer; Popular until there are reviews.
+  Widget _buildTopRated() {
+    final items = _sections.topRated;
+    if (items.isEmpty) return _buildPopular();
+    final place = _placeName;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ForYouHeading(place.isEmpty ? tr('Top rated near you') : trf('Top rated in {0}', [place])),
+        TopRatedList(items: items, onOpen: _openNear),
+      ],
+    );
   }
 
   /// Free right now: courts with a free hour soon, then places and services with room today

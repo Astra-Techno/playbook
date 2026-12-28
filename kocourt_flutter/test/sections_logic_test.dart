@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kocourt/screens/home/sections_logic.dart';
 import 'package:kocourt/screens/places/places_logic.dart' show placesMatching;
+import 'package:kocourt/core/lang.dart' show playerLanguage;
 
 void main() {
   final now = DateTime(2027, 2, 10, 9);
@@ -200,5 +201,62 @@ void main() {
     expect(sectionGreeting('pets', 'Ravi'), 'Hello, Ravi');
     expect(sectionGreeting('beauty', ''), 'Look your best');
     expect(sectionGreeting('everyday', '  '), 'What do you need today?');
+  });
+
+  test('home rows: banners and collections need a title; bad replies give empty rows', () {
+    final rows = homeRows({
+      'banners': [
+        {'title': 'Halls with dates still free', 'section': 'venues', 'tone': 'navy'},
+        {'title': '  ', 'section': 'sports'},
+        'junk',
+      ],
+      'collections': [
+        {'title': 'Weekend turfs', 'section': 'sports', 'count': 6},
+      ],
+      'trending': [
+        {'id': 3, 'name': 'Glow Salon', 'booked_week': 48},
+      ],
+      'top_rated': [
+        {'id': 4, 'name': 'Lakshmi Mahal', 'rating': 4.8, 'reviews': 31},
+      ],
+    });
+    expect(rows.banners.map((b) => b['title']), ['Halls with dates still free']);
+    expect(rows.collections.single['count'], 6);
+    expect(rows.trending.single['booked_week'], 48);
+    expect(rows.topRated.single['rating'], 4.8);
+    for (final bad in [null, 'oops', <dynamic>[], {'banners': 'x'}]) {
+      final r = homeRows(bad);
+      expect([r.banners, r.collections, r.trending, r.topRated].every((l) => l.isEmpty), isTrue);
+    }
+  });
+
+  test('home card words: Tamil when the admin gave it and the reader chose Tamil', () {
+    addTearDown(() => playerLanguage.value = 'en');
+    final card = {'title': 'Weekend turfs', 'title_ta': 'வார இறுதி டர்ஃப்கள்', 'line': 'Book now', 'line_ta': ''};
+    expect(cardText(card, 'title'), 'Weekend turfs');
+    playerLanguage.value = 'ta';
+    expect(cardText(card, 'title'), 'வார இறுதி டர்ஃப்கள்');
+    expect(cardText(card, 'line'), 'Book now', reason: 'no Tamil given: English');
+    expect(cardText(card, 'badge'), '');
+  });
+
+  test('home card colours: each tone has two colours; unknown tones are navy', () {
+    for (final tone in ['navy', 'blue', 'bronze', 'wine', 'green', 'plum']) {
+      expect(cardTone(tone), hasLength(2));
+    }
+    expect(cardTone('neon'), cardTone('navy'));
+    expect(cardTone(null), cardTone('navy'));
+    expect(cardTone('navy').last.toARGB32(), 0xFF16284C);
+  });
+
+  test('booked and count lines', () {
+    expect(bookedLine(48), 'Booked 48 times this week');
+    expect(bookedLine('2'), 'Booked 2 times this week');
+    expect(bookedLine(1), 'Booked once this week');
+    expect(bookedLine(0), '');
+    expect(bookedLine(null), '');
+    expect(collectionCountLine(12), '12 places');
+    expect(collectionCountLine(1), '1 place');
+    expect(collectionCountLine(0), '');
   });
 }

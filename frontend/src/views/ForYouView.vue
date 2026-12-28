@@ -7,7 +7,7 @@ import { useRouter } from 'vue-router'
 import axios from 'axios'
 import {
     MapPin, ChevronDown, Bell, Search, LayoutGrid, X, Heart, Wrench, Flower2, Trophy,
-    PartyPopper, House, GraduationCap,
+    PartyPopper, House, GraduationCap, Star,
 } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationsStore } from '../stores/notifications'
@@ -108,6 +108,36 @@ const fetchNear = async () => {
     } catch { if (!near.value.popular.length && !near.value.free_now.length) near.value = { popular: [], free_now: [] } }
 }
 const nearLink = (x) => (x.page === 'court' ? `/courts/${x.id}` : `/places/${x.id}`)
+
+// ── Banners and collections (set by admins), trending and top rated (GET /explore/home) ──
+const home = ref({ banners: [], collections: [], trending: [], top_rated: [] })
+const fetchHome = async () => {
+    try {
+        const params = spot.value ? { lat: spot.value.lat, lng: spot.value.lng } : {}
+        const res = await axios.get('/explore/home', { params })
+        const list = (v) => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : [])
+        home.value = {
+            banners: list(res.data.banners).filter(b => `${b.title || ''}`.trim()),
+            collections: list(res.data.collections).filter(c => `${c.title || ''}`.trim()),
+            trending: list(res.data.trending),
+            top_rated: list(res.data.top_rated),
+        }
+        remember('home_rows', home.value)
+    } catch { /* keep the built-in banners and leave these rows out */ }
+}
+/** A Home card's words: the admin's Tamil when Tamil is picked and they gave one. */
+const cardText = (c, field) => label(c, field) || ''
+/** Card colours by the tone an admin chose (navy when unknown). */
+const TONES = {
+    navy: ['#22396B', '#16284C'], blue: ['#2E5C9A', '#1B3A6B'], bronze: ['#A86A1C', '#6E4110'],
+    wine: ['#8A2846', '#5A1E2E'], green: ['#1F7A55', '#14523A'], plum: ['#5B3A7A', '#2D1B3D'],
+}
+const toneBg = (tone) => { const [a, b] = TONES[tone] || TONES.navy; return `linear-gradient(135deg,${a},${b})` }
+const bookedLine = (n) => (n > 1 ? t('Booked {0} times this week').replace('{0}', n) : n === 1 ? t('Booked once this week') : '')
+const countLine = (n) => (n > 1 ? t('{0} places').replace('{0}', n) : n === 1 ? t('1 place') : '')
+const reviewsLine = (n) => (n > 1 ? t('{0} reviews').replace('{0}', n) : n === 1 ? t('1 review') : '')
+const banners = computed(() => home.value.banners)
+const slideCount = computed(() => banners.value.length || slides.value.length)
 // Courts with a free hour first (their own strips), then places and services of every section.
 const freeCards = computed(() => [
     ...freeNow.value.slice(0, 3).map(x => ({
@@ -141,17 +171,20 @@ onMounted(async () => {
     // Last visit's lists show at once while the location and fresh lists load.
     const seenNear = recall('home_near')
     if (seenNear) near.value = seenNear
+    const seenHome = recall('home_rows')
+    if (seenHome) home.value = seenHome
     const seenCourts = recall('home_courts')
     if (seenCourts && !courts.value.length) courts.value = seenCourts
     timer = setInterval(() => {
         if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-        if (slides.value.length > 1) goSlide((slide.value + 1) % slides.value.length)
+        if (slideCount.value > 1) goSlide((slide.value + 1) % slideCount.value)
     }, 6000)
     const s = await findSpot(4000)
     spot.value = s || null
     loadSections(s)
     fetchCourts()
     fetchNear()
+    fetchHome()
     if (s) {
         try {
             const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${s.lat}&lon=${s.lng}&format=json`, { headers: { 'Accept-Language': 'en' } })
@@ -199,19 +232,28 @@ onUnmounted(() => clearInterval(timer))
         <!-- Swiping banner -->
         <section class="mt-[18px]" :aria-label="t('Highlights')">
             <div ref="track" class="flex snap-x snap-mandatory overflow-x-auto scrollbar-hide" @scroll.passive="onTrack">
-                <div v-for="(s, i) in slides" :key="i" class="w-full shrink-0 snap-center px-5">
+                <div v-for="(b, i) in banners" :key="`b${b.id ?? i}`" class="w-full shrink-0 snap-center px-5">
+                    <button type="button" class="relative flex h-[232px] w-full flex-col overflow-hidden rounded-3xl py-[16px] pl-[18px] pr-[128px] text-left text-white" :style="{ background: toneBg(b.tone) }" @click="open(b.section)">
+                        <img v-if="sectionArt(b.art || b.section)" :src="sectionArt(b.art || b.section)" alt="" class="pointer-events-none absolute bottom-3 right-2.5 h-[118px] w-[118px] object-contain" />
+                        <span v-if="cardText(b, 'badge')" class="relative self-start truncate rounded-md bg-amber-brand px-2 py-1 text-[11px] font-extrabold tracking-[0.8px] text-primary">{{ cardText(b, 'badge') }}</span>
+                        <span class="relative mt-auto line-clamp-2 text-[22px] font-extrabold leading-[1.12] tracking-[-0.3px]">{{ cardText(b, 'title') }}</span>
+                        <span v-if="cardText(b, 'line')" class="relative mt-1.5 line-clamp-2 text-[13px] leading-[1.25] text-white/90">{{ cardText(b, 'line') }}</span>
+                        <span class="relative mt-3 inline-flex h-10 items-center self-start rounded-full bg-amber-brand px-[18px] text-[14px] font-extrabold text-primary">{{ cardText(b, 'cta') || t('See all') }}</span>
+                    </button>
+                </div>
+                <div v-for="(s, i) in (banners.length ? [] : slides)" :key="i" class="w-full shrink-0 snap-center px-5">
                     <button type="button" class="relative flex h-[232px] w-full flex-col overflow-hidden rounded-3xl p-[18px] text-left text-white" :style="{ background: s.bg }" @click="open(s.section)">
                         <component :is="s.icon" :size="170" :stroke-width="1.2" class="pointer-events-none absolute -right-5 -top-2 text-white/15" />
-                        <span class="self-start rounded-md bg-white px-2 py-1 text-[11px] font-extrabold tracking-[0.8px] text-primary-dark">{{ t(s.badge) }}</span>
+                        <span class="self-start rounded-md bg-amber-brand px-2 py-1 text-[11px] font-extrabold tracking-[0.8px] text-primary">{{ t(s.badge) }}</span>
                         <span class="mt-auto line-clamp-2 text-[24px] font-extrabold leading-[1.1] tracking-[-0.3px]">{{ t(s.title) }}</span>
                         <span class="mt-1.5 truncate text-[13.5px] text-white/90">{{ t(s.line) }}</span>
-                        <span class="mt-3 inline-flex h-10 items-center self-start rounded-full bg-white px-[18px] text-[14px] font-extrabold text-primary-dark">{{ t(s.cta) }}</span>
+                        <span class="mt-3 inline-flex h-10 items-center self-start rounded-full bg-amber-brand px-[18px] text-[14px] font-extrabold text-primary">{{ t(s.cta) }}</span>
                     </button>
                 </div>
             </div>
             <div class="mt-2.5 flex justify-center gap-1.5">
-                <button v-for="(s, i) in slides" :key="i" type="button" :aria-label="`${i + 1}`" class="h-1.5 rounded-full transition-all"
-                    :class="i === slide ? 'w-[18px] bg-on-surface' : 'w-1.5 bg-[#D4D1DC]'" @click="goSlide(i)"></button>
+                <button v-for="i in slideCount" :key="i" type="button" :aria-label="`${i}`" class="h-1.5 rounded-full transition-all"
+                    :class="i - 1 === slide ? 'w-[18px] bg-on-surface' : 'w-1.5 bg-[#D9CFBD]'" @click="goSlide(i - 1)"></button>
             </div>
         </section>
 
@@ -233,6 +275,38 @@ onUnmounted(() => clearInterval(timer))
             </button>
         </div>
 
+        <!-- Trending: booked most this week -->
+        <template v-if="home.trending.length">
+            <h2 class="px-5 pb-2.5 pt-6 text-[19px] font-extrabold text-on-surface">{{ place ? t('Trending in {0}').replace('{0}', place) : t('Trending near you') }}</h2>
+            <div class="flex gap-3 overflow-x-auto px-5 pb-1 scrollbar-hide">
+                <button v-for="x in home.trending" :key="`t${x.id}`" type="button"
+                    class="flex w-[196px] shrink-0 flex-col overflow-hidden rounded-[18px] border border-outline-variant bg-white pb-3 text-left" @click="router.push(nearLink(x))">
+                    <span class="relative flex h-[118px] w-full items-center justify-center bg-cream-deep">
+                        <img v-if="sectionArt(x.section)" :src="sectionArt(x.section)" alt="" class="h-[80px] w-[80px] object-contain" />
+                        <img v-photo v-if="x.image_url" :src="x.image_url" alt="" class="absolute inset-0 h-full w-full object-cover" @error="$event.target.remove()" />
+                        <span v-if="bookedLine(x.booked_week)" class="absolute left-2 top-2 max-w-[calc(100%-16px)] truncate rounded-full bg-primary/90 px-2 py-1 text-[11px] font-bold text-white">{{ bookedLine(x.booked_week) }}</span>
+                        <span v-if="x.rating != null" class="absolute bottom-2 left-2 flex items-center gap-0.5 rounded-full bg-white px-[7px] py-[3px] text-[12px] font-bold text-on-surface"><Star :size="13" class="fill-amber-brand text-amber-brand" />{{ x.reviews ? `${x.rating} (${x.reviews})` : x.rating }}</span>
+                    </span>
+                    <span class="mt-2.5 block truncate px-3 text-[15px] font-bold text-on-surface">{{ x.name }}</span>
+                    <span class="block truncate px-3 text-[12.5px] text-on-surface-variant">{{ [nearKind(x), x.distance_km != null ? `${x.distance_km} km` : ''].filter(Boolean).join(' · ') }}</span>
+                    <span v-if="nearPrice(x)" class="mt-1 block truncate px-3 text-[13px] font-bold text-on-surface">{{ nearPrice(x) }}</span>
+                </button>
+            </div>
+        </template>
+
+        <!-- Collections (set by admins) -->
+        <template v-if="home.collections.length">
+            <h2 class="px-5 pb-2.5 pt-6 text-[19px] font-extrabold text-on-surface">{{ t('Collections') }}</h2>
+            <div class="grid grid-cols-2 gap-2.5 px-5">
+                <button v-for="(c, i) in home.collections.slice(0, 6)" :key="`c${c.id ?? i}`" type="button"
+                    class="relative flex h-[92px] flex-col overflow-hidden rounded-[18px] py-[11px] pl-3 pr-14 text-left text-white" :style="{ background: toneBg(c.tone) }" @click="open(c.section)">
+                    <img v-if="sectionArt(c.art || c.section)" :src="sectionArt(c.art || c.section)" alt="" class="pointer-events-none absolute bottom-1 right-1 h-[58px] w-[58px] object-contain" />
+                    <span class="relative line-clamp-2 text-[14.5px] font-extrabold leading-[1.15]">{{ cardText(c, 'title') }}</span>
+                    <span class="relative mt-auto truncate text-[12px] text-white/90">{{ countLine(c.count) || cardText(c, 'line') }}</span>
+                </button>
+            </div>
+        </template>
+
         <!-- Free right now -->
         <template v-if="freeCards.length">
             <div class="flex items-end px-5 pb-2.5 pt-6">
@@ -251,7 +325,8 @@ onUnmounted(() => clearInterval(timer))
             </div>
         </template>
 
-        <!-- What are you planning? -->
+        <!-- What are you planning? (until the server sends collections) -->
+        <template v-if="!home.collections.length">
         <div class="px-5 pb-2.5 pt-6">
             <h2 class="text-[19px] font-extrabold text-on-surface">{{ t('What are you planning?') }}</h2>
             <p class="text-[13px] text-on-surface-variant">{{ t('Everything for one job, in one place') }}</p>
@@ -267,9 +342,29 @@ onUnmounted(() => clearInterval(timer))
                 </span>
             </button>
         </div>
+        </template>
 
-        <!-- Popular near you: every section -->
-        <template v-if="popularCards.length">
+        <!-- Top rated near you: a numbered list -->
+        <template v-if="home.top_rated.length">
+            <h2 class="px-5 pb-2.5 pt-6 text-[19px] font-extrabold text-on-surface">{{ place ? t('Top rated in {0}').replace('{0}', place) : t('Top rated near you') }}</h2>
+            <div class="mx-5 divide-y divide-outline-variant rounded-[18px] border border-outline-variant bg-white">
+                <button v-for="(x, i) in home.top_rated" :key="`r${x.id}`" type="button" class="flex w-full items-center gap-3 px-3.5 py-2.5 text-left" @click="router.push(nearLink(x))">
+                    <span class="w-6 shrink-0 text-[22px] font-extrabold text-primary">{{ i + 1 }}</span>
+                    <span class="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-cream-deep">
+                        <img v-if="sectionArt(x.section)" :src="sectionArt(x.section)" alt="" class="h-9 w-9 object-contain" />
+                        <img v-photo v-if="x.image_url" :src="x.image_url" alt="" class="absolute inset-0 h-full w-full object-cover" @error="$event.target.remove()" />
+                    </span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block truncate text-[15px] font-bold text-on-surface">{{ x.name }}</span>
+                        <span class="block truncate text-[12.5px] text-on-surface-variant">{{ [nearKind(x), x.distance_km != null ? `${x.distance_km} km` : '', reviewsLine(x.reviews)].filter(Boolean).join(' · ') }}</span>
+                    </span>
+                    <span class="shrink-0 rounded-lg bg-free-container px-2 py-1 text-[12.5px] font-extrabold text-free">{{ x.rating }} ★</span>
+                </button>
+            </div>
+        </template>
+
+        <!-- Popular near you: every section (until there are reviews) -->
+        <template v-if="!home.top_rated.length && popularCards.length">
             <div class="flex items-end px-5 pb-1 pt-6">
                 <h2 class="flex-1 text-[19px] font-extrabold text-on-surface">{{ place ? t('Popular in {0}').replace('{0}', place) : t('Popular near you') }}</h2>
             </div>

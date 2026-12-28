@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'home_sections.dart';
 import 'section_art.dart';
+import 'home_rows.dart' show HomeBannerCard;
 import 'sections_logic.dart';
 import '../../core/lang.dart';
 
@@ -234,9 +235,11 @@ class _Slide {
 /// The swiping banner: one slide per kind of thing worth booking now, for the sections
 /// the customer has near them (sports always).
 class HeroBanner extends StatefulWidget {
-  const HeroBanner({super.key, required this.sections, required this.onOpen});
+  const HeroBanner({super.key, required this.sections, required this.onOpen, this.banners = const []});
   final List<Map<String, dynamic>> sections;
   final ValueChanged<String> onOpen;
+  /// Banners an admin set (GET /explore/home). When there are none, the built-in slides show.
+  final List<Map<String, dynamic>> banners;
 
   @override
   State<HeroBanner> createState() => _HeroBannerState();
@@ -269,7 +272,7 @@ class _HeroBannerState extends State<HeroBanner> {
     _timer = Timer.periodic(const Duration(seconds: 6), (_) {
       if (!mounted || !_pages.hasClients) return;
       if (MediaQuery.disableAnimationsOf(context)) return;
-      final n = _slides.length;
+      final n = widget.banners.isNotEmpty ? widget.banners.length : _slides.length;
       if (n < 2) return;
       _pages.animateToPage((_page + 1) % n, duration: const Duration(milliseconds: 400), curve: Curves.easeOut);
     });
@@ -284,18 +287,23 @@ class _HeroBannerState extends State<HeroBanner> {
 
   @override
   Widget build(BuildContext context) {
-    final slides = _slides;
+    final banners = widget.banners;
+    final slides = banners.isNotEmpty ? const <_Slide>[] : _slides;
+    final count = banners.isNotEmpty ? banners.length : slides.length;
+    if (_page >= count) _page = 0;
     return Column(
       children: [
         SizedBox(
           height: 232,
           child: PageView.builder(
             controller: _pages,
-            itemCount: slides.length,
+            itemCount: count,
             onPageChanged: (i) => setState(() => _page = i),
             itemBuilder: (context, i) => Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: _SlideCard(slide: slides[i], onOpen: () => widget.onOpen(slides[i].section)),
+              child: banners.isNotEmpty
+                  ? HomeBannerCard(card: banners[i], onOpen: () => widget.onOpen('${banners[i]['section'] ?? 'sports'}'))
+                  : _SlideCard(slide: slides[i], onOpen: () => widget.onOpen(slides[i].section)),
             ),
           ),
         ),
@@ -303,7 +311,7 @@ class _HeroBannerState extends State<HeroBanner> {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            for (var i = 0; i < slides.length; i++)
+            for (var i = 0; i < count; i++)
               AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 margin: const EdgeInsets.symmetric(horizontal: 3),
@@ -351,9 +359,9 @@ class _SlideCard extends StatelessWidget {
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6)),
+                      decoration: BoxDecoration(color: AppColors.amber, borderRadius: BorderRadius.circular(6)),
                       child: Text(slide.badge,
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: context.brand.primaryDark)),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: context.brand.primary)),
                     ),
                     const Spacer(),
                     Text(slide.title,
@@ -370,8 +378,8 @@ class _SlideCard extends StatelessWidget {
                       height: 40,
                       padding: const EdgeInsets.symmetric(horizontal: 18),
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
-                      child: Text(slide.cta, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: context.brand.primaryDark)),
+                      decoration: BoxDecoration(color: AppColors.amber, borderRadius: BorderRadius.circular(99)),
+                      child: Text(slide.cta, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: context.brand.primary)),
                     ),
                   ],
                 ),

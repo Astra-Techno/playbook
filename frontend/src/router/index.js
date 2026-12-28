@@ -363,6 +363,7 @@ const router = createRouter({
                 { path: 'tools', redirect: '/admin' },
                 { path: 'claims', name: 'admin-claims', component: () => import('../admin/AdminClaims.vue'), meta: { title: 'Ownership claims' } },
                 { path: 'payouts', name: 'admin-payouts', component: () => import('../admin/AdminPayouts.vue'), meta: { title: 'Owner payouts' } },
+                { path: 'home', name: 'admin-home', component: () => import('../admin/AdminHome.vue'), meta: { title: 'Customer Home' } },
                 { path: 'demand', name: 'admin-demand', component: () => import('../admin/AdminDemand.vue'), meta: { title: 'Demand' } },
                 { path: 'settings', name: 'commerce-settings', component: () => import('../admin/AdminSettings.vue'), meta: { title: 'Commercial settings' } },
             ],
