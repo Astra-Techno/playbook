@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import '../../core/lang.dart';
 
@@ -113,4 +114,23 @@ Uri inviteUri(Object? phone, String placeName, {bool business = false}) {
   final text = Uri.encodeComponent(inviteMessage(placeName, business: business));
   final mobile = d != null && RegExp(r'^[6-9]').hasMatch(d);
   return Uri.parse(mobile ? 'https://wa.me/91$d?text=$text' : 'https://wa.me/?text=$text');
+}
+
+/// An icon for a business kind found on Google Maps, from its key ("dentist",
+/// "beauty_parlour", "plumber"...), for when it has no photo.
+IconData ghostKindIcon(String kind) {
+  final k = kind.toLowerCase();
+  bool any(List<String> words) => words.any(k.contains);
+  if (any(['dent'])) return Icons.medical_services_outlined;
+  if (any(['doctor', 'clinic', 'hospital', 'lab', 'physio', 'pharm', 'scan', 'siddha', 'ayur', 'eye', 'health'])) return Icons.local_hospital_outlined;
+  if (any(['salon', 'beauty', 'parlour', 'spa', 'makeup', 'mehendi', 'barber', 'tailor'])) return Icons.content_cut;
+  if (any(['plumb', 'electric', 'carpent', 'paint', 'repair', 'mason', 'weld', 'ac_', 'appliance', 'pest', 'clean', 'water'])) return Icons.handyman_outlined;
+  if (any(['car', 'bike', 'mechanic', 'garage', 'vehicle', 'tyre', 'driving'])) return Icons.two_wheeler_outlined;
+  if (any(['tuition', 'class', 'school', 'coach', 'music', 'dance', 'yoga', 'language', 'computer'])) return Icons.school_outlined;
+  if (any(['pet', 'vet', 'groom'])) return Icons.pets_outlined;
+  if (any(['hall', 'mahal', 'farm', 'studio'])) return Icons.apartment_outlined;
+  if (any(['cater', 'food', 'sweet', 'cake'])) return Icons.restaurant_outlined;
+  if (any(['photo', 'video'])) return Icons.photo_camera_outlined;
+  if (any(['flower', 'decor', 'stage', 'pandal', 'sound', 'light'])) return Icons.celebration_outlined;
+  return Icons.storefront_outlined;
 }

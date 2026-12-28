@@ -1364,7 +1364,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
       courtName: _court?['name'],
       bookingId: bookingId,
     );
-    if (result == true) _loadCourt();
+    if (result != null) _loadCourt();
   }
 
   Map<String, dynamic>? _myReview(int? userId) =>
