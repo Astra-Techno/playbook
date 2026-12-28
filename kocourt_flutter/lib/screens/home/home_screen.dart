@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
@@ -48,6 +49,8 @@ class _HomeScreenState extends State<HomeScreen> {
   // The sections with businesses near the customer: the main menu.
   final _sections = HomeSections();
   final _scroll = ScrollController();
+  // The page's top header, measured by the status bar strip.
+  final _headerKey = GlobalKey();
 
   @override
   void initState() {
@@ -570,7 +573,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.playerSurface,
-      body: StatusBarScrim(child: RefreshIndicator(
+      body: StatusBarScrim(
+        headerColor: homeSection.value == forYouKey ? context.brand.primaryDark : null,
+        headerKey: _headerKey,
+        scroll: _scroll,
+        child: RefreshIndicator(
         onRefresh: () async {
           await _detectLocation();
         },
@@ -652,6 +659,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: ListenableBuilder(
           listenable: _sections,
           builder: (context, _) => ForYouHeader(
+            key: _headerKey,
             place: _locating ? tr('Detecting...') : tr(_locationLabel),
             firstName: first,
             signedIn: auth.isLoggedIn,
@@ -1347,28 +1355,76 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// Keeps the clock and battery readable once the header has scrolled away:
-/// a strip the height of the status bar, in the page colour, over the content.
-class StatusBarScrim extends StatelessWidget {
-  const StatusBarScrim({super.key, required this.child});
+/// The clock, signal and battery sit on a see-through bar, so the page itself runs
+/// up behind them as it scrolls. The icons follow what is under them: white over the
+/// dark header, dark once the header has scrolled away and the light page shows.
+class StatusBarScrim extends StatefulWidget {
+  const StatusBarScrim({
+    super.key,
+    required this.child,
+    this.headerColor,
+    this.headerKey,
+    this.scroll,
+    this.pageColor = AppColors.playerSurface,
+  });
 
   final Widget child;
 
+  /// The colour at the top of this page (its header); null: the page colour.
+  final Color? headerColor;
+
+  /// The header, measured to know when it has scrolled out from under the strip.
+  final GlobalKey? headerKey;
+  final ScrollController? scroll;
+  final Color pageColor;
+
+  @override
+  State<StatusBarScrim> createState() => _StatusBarScrimState();
+}
+
+class _StatusBarScrimState extends State<StatusBarScrim> {
+  bool _underHeader = true;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.scroll?.addListener(_onScroll);
+  }
+
+  @override
+  void didUpdateWidget(StatusBarScrim old) {
+    super.didUpdateWidget(old);
+    if (old.scroll != widget.scroll) {
+      old.scroll?.removeListener(_onScroll);
+      widget.scroll?.addListener(_onScroll);
+    }
+    _onScroll();
+  }
+
+  @override
+  void dispose() {
+    widget.scroll?.removeListener(_onScroll);
+    super.dispose();
+  }
+
+  void _onScroll() {
+    final scroll = widget.scroll;
+    final box = widget.headerKey?.currentContext?.findRenderObject();
+    var under = true;
+    if (scroll != null && scroll.hasClients && box is RenderBox && box.hasSize) {
+      final top = MediaQuery.paddingOf(context).top;
+      under = scroll.offset < box.size.height - top;
+    }
+    if (under != _underHeader && mounted) setState(() => _underHeader = under);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top;
-    return Stack(
-      children: [
-        child,
-        if (top > 0)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: top,
-            child: const IgnorePointer(child: ColoredBox(color: AppColors.playerSurface)),
-          ),
-      ],
+    final color = (_underHeader ? widget.headerColor : null) ?? widget.pageColor;
+    final dark = ThemeData.estimateBrightnessForColor(color) == Brightness.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent),
+      child: widget.child,
     );
   }
 }
