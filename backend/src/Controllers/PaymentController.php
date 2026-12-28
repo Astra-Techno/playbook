@@ -173,6 +173,47 @@ class PaymentController {
         }
         $amount = $quote['amount'];
         $data->payload = $quote['payload'];
+
+        // One checkout, one order: a double tap or a retry with the same key gets the first order back.
+        $idemKey = null;
+        if (isset($data->idempotency_key) && $data->idempotency_key !== '') {
+            $idemKey = (string)$data->idempotency_key;
+            if (!preg_match('/^[A-Za-z0-9_-]{8,64}$/', $idemKey)) {
+                http_response_code(422); echo json_encode(['message' => 'idempotency_key must be 8 to 64 letters, numbers, _ or -.']); return;
+            }
+            $idemLock = 'kocourt-pay-' . $user_id . '-' . $idemKey;
+            $db->prepare('SELECT GET_LOCK(?, 10)')->execute([$idemLock]);
+            try {
+                $this->createOrderOnce($db, $user_id, $idemKey, $amount, $type, $quoteType, $data, $quote);
+            } finally {
+                $db->prepare('SELECT RELEASE_LOCK(?)')->execute([$idemLock]);
+            }
+            return;
+        }
+        $this->createOrderOnce($db, $user_id, null, $amount, $type, $quoteType, $data, $quote);
+    }
+
+    /** The order already made for this person's key, as create-order answered it, or null. */
+    private function existingOrder(PDO $db, int $userId, string $key): ?array
+    {
+        $stmt = $db->prepare('SELECT cf_order_id, amount, status, payment_session_id FROM payments WHERE user_id = ? AND idempotency_key = ?');
+        $stmt->execute([$userId, $key]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) return null;
+        if ($row['status'] === 'demo' || str_starts_with((string)$row['cf_order_id'], 'demo_')) {
+            return ['order_id' => $row['cf_order_id'], 'demo' => true, 'amount' => (float)$row['amount'], 'replayed' => true];
+        }
+        return ['order_id' => $row['cf_order_id'], 'payment_session_id' => $row['payment_session_id'], 'env' => CASHFREE_ENV, 'amount' => (float)$row['amount'], 'replayed' => true];
+    }
+
+    private function createOrderOnce(PDO $db, int $user_id, ?string $idemKey, float $amount, string $type, string $quoteType, $data, array $quote): void
+    {
+        if ($idemKey !== null && ($existing = $this->existingOrder($db, $user_id, $idemKey))) {
+            if (abs($existing['amount'] - $amount) > 0.001) {
+                http_response_code(409); echo json_encode(['message' => 'This payment was already started for a different amount. Review the price again.']); return;
+            }
+            http_response_code(200); echo json_encode($existing); return;
+        }
         $quote['snapshot']['gateway'] = ['mode'=>$this->isDemoMode() ? 'demo' : 'cashfree','environment'=>CASHFREE_ENV,'splits'=>[]];
         $snapshot = json_encode($quote['snapshot'], JSON_THROW_ON_ERROR);
         $orderId = ($this->isDemoMode() ? 'demo_' : 'pb_') . $user_id . '_' . bin2hex(random_bytes(10));
@@ -242,10 +283,10 @@ class PaymentController {
         // ── Demo mode: skip Cashfree entirely ────────────────────────────────
         if ($this->isDemoMode()) {
             $stmt = $db->prepare(
-                "INSERT INTO payments (user_id, cf_order_id, amount, type, payload, commerce_snapshot, status)
-                 VALUES (?, ?, ?, ?, ?, ?, 'demo')"
+                "INSERT INTO payments (user_id, cf_order_id, amount, type, payload, commerce_snapshot, status, idempotency_key)
+                 VALUES (?, ?, ?, ?, ?, ?, 'demo', ?)"
             );
-            $stmt->execute([$user_id, $orderId, $amount, $type, json_encode($data->payload), $snapshot]);
+            $stmt->execute([$user_id, $orderId, $amount, $type, json_encode($data->payload), $snapshot, $idemKey]);
             if ($holdKey) PaymentHold::attach($db, $holdKey, (int)$db->lastInsertId());
             http_response_code(200);
             echo json_encode(['order_id' => $orderId, 'demo' => true, 'amount' => $amount]);
@@ -307,10 +348,10 @@ class PaymentController {
         $paymentSessionId = $cfData['payment_session_id'];
 
         $stmt = $db->prepare(
-            "INSERT INTO payments (user_id, cf_order_id, amount, type, payload, commerce_snapshot, status)
-             VALUES (?, ?, ?, ?, ?, ?, 'created')"
+            "INSERT INTO payments (user_id, cf_order_id, amount, type, payload, commerce_snapshot, status, idempotency_key, payment_session_id)
+             VALUES (?, ?, ?, ?, ?, ?, 'created', ?, ?)"
         );
-        $stmt->execute([$user_id, $orderId, $amount, $type, json_encode($data->payload), $snapshot]);
+        $stmt->execute([$user_id, $orderId, $amount, $type, json_encode($data->payload), $snapshot, $idemKey, $paymentSessionId]);
         if ($holdKey) PaymentHold::attach($db, $holdKey, (int)$db->lastInsertId());
 
         http_response_code(200);

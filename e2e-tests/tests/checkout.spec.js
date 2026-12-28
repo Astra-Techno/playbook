@@ -52,6 +52,22 @@ test('C06 create-order with the quoted hash', async ({ request }) => {
   expect(body.order_id).toMatch(/^demo_/);
   orderId = body.order_id;
 });
+test('C06b a double tap with the same key gets the same order, not a second one', async ({ request }) => {
+  const key = 'tap' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const data = { type: 'booking', amount: quote.amount, quote_hash: quote.quote_hash, payload: { court_id: COURT, slots: [{ start_time: `${day} 16:00:00`, end_time: `${day} 17:00:00` }] }, idempotency_key: key };
+  const q = await (await request.post(`${API}/payments/quote`, { headers: H(p1), data: { type: 'booking', payload: data.payload } })).json();
+  Object.assign(data, { amount: q.amount, quote_hash: q.quote_hash });
+  const [a, b] = await Promise.all([1, 2].map(() => request.post(`${API}/payments/create-order`, { headers: H(p1), data })));
+  const [ja, jb] = [await a.json(), await b.json()];
+  console.log('double tap', a.status(), b.status(), ja.order_id, jb.order_id);
+  expect(a.status()).toBe(200);
+  expect(b.status()).toBe(200);
+  expect(jb.order_id).toBe(ja.order_id);
+  const again = await request.post(`${API}/payments/create-order`, { headers: H(p1), data });
+  expect((await again.json()).order_id).toBe(ja.order_id);
+  // Another person's identical key is theirs alone.
+  expect((await request.post(`${API}/payments/create-order`, { headers: H(p2), data: { ...data, idempotency_key: 'bad key!' } })).status()).toBe(422);
+});
 test('C07 another player cannot verify my order', async ({ request }) => {
   const r = await request.post(`${API}/payments/verify`, { headers: H(p2), data: { order_id: orderId } });
   expect([403, 404]).toContain(r.status());

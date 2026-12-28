@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cashfree_pg_sdk/api/cferrorresponse/cferrorresponse.dart';
@@ -82,8 +83,46 @@ class PaymentService {
     ];
   }
 
-  /// Create order and process payment.
+  static bool _busy = false;
+
+  /// A fresh key for one checkout. The server gives back the same order for the same key,
+  /// so a double tap or a retry after a lost answer never starts a second payment.
+  static String newIdempotencyKey() {
+    final r = Random.secure();
+    return List.generate(24, (_) => r.nextInt(16).toRadixString(16)).join();
+  }
+
+  /// create-order, asked again once with the same key if the answer was lost on the way.
+  static Future<Response> _createOrder(Map<String, dynamic> data) async {
+    try {
+      return await Api().post('/payments/create-order', data: data);
+    } on DioException catch (e) {
+      const lost = [DioExceptionType.connectionTimeout, DioExceptionType.receiveTimeout, DioExceptionType.connectionError, DioExceptionType.unknown];
+      if (e.response != null || !lost.contains(e.type)) rethrow;
+      return Api().post('/payments/create-order', data: data);
+    }
+  }
+
+  /// Create order and process payment. A second call while one is running is refused,
+  /// so a double tap on Pay never opens two payments.
   static Future<PaymentResult> processPayment({
+    required BuildContext context,
+    required double amount,
+    required String type,
+    required Map<String, dynamic> payload,
+    List<String> summary = const [],
+    DateTime? eventStart,
+  }) async {
+    if (_busy) return PaymentResult(success: false, error: 'A payment is already in progress');
+    _busy = true;
+    try {
+      return await _processPayment(context: context, amount: amount, type: type, payload: payload, summary: summary, eventStart: eventStart);
+    } finally {
+      _busy = false;
+    }
+  }
+
+  static Future<PaymentResult> _processPayment({
     required BuildContext context,
     required double amount,
     required String type,
@@ -217,11 +256,12 @@ class PaymentService {
         },
       );
       if (accepted != true) return PaymentResult(success: false, error: 'Payment cancelled');
-      final orderRes = await Api().post('/payments/create-order', data: {
+      final orderRes = await _createOrder({
         'amount': quote['amount'],
         'type': type,
         'payload': payload,
         'quote_hash': quote['quote_hash'],
+        'idempotency_key': newIdempotencyKey(),
       });
 
       return await _checkout(Map<String, dynamic>.from(orderRes.data as Map));

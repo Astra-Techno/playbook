@@ -35,7 +35,32 @@ export function closeReview(accepted) {
  * Pays for something; resolves { ok: true, verified } or { ok: false, error, cancelled }.
  * type: 'day' (a hall's advance, or a quote with enquiry_id) or 'balance' ({ installment_id }).
  */
-export async function pay({ type, payload, summary = [], eventStart = null }) {
+/** A fresh key for one checkout: the server gives back the same order for the same key. */
+export function idempotencyKey() {
+    const bytes = window.crypto.getRandomValues(new Uint8Array(12))
+    return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+}
+
+/** create-order, asked again once with the same key when the answer was lost on the way. */
+export async function createOrder(data) {
+    try {
+        return (await axios.post('/payments/create-order', data)).data
+    } catch (e) {
+        if (e.response) throw e
+        return (await axios.post('/payments/create-order', data)).data
+    }
+}
+
+let busy = false
+
+export async function pay(args) {
+    // A double tap on Pay never opens two payments.
+    if (busy) return { ok: false, cancelled: true }
+    busy = true
+    try { return await payOnce(args) } finally { busy = false }
+}
+
+async function payOnce({ type, payload, summary = [], eventStart = null }) {
     let quote
     try {
         quote = (await axios.post('/payments/quote', { type, payload })).data
@@ -45,7 +70,7 @@ export async function pay({ type, payload, summary = [], eventStart = null }) {
 
     let order
     try {
-        order = (await axios.post('/payments/create-order', { amount: quote.amount, type, payload, quote_hash: quote.quote_hash })).data
+        order = await createOrder({ amount: quote.amount, type, payload, quote_hash: quote.quote_hash, idempotency_key: idempotencyKey() })
     } catch (e) { return { ok: false, error: failure(e, 'The payment could not be started. Nothing was charged.') } }
 
     if (!order.demo) {
