@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
@@ -570,7 +571,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.playerSurface,
-      body: StatusBarScrim(child: RefreshIndicator(
+      body: StatusBarScrim(dark: homeSection.value == forYouKey, child: RefreshIndicator(
         onRefresh: () async {
           await _detectLocation();
         },
@@ -1350,25 +1351,33 @@ class _HomeScreenState extends State<HomeScreen> {
 /// Keeps the clock and battery readable once the header has scrolled away:
 /// a strip the height of the status bar, in the page colour, over the content.
 class StatusBarScrim extends StatelessWidget {
-  const StatusBarScrim({super.key, required this.child});
+  const StatusBarScrim({super.key, required this.child, this.dark = false});
 
   final Widget child;
+
+  /// Under a dark header (For you): the strip takes the header's colour and the
+  /// clock, signal and battery turn white, so the header runs up to the top edge.
+  final bool dark;
 
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
-    return Stack(
-      children: [
-        child,
-        if (top > 0)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: top,
-            child: const IgnorePointer(child: ColoredBox(color: AppColors.playerSurface)),
-          ),
-      ],
+    final color = dark ? context.brand.primaryDark : AppColors.playerSurface;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent),
+      child: Stack(
+        children: [
+          child,
+          if (top > 0)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: top,
+              child: IgnorePointer(child: ColoredBox(color: color)),
+            ),
+        ],
+      ),
     );
   }
 }
