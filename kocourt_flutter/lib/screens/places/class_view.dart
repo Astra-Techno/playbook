@@ -7,6 +7,7 @@ import '../court_details/venue_contact.dart';
 import 'class_logic.dart';
 import 'places_logic.dart' show detailLines;
 import 'place_photos.dart';
+import 'place_page.dart';
 import '../../core/lang.dart';
 
 /// A class business's page: what it teaches, Call and Directions, and its batches, each with
@@ -39,69 +40,85 @@ class ClassPlaceView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brand = context.brand;
     final place = _place;
-    final image = photoLink(place['image_url']);
     final details = detailLines((data['profile'] as Map?)?['details'], fields);
     final batches = openBatches(data);
     final accepting = place['accepting_bookings'] != false;
+    final summary = data['summary'] as Map?;
+    final fees = batches.map((b) => num.tryParse('${b['fee']}') ?? 0).where((f) => f > 0).toList()..sort();
+    void share() => sharePlace('${place['name']}', '/places/$placeId');
     return Scaffold(
       backgroundColor: AppColors.playerSurface,
       body: CustomScrollView(
         slivers: [
-          SliverAppBar(
-            pinned: true,
-            expandedHeight: 170,
-            backgroundColor: Colors.white,
-            flexibleSpace: FlexibleSpaceBar(
-              background: image.isNotEmpty
-                  ? PlacePhotos(photos: placePhotos(place))
-                  : DecoratedBox(
-                      decoration: BoxDecoration(color: brand.primary.withValues(alpha: 0.12)),
-                      child: Icon(classIcon(_category['key']), size: 56, color: brand.primary.withValues(alpha: 0.5)),
-                    ),
-            ),
+          PlaceHeroBar(
+            stats: placeStats(summary, middle: batches.isEmpty ? null : PlaceStat('${batches.length}', batches.length == 1 ? tr('batch open') : tr('batches open'))),
+            photos: placePhotos(place),
+            kind: trLabel(_category),
+            name: '${place['name']}',
+            place: '${place['location'] ?? ''}',
+            onShare: share,
+            fallbackIcon: classIcon(_category['key']),
           ),
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    trLabel(_category).toUpperCase(),
-                    style: TextStyle(fontSize: 12, letterSpacing: 0.6, fontWeight: FontWeight.w800, color: brand.primary),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 16),
+                PlaceActions(place: place, onShare: share),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      PlaceHighlights(items: details),
+                      if (details.isNotEmpty) const SizedBox(height: 20),
+                      PlaceHeading(tr('Batches')),
+                      const SizedBox(height: 8),
+                      if (!accepting || batches.isEmpty)
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(color: AppColors.warningLight, borderRadius: BorderRadius.circular(14)),
+                          child: Text(
+                            !accepting
+                                ? tr('Not taking students in the app right now. Call them instead.')
+                                : tr('No batches are taking students right now. Call them to ask.'),
+                          ),
+                        )
+                      else
+                        for (final b in batches) _BatchCard(batch: b, onJoin: () => _join(context, b)),
+                      const SizedBox(height: 24),
+                      PlaceAbout(text: '${place['description'] ?? ''}'),
+                      if (summaryRating(summary) != null) ...[const SizedBox(height: 20), PlaceReviews(summary: summary)],
+                      const SizedBox(height: 20),
+                      PlaceThingsToKnow(rows: [
+                        (Icons.payments_outlined, tr('Pay the fee at the class'), tr('Each month, to the teacher')),
+                      ]),
+                      const SizedBox(height: 20),
+                      PlaceWhere(place: place),
+                      const SizedBox(height: 32),
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  Text('${place['name']}', style: AppFonts.display(fontSize: 26, color: brand.ink)),
-                  if ('${place['location'] ?? ''}'.isNotEmpty) Text('${place['location']}', style: const TextStyle(color: AppColors.textSecondary)),
-                  if (details.isNotEmpty) ...[const SizedBox(height: 6), Text(details.join(' · '), style: const TextStyle(color: AppColors.textSecondary))],
-                  const SizedBox(height: 6),
-                  Text(tr('Join a batch, and pay the fee at the class each month.'), style: TextStyle(color: AppColors.textSecondary)),
-                  if ('${place['description'] ?? ''}'.trim().isNotEmpty) ...[const SizedBox(height: 10), Text('${place['description']}')],
-                  VenueContact(court: place),
-                  const SizedBox(height: 24),
-                  Text(tr('Batches'), style: AppFonts.display(fontSize: 18, color: brand.ink)),
-                  const SizedBox(height: 8),
-                  if (!accepting || batches.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(color: AppColors.warningLight, borderRadius: BorderRadius.circular(14)),
-                      child: Text(
-                        !accepting
-                            ? tr('Not taking students in the app right now. Call them instead.')
-                            : tr('No batches are taking students right now. Call them to ask.'),
-                      ),
-                    )
-                  else
-                    for (final b in batches) _BatchCard(batch: b, onJoin: () => _join(context, b)),
-                  const SizedBox(height: 40),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ],
       ),
+      bottomNavigationBar: (!accepting || batches.isEmpty)
+          ? null
+          : Builder(
+              builder: (context) => PlaceBookBar(
+                price: fees.isEmpty ? null : rupees(fees.first),
+                unit: tr('a month'),
+                note: tr('Pay at the class'),
+                label: tr('See batches'),
+                onTap: () {
+                  final c = PrimaryScrollController.maybeOf(context);
+                  if (c != null && c.hasClients) c.animateTo(PlaceHeroBar.height - 40, duration: const Duration(milliseconds: 400), curve: Curves.easeOutCubic);
+                },
+              ),
+            ),
     );
   }
 }

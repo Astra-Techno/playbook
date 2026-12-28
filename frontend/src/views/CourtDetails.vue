@@ -1,5 +1,7 @@
 <script setup>
 import SkeletonBlock from '../components/ui/SkeletonBlock.vue'
+import PlaceHero from '../components/place/PlaceHero.vue'
+import { placeStats } from '../utils/placePage'
 import { t } from '../i18n'
 import { rupees } from '../utils/format'
 import { ref, onMounted, watch, computed } from 'vue'
@@ -11,8 +13,8 @@ import {
     ChevronLeft, ChevronRight, MapPin, Star, Clock,
     Calendar, CheckCircle2, XCircle, Info,
     Wind, Flag, Target, Activity, CircleDot, Layers3, Dumbbell, Waves, Swords,
-    Share2, Heart, Lock, Sun, Moon, Crown, Infinity, BadgeCheck,
-    UserPlus, X, Search, Loader2, Users, LayoutGrid, RefreshCw, Images
+    Heart, Lock, Sun, Moon, Crown, Infinity, BadgeCheck,
+    UserPlus, X, Search, Loader2, Users, LayoutGrid, RefreshCw
 } from 'lucide-vue-next'
 import MatchSheet from '../components/MatchSheet.vue'
 import AddonsSheet from '../components/AddonsSheet.vue'
@@ -69,6 +71,13 @@ const lightboxImages = computed(() => {
     return [...hero, ...courtPhotos.value]
 })
 const openLightbox = (idx) => { lightbox.value = { show: true, idx } }
+
+// The numbers under the photo, as on every business page: rating, the price an hour, bookings this month.
+const heroStats = computed(() => placeStats(
+    { ...(court.value?.summary || {}), rating: avgRating.value ?? court.value?.summary?.rating, reviews: reviewCount.value || court.value?.summary?.reviews || 0 },
+    court.value?.hourly_rate != null ? { value: rupees(court.value.hourly_rate), label: t('an hour') } : null,
+    t,
+))
 const lightboxPrev = () => {
     lightbox.value.idx = (lightbox.value.idx - 1 + lightboxImages.value.length) % lightboxImages.value.length
 }
@@ -895,7 +904,7 @@ const subscribePlan = async (plan) => {
 </script>
 
 <template>
-    <div class="min-h-full bg-white">
+    <div class="min-h-full bg-cream">
 
         <!-- Loading -->
         <SkeletonBlock v-if="loading" kind="page" />
@@ -910,88 +919,33 @@ const subscribePlan = async (plan) => {
         </div>
 
         <template v-else>
-            <!-- Hero (square, prototype style) -->
-            <div class="relative w-full aspect-square bg-gray-100" @click="openLightbox(0)">
-                <img v-photo :src="heroImg" :alt="court.name" class="w-full h-full object-cover cursor-pointer"
-                    onerror="this.src='https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=600&q=80'" />
-                <!-- Photo count badge -->
-                <div v-if="lightboxImages.length > 1"
-                    class="absolute bottom-3 right-3 flex items-center gap-1 bg-black/50 text-white text-xs font-bold px-2.5 py-1 rounded-full pointer-events-none">
-                    <Images :size="11" />
-                    {{ lightboxImages.length }}
-                </div>
-
-                <div class="absolute top-[max(3rem,calc(env(safe-area-inset-top,0px)+0.75rem))] inset-x-5 flex justify-between items-center z-10">
-                    <button @click="router.back()"
-                        class="w-11 h-11 rounded-full bg-white shadow-premium flex items-center justify-center text-on-surface hover:scale-105 active:scale-95 transition-transform">
-                        <ChevronLeft :size="22" />
-                    </button>
-                    <div class="flex gap-3">
-                        <button @click="shareCourt" class="w-11 h-11 rounded-full bg-white shadow-premium flex items-center justify-center text-on-surface hover:scale-105 active:scale-95 transition-transform">
-                            <Share2 :size="20" />
+            <PlaceHero :photos="lightboxImages.length ? lightboxImages.map(p => p.url) : [heroImg]" :kind="getSport(court.type).label" :name="court.name"
+                :where="court.location || t('Location not set')" :verified="!!court.is_verified" :stats="heroStats" :place="court"
+                @share="shareCourt" @open="openLightbox">
+                <template #top>
+                    <div class="flex items-center justify-between px-5 pt-[max(3rem,calc(env(safe-area-inset-top,0px)+0.75rem))]">
+                        <button @click="router.back()" :aria-label="t('Back')"
+                            class="w-11 h-11 rounded-full bg-white/95 shadow-premium flex items-center justify-center text-primary">
+                            <ChevronLeft :size="22" />
                         </button>
-                        <button @click="toggleFavorite" :aria-pressed="isFavorited"
-                            class="w-11 h-11 rounded-full bg-white shadow-premium flex items-center justify-center text-on-surface hover:scale-105 active:scale-95 transition-transform">
-                            <Heart :size="20" :class="isFavorited ? 'fill-red-500 text-due' : 'text-on-surface'" />
+                        <button @click="toggleFavorite" :aria-pressed="isFavorited" :aria-label="t('Save')"
+                            class="w-11 h-11 rounded-full bg-white/95 shadow-premium flex items-center justify-center text-primary">
+                            <Heart :size="20" :class="isFavorited ? 'fill-red-500 text-due' : ''" />
                         </button>
                     </div>
-                </div>
-            </div>
+                </template>
+            </PlaceHero>
 
-            <!-- Photo Gallery strip (extra photos) -->
-            <div v-if="courtPhotos.length > 0" class="bg-white border-b border-gray-100 px-6 py-3">
-                <div class="flex gap-2 overflow-x-auto scrollbar-hide">
-                    <div v-for="(photo, i) in courtPhotos" :key="photo.id"
-                        class="shrink-0 w-28 h-20 rounded-xl overflow-hidden bg-gray-100 cursor-pointer active:opacity-80 transition-opacity"
-                        @click="openLightbox(i + 1)">
-                        <img v-photo :src="photo.url" :alt="court.name"
-                            class="w-full h-full object-cover"
-                            onerror="this.style.display='none'" />
-                    </div>
-                </div>
-            </div>
-
-            <!-- Court Info -->
-            <div class="px-6 pt-8 pb-6">
-                <h1 class="text-[32px] font-bold text-on-surface tracking-tight leading-tight mb-2">{{ court.name }}</h1>
-                <p class="text-ink-muted text-[16px] font-medium mb-3 flex items-center gap-1.5">
-                    <MapPin :size="16" class="shrink-0" />
-                    {{ court.location || t('Location not set') }}
-                </p>
-                <div class="flex items-center gap-4 flex-wrap mb-4">
-                    <div class="flex items-center gap-1.5">
-                        <Star :size="16" class="text-on-surface fill-black" />
-                        <span class="text-[15px] font-bold text-on-surface">{{ avgRating || '—' }}</span>
-                        <button v-if="reviewCount" type="button" class="text-[15px] text-on-surface-variant underline decoration-gray-300 underline-offset-4">
-                            {{ reviewCount }} {{ t('reviews') }}
-                        </button>
-                    </div>
-                    <span :class="[getSport(court.type).cls, 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold']">
-                        <component :is="getSport(court.type).icon" :size="12" />
-                        {{ getSport(court.type).label }}
+            <div class="px-6 pt-5 pb-6">
+                <div class="flex flex-wrap gap-2">
+                    <span class="inline-flex items-center gap-1.5 rounded-full border border-outline-variant bg-white px-3 py-1.5 text-[13px] font-semibold text-on-surface">
+                        <Clock :size="14" class="text-primary" />{{ court.open_time?.slice(0,5) || '06:00' }} – {{ court.close_time?.slice(0,5) || '22:00' }}
                     </span>
-                    <span v-if="court.is_verified" class="inline-flex items-center gap-1 text-[13px] font-semibold text-on-surface-variant">
-                        <BadgeCheck :size="14" /> {{ t('Verified') }}
-                    </span>
-                    <span v-if="activeSub" class="inline-flex items-center gap-1 text-[13px] font-bold text-on-surface">
+                    <span v-if="activeSub" class="inline-flex items-center gap-1 rounded-full bg-amber-brand px-3 py-1.5 text-[13px] font-bold text-primary">
                         <Crown :size="14" /> {{ t('Member') }}
                     </span>
-                </div>
-                <div class="flex items-center justify-between text-[15px]">
-                    <span class="flex items-center gap-1.5 text-on-surface-variant font-medium">
-                        <Clock :size="15" />
-                        {{ court.open_time?.slice(0,5) || '06:00' }} – {{ court.close_time?.slice(0,5) || '22:00' }}
-                    </span>
-                    <p class="text-on-surface font-bold text-[18px]">
-                        {{ rupees(court.hourly_rate) }}<span class="font-normal text-[15px] text-on-surface-variant"> {{ t('/ hour') }}</span>
-                    </p>
-                </div>
-
-                <div v-if="court.amenities && court.amenities.length" class="mt-4 flex flex-wrap gap-1.5">
-                    <span v-for="tag in court.amenities" :key="tag"
-                        class="bg-gray-100 text-on-surface-variant text-[11px] font-semibold px-2.5 py-1 rounded-full">
-                        {{ tag }}
-                    </span>
+                    <span v-for="tag in (court.amenities || [])" :key="tag"
+                        class="rounded-full border border-outline-variant bg-white px-3 py-1.5 text-[13px] font-semibold text-on-surface">{{ tag }}</span>
                 </div>
 
                 <hr class="border-gray-200 my-8" />

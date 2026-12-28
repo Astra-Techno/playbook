@@ -10,6 +10,7 @@ require_once __DIR__ . '/../ServiceBooking.php';
 require_once __DIR__ . '/../Appointment.php';
 require_once __DIR__ . '/../Visit.php';
 require_once __DIR__ . '/../ClassBatch.php';
+require_once __DIR__ . '/../PlaceSummary.php';
 require_once __DIR__ . '/ExploreController.php';
 
 /**
@@ -230,6 +231,7 @@ class PlaceController
                 'balance_due_days' => (int)$c['balance_due_days'], 'balance_online' => (bool)$c['balance_online'],
                 'instant_booking' => (bool)$c['instant_booking'],
             ],
+            'summary' => PlaceSummary::of($db, (int)$c['id'], DayBooking::now()),
             'service' => ServiceBooking::isService($c['category']) ? [
                 'price_from' => $c['price_from_paise'] !== null ? (int)$c['price_from_paise'] / 100 : null,
                 'area_km' => $c['service_area_km'] !== null ? (int)$c['service_area_km'] : null,
