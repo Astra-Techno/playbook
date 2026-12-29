@@ -49,7 +49,7 @@ A parent can join more than one child to the same batch, up to 3 students.
 
 | Question | Decision |
 |---|---|
-| Payment | **Pay at the class** for now. The business marks each month paid. Paying online comes later, through the same checkout as courts |
+| Payment | **Pay at the class** for now. The business marks each month paid; the fee as it was that day is kept in `class_fee_payments` and counts in the owner's desk total. Paying online comes later, through the same checkout as courts |
 | Confirmation | Instant: a seat is held while seats are left |
 | Fee day | The day of the month the student joined (the 29th, 30th and 31st count as the 28th). A batch that hasn't started yet counts from its start date |
 | When a month is paid | `paid_until` moves one month ahead. A fee is **due** on the fee day and **overdue** 7 days after |

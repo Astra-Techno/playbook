@@ -84,6 +84,8 @@ class CommerceCheckout {
         // A hall, farm house or studio has no hourly slots or memberships to sell, whatever an old app or link asks for.
         if (BusinessCategory::bySession($court['category'] ?? null)) throw new InvalidArgumentException('This place is booked by the session, not by the hour. Update your app to send an enquiry.');
         if (BusinessCategory::byEnquiry($court['category'] ?? null)) throw new InvalidArgumentException('This business prices each job. Send an enquiry.');
+        // A salon, home service or class sells from its own menu or batches; its hourly rate is only a starting price.
+        if (!BusinessCategory::byTheHour($court['category'] ?? null)) throw new InvalidArgumentException('This business is not booked by the hour. Update your app to book it.');
         $amount = 0;
         $slotAmounts = [];
         $addons = ['lines' => [], 'paise' => 0];

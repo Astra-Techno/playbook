@@ -555,6 +555,12 @@ final class BusinessCategory
         return in_array(self::model($category), [self::SESSION, self::QUOTE], true);
     }
 
+    /** Sold by the hour, with memberships: sports venues only. Every other kind has its own way to book. */
+    public static function byTheHour(?string $category): bool
+    {
+        return self::model($category) === self::SLOT;
+    }
+
     /** @return list<string> categories booked with $model */
     public static function withModel(string $model): array
     {

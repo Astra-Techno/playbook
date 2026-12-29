@@ -340,7 +340,8 @@ final class Visit
         if ($as === 'no_access' && $v['start_time'] > $now) throw new DomainException('Mark no one home once the window has started', 409);
         if ($as !== 'no_access' && strtotime($v['start_time']) - self::MARK_EARLY_MINUTES * 60 > strtotime($now)) throw new DomainException('Mark it on the day, from two hours before the window', 409);
         if ($as === 'on_the_way' && in_array($v['attendance'], ['done', 'no_access'], true)) throw new DomainException('This visit is already finished', 409);
-        $db->prepare('UPDATE bookings SET attendance = ?, collected_at = ? WHERE id = ?')->execute([$as, $as === 'done' ? $now : null, $id]);
+        // Done means paid at the business: it counts in the owner's desk total from now. A payment already recorded keeps its time.
+        $db->prepare("UPDATE bookings SET attendance = ?, collected_at = CASE WHEN collection_method IN ('cash', 'external_upi') THEN collected_at ELSE ? END WHERE id = ?")->execute([$as, $as === 'done' ? $now : null, $id]);
         // The customer hears when someone sets out; done and no one home are for the business's books.
         if ($as === 'on_the_way' && $v['attendance'] !== 'on_the_way' && ($v['guest_name'] ?? null) === null) {
             self::tell($db, (int)$v['user_id'], $v['place'] . ' is on the way', "For {$v['event_type']}. Keep your phone near you.", (int)$v['court_id'], $id);

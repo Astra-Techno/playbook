@@ -8,6 +8,9 @@
   RewriteEngine On
   RewriteBase /
 
+  # Names starting with a dot are never served, except .well-known (app links, certificates)
+  RewriteRule (^|/)\.(?!well-known(/|$)) - [F,L]
+
   # Apache/CGI/LiteSpeed often drop Authorization before PHP — expose auth headers
   RewriteCond %{HTTP:Authorization} .
   RewriteRule ^ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

@@ -443,17 +443,31 @@ class EarningsController {
 
     // ── Private helpers ────────────────────────────────────────────────────────
 
-    /** Bookings, class fees and memberships paid at the desk (cash or UPI) since $from, by when they were collected. */
+    /** Bookings, appointments, visits, class fees and memberships paid at the desk (cash or UPI) since $from, by when they were collected. */
     private function sumDesk(PDO $db, int $ownerId, string $from): float {
         $stmt = $db->prepare("
             SELECT COALESCE(SUM(b.total_price), 0)
             FROM bookings b JOIN courts c ON c.id = b.court_id
             WHERE c.owner_id = ? AND b.status = 'confirmed' AND b.type <> 'day'
-              AND b.collection_method IN ('cash', 'external_upi')
+              AND (b.collection_method IN ('cash', 'external_upi')
+                   -- A salon or home service is paid when the work is done; marking it done is the record.
+                   OR (b.type IN ('appointment', 'visit') AND b.attendance = 'done' AND b.collected_at IS NOT NULL))
               AND COALESCE(b.collected_at, b.start_time) >= ?
         ");
         $stmt->execute([$ownerId, $from]);
         $bookings = (float)$stmt->fetchColumn();
+        try {
+            // Monthly class fees, on the day each was marked paid and at the fee of that day.
+            $fees = $db->prepare("
+                SELECT COALESCE(SUM(f.amount_paise), 0) / 100
+                FROM class_fee_payments f JOIN courts c ON c.id = f.court_id
+                WHERE c.owner_id = ? AND f.paid_at >= ?
+            ");
+            $fees->execute([$ownerId, $from]);
+            $bookings += (float)$fees->fetchColumn();
+        } catch (PDOException $e) {
+            // Table arrives with schema v63.
+        }
         try {
             // A place booked by the session takes an advance and a balance: each counts for what
             // was received, on the day it was received, never the whole price of the booking.

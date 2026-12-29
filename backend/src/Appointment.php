@@ -5,6 +5,7 @@ require_once __DIR__ . '/BusinessCategory.php';
 require_once __DIR__ . '/ServiceBooking.php';
 require_once __DIR__ . '/DayBooking.php';
 require_once __DIR__ . '/SlotLock.php';
+require_once __DIR__ . '/AdminAccess.php';
 require_once __DIR__ . '/StaffAccess.php';
 require_once __DIR__ . '/VenuePublicationPolicy.php';
 require_once __DIR__ . '/Notify.php';
@@ -378,11 +379,13 @@ final class Appointment
         return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 
-    /** 'customer' for whoever booked in the app, 'team' for the business's team, else null. */
+    /** 'customer' for whoever booked in the app, 'team' for the business's team and KoCourt staff who manage bookings, else null. */
     public static function role(PDO $db, array $a, array $user): ?string
     {
         if (StaffAccess::canAtVenue($db, (int)$a['court_id'], $user, 'booking_changes')) return 'team';
         if ((int)$a['user_id'] === (int)$user['id'] && ($a['guest_name'] ?? null) === null) return 'customer';
+        // Checked last, so staff cancelling an appointment of their own do it as the customer.
+        if (AdminAccess::allowed($user, 'bookings')) return 'team';
         return null;
     }
 
@@ -418,7 +421,8 @@ final class Appointment
         $now = DayBooking::now();
         if ($as === 'no_show' && $a['start_time'] > $now) throw new DomainException('Mark a no-show once the time has started', 409);
         if ($as !== 'no_show' && strtotime($a['start_time']) - 3600 > strtotime($now)) throw new DomainException('Mark it on the day, from an hour before', 409);
-        $db->prepare('UPDATE bookings SET attendance = ?, collected_at = ? WHERE id = ?')->execute([$as, $as === 'done' ? $now : null, $id]);
+        // Done means paid at the business: it counts in the owner's desk total from now. A payment already recorded keeps its time.
+        $db->prepare("UPDATE bookings SET attendance = ?, collected_at = CASE WHEN collection_method IN ('cash', 'external_upi') THEN collected_at ELSE ? END WHERE id = ?")->execute([$as, $as === 'done' ? $now : null, $id]);
         return self::view($db, self::find($db, $id), 'team');
     }
 

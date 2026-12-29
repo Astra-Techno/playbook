@@ -40,7 +40,7 @@ Draft, 25 Dec 2026. The third booking method for local businesses, after quotes 
 
 | Question | Decision |
 |---|---|
-| Payment | **Pay after the work** (`collection_method = pay_at_venue`). No platform fee. Online payment comes later |
+| Payment | **Pay after the work** (`collection_method = pay_at_venue`). No platform fee. Online payment comes later. Marked **Done**, its price counts in the owner's desk total |
 | Confirmation | Instant: no approval and no quote |
 | Time | **Arrival windows** of 2 hours from opening, ending by closing. Not an exact time: travel varies |
 | How busy | **Visits per window** (1 to 20). A window is free while fewer visits than that are booked in it. How long the jobs take is shown, not counted: the business sets the number for its usual jobs |
