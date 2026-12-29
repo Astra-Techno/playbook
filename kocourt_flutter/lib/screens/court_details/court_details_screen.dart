@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../home/home_logic.dart';
 import 'slot_block.dart';
+import 'full_slot_sheet.dart';
 import 'slot_timeline.dart';
 import 'addons_sheet.dart';
 import '../places/place_page.dart';
@@ -31,7 +32,10 @@ class CourtDetailsScreen extends StatefulWidget {
   /// From a "Book 6 AM" button: open on this day (yyyy-MM-dd) with this hour selected if it is free.
   final String? initialDate;
   final int? initialHour;
-  const CourtDetailsScreen({super.key, required this.courtId, this.initialDate, this.initialHour});
+  /// From Book again: how many hours from [initialHour], on this court of the place.
+  final int initialHours;
+  final int? initialSpace;
+  const CourtDetailsScreen({super.key, required this.courtId, this.initialDate, this.initialHour, this.initialHours = 1, this.initialSpace});
 
   @override
   State<CourtDetailsScreen> createState() => _CourtDetailsScreenState();
@@ -203,6 +207,9 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         _plans = plans;
         _loading = false;
         // Keep the court the player picked when this reloads (after a review, say).
+        // Book again names the court the customer played on last time.
+        final asked = widget.initialSpace;
+        if (asked != null && _selectedSpaceId == null && spaces.any((s) => courtIdFrom(s['id']) == asked)) _selectedSpaceId = asked;
         final kept = spaces.any((s) => courtIdFrom(s['id']) == _selectedSpaceId);
         final spaceId = kept ? _selectedSpaceId! : (spaces.isNotEmpty ? courtIdFrom(spaces.first['id']) : 0);
         _selectedSpaceId = spaceId > 0 ? spaceId : null;
@@ -325,14 +332,20 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
     // The hour the player tapped "Book" for, once, if it is still free.
     final wanted = _pendingHour;
     _pendingHour = null;
-    final preselect = wanted == null
-        ? null
-        : slots.where((s) => s['start'] == '${wanted.toString().padLeft(2, '0')}:00' &&
+    // Book again asks for several hours in a row: all of them, or only those free from the first.
+    final preselect = <String>{};
+    if (wanted != null) {
+      for (var h = wanted; h < wanted + widget.initialHours.clamp(1, 12); h++) {
+        final key = slots.where((s) => s['start'] == '${h.toString().padLeft(2, '0')}:00' &&
             s['booked'] != true && s['blocked'] != true && s['past'] != true).map((s) => '${s['key']}').firstOrNull;
+        if (key == null) break;
+        preselect.add(key);
+      }
+    }
     setState(() {
       _slots = slots;
       _hourPrices = hourPrices;
-      _selectedSlots = {?preselect};
+      _selectedSlots = preselect;
       _slotsLoading = false;
     });
   }
@@ -584,6 +597,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         slivers: [
           // The photo with the sport, the name and the area on it.
           PlaceHeroBar(
+            saveId: widget.courtId,
             stats: placeStats(
                     {...?(_court!['summary'] as Map?), if (_avgRating != null) 'rating': _avgRating, 'reviews': _reviewCount},
                     middle: _court!['hourly_rate'] == null ? null : PlaceStat(rupees(_headerRate), tr('an hour')),
@@ -1099,20 +1113,36 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
     }
   }
 
+  /// A taken hour: offer to watch it (a message if it frees up), and the next free hour today.
   void _suggestNextOpenSlot(int fromIndex) {
+    final taken = _slots[fromIndex];
+    final hour = int.tryParse('${taken['start']}'.split(':').first) ?? 0;
+    String? nextLabel;
+    String? nextKey;
     for (var i = fromIndex + 1; i < _slots.length; i++) {
       final slot = _slots[i];
-      final hour = int.tryParse('${slot['start']}'.split(':').first) ?? 0;
-      final past = slotStartHasPassed(_selectedDate, hour, DateTime.now());
-      if (slot['booked'] == true || slot['blocked'] == true || past) continue;
-      final key = '${slot['key']}';
-      final label = '${slot['start'] ?? key}';
-      context.toastInfo(trf('Next free slot is {0}', [label]), actionLabel: tr('Select'), onAction: () {
-        if (mounted) setState(() => _selectedSlots.add(key));
-      });
-      return;
+      final h = int.tryParse('${slot['start']}'.split(':').first) ?? 0;
+      if (slot['booked'] == true || slot['blocked'] == true || slotStartHasPassed(_selectedDate, h, DateTime.now())) continue;
+      nextKey = '${slot['key']}';
+      nextLabel = clock(slot['start']);
+      break;
     }
-    context.toastInfo(tr('No later slot is free today. Try another date.'));
+    final space = _spaces.where((s) => courtIdFrom(s['id']) == _selectedSpaceId).firstOrNull;
+    showFullSlotSheet(
+      context,
+      placeId: widget.courtId,
+      date: _selectedDate,
+      hour: hour,
+      spaceId: _selectedSpaceId,
+      spaceName: space == null ? null : '${space['name'] ?? ''}',
+      manySpaces: _spaces.length > 1,
+      nextFree: nextLabel,
+      onPickNext: nextKey == null
+          ? null
+          : () {
+              if (mounted) setState(() => _selectedSlots.add(nextKey!));
+            },
+    );
   }
 
   Widget _buildPlans() {

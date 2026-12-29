@@ -22,6 +22,8 @@ import { weeklyDates } from '../utils/weekly'
 import { createOrder, idempotencyKey, ask } from '../utils/checkout'
 import OffersHere from '../components/offers/OffersHere.vue'
 import { offerHourPrice } from '../utils/offers'
+import FullSlotSheet from '../components/saved/FullSlotSheet.vue'
+import { savedIds } from '../utils/saved'
 
 const route = useRoute()
 const router = useRouter()
@@ -635,6 +637,9 @@ const toggleFavorite = async () => {
     try {
         const res = await axios.post('/favorites', { user_id: auth.user?.id, court_id: court.value.id })
         isFavorited.value = res.data.favorited
+        const ids = new Set(savedIds.value)
+        res.data.favorited ? ids.add(Number(court.value.id)) : ids.delete(Number(court.value.id))
+        savedIds.value = ids
     } catch {
         isFavorited.value = before
         toast.error('Could not update favorites')
@@ -739,9 +744,17 @@ const reviewInfo = (days) => {
     }
 }
 
+// A taken hour: offer to watch it, and the next free hour today (step 5 "Tell me when it frees up").
+const fullSlot = ref(null)
+const nextFreeAfter = (hour) => TIME_SLOTS.value.find((s) => s.hour > hour && ['free', 'selected'].includes(slotState(s))) || null
 const handleSlotClick = (slot) => {
     const state = slotState(slot)
-    if (state === 'booked' || state === 'blocked' || state === 'past') return
+    if (state === 'booked') {
+        const next = nextFreeAfter(slot.hour)
+        fullSlot.value = { hour: slot.hour, next }
+        return
+    }
+    if (state === 'blocked' || state === 'past') return
 
     if (state === 'peak_morning' || state === 'peak_evening') {
         const pt = slotPeakType(slot)
@@ -1138,7 +1151,8 @@ const subscribePlan = async (plan) => {
                                     class="py-2.5 rounded-xl text-xs font-bold border-2 transition-all text-center flex flex-col items-center justify-center gap-0.5"
                                     :class="{
                                         'bg-primary border-black text-white shadow-sm': slotState(slot) === 'selected',
-                                        'bg-gray-100 border-gray-100 text-gray-300 cursor-not-allowed': slotState(slot) === 'booked' || slotState(slot) === 'past',
+                                        'bg-gray-100 border-gray-100 text-gray-300 cursor-not-allowed': slotState(slot) === 'past',
+                                        'bg-gray-100 border-gray-100 text-gray-400 line-through cursor-pointer': slotState(slot) === 'booked',
                                         'bg-red-50 border-red-200 text-due cursor-not-allowed': slotState(slot) === 'blocked',
                                         'bg-white border-gray-200 text-on-surface-variant hover:border-black/40 hover:bg-gray-100 active:scale-95 cursor-pointer': slotState(slot) === 'free',
                                     }">
@@ -1173,7 +1187,8 @@ const subscribePlan = async (plan) => {
                                         class="py-3 rounded-xl text-xs font-bold border-2 transition-all text-center relative flex flex-col items-center justify-center gap-0.5"
                                         :class="{
                                             'bg-primary border-black text-white shadow-sm': slotState(slot) === 'selected',
-                                            'bg-gray-100 border-gray-100 text-gray-300 cursor-not-allowed': slotState(slot) === 'booked' || slotState(slot) === 'past',
+                                            'bg-gray-100 border-gray-100 text-gray-300 cursor-not-allowed': slotState(slot) === 'past',
+                                        'bg-gray-100 border-gray-100 text-gray-400 line-through cursor-pointer': slotState(slot) === 'booked',
                                             'bg-red-50 border-red-200 text-due cursor-not-allowed': slotState(slot) === 'blocked',
                                             'bg-amber-100 border-amber-200 text-ending cursor-pointer': slotState(slot) === 'peak_morning',
                                             'bg-white border-gray-200 text-on-surface-variant hover:border-black/40 hover:bg-gray-100 active:scale-95 cursor-pointer': slotState(slot) === 'free',
@@ -1203,7 +1218,8 @@ const subscribePlan = async (plan) => {
                                         class="py-3 rounded-xl text-xs font-bold border-2 transition-all text-center relative flex flex-col items-center justify-center gap-0.5"
                                         :class="{
                                             'bg-primary border-black text-white shadow-sm': slotState(slot) === 'selected',
-                                            'bg-gray-100 border-gray-100 text-gray-300 cursor-not-allowed': slotState(slot) === 'booked' || slotState(slot) === 'past',
+                                            'bg-gray-100 border-gray-100 text-gray-300 cursor-not-allowed': slotState(slot) === 'past',
+                                        'bg-gray-100 border-gray-100 text-gray-400 line-through cursor-pointer': slotState(slot) === 'booked',
                                             'bg-red-50 border-red-200 text-due cursor-not-allowed': slotState(slot) === 'blocked',
                                             'bg-indigo-100 border-indigo-200 text-indigo-700 cursor-pointer': slotState(slot) === 'peak_evening',
                                             'bg-white border-gray-200 text-on-surface-variant hover:border-black/40 hover:bg-gray-100 active:scale-95 cursor-pointer': slotState(slot) === 'free',
@@ -1228,7 +1244,8 @@ const subscribePlan = async (plan) => {
                                         class="py-3 rounded-xl text-xs font-bold border-2 transition-all text-center flex flex-col items-center justify-center gap-0.5"
                                         :class="{
                                             'bg-primary border-black text-white shadow-sm': slotState(slot) === 'selected',
-                                            'bg-gray-100 border-gray-100 text-gray-300 cursor-not-allowed': slotState(slot) === 'booked' || slotState(slot) === 'past',
+                                            'bg-gray-100 border-gray-100 text-gray-300 cursor-not-allowed': slotState(slot) === 'past',
+                                        'bg-gray-100 border-gray-100 text-gray-400 line-through cursor-pointer': slotState(slot) === 'booked',
                                             'bg-white border-gray-200 text-on-surface-variant hover:border-black/40 hover:bg-gray-100 active:scale-95 cursor-pointer': slotState(slot) === 'free',
                                         }">
                                         {{ slot.short }}
@@ -1788,6 +1805,11 @@ const subscribePlan = async (plan) => {
     </Transition>
 
     <!-- Slot taken — find other venues at this time ───────────────────────── -->
+    <FullSlotSheet v-if="fullSlot && court" :place-id="court.id" :date="selectedDate" :hour="fullSlot.hour"
+        :space-id="selectedSpace?.id ?? null" :space-name="selectedSpace?.name || ''" :many-spaces="spaces.length > 1"
+        :next-free="fullSlot.next ? fullSlot.next.short.replace(/(AM|PM)$/, ' $1') : ''"
+        @pick-next="handleSlotClick(fullSlot.next)" @close="fullSlot = null" />
+
     <Transition
         enter-active-class="transition duration-300 ease-out"
         enter-from-class="opacity-0"

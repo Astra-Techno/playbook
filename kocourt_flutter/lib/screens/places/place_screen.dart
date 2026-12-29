@@ -158,6 +158,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
       body: CustomScrollView(
         slivers: [
           PlaceHeroBar(
+            saveId: widget.placeId,
             stats: placeStats(summary, middle: capacityStat(_profile['capacity'], _category['capacity_label'])),
             photos: placePhotos(_place),
             kind: trLabel(_category),

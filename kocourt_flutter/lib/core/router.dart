@@ -26,6 +26,8 @@ import '../screens/subscriptions/subscriptions_screen.dart';
 import '../screens/matches/matches_screen.dart';
 import '../screens/search/find_courts_screen.dart';
 import '../screens/search/search_screen.dart';
+import '../screens/saved/saved_screen.dart';
+import '../screens/saved/reminders_screen.dart';
 import '../screens/reviews/reviews_screen.dart';
 import '../screens/chat/chat_screen.dart';
 import '../screens/chat/messages_screen.dart';
@@ -139,6 +141,9 @@ GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
             // (Book the court, straight after posting a game).
             initialDate: state.uri.queryParameters['date'],
             initialHour: int.tryParse(state.uri.queryParameters['hour'] ?? ''),
+            // Book again: &hours=2&space=5 picks two hours on that court.
+            initialHours: int.tryParse(state.uri.queryParameters['hours'] ?? '') ?? 1,
+            initialSpace: int.tryParse(state.uri.queryParameters['space'] ?? ''),
           ),
           state,
         ),
@@ -214,6 +219,9 @@ GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
       GoRoute(path: '/not-on-kocourt', pageBuilder: (_, state) => _slideFadePage(NotOnKoCourtScreen(section: state.uri.queryParameters['section']), state)),
       GoRoute(path: '/reviews', pageBuilder: (_, state) => _slideFadePage(const ReviewsScreen(), state)),
       GoRoute(path: '/rewards', pageBuilder: (_, state) => _slideFadePage(const RewardsScreen(), state)),
+      // Step 5: saved places and watched hours, and reminder choices (signed in).
+      GoRoute(path: '/saved', pageBuilder: (_, state) => _slideFadePage(const SavedScreen(), state)),
+      GoRoute(path: '/reminders', pageBuilder: (_, state) => _slideFadePage(const RemindersScreen(), state)),
 
       // Map
       GoRoute(path: '/games', pageBuilder: (_, state) => _slideFadePage(const MatchesScreen(), state)),

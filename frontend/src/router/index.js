@@ -340,6 +340,18 @@ const router = createRouter({
             meta: { requiresAuth: true, title: 'Rewards' },
         },
         {
+            path: '/saved',
+            name: 'saved',
+            component: () => import('../views/SavedView.vue'),
+            meta: { requiresAuth: true, title: 'Saved' },
+        },
+        {
+            path: '/reminders',
+            name: 'reminders',
+            component: () => import('../views/RemindersView.vue'),
+            meta: { requiresAuth: true, title: 'Reminders' },
+        },
+        {
             path: '/subscriptions',
             name: 'subscriptions',
             component: () => import('../views/SubscriptionsView.vue'),

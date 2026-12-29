@@ -52,6 +52,7 @@ class ClassPlaceView extends StatelessWidget {
       body: CustomScrollView(
         slivers: [
           PlaceHeroBar(
+            saveId: placeId,
             stats: placeStats(summary, middle: batches.isEmpty ? null : PlaceStat('${batches.length}', batches.length == 1 ? tr('batch open') : tr('batches open'))),
             photos: placePhotos(place),
             kind: trLabel(_category),

@@ -2,6 +2,7 @@
 // The top of every business page, as in the app: a big photo with the kind, name and area on
 // it, a white strip of numbers, and Call, Chat, Directions and Share.
 import { computed, ref } from 'vue'
+import SaveHeart from '../saved/SaveHeart.vue'
 import { MapPin, Phone, MessageCircle, Navigation, Share2, Star, BadgeCheck } from 'lucide-vue-next'
 import { t } from '../../i18n'
 import { callLink, whatsAppLink, directionsLink } from '../../utils/placePage'
@@ -16,6 +17,8 @@ const props = defineProps({
     /** contact_phone, lat, lng, location */
     place: { type: Object, default: () => ({}) },
     showDirections: { type: Boolean, default: true },
+    /** The place's id: shows the heart that keeps it in Saved. */
+    saveId: { type: [Number, String], default: null },
 })
 const emit = defineEmits(['share', 'open'])
 
@@ -39,8 +42,9 @@ const route = computed(() => (props.showDirections ? directionsLink(props.place.
             <div class="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(14,26,51,.35)_0%,rgba(14,26,51,0)_30%,rgba(14,26,51,0)_45%,rgba(14,26,51,.92)_100%)]" />
             <!-- Back, share and save, where the page has its own -->
             <div v-if="$slots.top" class="absolute inset-x-0 top-0 z-10"><slot name="top" /></div>
+            <SaveHeart v-if="saveId && !$slots.top" :place-id="saveId" class="absolute right-4 top-4 z-10" />
             <span v-if="shown.length > 1" class="absolute right-4 rounded-full bg-black/55 px-2.5 py-1 text-[12px] font-bold text-white tabular-nums"
-                :class="$slots.top ? 'top-[calc(max(3rem,env(safe-area-inset-top,0px)+0.75rem)+3.5rem)]' : 'top-4'">
+                :class="$slots.top ? 'top-[calc(max(3rem,env(safe-area-inset-top,0px)+0.75rem)+3.5rem)]' : saveId ? 'top-[4.25rem]' : 'top-4'">
                 {{ at + 1 }} / {{ shown.length }}
             </span>
             <div class="pointer-events-none absolute inset-x-5 text-white" :class="stats.length ? 'bottom-14' : 'bottom-7'">

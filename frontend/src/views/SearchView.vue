@@ -7,13 +7,13 @@ import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import { ArrowLeft, ChevronDown, History, MapPin, Search, SlidersHorizontal, TrendingUp, X } from 'lucide-vue-next'
 import { t, label, lang } from '../i18n'
-import { sections, loadSections, sectionIcon, sectionTint, sectionArt, SECTION_TABS } from '../utils/sections'
+import { sections, loadSections, sectionIcon, sectionTint, SECTION_TABS } from '../utils/sections'
 import { findSpot } from '../utils/where'
-import { freeWhen, nearKind } from '../utils/near'
+import ResultCard from '../components/saved/ResultCard.vue'
 import {
     RECENT_KEY, loadRecent, addRecent, SORTS, SPORT_FEATURES, DISTANCES, PRICES, QUICK,
     noFilters, filterCount, filterParams, quickOn, quickToggle, quickLabel, sortLabel, featureLabel,
-    priceBandLabel, resultPrice, resultLine, resultLink, matchParts,
+    priceBandLabel, matchParts,
 } from '../utils/search'
 
 const route = useRoute()
@@ -293,22 +293,7 @@ watch(lang, () => { if (query.value != null) load() })
                     <button v-if="filterCount(filters)" type="button" class="btn-secondary mt-3" @click="setFilters({ ...noFilters(), sort: filters.sort })">{{ t('Clear filters') }}</button>
                 </div>
                 <div v-else class="space-y-2.5">
-                    <RouterLink v-for="x in results" :key="x.id" :to="resultLink(x)" class="flex gap-3 rounded-[18px] border border-outline-variant bg-white p-3">
-                        <span class="relative flex h-[84px] w-[84px] shrink-0 items-center justify-center overflow-hidden rounded-xl bg-cream-deep">
-                            <img v-if="sectionArt(x.section)" :src="sectionArt(x.section)" alt="" class="h-[64px] w-[64px] object-contain" />
-                            <img v-photo v-if="x.image_url" :src="x.image_url" alt="" class="absolute inset-0 h-full w-full object-cover" @error="$event.target.remove()" />
-                        </span>
-                        <span class="min-w-0 flex-1">
-                            <span v-if="nearKind(x)" class="block truncate text-[11px] font-extrabold uppercase tracking-[0.8px] text-[#6B7280]">{{ nearKind(x) }}</span>
-                            <span class="line-clamp-2 text-[15.5px] font-extrabold leading-[1.25] text-on-surface">{{ x.name }}</span>
-                            <span v-if="resultLine(x)" class="mt-0.5 block truncate text-[12.5px] tabular-nums text-on-surface-variant">{{ resultLine(x) }}</span>
-                            <span class="mt-2 flex flex-wrap items-center gap-2">
-                                <span v-if="resultPrice(x)" class="text-[14px] font-extrabold text-on-surface">{{ resultPrice(x) }}</span>
-                                <span class="rounded-lg px-2 py-[3px] text-[12px] font-extrabold" :class="freeWhen(x) ? 'bg-secondary-container text-[#15803D]' : 'bg-surface-container text-on-surface-variant'">{{ freeWhen(x) || t('Full today') }}</span>
-                                <span v-if="x.offer" class="rounded-lg bg-amber-brand px-2 py-[3px] text-[12px] font-extrabold text-primary">{{ label(x.offer, 'badge') }}</span>
-                            </span>
-                        </span>
-                    </RouterLink>
+                    <ResultCard v-for="x in results" :key="x.id" :x="x" />
                     <p v-if="total > results.length" class="py-2 text-center text-[13px] text-on-surface-variant">
                         {{ t('Showing {0} of {1}. Add a filter to see fewer.').replace('{0}', results.length).replace('{1}', total) }}
                     </p>

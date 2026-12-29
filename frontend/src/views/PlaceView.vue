@@ -170,7 +170,7 @@ const howToPay = computed(() => ({
 
         <template v-else>
             <PlaceHero :photos="photos" :kind="label(category)" :name="place.name" :where="where" :stats="stats"
-                :place="place" :show-directions="model !== 'visit'" @share="share" />
+                :place="place" :show-directions="model !== 'visit'" :save-id="place.id" @share="share" />
 
             <!-- Licence -->
             <div v-if="licence" class="mx-5 mt-5 flex gap-3 rounded-2xl border border-secondary/30 bg-secondary/5 p-3.5">

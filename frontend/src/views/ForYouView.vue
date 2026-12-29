@@ -19,6 +19,7 @@ import { rupees } from '../utils/format'
 import { freeWhen, nearPrice, nearKind } from '../utils/near'
 import { playTarget, ensureStrips, strips, nextFreeHour, hourLabel } from '../utils/playTime'
 import UpcomingStrip from '../components/home/UpcomingStrip.vue'
+import BookAgainCard from '../components/saved/BookAgainCard.vue'
 import LangSwitch from '../components/LangSwitch.vue'
 
 const router = useRouter()
@@ -268,6 +269,7 @@ onUnmounted(() => clearInterval(timer))
         </section>
 
         <UpcomingStrip v-if="auth.isLoggedIn" />
+        <BookAgainCard v-if="auth.isLoggedIn" />
 
         <!-- Browse by section -->
         <h2 class="px-5 pb-2.5 pt-6 text-[19px] font-extrabold text-on-surface">{{ t('Browse by section') }}</h2>

@@ -203,6 +203,7 @@ class _AppointmentViewState extends State<AppointmentView> {
       body: CustomScrollView(
         slivers: [
           PlaceHeroBar(
+            saveId: widget.placeId,
             stats: placeStats(
                     summary,
                     middle: prices.isEmpty ? null : PlaceStat(rupees(prices.first), tr('starting price')),
