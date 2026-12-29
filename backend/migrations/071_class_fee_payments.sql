@@ -1,4 +1,4 @@
--- Schema v63: each monthly class fee marked paid, with the amount as it was that day, so the
+-- Schema v64: each monthly class fee marked paid, with the amount as it was that day, so the
 -- owner's desk total can count it (docs/services/CLASSES.md). class_students.paid_until still says
 -- up to when a student has paid. A month can be paid once per student.
 CREATE TABLE IF NOT EXISTS class_fee_payments (
