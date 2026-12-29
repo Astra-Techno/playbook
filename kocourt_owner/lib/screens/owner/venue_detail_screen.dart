@@ -38,6 +38,7 @@ import 'visit_screens.dart';
 import 'class_fields.dart';
 import 'class_screens.dart';
 import '../onboarding/venue_go_live_card.dart';
+import 'offers_screen.dart';
 
 class VenueDetailScreen extends StatefulWidget {
   final int courtId;
@@ -444,6 +445,10 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                   ],
                   const SizedBox(height: 16),
                   _sectionLabel(ot('PROMOTE')),
+                  if (sports && can.settings)
+                    _menuItem(Icons.local_offer_outlined, ot('Offers'), ot('Discounts and stamp cards for customers'), () {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => OffersScreen(courtId: widget.courtId)));
+                    }),
                   _menuItem(Icons.share_outlined, ot('Share Venue'), ot('Share with any app on this phone'), () {
                     final name = _court!['name'] ?? 'KoCourt Venue';
                     final location = _court!['location'] ?? '';
