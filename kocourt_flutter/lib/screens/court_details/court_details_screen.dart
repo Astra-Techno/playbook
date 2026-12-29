@@ -186,7 +186,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
       // Load offers
       List<Map> offers = const [];
       try {
-        final ofRes = await Api().get('/places/${widget.courtId}/offers');
+        final ofRes = await Api().get('/places/${widget.courtId}/offers', quiet: true);
         offers = [for (final o in (ofRes.data['offers'] as List? ?? const [])) if (o is Map) o];
       } catch (_) {}
 

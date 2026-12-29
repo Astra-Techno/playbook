@@ -72,7 +72,10 @@ class Api {
         final data = error.response?.data;
         // A 409 with needs_confirmation asks the screen to confirm (e.g. closing over bookings).
         final expectedStep = data is Map && (data['new_user'] == true || data['needs_confirmation'] == true);
-        if (!authFailure && !expectedStep && !isMissingRoute(error.requestOptions.method, status, data)) {
+        // A quiet request is an optional part of a screen (offers, Home rows): when it fails
+        // the screen leaves that part out, so there is nothing to tell the customer.
+        final quiet = error.requestOptions.extra['quiet'] == true;
+        if (!authFailure && !expectedStep && !quiet && !isMissingRoute(error.requestOptions.method, status, data)) {
           ApiErrorBus.publish(failureMessage(error));
         } else if (_token != null && _token!.isNotEmpty) {
           await _notifyUnauthorized();
@@ -145,8 +148,9 @@ class Api {
   String? get token => _token;
 
   // Convenience methods
-  Future<Response> get(String path, {Map<String, dynamic>? params}) =>
-      dio.get(path, queryParameters: params);
+  /// [quiet]: an optional part of a screen; a failure shows no pop-up (the caller hides that part).
+  Future<Response> get(String path, {Map<String, dynamic>? params, bool quiet = false}) =>
+      dio.get(path, queryParameters: params, options: quiet ? Options(extra: {'quiet': true}) : null);
 
   Future<Response> post(String path, {dynamic data}) =>
       dio.post(path, data: data);

@@ -52,7 +52,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
 
   Future<void> _load() async {
     try {
-      final res = await Api().get('/rewards');
+      final res = await Api().get('/rewards', quiet: true);
       if (!mounted) return;
       setState(() { data = Map<String, dynamic>.from(res.data as Map); error = null; });
     } catch (e) {

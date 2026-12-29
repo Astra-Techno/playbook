@@ -93,6 +93,7 @@ class HomeSections extends ChangeNotifier {
         params: {
           if (lat != null && lng != null) ...{'lat': lat, 'lng': lng},
         },
+        quiet: true,
       );
       final home = homeRows(res.data);
       banners = home.banners;
@@ -108,6 +109,7 @@ class HomeSections extends ChangeNotifier {
         params: {
           if (lat != null && lng != null) ...{'lat': lat, 'lng': lng},
         },
+        quiet: true,
       );
       final list = res.data is Map ? res.data['offers'] : null;
       offers = [for (final o in (list is List ? list : const [])) if (o is Map) Map<String, dynamic>.from(o)];
