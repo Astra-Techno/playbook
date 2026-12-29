@@ -4,6 +4,8 @@
 import { computed, ref } from 'vue'
 import { X, Store, ShieldCheck, CheckCircle2, Tag, Sparkles } from 'lucide-vue-next'
 import OfferSheet from './offers/OfferSheet.vue'
+import CancelSteps from './trust/CancelSteps.vue'
+import { freeTill } from '../utils/trust'
 import { review, closeReview } from '../utils/checkout'
 import { rupees, friendlyDay } from '../utils/format'
 import { t, label } from '../i18n'
@@ -61,6 +63,9 @@ const strip = computed(() => {
         : fill('{0} saved with points', [money(saved.value)])
     return { title, sub }
 })
+// "If your plans change": the quote's cancel steps (step 6), in place of the policy lines.
+const cancel = computed(() => (review.quote?.cancel && Array.isArray(review.quote.cancel.steps) ? review.quote.cancel : null))
+const free = computed(() => (cancel.value ? freeTill(cancel.value) : ''))
 // "You earn 33 points and stamp 5 of 5 here."
 const earn = computed(() => paise(review.quote?.points?.earn))
 const stampText = computed(() => {
@@ -132,7 +137,8 @@ const stampText = computed(() => {
                     <Sparkles :size="17" class="shrink-0 text-[#E08A00]" />
                     <span><b class="font-extrabold text-[#B86E00]">{{ fill('You earn {0} points', [earn]) }}</b>{{ stampText }}</span>
                 </p>
-                <ul v-if="review.terms.length" class="mt-3 space-y-1.5 px-1">
+                <CancelSteps v-if="cancel" :cancel="cancel" class="mt-3" />
+                <ul v-else-if="review.terms.length" class="mt-3 space-y-1.5 px-1">
                     <li v-for="(line, i) in review.terms" :key="line" class="flex gap-2 text-[13px] leading-snug" :class="i === 0 ? 'font-bold text-secondary' : 'text-on-surface-variant'">
                         <ShieldCheck v-if="i === 0" :size="17" class="shrink-0 text-secondary" /><CheckCircle2 v-else :size="17" class="shrink-0 text-secondary" />{{ line }}
                     </li>
@@ -142,6 +148,7 @@ const stampText = computed(() => {
                     <div class="min-w-0 flex-1">
                         <p class="text-[12px] text-on-surface-variant">{{ day ? t('Pay now') : t('To pay') }}</p>
                         <p class="font-score text-[22px] font-bold text-primary">{{ money(total) }}</p>
+                        <p v-if="free" class="text-[12.5px] font-bold text-secondary">{{ free }}</p>
                     </div>
                     <button type="button" class="h-[52px] rounded-full bg-amber-brand px-7 text-[16px] font-extrabold text-primary" @click="closeReview(true)">{{ fill('Pay {0}', [money(total)]) }}</button>
                 </div>

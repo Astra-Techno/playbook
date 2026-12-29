@@ -7,7 +7,7 @@ import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
 import {
     User, Phone, LogOut, ChevronRight,
-    Shield, HelpCircle, FileText, Camera,
+    Shield, HelpCircle, FileText, Camera, LifeBuoy,
     LayoutGrid, Award, Pencil, Check, X, Loader2,
     Wallet, Star, Building2, Rss, MessageCircle, Trash2, Gift, Heart, BellRing
 } from 'lucide-vue-next'
@@ -258,11 +258,13 @@ const menuGroups = computed(() => [
             { label: 'Earnings',        icon: Wallet,     action: () => router.push('/my-venues?tab=earnings') },
             { label: 'Payout Settings', icon: Building2,  action: () => router.push('/payout-settings') },
             { label: 'Reviews',         icon: Star,       action: () => router.push('/my-venues?tab=reviews') },
+            { label: 'Customer help',   icon: LifeBuoy,   action: () => router.push('/help/inbox') },
         ],
     },
     {
         group: 'Help',
         items: [
+            { label: 'Help',               icon: LifeBuoy,   action: () => router.push('/help') },
             { label: 'Help and FAQ',       icon: HelpCircle, action: () => router.push('/faq') },
             { label: 'Contact support',    icon: Phone,      action: () => router.push('/contact') },
             { label: 'Terms and policies', icon: FileText,   action: () => router.push('/terms') },

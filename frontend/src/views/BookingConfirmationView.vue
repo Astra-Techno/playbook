@@ -5,7 +5,8 @@ import { rupees } from '../utils/format'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
-import { CalendarPlus, Navigation, Share2 } from 'lucide-vue-next'
+import { CalendarPlus, Navigation, Share2, LifeBuoy } from 'lucide-vue-next'
+import CancelNowLine from '../components/trust/CancelNowLine.vue'
 import KoTicket from '../components/ticket/KoTicket.vue'
 import TicketActions from '../components/ticket/TicketActions.vue'
 import TicketHello from '../components/ticket/TicketHello.vue'
@@ -144,6 +145,8 @@ const actions = computed(() => {
         ...(!cancelled.value ? [{ icon: Share2, label: t('Share'), onClick: share }] : []),
     ]
 })
+// Step 6: what comes back if cancelled now, for the booker of a booking still to come.
+const cancelInfo = computed(() => (isBooker.value && upcoming.value && booking.value?.cancel && typeof booking.value.cancel === 'object' ? booking.value.cancel : null))
 const cancelling = ref(false)
 const cancelBooking = async () => {
     if (!window.confirm(fill('Cancel booking at {0}? This cannot be undone.', [booking.value.court_name]))) return
@@ -190,7 +193,8 @@ onMounted(async () => {
                 :badge="ticketBadge(booking.status, start, end) || ''" :facts="facts" :dimmed="cancelled"
                 :qr-payload="pass.payload || ''" :code="pass.code || ''" :no-qr="fill('Show booking #{0} at the desk', [booking.id])"
                 :footer="`#${booking.id} · ${paidLine} · ${t('show this at the desk')}`" />
-            <TicketActions class="mb-6 w-full" :actions="actions" />
+            <TicketActions class="w-full" :class="cancelInfo ? 'mb-3' : 'mb-6'" :actions="actions" />
+            <CancelNowLine v-if="cancelInfo" :cancel="cancelInfo" class="mb-6 w-full" />
 
             <!-- Matchday squad card -->
             <KoCard class="w-full mb-6"
@@ -253,6 +257,9 @@ onMounted(async () => {
             <div class="w-full flex flex-col gap-3">
                 <button v-if="isBooker && upcoming" type="button" class="w-full rounded-xl border border-error/40 py-3 text-sm font-bold text-error disabled:opacity-50" :disabled="cancelling" @click="cancelBooking">
                     {{ t('Cancel booking') }}
+                </button>
+                <button v-if="isBooker" type="button" class="flex w-full items-center justify-center gap-2 rounded-xl border border-outline-variant bg-white py-3 text-sm font-bold text-primary" @click="router.push(`/help?booking=${booking.id}`)">
+                    <LifeBuoy :size="18" />{{ t('Get help with this booking') }}
                 </button>
                 <button @click="router.replace('/bookings')" class="btn-primary w-full py-3.5 text-sm font-bold">
                     {{ t('View My Bookings') }}
