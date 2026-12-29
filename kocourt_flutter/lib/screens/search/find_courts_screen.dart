@@ -101,12 +101,12 @@ class _FindCourtsScreenState extends State<FindCourtsScreen> {
                     child: Container(
                       padding: const EdgeInsets.fromLTRB(10, 6, 14, 6),
                       decoration: BoxDecoration(
-                        color: sel ? (c.id == 'All' ? AppColors.playerPrimary : sportTint(c.id).fg) : Colors.white,
+                        color: sel ? AppColors.primary : Colors.white,
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: sel ? Colors.transparent : AppColors.playerBorder),
                       ),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        SportIcon(c.id, size: 18, tone: sel ? Colors.white : null, tint: sel ? sportTint(c.id).fg : null, fallback: c.icon),
+                        SportIcon(c.id, size: 18, tone: sel ? Colors.white : null, tint: sel ? AppColors.primary : null, fallback: c.icon),
                         const SizedBox(width: 6),
                         Text(tr(c.label), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: sel ? Colors.white : AppColors.playerInk)),
                       ]),

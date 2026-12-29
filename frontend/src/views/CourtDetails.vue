@@ -1559,9 +1559,9 @@ const subscribePlan = async (plan) => {
                             <button
                                 @click="confirmBooking"
                                 :disabled="!selectedSlots.length || !selectedDate || bookingLoading"
-                                class="shrink-0 bg-primary text-white font-bold text-[16px] px-8 py-4 rounded-xl flex items-center justify-center gap-2 shadow-float active:scale-95 disabled:opacity-50 disabled:scale-100 min-w-[140px]">
-                                <span v-if="bookingLoading" class="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
-                                <span v-else-if="selectedSlots.length && selectedDate">{{ t('Reserve') }}</span>
+                                class="shrink-0 bg-amber-brand text-primary font-extrabold text-[16px] px-7 py-4 rounded-full flex items-center justify-center gap-2 shadow-float active:scale-95 disabled:opacity-50 disabled:scale-100 min-w-[140px]">
+                                <span v-if="bookingLoading" class="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin"></span>
+                                <span v-else-if="selectedSlots.length && selectedDate">{{ t('Continue to pay') }}</span>
                                 <span v-else-if="!selectedDate">{{ t('Pick date') }}</span>
                                 <span v-else>{{ t('Pick time') }}</span>
                             </button>
@@ -1570,8 +1570,8 @@ const subscribePlan = async (plan) => {
                     <button v-else
                         @click="confirmRecurring"
                         :disabled="!recurringDays.length || !recurringEndDate || recurringLoading"
-                        class="w-full bg-primary text-white font-bold py-4 rounded-xl flex items-center justify-center gap-2 shadow-float active:scale-95 disabled:opacity-50 disabled:scale-100">
-                        <span v-if="recurringLoading" class="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                        class="w-full bg-amber-brand text-primary font-extrabold py-4 rounded-full flex items-center justify-center gap-2 shadow-float active:scale-95 disabled:opacity-50 disabled:scale-100">
+                        <span v-if="recurringLoading" class="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin"></span>
                         <RefreshCw v-else :size="16" />
                         <span>{{ t('Review and pay for weekly slots') }}</span>
                     </button>

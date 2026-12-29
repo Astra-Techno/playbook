@@ -72,7 +72,7 @@ class Api {
         final data = error.response?.data;
         // A 409 with needs_confirmation asks the screen to confirm (e.g. closing over bookings).
         final expectedStep = data is Map && (data['new_user'] == true || data['needs_confirmation'] == true);
-        if (!authFailure && !expectedStep) {
+        if (!authFailure && !expectedStep && !isMissingRoute(error.requestOptions.method, status, data)) {
           ApiErrorBus.publish(failureMessage(error));
         } else if (_token != null && _token!.isNotEmpty) {
           await _notifyUnauthorized();
@@ -82,6 +82,12 @@ class Api {
       },
     ));
   }
+
+  /// A page asking the server for something it doesn't have yet (an app newer than the
+  /// live server): the router's bare 404 "Not found" on a GET. The part of the screen that
+  /// asked stays hidden; a pop-up would only puzzle the customer, and Home asks for several.
+  static bool isMissingRoute(String method, int? status, Object? data) =>
+      method.toUpperCase() == 'GET' && status == 404 && data is Map && data.length == 1 && data['message'] == 'Not found';
 
   bool _looksUnauthenticated(DioException error) {
     final data = error.response?.data;

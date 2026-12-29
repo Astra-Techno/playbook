@@ -612,9 +612,9 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                     runSpacing: 6,
                     children: [
                       if (isOpenNow(_court!, DateTime.now()))
-                        StatusTag(trf('Open till {0}', [clockLabel(_court!['close_time'] ?? '22:00:00')]), tone: TagTone.free),
-                      if ('${_court!['landmark'] ?? ''}'.trim().isNotEmpty) StatusTag('${_court!['landmark']}'.trim()),
-                      for (final a in (_court!['amenities'] is List ? _court!['amenities'] as List : const [])) StatusTag('$a'),
+                        PlaceChip(trf('Open till {0}', [clockLabel(_court!['close_time'] ?? '22:00:00')]), open: true),
+                      if ('${_court!['landmark'] ?? ''}'.trim().isNotEmpty) PlaceChip('${_court!['landmark']}'.trim()),
+                      for (final a in (_court!['amenities'] is List ? _court!['amenities'] as List : const [])) PlaceChip('$a'),
                     ],
                   ),
                 ),
@@ -656,7 +656,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                                 duration: const Duration(milliseconds: 200),
                                 padding: const EdgeInsets.symmetric(horizontal: 16),
                                 decoration: BoxDecoration(
-                                  color: selected ? sportTint(_court!['type']).fg : Colors.white,
+                                  color: selected ? AppColors.primary : Colors.white,
                                   borderRadius: BorderRadius.circular(AppRadius.full),
                                   border: Border.all(color: selected ? Colors.transparent : AppColors.playerBorder),
                                 ),
@@ -803,8 +803,8 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                       child: ElevatedButton(
                         onPressed: _bookingLoading ? null : _book,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: AppColors.playerPrimary,
+                          backgroundColor: AppColors.amber,
+                          foregroundColor: AppColors.primary,
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           shape: const StadiumBorder(),
                           elevation: 0,
@@ -821,7 +821,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
                               child: Text(
                                 tr('Continue to pay'),
                                 maxLines: 1,
-                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.playerPrimary),
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary),
                               ),
                             ),
                     ),
@@ -1318,5 +1318,26 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
           ),
         );
     }).toList();
+  }
+}
+
+/// A plain rounded chip for a place's hours, landmark and amenities, the same as the website's.
+/// (StatusTag's slant is for sport names and booking states.)
+class PlaceChip extends StatelessWidget {
+  const PlaceChip(this.label, {super.key, this.open = false});
+  final String label;
+  final bool open;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: open ? const Color(0xFFE7F8F0) : Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: open ? const Color(0xFFBFE8D3) : AppColors.playerBorder),
+      ),
+      child: Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: open ? AppColors.secondary : AppColors.primary)),
+    );
   }
 }
