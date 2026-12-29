@@ -19,6 +19,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:intl/intl.dart';
 import '../../core/lang.dart';
+import 'offers_here.dart';
 
 int courtIdFrom(dynamic value) {
   if (value is int) return value;
@@ -67,6 +68,8 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
   int _reviewCount = 0;
   String? _reviewsError;
   List<Map<String, dynamic>> _plans = [];
+  /// The place's offers for customers, with the customer's stamps (GET /places/{id}/offers).
+  List<Map> _offers = const [];
   bool _subscribing = false;
   /// The player's membership running here today, and its last day including renewals bought ahead.
   Map<String, dynamic>? _membership;
@@ -180,9 +183,17 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         );
       } catch (_) {}
 
+      // Load offers
+      List<Map> offers = const [];
+      try {
+        final ofRes = await Api().get('/places/${widget.courtId}/offers');
+        offers = [for (final o in (ofRes.data['offers'] as List? ?? const [])) if (o is Map) o];
+      } catch (_) {}
+
       await _loadMembership();
       if (!mounted) return;
       setState(() {
+        _offers = offers;
         _court = court;
         _spaces = spaces;
         _reviews = reviews;
@@ -611,6 +622,9 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
             ),
           ),
 
+          if (_offers.isNotEmpty)
+            SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 16), child: OffersHere(offers: _offers))),
+
           // Spaces selector
           if (_spaces.isNotEmpty)
             SliverToBoxAdapter(
@@ -967,6 +981,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
           selected: _selectedSlots,
           prices: _hourPrices,
           fallbackRate: _fallbackRate,
+          offerPrice: _offers.isEmpty ? null : (hour, price) => offerHourPrice(_offers, _selectedDate, hour, price),
           onChanged: (next) => setState(() => _selectedSlots = next),
           onTakenTap: _suggestNextOpenSlot,
         ),

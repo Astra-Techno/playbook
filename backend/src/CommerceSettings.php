@@ -145,9 +145,12 @@ class CommerceSettings {
     }
 
     /** All monetary calculations use integer paise. */
-    public static function price(int $venuePaise, array $policy): array {
-        $venue = self::tax($venuePaise, $policy['venue.gst_registered'] ? $policy['venue.gst_rate'] : 0, $policy['venue.tax_inclusive']);
-        $feePaise = !$policy['fee.enabled'] ? 0 : ($policy['fee.mode'] === 'fixed' ? (int)round($policy['fee.amount'] * 100) : (int)round($venue['total'] * $policy['fee.amount'] / 100));
+    /** $feeOnPaise: the venue price KoCourt's fee is worked out on, when an offer took some off (the full price). */
+    public static function price(int $venuePaise, array $policy, ?int $feeOnPaise = null): array {
+        $venueRate = $policy['venue.gst_registered'] ? $policy['venue.gst_rate'] : 0;
+        $venue = self::tax($venuePaise, $venueRate, $policy['venue.tax_inclusive']);
+        $feeOn = $feeOnPaise === null ? $venue['total'] : self::tax($feeOnPaise, $venueRate, $policy['venue.tax_inclusive'])['total'];
+        $feePaise = !$policy['fee.enabled'] ? 0 : ($policy['fee.mode'] === 'fixed' ? (int)round($policy['fee.amount'] * 100) : (int)round($feeOn * $policy['fee.amount'] / 100));
         $fee = self::tax($feePaise, $policy['company.gst_registered'] ? $policy['fee.gst_rate'] : 0, $policy['fee.tax_inclusive']);
         return ['venue' => $venue, 'fee' => $fee, 'total' => $venue['total'] + $fee['total']];
     }

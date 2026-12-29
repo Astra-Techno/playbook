@@ -480,6 +480,9 @@ class PaymentController {
         $db->prepare(
             "UPDATE payments SET cf_payment_id = ?, status = 'paid' WHERE id = ?"
         )->execute([$cfPaymentId, $payment['id']]);
+        // KoCourt points: used, earned, and a friend's invite reward. A refund later takes back its share.
+        require_once __DIR__ . '/../Points.php';
+        try { Points::settled($db, $payment); } catch (PDOException $e) { error_log('points on payment ' . $payment['id'] . ': ' . $e->getMessage()); }
 
         // ── 3a. Create Booking ────────────────────────────────────────────────
         if ($payment['type'] === 'booking') {

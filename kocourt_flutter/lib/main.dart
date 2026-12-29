@@ -20,6 +20,7 @@ void main() async {
   await loadPlayerLanguage();
   // The shared review-before-paying sheet speaks the chosen language.
   PaymentService.translate = tr;
+  PaymentService.inTamil = () => inTamil;
 
   final authProvider = AuthProvider();
   // Resolve persisted identity before the router evaluates role-protected

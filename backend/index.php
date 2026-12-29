@@ -207,6 +207,15 @@ if (($seg[0] ?? '') === 'visits') {
     require_once __DIR__ . '/src/Controllers/VisitController.php';
     (new VisitController())->handle($seg); exit();
 }
+// Offers and loyalty: a business's offers, stamp cards, KoCourt points and invites
+if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && $seg[2] === 'offers') {
+    require_once __DIR__ . '/src/Controllers/OfferController.php';
+    (new OfferController())->forPlace((int)$seg[1], $seg); exit();
+}
+if (in_array($seg[0] ?? '', ['offers', 'rewards'], true)) {
+    require_once __DIR__ . '/src/Controllers/OfferController.php';
+    (new OfferController())->handle($seg); exit();
+}
 // The owner's side of a place booked by the session: setup, sessions, rates, diary
 if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && in_array($seg[2], ['setup', 'sessions', 'rates', 'diary', 'balances'], true)) {
     require_once __DIR__ . '/src/Controllers/PlaceSetupController.php';

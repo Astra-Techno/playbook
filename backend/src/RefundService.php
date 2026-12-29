@@ -51,6 +51,9 @@ final class RefundService {
         $s = $this->db->prepare('INSERT INTO refund_requests (request_key,payment_id,booking_id,reason,amount_paise,venue_paise,fee_paise,vendor_paise,refund_id,idempotency_key,request_body,environment,status,error_code,requested_by,created_at,updated_at,next_attempt_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         $s->execute([$key,$paymentId,$bookingId,$reason,$venue+$fee,$venue,$fee,$vendor,$refundId,$uuid,$body ? json_encode($body, JSON_THROW_ON_ERROR) : null,$meta['environment'] ?? 'unknown',$state,$error,$actor,$now,$now,$now]);
         $id = (int)$this->db->lastInsertId(); $this->event($id, $state, 'reservation', $error);
+        require_once __DIR__ . '/Points.php';
+        // Points never hold up a refund: a failure here is logged, and the refund goes ahead.
+        try { Points::refunded($this->db, $paymentId, $id); } catch (PDOException $e) { error_log('points on refund ' . $id . ': ' . $e->getMessage()); }
         return $this->row($id);
     }
     /**

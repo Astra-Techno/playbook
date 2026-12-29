@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/Offers.php';
+require_once __DIR__ . '/Points.php';
 require_once __DIR__ . '/CommerceSettings.php';
 require_once __DIR__ . '/BookingAddons.php';
 require_once __DIR__ . '/VenuePublicationPolicy.php';
@@ -99,6 +101,7 @@ class CommerceCheckout {
                 $slotAmounts[] = $price;
                 $amount += $price;
             }
+            $slotBases = $slotAmounts;
             // Add-on rentals ride on the first slot: its refunds, earnings and tax then cover them.
             $addons = BookingAddons::quote($db, $courtId, $payload['addons'] ?? null, min(array_column($slots, 'start_time')), max(array_column($slots, 'end_time')));
             unset($payload['addons']);
@@ -119,7 +122,39 @@ class CommerceCheckout {
             throw new InvalidArgumentException('Invalid payment type');
         }
         if ($amount <= 0) throw new InvalidArgumentException('Venue price must be positive');
-        $price = CommerceSettings::price($amount, $policy);
+        // The business's offer comes off its own price; KoCourt's fee is still worked out on the full price.
+        $offers = null;
+        if ($type === 'booking') {
+            // Offers and points never stop a checkout: without their tables (before the migration) it goes ahead without them.
+            try {
+                $offers = Offers::forQuote($db, $courtId, $userId, $slots, $slotBases, $payload['offer'] ?? null, isset($payload['offer_code']) ? (string)$payload['offer_code'] : null, date('Y-m-d'));
+            } catch (PDOException $e) { $offers = null; }
+        }
+        $off = min($offers['off'] ?? 0, $amount);
+        $price = CommerceSettings::price($amount - $off, $policy, $amount);
+        // Something is always paid online (at least ₹1): a free game with no fee keeps ₹1 of the price.
+        while ($off > 0 && $price['total'] < 100) {
+            $off = max(0, $off - (100 - $price['total']));
+            $price = CommerceSettings::price($amount - $off, $policy, $amount);
+        }
+        // KoCourt points pay toward KoCourt's own fee only.
+        $points = null;
+        $hasPoints = true;
+        if ($type === 'booking' && $userId !== null) {
+            try { Points::balance($db, $userId); } catch (PDOException $e) { $hasPoints = false; }
+        }
+        if ($type === 'booking' && $userId !== null && $hasPoints) {
+            [$canUse, $canPaise] = Points::usable($db, $userId, $price['fee']['total']);
+            $use = !empty($payload['use_points']) ? $canPaise : 0;
+            // Points never take the payment below ₹1.
+            if ($use > 0 && $price['total'] - $use < 100) $use = max(0, intdiv($price['total'] - 100, Points::PAISE) * Points::PAISE);
+            if ($use > 0) {
+                $price['fee'] = Points::feeAfter($price['fee'], $use);
+                $price['total'] = $price['venue']['total'] + $price['fee']['total'];
+            }
+            $points = ['balance' => Points::balance($db, $userId), 'usable' => $canUse, 'usable_paise' => $canPaise,
+                'used' => $use / Points::PAISE, 'used_paise' => $use, 'earn' => Points::earnFor($price['total'])];
+        }
         $payload['total_price'] = $price['venue']['total'] / 100;
         $payload['court_id'] = $courtId;
         $payload['sub_court_id'] = $subCourtId;
@@ -141,6 +176,12 @@ class CommerceCheckout {
             $snapshots[] = ['version' => 1, 'policy' => $policy, 'price' => $parts];
         }
         $snapshot = ['version' => 1, 'policy' => $policy, 'price' => $price, 'slots' => $snapshots, 'processing_estimate' => CommerceSettings::estimateCost($price['total'], $policy)];
+        if ($off > 0 && $offers['applied']) {
+            $a = $offers['applied'];
+            // "id" first: Offers::timesUsed finds the offer by this text.
+            $snapshot['offer'] = ['id' => $a['id'], 'kind' => $a['kind'], 'title' => $a['title'], 'title_ta' => $a['title_ta'], 'paise' => $off, 'funded_by' => 'place', 'full_venue_paise' => $amount];
+        }
+        if ($points && $points['used'] > 0) $snapshot['points'] = ['used' => $points['used'], 'paise' => $points['used_paise']];
         if ($addons['lines']) {
             // The add-ons' share of the first slot, refunded if the kit is gone by the time payment lands.
             $first = $snapshots[0]['price'];
@@ -154,7 +195,10 @@ class CommerceCheckout {
             ];
         }
         $hash = hash('sha256', json_encode([$type, $payload, $snapshot]));
-        return ['payload' => $payload, 'snapshot' => $snapshot, 'quote_hash' => $hash, 'amount' => $price['total'] / 100];
+        $out = ['payload' => $payload, 'snapshot' => $snapshot, 'quote_hash' => $hash, 'amount' => $price['total'] / 100];
+        if ($offers !== null) $out['offers'] = ['list' => $offers['list'], 'applied' => $offers['applied']['id'] ?? null, 'saving' => $off / 100, 'code' => $offers['code']];
+        if ($points !== null) $out['points'] = $points;
+        return $out;
     }
 
     /**

@@ -691,6 +691,7 @@ class _HomeScreenState extends State<HomeScreen> {
           builder: (_, _) => SectionGrid(sections: _sections.sections, onOpen: _openSection),
         ),
       ),
+      SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildOffers())),
       SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildTrending())),
       SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildCollections())),
       SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildFreeRow())),
@@ -717,6 +718,19 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String get _placeName => _locationLabel == 'All Venues' ? '' : tr(_locationLabel);
+
+  /// Offers for you: running offers at places near the customer (GET /offers/near).
+  Widget _buildOffers() {
+    final items = _sections.offers;
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ForYouHeading(tr('Offers for you'), sub: tr('Near you · ending soon first'), link: tr('Rewards'), onLink: () => context.push('/rewards')),
+        OffersRow(items: items, onOpen: (o) => _openNear(Map<String, dynamic>.from((o['place'] as Map?) ?? const {}))),
+      ],
+    );
+  }
 
   /// Trending: booked most this week near the customer (GET /explore/home).
   Widget _buildTrending() {

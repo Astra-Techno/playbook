@@ -14,6 +14,7 @@ import '../screens/owner/space_detail_screen.dart';
 import '../screens/owner/venue_members_screen.dart';
 import '../screens/owner/staff_screen.dart';
 import '../screens/owner/pricing_screen.dart';
+import '../screens/owner/offers_screen.dart';
 import '../screens/owner/calendar_screen.dart';
 import '../screens/owner/block_slots_screen.dart';
 import '../screens/chat/chat_screen.dart';
@@ -144,6 +145,12 @@ GoRouter createOwnerRouter(AuthProvider auth) {
       GoRoute(
         path: '/venues/:id/pricing',
         builder: (_, state) => PricingScreen(
+          courtId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
+        ),
+      ),
+      GoRoute(
+        path: '/venues/:id/offers',
+        builder: (_, state) => OffersScreen(
           courtId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
         ),
       ),

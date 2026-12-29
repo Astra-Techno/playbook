@@ -20,6 +20,8 @@ import MatchSheet from '../components/MatchSheet.vue'
 import AddonsSheet from '../components/AddonsSheet.vue'
 import { weeklyDates } from '../utils/weekly'
 import { createOrder, idempotencyKey, ask } from '../utils/checkout'
+import OffersHere from '../components/offers/OffersHere.vue'
+import { offerHourPrice } from '../utils/offers'
 
 const route = useRoute()
 const router = useRouter()
@@ -429,6 +431,13 @@ const fetchSlotPrices = async () => {
     }
 }
 
+// The place's offers (GET /places/{id}/offers): "Offers here", and slot prices after an offer.
+const offers = ref([])
+const loadOffers = () => axios.get(`/places/${court.value.id}/offers`)
+    .then((r) => { offers.value = r.data?.offers || [] })
+    .catch(() => { offers.value = [] })
+const slotOffer = (slot) => (slotPrices.value[slot.hour] === undefined ? null : offerHourPrice(offers.value, selectedDate.value, slot.hour, Number(slotPrices.value[slot.hour])))
+
 // price for a specific slot (1 hour) — looks up by hour
 const slotPrice = (slot) => {
     const h = parseInt(slot.split(':')[0])
@@ -505,6 +514,7 @@ onMounted(async () => {
             avgRating.value = reviewsRes.data.avg_rating || null
             reviewCount.value = reviewsRes.data.count || 0
             courtPhotos.value = photosRes.data.photos || []
+            loadOffers()
             // Fetch busy days for current month
             const now = new Date()
             const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
@@ -662,7 +672,7 @@ const openCashfreeOnce = async (amount, type, payload, onSuccess, info = {}) => 
     // The API recalculates prices and snapshots the accepted commercial policy.
     let orderData
     try {
-        const quote = (await axios.post('/payments/quote', { type, payload })).data
+        let quote = (await axios.post('/payments/quote', { type, payload })).data
         // The same review sheet as halls and the app: the place, when, the price, the terms.
         const place = {
             name: court.value?.name || '',
@@ -670,9 +680,11 @@ const openCashfreeOnce = async (amount, type, payload, onSuccess, info = {}) => 
             area: court.value?.location || '',
             photo: lightboxImages.value?.[0]?.url || heroImg.value || '',
         }
-        if (!(await ask(quote, type, info.summary || [], null, { place, start: info.start || null, end: info.end || null }))) return
+        const accepted = await ask(quote, type, info.summary || [], null, { place, start: info.start || null, end: info.end || null, payload })
+        if (!accepted) return
+        quote = accepted.quote
         amount = quote.amount
-        orderData = await createOrder({ amount, type, payload, quote_hash: quote.quote_hash, idempotency_key: idempotencyKey() })
+        orderData = await createOrder({ amount, type, payload: accepted.payload, quote_hash: quote.quote_hash, idempotency_key: idempotencyKey() })
     } catch (e) {
         toast.error(e.response?.data?.message || 'Could not initiate payment. Try again.')
         return
@@ -984,6 +996,8 @@ const subscribePlan = async (plan) => {
                 </div>
             </div>
 
+            <div v-if="offers.length" class="page-gutter pb-4"><OffersHere :offers="offers" /></div>
+
             <!-- Select space first (above tabs) — booking, memberships, and players all use this -->
             <div v-if="spaces.length > 0" class="bg-white px-4 pt-4 pb-3 border-b border-gray-100">
                 <div class="flex items-center justify-between mb-2">
@@ -1132,7 +1146,7 @@ const subscribePlan = async (plan) => {
                                     <span v-if="slotPrices[slot.hour] !== undefined && slotState(slot) !== 'booked' && slotState(slot) !== 'blocked' && slotState(slot) !== 'past'"
                                         class="text-[9px] font-normal leading-none"
                                         :class="slotState(slot) === 'selected' ? 'text-white/70' : 'text-outline'">
-                                        {{ rupees(slotPrices[slot.hour]) }}
+                                        <template v-if="slotOffer(slot) !== null"><s class="opacity-60">{{ rupees(slotPrices[slot.hour]) }}</s> <b class="font-bold text-secondary">{{ rupees(slotOffer(slot)) }}</b></template><template v-else>{{ rupees(slotPrices[slot.hour]) }}</template>
                                     </span>
                                     <span v-else-if="slotRemainingCapacity(slot) !== null && slotState(slot) !== 'booked' && slotState(slot) !== 'past'"
                                         class="text-[9px] font-normal leading-none"
@@ -1168,7 +1182,7 @@ const subscribePlan = async (plan) => {
                                         <span v-if="slotPrices[slot.hour] !== undefined && slotState(slot) !== 'booked' && slotState(slot) !== 'blocked' && slotState(slot) !== 'past'"
                                             class="text-[9px] font-normal leading-none"
                                             :class="slotState(slot) === 'selected' ? 'text-white/70' : 'text-outline'">
-                                            {{ rupees(slotPrices[slot.hour]) }}
+                                            <template v-if="slotOffer(slot) !== null"><s class="opacity-60">{{ rupees(slotPrices[slot.hour]) }}</s> <b class="font-bold text-secondary">{{ rupees(slotOffer(slot)) }}</b></template><template v-else>{{ rupees(slotPrices[slot.hour]) }}</template>
                                         </span>
                                         <Lock v-if="slotState(slot) === 'peak_morning'" :size="8" class="absolute top-1 right-1 opacity-60" />
                                     </button>
@@ -1198,7 +1212,7 @@ const subscribePlan = async (plan) => {
                                         <span v-if="slotPrices[slot.hour] !== undefined && slotState(slot) !== 'booked' && slotState(slot) !== 'blocked' && slotState(slot) !== 'past'"
                                             class="text-[9px] font-normal leading-none"
                                             :class="slotState(slot) === 'selected' ? 'text-white/70' : 'text-outline'">
-                                            {{ rupees(slotPrices[slot.hour]) }}
+                                            <template v-if="slotOffer(slot) !== null"><s class="opacity-60">{{ rupees(slotPrices[slot.hour]) }}</s> <b class="font-bold text-secondary">{{ rupees(slotOffer(slot)) }}</b></template><template v-else>{{ rupees(slotPrices[slot.hour]) }}</template>
                                         </span>
                                         <Lock v-if="slotState(slot) === 'peak_evening'" :size="8" class="absolute top-1 right-1 opacity-60" />
                                     </button>
@@ -1221,7 +1235,7 @@ const subscribePlan = async (plan) => {
                                         <span v-if="slotPrices[slot.hour] !== undefined && slotState(slot) !== 'booked' && slotState(slot) !== 'past'"
                                             class="text-[9px] font-normal leading-none"
                                             :class="slotState(slot) === 'selected' ? 'text-white/70' : 'text-outline'">
-                                            {{ rupees(slotPrices[slot.hour]) }}
+                                            <template v-if="slotOffer(slot) !== null"><s class="opacity-60">{{ rupees(slotPrices[slot.hour]) }}</s> <b class="font-bold text-secondary">{{ rupees(slotOffer(slot)) }}</b></template><template v-else>{{ rupees(slotPrices[slot.hour]) }}</template>
                                         </span>
                                     </button>
                                 </div>

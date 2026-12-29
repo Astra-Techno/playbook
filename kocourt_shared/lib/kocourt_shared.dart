@@ -21,6 +21,7 @@ export 'providers/notifications_provider.dart';
 
 // Services
 export 'services/payment_service.dart';
+export 'services/offer_sheet.dart';
 export 'reviews/review_body.dart';
 
 // Widgets

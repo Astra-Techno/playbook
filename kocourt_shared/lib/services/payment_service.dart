@@ -11,6 +11,7 @@ import '../core/api.dart';
 import '../core/theme.dart';
 import '../core/fonts.dart';
 import '../core/format.dart';
+import 'offer_sheet.dart';
 
 class PaymentResult {
   final bool success;
@@ -36,6 +37,15 @@ class PaymentService {
   /// The customer app's translator (English → the chosen language); words pass through without it.
   static String Function(String) translate = _same;
   static String _same(String s) => s;
+  /// True when the customer reads Tamil: offers come from the server in both languages.
+  static bool Function() inTamil = _english;
+  static bool _english() => false;
+  /// The English or Tamil one of a server's pair, e.g. title and title_ta.
+  static String pick(Map m, String key) {
+    final ta = '${m['${key}_ta'] ?? ''}';
+    return inTamil() && ta.isNotEmpty ? ta : '${m[key] ?? ''}';
+  }
+  static String t(String english, [List<Object?> values = const []]) => _t(english, values);
   static String _t(String english, [List<Object?> values = const []]) {
     var out = translate(english);
     for (var i = 0; i < values.length; i++) {
@@ -159,15 +169,13 @@ class PaymentService {
     DateTime? end,
   }) async {
     try {
-      final quote = (await Api().post('/payments/quote', data: {
-        'type': type, 'payload': payload,
-      })).data;
+      // Offers and points change the quote: the review sheet asks again with the new choice.
+      Future<Map<String, dynamic>> fetch(Map<String, dynamic> p) async =>
+          Map<String, dynamic>.from((await Api().post('/payments/quote', data: {'type': type, 'payload': p})).data as Map);
+      final first = await fetch(payload);
       if (!context.mounted) return PaymentResult(success: false, error: 'Checkout closed');
-      final price = quote['snapshot']['price'];
-      final policy = quote['snapshot']['policy'];
-      int paise(dynamic v) => (v is num ? v : num.tryParse('$v') ?? 0).round();
-      final total = paise(price['total']);
-      final day = quote['snapshot']['day'] is Map ? quote['snapshot']['day'] as Map : null;
+      final policy = first['snapshot']['policy'];
+      final day = first['snapshot']['day'] is Map ? first['snapshot']['day'] as Map : null;
       final policyLines = (day != null || type == 'balance') && eventStart != null
           ? dayTermLines(policy, eventStart)
           : refundTermLines(policy, membership: type == 'subscription');
@@ -175,7 +183,7 @@ class PaymentService {
         final d = DateTime.tryParse('${at ?? ''}'.replaceFirst(' ', 'T'));
         return d == null ? '' : _t(', due by {0}', [friendlyDay(d)]);
       }
-      final accepted = await showModalBottomSheet<bool>(
+      final reviewed = await showModalBottomSheet<ReviewedQuote>(
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
@@ -186,19 +194,19 @@ class PaymentService {
           place: place,
           start: start ?? eventStart,
           end: end,
-          price: Map<String, dynamic>.from(price as Map),
-          day: day == null ? null : Map<String, dynamic>.from(day),
-          addonsPaise: quote['snapshot']['addons'] is Map ? paise(quote['snapshot']['addons']['paise']) : 0,
-          total: total,
+          quote: first,
+          payload: payload,
+          requote: fetch,
           policyLines: policyLines,
           dueBy: dueBy,
         ),
       );
-      if (accepted != true) return PaymentResult(success: false, error: 'Payment cancelled');
+      if (reviewed == null) return PaymentResult(success: false, error: 'Payment cancelled');
+      final quote = reviewed.quote;
       final orderRes = await _createOrder({
         'amount': quote['amount'],
         'type': type,
-        'payload': payload,
+        'payload': reviewed.payload,
         'quote_hash': quote['quote_hash'],
         'idempotency_key': newIdempotencyKey(),
       });
@@ -346,17 +354,16 @@ class PaymentService {
 
 
 /// The review before paying: the place, the booking, the price in full, the terms, one Pay button.
-class _ReviewSheet extends StatelessWidget {
+class _ReviewSheet extends StatefulWidget {
   const _ReviewSheet({
     required this.type,
     required this.summary,
     required this.place,
     required this.start,
     required this.end,
-    required this.price,
-    required this.day,
-    required this.addonsPaise,
-    required this.total,
+    required this.quote,
+    required this.payload,
+    required this.requote,
     required this.policyLines,
     required this.dueBy,
   });
@@ -366,12 +373,40 @@ class _ReviewSheet extends StatelessWidget {
   final ReviewPlace? place;
   final DateTime? start;
   final DateTime? end;
-  final Map<String, dynamic> price;
-  final Map<String, dynamic>? day;
-  final int addonsPaise;
-  final int total;
+  final Map<String, dynamic> quote;
+  final Map<String, dynamic> payload;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic>) requote;
   final List<String> policyLines;
   final String Function(Object?) dueBy;
+
+  @override
+  State<_ReviewSheet> createState() => _ReviewSheetState();
+}
+
+class _ReviewSheetState extends State<_ReviewSheet> {
+  late Map<String, dynamic> quote = widget.quote;
+  late Map<String, dynamic> payload = Map<String, dynamic>.from(widget.payload);
+
+  String get type => widget.type;
+  List<String> get summary => widget.summary;
+  ReviewPlace? get place => widget.place;
+  DateTime? get start => widget.start;
+  DateTime? get end => widget.end;
+  List<String> get policyLines => widget.policyLines;
+  String Function(Object?) get dueBy => widget.dueBy;
+  Map<String, dynamic> get snapshot => Map<String, dynamic>.from(quote['snapshot'] as Map);
+  Map<String, dynamic> get price => Map<String, dynamic>.from(snapshot['price'] as Map);
+  Map<String, dynamic>? get day => snapshot['day'] is Map ? Map<String, dynamic>.from(snapshot['day'] as Map) : null;
+  int get addonsPaise => snapshot['addons'] is Map ? _paise(snapshot['addons']['paise']) : 0;
+  int get total => _paise(price['total']);
+  Map? get offer => snapshot['offer'] is Map ? snapshot['offer'] as Map : null;
+  int get offerPaise => offer == null ? 0 : _paise(offer!['paise']);
+  int get pointsPaise => snapshot['points'] is Map ? _paise(snapshot['points']['paise']) : 0;
+
+  Future<void> _openOffers() async {
+    final next = await showOfferSheet(context, quote: quote, payload: payload, requote: widget.requote, placeName: place?.name);
+    if (next != null && mounted) setState(() { quote = next.quote; payload = next.payload; });
+  }
 
   static String _t(String english, [List<Object?> values = const []]) => PaymentService._t(english, values);
   static int _paise(dynamic v) => (v is num ? v : num.tryParse('$v') ?? 0).round();
@@ -392,7 +427,7 @@ class _ReviewSheet extends StatelessWidget {
         child: child,
       );
 
-  Widget _row(String label, dynamic value, {bool bold = false}) {
+  Widget _row(String label, dynamic value, {bool bold = false, bool minus = false}) {
     if (!bold && _paise(value) == 0) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -403,7 +438,96 @@ class _ReviewSheet extends StatelessWidget {
                 style: TextStyle(
                     fontSize: bold ? 15 : 14, fontWeight: bold ? FontWeight.w800 : FontWeight.w500, color: bold ? AppColors.primary : AppColors.textSecondary)),
           ),
-          Text(_money(value), style: AppFonts.score(fontSize: bold ? 18 : 15, color: AppColors.primary)),
+          Text(minus ? '−${_money(value)}' : _money(value),
+              style: AppFonts.score(fontSize: bold ? 18 : 15, color: minus ? AppColors.secondary : AppColors.primary)),
+        ],
+      ),
+    );
+  }
+
+  /// The green strip with the offer saved, or a row that opens the offers.
+  Widget _offerStrip() {
+    final o = quote['offers'] is Map ? quote['offers'] as Map : null;
+    final pts = quote['points'] is Map ? quote['points'] as Map : null;
+    final list = (o?['list'] as List?) ?? const [];
+    final usable = _paise(pts?['usable']);
+    if (list.isEmpty && usable == 0) return const SizedBox.shrink();
+    final saved = offerPaise + pointsPaise;
+    final others = list.where((x) => x is Map && x['eligible'] == true && x['applied'] != true).length;
+    final sub = <String>[
+      if (others > 0) others == 1 ? _t('1 more offer') : _t('{0} more offers', [others]),
+      if (usable > 0 && pointsPaise == 0) _t('{0} points to use', [usable]),
+    ].join(' · ');
+    final title = saved == 0
+        ? _t('Offers and points')
+        : offer != null
+            ? (pointsPaise > 0
+                ? _t('{0} saved with {1} and points', [_money(saved), PaymentService.pick(offer!, 'title')])
+                : _t('{0} saved with {1}', [_money(saved), PaymentService.pick(offer!, 'title')]))
+            : _t('{0} saved with points', [_money(saved)]);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: saved > 0 ? const Color(0xFFE7F4EE) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: saved > 0 ? AppColors.secondary : AppColors.playerBorder)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: _openOffers,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(color: saved > 0 ? AppColors.secondary : AppColors.amber, borderRadius: BorderRadius.circular(10)),
+                  child: Icon(Icons.local_offer_outlined, size: 19, color: saved > 0 ? Colors.white : AppColors.primary),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: saved > 0 ? AppColors.secondary : AppColors.primary)),
+                      if (sub.isNotEmpty) Text(sub, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+                    ],
+                  ),
+                ),
+                Text(saved > 0 ? _t('Change') : _t('See'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.primary)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// "You earn 33 points and stamp 5 of 5 here."
+  Widget _earnLine() {
+    final pts = quote['points'] is Map ? quote['points'] as Map : null;
+    final earn = _paise(pts?['earn']);
+    if (pts == null || earn <= 0) return const SizedBox.shrink();
+    final list = ((quote['offers'] is Map ? quote['offers']['list'] : null) as List?) ?? const [];
+    Map? card;
+    for (final x in list) {
+      if (x is Map && x['kind'] == 'nth_free' && x['stamps'] is Map) card = x;
+    }
+    final stamp = card == null || card['applied'] == true
+        ? ''
+        : ' ${_t('and stamp {0} of {1} here', [_paise(card['stamps']['have']) + 1, _paise(card['stamps']['need'])])}';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.auto_awesome_rounded, size: 17, color: Color(0xFFE08A00)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text.rich(TextSpan(children: [
+              TextSpan(text: _t('You earn {0} points', [earn]), style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFB86E00))),
+              TextSpan(text: stamp),
+            ]), style: const TextStyle(fontSize: 13, height: 1.35, color: AppColors.textSecondary)),
+          ),
         ],
       ),
     );
@@ -518,6 +642,7 @@ class _ReviewSheet extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
                     ],
+                    _offerStrip(),
                     _card(
                       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                       child: Column(
@@ -538,17 +663,25 @@ class _ReviewSheet extends StatelessWidget {
                           ],
                           // A hall's advance is already listed above; only its tax and fee follow.
                           if (day == null)
-                            _row(type == 'subscription' ? _t('Membership') : (type == 'balance' ? _t('Balance') : _t('Booking')), price['venue']['base']),
+                            _row(type == 'subscription' ? _t('Membership') : (type == 'balance' ? _t('Balance') : _t('Booking')), _paise(price['venue']['base']) + offerPaise),
                           if (addonsPaise > 0) _row('   ${_t('incl. kit rental')}', addonsPaise),
+                          if (offer != null) _row(PaymentService.pick(offer!, 'title'), offerPaise, minus: true),
                           _row(_t('GST'), price['venue']['tax']),
-                          _row(_t('KoCourt fee'), price['fee']['base']),
-                          _row(_t('GST on fee'), price['fee']['tax']),
+                          // Points pay toward the fee and its GST together, so the fee shows as one line then.
+                          if (pointsPaise > 0) ...[
+                            _row(_t('KoCourt fee with GST'), _paise(price['fee']['total']) + pointsPaise),
+                            _row(_t('KoCourt points'), pointsPaise, minus: true),
+                          ] else ...[
+                            _row(_t('KoCourt fee'), price['fee']['base']),
+                            _row(_t('GST on fee'), price['fee']['tax']),
+                          ],
                           const Padding(padding: EdgeInsets.symmetric(vertical: 4), child: Divider(height: 1, color: AppColors.playerBorder)),
                           _row(day != null ? _t('Pay now') : _t('To pay'), total, bold: true),
                         ],
                       ),
                     ),
                     const SizedBox(height: 12),
+                    _earnLine(),
                     for (final (i, line) in policyLines.indexed)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
@@ -589,7 +722,7 @@ class _ReviewSheet extends StatelessWidget {
                 SizedBox(
                   height: 52,
                   child: FilledButton(
-                    onPressed: () => Navigator.pop(context, true),
+                    onPressed: () => Navigator.pop(context, ReviewedQuote(quote, payload)),
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.amber,
                       foregroundColor: AppColors.primary,
@@ -601,7 +734,7 @@ class _ReviewSheet extends StatelessWidget {
                 ),
               ],
             ),
-            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(_t('Not now'))),
+            TextButton(onPressed: () => Navigator.pop(context), child: Text(_t('Not now'))),
           ],
         ),
       ),

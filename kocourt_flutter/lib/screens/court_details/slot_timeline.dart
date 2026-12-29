@@ -122,6 +122,7 @@ class SlotTimeline extends StatefulWidget {
     required this.selected,
     required this.prices,
     required this.fallbackRate,
+    this.offerPrice,
     required this.onChanged,
     required this.onTakenTap,
   });
@@ -130,6 +131,8 @@ class SlotTimeline extends StatefulWidget {
   final Set<String> selected;
   final Map<int, double> prices;
   final double fallbackRate;
+  /// The price with a place's offer, for an hour and its price; null when no offer covers it.
+  final double? Function(int hour, double price)? offerPrice;
   final ValueChanged<Set<String>> onChanged;
   final ValueChanged<int> onTakenTap;
 
@@ -138,6 +141,20 @@ class SlotTimeline extends StatefulWidget {
 }
 
 class _SlotTimelineState extends State<SlotTimeline> {
+  /// An hour's price; with an offer, the offer's price over the old one struck through.
+  Widget _price(double price, int hour) {
+    const style = TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF065F46));
+    final offer = widget.offerPrice?.call(hour, price);
+    if (offer == null) return Text(rupees(price), style: style);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(rupees(price), style: const TextStyle(fontSize: 9, height: 1, color: AppColors.textSecondary, decoration: TextDecoration.lineThrough)),
+        Text(rupees(offer), style: style.copyWith(height: 1.15, color: const Color(0xFFB86E00))),
+      ],
+    );
+  }
+
   static const _cell = 58.0;
   final _scroll = ScrollController();
   int? _dragFrom;
@@ -390,10 +407,7 @@ class _SlotTimelineState extends State<SlotTimeline> {
             else if (picked)
               const Icon(Icons.check_rounded, size: 20, color: Colors.white)
             else
-              Text(
-                rupees(hourPrice(widget.prices, slotHour(slot), widget.fallbackRate)),
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF065F46)),
-              ),
+              _price(hourPrice(widget.prices, slotHour(slot), widget.fallbackRate), slotHour(slot)),
           ],
         ),
       ),
