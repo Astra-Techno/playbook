@@ -398,10 +398,8 @@ class _SlotTimelineState extends State<SlotTimeline> {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            // Handles mark the ends of a run of two or more hours. A single
-            // hour shows only the tick: with both handles it read as a pause sign.
-            if (picked && !prevPicked && nextPicked) const Positioned(left: 4, child: _Handle()),
-            if (picked && !nextPicked && prevPicked) const Positioned(right: 4, child: _Handle()),
+            // Every picked hour shows one tick. End handles sat on top of the tick on
+            // narrow phones; the rounded ends already show where the run starts and stops.
             if (!free)
               Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary))
             else if (picked)
@@ -411,19 +409,6 @@ class _SlotTimelineState extends State<SlotTimeline> {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _Handle extends StatelessWidget {
-  const _Handle();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 5,
-      height: 26,
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(3)),
     );
   }
 }

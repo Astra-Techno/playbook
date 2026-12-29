@@ -1485,6 +1485,7 @@ const TA = {
     'Offers and points': 'சலுகைகள் மற்றும் புள்ளிகள்',
     '{0} saved with {1}': '{1} மூலம் {0} சேமிப்பு',
     '{0} saved with {1} and points': '{1} மற்றும் புள்ளிகள் மூலம் {0} சேமிப்பு',
+    'Continue to pay': 'பணம் செலுத்தத் தொடர்',
     'KoCourt fee with GST': 'GST உடன் KoCourt கட்டணம்',
     '{0} saved with points': 'புள்ளிகள் மூலம் {0} சேமிப்பு',
     'and stamp {0} of {1} here': 'மற்றும் இங்கே {1} இல் {0} முத்திரை',
