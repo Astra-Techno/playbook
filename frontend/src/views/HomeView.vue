@@ -19,6 +19,7 @@ import CrewCard from '../components/CrewCard.vue'
 import DayStrip from '../components/DayStrip.vue'
 import SectionMenu from '../components/home/SectionMenu.vue'
 import UpcomingStrip from '../components/home/UpcomingStrip.vue'
+import BookAgainCard from '../components/saved/BookAgainCard.vue'
 import { playTime, playTarget, ensureStrips, strips, nextFreeHour, hourLabel } from '../utils/playTime'
 
 const router = useRouter()
@@ -346,6 +347,7 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
         <!-- Sections near the customer: Sports is this page, the rest open their own -->
         <SectionMenu :spot="userLat && userLng ? { lat: userLat, lng: userLng } : null" />
         <UpcomingStrip v-if="auth.isLoggedIn" />
+        <BookAgainCard v-if="auth.isLoggedIn" />
 
         <!-- Games, events and classes: the app's way in to matches (no longer a tab) -->
         <button type="button" class="mx-5 mt-3 flex w-[calc(100%-2.5rem)] items-center gap-3 rounded-[18px] border border-outline-variant bg-white px-4 py-3 text-left active:scale-[0.99]"

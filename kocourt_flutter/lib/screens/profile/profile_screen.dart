@@ -128,6 +128,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       children: [
                         _MenuItem(icon: AppIcons.user, label: tr('Edit profile'), onTap: () => ProfileEditSheet.show(context)),
                         _MenuItem(icon: Icons.card_giftcard_rounded, label: tr('Rewards and offers'), onTap: () => context.push('/rewards')),
+                        _MenuItem(icon: Icons.favorite_border_rounded, label: tr('Saved'), onTap: () => context.push('/saved')),
+                        _MenuItem(icon: Icons.notifications_none_rounded, label: tr('Reminders'), onTap: () => context.push('/reminders')),
                         _MenuItem(icon: AppIcons.rss, label: tr('Community feed'), onTap: () => context.push('/feed')),
                         _MenuItem(
                           icon: AppIcons.award,

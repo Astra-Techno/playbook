@@ -1,3 +1,4 @@
+import '../saved/book_again_card.dart';
 import 'dart:async';
 import 'dart:ui';
 import 'package:dio/dio.dart';
@@ -592,6 +593,7 @@ class _HomeScreenState extends State<HomeScreen> {
             SliverToBoxAdapter(child: SectionMenu(sections: _sections)),
             // What's coming up, across every kind of booking, before anything to browse.
             const SliverToBoxAdapter(child: UpcomingStrip()),
+            if (homeSection.value == 'sports') const SliverToBoxAdapter(child: BookAgainCard()),
             if (homeSection.value != 'sports') ...[
               SliverToBoxAdapter(
                 child: ListenableBuilder(
@@ -684,6 +686,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
       const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.only(top: 12), child: UpcomingStrip())),
+      // A weekly habit at a sports place, when its next date is free.
+      const SliverToBoxAdapter(child: BookAgainCard()),
       SliverToBoxAdapter(child: ForYouHeading(tr('Browse by section'))),
       SliverToBoxAdapter(
         child: ListenableBuilder(

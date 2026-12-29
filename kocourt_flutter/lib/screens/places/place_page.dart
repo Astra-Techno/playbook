@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -82,6 +85,7 @@ class PlaceHeroBar extends StatelessWidget {
     this.verified = false,
     this.heroTag,
     this.onShare,
+    this.saveId,
     this.fallbackIcon = Icons.storefront_outlined,
     this.stats = const [],
   });
@@ -95,6 +99,8 @@ class PlaceHeroBar extends StatelessWidget {
   final bool verified;
   final Object? heroTag;
   final VoidCallback? onShare;
+  /// The place's id, for the heart that keeps it in Saved.
+  final int? saveId;
   final IconData fallbackIcon;
 
   /// The numbers strip, drawn over the bottom edge of the photo as in the design.
@@ -116,6 +122,7 @@ class PlaceHeroBar extends StatelessWidget {
       automaticallyImplyLeading: false,
       leading: _Round(icon: Icons.arrow_back_ios_new_rounded, label: tr('Back'), onTap: () => Navigator.maybePop(context)),
       actions: [
+        if (saveId != null && saveId! > 0) SaveHeart(placeId: saveId!),
         if (onShare != null) _Round(icon: Icons.ios_share_rounded, label: tr('Share'), onTap: onShare!),
         const SizedBox(width: 8),
       ],
@@ -223,9 +230,44 @@ class PlaceHeroBar extends StatelessWidget {
   }
 }
 
+/// Whose saved places have been asked for: a place page opened from a link (not from Home) asks once.
+int? _favoritesAskedFor;
+
+/// The heart on a place's page: keeps it in Saved. A guest is sent to sign in first.
+class SaveHeart extends StatelessWidget {
+  const SaveHeart({super.key, required this.placeId});
+  final int placeId;
+
+  @override
+  Widget build(BuildContext context) {
+    final userId = context.select<AuthProvider, int?>((a) => a.isLoggedIn ? a.userId : null);
+    if (userId != null && _favoritesAskedFor != userId) {
+      _favoritesAskedFor = userId;
+      final venues = context.read<VenueProvider>();
+      WidgetsBinding.instance.addPostFrameCallback((_) => venues.fetchFavorites(userId));
+    }
+    final saved = context.select<VenueProvider, bool>((v) => v.favorites.contains(placeId));
+    return _Round(
+      icon: saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+      color: saved ? const Color(0xFFE11D48) : null,
+      label: saved ? tr('Saved. Tap to remove.') : tr('Save'),
+      onTap: () {
+        final auth = context.read<AuthProvider>();
+        if (!auth.isLoggedIn || auth.userId == null) {
+          context.push('/login?return=1&reason=save');
+          return;
+        }
+        HapticFeedback.selectionClick();
+        context.read<VenueProvider>().toggleFavorite(placeId, auth.userId!);
+      },
+    );
+  }
+}
+
 class _Round extends StatelessWidget {
-  const _Round({required this.icon, required this.label, required this.onTap});
+  const _Round({required this.icon, required this.label, required this.onTap, this.color});
   final IconData icon;
+  final Color? color;
   final String label;
   final VoidCallback onTap;
 
@@ -242,7 +284,7 @@ class _Round extends StatelessWidget {
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onTap,
-            child: SizedBox(width: 44, height: 44, child: Icon(icon, size: 19, color: context.brand.primary)),
+            child: SizedBox(width: 44, height: 44, child: Icon(icon, size: 19, color: color ?? context.brand.primary)),
           ),
         ),
       ),
