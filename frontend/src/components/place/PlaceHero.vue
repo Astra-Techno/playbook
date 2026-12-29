@@ -34,7 +34,7 @@ const route = computed(() => (props.showDirections ? directionsLink(props.place.
 
 <template>
     <div>
-        <div class="relative h-[240px] overflow-hidden bg-gradient-to-br from-[#22396B] to-primary">
+        <div class="relative overflow-hidden bg-gradient-to-br from-[#22396B] to-primary" :class="$slots.top ? 'h-[280px]' : 'h-[240px]'">
             <div v-if="shown.length" class="flex h-full snap-x snap-mandatory overflow-x-auto scrollbar-hide" @scroll.passive="onScroll">
                 <img v-photo v-for="(src, i) in shown" :key="src" :src="src" :alt="i === 0 ? name : ''" :loading="i ? 'lazy' : 'eager'"
                     class="h-full w-full shrink-0 snap-center cursor-pointer object-cover" @error="broken.push(src)" @click="emit('open', i)" />
@@ -56,26 +56,26 @@ const route = computed(() => (props.showDirections ? directionsLink(props.place.
             </div>
         </div>
 
-        <!-- Over the bottom edge of the photo, as in the design -->
-        <div v-if="stats.length" class="relative z-10 mx-4 -mt-9 flex rounded-[18px] border border-outline-variant bg-white px-1 py-3 shadow-[0_8px_22px_rgba(22,40,76,.10)]">
-            <div v-for="(s, i) in stats" :key="i" class="flex-1 text-center" :class="i ? 'border-l border-outline-variant' : ''">
-                <p class="flex items-center justify-center gap-1 text-[18px] font-extrabold tabular-nums" :class="s.green ? 'text-secondary' : 'text-on-surface'">
-                    <Star v-if="s.star" :size="16" class="fill-amber-brand text-amber-brand" />{{ s.value }}
-                </p>
-                <p class="px-1 text-[12px] leading-tight text-on-surface-variant">{{ s.label }}</p>
+        <!-- Over the bottom edge of the photo, as in the design: the numbers, then Call, Chat, Directions and Share -->
+        <div class="relative z-10 mx-4 rounded-[18px] border border-outline-variant bg-white px-1 shadow-[0_8px_22px_rgba(22,40,76,.10)]" :class="stats.length ? '-mt-9 pt-3' : 'mt-3'">
+            <div v-if="stats.length" class="flex">
+                <div v-for="(s, i) in stats" :key="i" class="flex-1 text-center" :class="i ? 'border-l border-outline-variant' : ''">
+                    <p class="flex items-center justify-center gap-1 text-[18px] font-extrabold tabular-nums" :class="s.green ? 'text-secondary' : 'text-on-surface'">
+                        <Star v-if="s.star" :size="16" class="fill-amber-brand text-amber-brand" />{{ s.value }}
+                    </p>
+                    <p class="px-1 text-[12px] leading-tight text-on-surface-variant">{{ s.label }}</p>
+                </div>
             </div>
-        </div>
-
-        <div class="mt-4 flex justify-around px-3">
-            <a v-if="call" :href="call" class="place-action"><span class="place-action-i"><Phone :size="20" /></span>{{ t('Call') }}</a>
-            <a v-if="chat" :href="chat" target="_blank" rel="noopener" class="place-action"><span class="place-action-i"><MessageCircle :size="20" /></span>{{ t('Chat') }}</a>
-            <a v-if="route" :href="route" target="_blank" rel="noopener" class="place-action"><span class="place-action-i"><Navigation :size="20" /></span>{{ t('Directions') }}</a>
-            <button type="button" class="place-action" @click="emit('share')"><span class="place-action-i"><Share2 :size="20" /></span>{{ t('Share') }}</button>
+            <div class="flex" :class="stats.length ? 'mx-2 mt-2.5 border-t border-outline-variant' : ''">
+                <a v-if="call" :href="call" class="place-action"><Phone :size="20" class="text-primary" />{{ t('Call') }}</a>
+                <a v-if="chat" :href="chat" target="_blank" rel="noopener" class="place-action"><MessageCircle :size="20" class="text-primary" />{{ t('Chat') }}</a>
+                <a v-if="route" :href="route" target="_blank" rel="noopener" class="place-action"><Navigation :size="20" class="text-primary" />{{ t('Directions') }}</a>
+                <button type="button" class="place-action" @click="emit('share')"><Share2 :size="20" class="text-primary" />{{ t('Share') }}</button>
+            </div>
         </div>
     </div>
 </template>
 
 <style scoped>
-.place-action { @apply flex min-w-[64px] flex-1 flex-col items-center gap-1.5 rounded-2xl py-1 text-[12px] font-bold text-on-surface; }
-.place-action-i { @apply flex h-12 w-12 items-center justify-center rounded-2xl bg-cream-deep text-primary; }
+.place-action { @apply flex min-w-[60px] flex-1 flex-col items-center gap-1 rounded-xl py-2.5 text-[12px] font-bold text-on-surface; }
 </style>
