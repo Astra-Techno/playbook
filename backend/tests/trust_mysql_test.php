@@ -88,9 +88,10 @@ $n = $db->prepare("SELECT COUNT(*) FROM user_notifications WHERE user_id = ? AND
 $n->execute([$owner['id']]);
 check((int)$n->fetchColumn() === 1, 'the business is told');
 
+$payment = $insert('payments', ['user_id' => $ravi['id'], 'cf_order_id' => 'help-test-' . $booking, 'amount' => 400, 'status' => 'paid']);
 $db->prepare("INSERT INTO refund_requests (request_key, payment_id, booking_id, reason, amount_paise, venue_paise, fee_paise, vendor_paise, refund_id, idempotency_key, request_body, environment, status, requested_by, created_at, updated_at)
-    VALUES (?, 1, ?, 'cancellation', 40000, 40000, 0, 0, ?, ?, '{}', 'sandbox', 'pending', ?, ?, ?)")
-    ->execute(['help-test-' . $booking, $booking, 'r' . $booking, 'k' . $booking, $ravi['id'], $now, $now]);
+    VALUES (?, ?, ?, 'cancellation', 40000, 40000, 0, 0, ?, ?, '{}', 'sandbox', 'pending', ?, ?, ?)")
+    ->execute(['help-test-' . $booking, $payment, $booking, 'r' . $booking, 'k' . $booking, $ravi['id'], $now, $now]);
 $c = HelpChat::one($db, $ravi, $c['id'], $now);
 check($c['refund']['amount'] == 400 && $c['refund']['stage'] === 'asked', 'the refund card: ₹400, asked');
 
@@ -142,6 +143,7 @@ foreach ([$smash, $other] as $id) {
     $db->prepare('DELETE FROM courts WHERE id = ?')->execute([$id]);
 }
 $db->prepare('DELETE FROM refund_requests WHERE booking_id = ?')->execute([$booking]);
+$db->prepare('DELETE FROM payments WHERE id = ?')->execute([$payment]);
 $db->prepare('DELETE FROM help_chats WHERE id = ?')->execute([$general['id']]);
 $db->exec('DELETE FROM help_messages WHERE chat_id NOT IN (SELECT id FROM help_chats)');
 
