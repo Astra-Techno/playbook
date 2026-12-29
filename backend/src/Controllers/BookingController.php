@@ -416,6 +416,9 @@ class BookingController {
         $booking['addons'] = BookingAddons::forBooking($db, (int)$booking['id']);
         require_once __DIR__ . '/../PlaceLook.php';
         $booking += PlaceLook::of($db, $courtId);
+        // "Cancel now and ₹X comes back" on the ticket (docs/trust/TRUST.md).
+        require_once __DIR__ . '/../Trust.php';
+        $booking['cancel'] = (int)$booking['user_id'] === $authId ? Trust::forBooking($booking, time()) : null;
         http_response_code(200);
         echo json_encode(['booking' => $booking]);
     }

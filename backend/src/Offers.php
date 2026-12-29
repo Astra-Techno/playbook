@@ -142,7 +142,7 @@ class Offers
             $d = date('j M', strtotime($o['ends_on']));
             $line[] = "Till $d"; $lineTa[] = "$d வரை";
         }
-        return ['id' => (int)$o['id'], 'court_id' => (int)$o['court_id'], 'kind' => $o['kind'], 'value' => $v,
+        return ['id' => (int)$o['id'], 'court_id' => (int)$o['court_id'], 'kind' => $o['kind'], 'value' => $v, 'sample' => !empty($o['is_sample']),
             'max_off' => $o['max_off'] !== null ? (int)$o['max_off'] : null, 'days' => $o['days'],
             'start_minute' => $o['start_minute'] !== null ? (int)$o['start_minute'] : null, 'end_minute' => $o['end_minute'] !== null ? (int)$o['end_minute'] : null,
             'starts_on' => $o['starts_on'], 'ends_on' => $o['ends_on'], 'audience' => $o['audience'],

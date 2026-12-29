@@ -60,6 +60,8 @@ const markRead = async (n) => {
             unreadCount.value = Math.max(0, unreadCount.value - 1)
         } catch { /* silent */ }
     }
+    // A help chat's reply opens the chat (step 6): a customer's own, or a business's from its inbox.
+    if (n.type === 'help') { router.push(n.help_id ? `/help/${n.help_id}` : '/help'); return }
     if (n.court_id) router.push(`/courts/${n.court_id}`)
 }
 

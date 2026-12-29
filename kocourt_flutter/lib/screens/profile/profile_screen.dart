@@ -161,6 +161,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           label: tr('Help and FAQ'),
                           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FaqScreen())),
                         ),
+                        _MenuItem(icon: Icons.support_agent_rounded, label: tr('Help'), onTap: () => context.push('/help')),
                         _MenuItem(icon: AppIcons.phone, label: tr('Contact support'), onTap: () => context.push('/contact')),
                         _MenuItem(icon: AppIcons.fileText, label: tr('Terms and policies'), onTap: () => _showPolicies(context)),
                       ],

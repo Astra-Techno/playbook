@@ -60,22 +60,20 @@ flutter_launcher_icons:
   android: true
   ios: true
   remove_alpha_ios: true
-  background_color_ios: '#FFFFFF'
-  image_path: "assets/images/logo.png"
+  background_color_ios: '#16284C'
+  image_path: "assets/images/app_icon.png"
   min_sdk_android: 21
-  adaptive_icon_background: "#FFFFFF"
-  adaptive_icon_foreground: "assets/images/logo.png"
+  adaptive_icon_background: "#16284C"
+  adaptive_icon_foreground: "assets/images/app_icon_foreground.png"
 
+# The opening screen: navy with the K (step 6 Opening board). lib/screens/opening.dart carries on from it.
 flutter_native_splash:
-  color: "#FFFFFF"
-  image: "assets/images/logo.png"
-  image_dark: "assets/images/logo.png"
-  color_dark: "#1a1a2e"
+  color: "#16284C"
+  image: "assets/images/splash_k.png"
   android_12:
-    color: "#FFFFFF"
-    image: "assets/images/logo.png"
-    color_dark: "#1a1a2e"
-    image_dark: "assets/images/logo.png"
+    color: "#16284C"
+    image: "assets/images/splash_k.png"
+    icon_background_color: "#16284C"
 
 flutter:
   uses-material-design: true

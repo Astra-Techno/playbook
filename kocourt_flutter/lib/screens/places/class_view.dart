@@ -52,6 +52,8 @@ class ClassPlaceView extends StatelessWidget {
       body: CustomScrollView(
         slivers: [
           PlaceHeroBar(
+            contact: place,
+            verified: place['is_verified'] == true,
             saveId: placeId,
             stats: placeStats(summary, middle: batches.isEmpty ? null : PlaceStat('${batches.length}', batches.length == 1 ? tr('batch open') : tr('batches open'))),
             photos: placePhotos(place),
@@ -65,8 +67,6 @@ class ClassPlaceView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 16),
-                PlaceActions(place: place, onShare: share),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
                   child: Column(

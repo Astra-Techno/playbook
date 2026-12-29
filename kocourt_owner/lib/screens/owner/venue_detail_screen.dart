@@ -28,6 +28,7 @@ import 'daily_ledger_screen.dart';
 import 'place_fields.dart';
 import 'place_balances_screen.dart';
 import 'place_enquiries_screen.dart';
+import 'customer_help_screen.dart';
 import 'place_month_screen.dart';
 import 'place_setup_screen.dart';
 import 'service_month_screen.dart';
@@ -362,6 +363,9 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                     _sectionLabel(sports ? ot('Players') : ot('Customers')),
                     _menuItem(AppIcons.users, ot('Customers'), ot('Customers who booked this venue'), () {
                       Navigator.push(context, MaterialPageRoute(builder: (_) => VenueCustomersScreen(courtId: widget.courtId)));
+                    }),
+                    _menuItem(Icons.support_agent_outlined, ot('Customer help'), ot('Customers who need help with a booking'), () {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => CustomerHelpScreen(courtId: widget.courtId)));
                     }),
                     if (sports)
                       _menuItem(AppIcons.award, ot('Members'), ot('Active subscribers'), () {

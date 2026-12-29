@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../owner/alert_fields.dart';
+import '../owner/customer_help_screen.dart';
 import '../owner/owner_copy.dart';
 
 class NotificationsScreen extends StatefulWidget {
@@ -65,6 +66,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       case 'subscription': return AppIcons.award;
       case 'venue': return AppIcons.mapPin;
       case 'invite': return AppIcons.users;
+      case 'help': return Icons.support_agent_outlined;
       default: return AppIcons.bell;
     }
   }
@@ -142,6 +144,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           if (!isRead) {
                             HapticFeedback.lightImpact();
                             _markRead(n['id']);
+                          }
+                          // A customer asked for help (step 6): open that chat to answer it.
+                          final helpId = n['type'] == 'help' ? int.tryParse('${n['help_id'] ?? ''}') : null;
+                          if (helpId != null) {
+                            Navigator.push(context, MaterialPageRoute(builder: (_) => CustomerHelpChatScreen(chatId: helpId)));
                           }
                         },
                         child: ExcludeSemantics(

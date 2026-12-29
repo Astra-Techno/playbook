@@ -352,6 +352,25 @@ const router = createRouter({
             meta: { requiresAuth: true, title: 'Reminders' },
         },
         {
+            path: '/help',
+            name: 'help',
+            component: () => import('../views/HelpView.vue'),
+            meta: { requiresAuth: true, title: 'Help', lang: true },
+        },
+        {
+            // A business's help chats from customers (step 6); KoCourt's team uses /admin/help.
+            path: '/help/inbox',
+            name: 'help-inbox',
+            component: () => import('../views/HelpInboxView.vue'),
+            meta: { requiresAuth: true, title: 'Customer help', lang: true },
+        },
+        {
+            path: '/help/:id(\\d+)',
+            name: 'help-chat',
+            component: () => import('../views/HelpChatView.vue'),
+            meta: { requiresAuth: true, hideHeader: true, hideBottomNav: true, lang: true },
+        },
+        {
             path: '/subscriptions',
             name: 'subscriptions',
             component: () => import('../views/SubscriptionsView.vue'),
@@ -389,6 +408,8 @@ const router = createRouter({
                 { path: 'claims', name: 'admin-claims', component: () => import('../admin/AdminClaims.vue'), meta: { title: 'Ownership claims' } },
                 { path: 'payouts', name: 'admin-payouts', component: () => import('../admin/AdminPayouts.vue'), meta: { title: 'Owner payouts' } },
                 { path: 'home', name: 'admin-home', component: () => import('../admin/AdminHome.vue'), meta: { title: 'Customer Home' } },
+                { path: 'help', name: 'admin-help', component: () => import('../admin/AdminHelp.vue'), meta: { title: 'Help inbox' } },
+                { path: 'sample-offers', name: 'admin-sample-offers', component: () => import('../admin/AdminSampleOffers.vue'), meta: { title: 'Sample offers' } },
                 { path: 'demand', name: 'admin-demand', component: () => import('../admin/AdminDemand.vue'), meta: { title: 'Demand' } },
                 { path: 'settings', name: 'commerce-settings', component: () => import('../admin/AdminSettings.vue'), meta: { title: 'Commercial settings' } },
             ],

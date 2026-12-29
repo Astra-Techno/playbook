@@ -88,7 +88,13 @@ class PlaceHeroBar extends StatelessWidget {
     this.saveId,
     this.fallbackIcon = Icons.storefront_outlined,
     this.stats = const [],
+    this.contact,
+    this.showDirections = true,
   });
+
+  /// The place's phone and map spot: Call, Chat, Directions and Share sit in the numbers box.
+  final Map? contact;
+  final bool showDirections;
 
   final List<String> photos;
   final String kind;
@@ -106,17 +112,29 @@ class PlaceHeroBar extends StatelessWidget {
   /// The numbers strip, drawn over the bottom edge of the photo as in the design.
   final List<PlaceStat> stats;
 
-  static const double height = 320;
+  static const double height = 250;
 
-  /// Room under the photo for the strip's lower half.
-  static const double _under = 44;
+  /// How far the numbers box hangs over the photo.
+  static const double _overlap = 32;
+
+  List<PlaceAction> _actions() => contact == null ? const [] : placeActions(contact!, onShare: onShare, showDirections: showDirections);
+
+  /// Room under the photo for the box's lower part: the numbers (about 76) and the buttons row (about 60).
+  /// Room for "Verified by KoCourt · Why trust this place" under the place's name.
+  double _trustRow() => verified && _placeId != null ? 34 : 0;
+  int? get _placeId => int.tryParse('${contact?['id'] ?? ''}');
+
+  double _under() {
+    final h = (stats.isEmpty ? 0.0 : 76.0) + (_actions().isEmpty ? 0.0 : (stats.isEmpty ? 64.0 : 60.0));
+    return h == 0 ? 0 : (h - _overlap).clamp(0.0, 400.0);
+  }
 
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
     return SliverAppBar(
       pinned: true,
-      expandedHeight: height + (stats.isEmpty ? 0 : _under),
+      expandedHeight: height + _under() + _trustRow(),
       backgroundColor: AppColors.playerSurface,
       surfaceTintColor: Colors.transparent,
       automaticallyImplyLeading: false,
@@ -128,7 +146,8 @@ class PlaceHeroBar extends StatelessWidget {
       ],
       flexibleSpace: LayoutBuilder(builder: (context, c) {
         final top = MediaQuery.paddingOf(context).top;
-        final under = stats.isEmpty ? 0.0 : _under;
+        final under = _under();
+        final actions = _actions();
         final open = ((c.maxHeight - kToolbarHeight - top - under) / (height - kToolbarHeight)).clamp(0.0, 1.0);
         Widget picture = photos.isEmpty
             ? DecoratedBox(
@@ -164,9 +183,13 @@ class PlaceHeroBar extends StatelessWidget {
                   Positioned(
                     left: 20,
                     right: 20,
-                    bottom: stats.isEmpty ? 30 : under + 52,
-                    child: IgnorePointer(
-                      child: Column(
+                    bottom: under == 0 ? 30 : under + 52,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IgnorePointer(
+                          child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -205,10 +228,16 @@ class PlaceHeroBar extends StatelessWidget {
                             ]),
                           ],
                         ],
-                      ),
+                          ),
+                        ),
+                        if (_trustRow() > 0) ...[
+                          const SizedBox(height: 8),
+                          _TrustPill(placeId: _placeId!),
+                        ],
+                      ],
                     ),
                   ),
-                  if (stats.isNotEmpty) Positioned(left: 0, right: 0, bottom: 0, child: PlaceStatsStrip(stats: stats, overPhoto: true)),
+                  if (under > 0) Positioned(left: 0, right: 0, bottom: 0, child: PlaceStatsStrip(stats: stats, actions: actions, overPhoto: true)),
                 ],
               ),
             ),
@@ -294,28 +323,32 @@ class _Round extends StatelessWidget {
 
 /// The white strip of numbers that sits over the bottom of the photo.
 class PlaceStatsStrip extends StatelessWidget {
-  const PlaceStatsStrip({super.key, required this.stats, this.overPhoto = false});
+  const PlaceStatsStrip({super.key, required this.stats, this.actions = const [], this.overPhoto = false});
   final List<PlaceStat> stats;
+
+  /// Call, Chat, Directions and Share, as a row under the numbers.
+  final List<PlaceAction> actions;
 
   /// Inside the photo's bar: no space around it, the bar places it.
   final bool overPhoto;
 
   @override
   Widget build(BuildContext context) {
-    if (stats.isEmpty) return const SizedBox(height: 16);
+    if (stats.isEmpty && actions.isEmpty) return const SizedBox(height: 16);
     final brand = context.brand;
     return Padding(
       padding: overPhoto ? EdgeInsets.zero : const EdgeInsets.only(top: 14, bottom: 16),
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 16),
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+        padding: EdgeInsets.fromLTRB(4, stats.isEmpty ? 4 : 12, 4, actions.isEmpty ? 12 : 4),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: AppColors.playerBorder),
           boxShadow: const [BoxShadow(color: Color(0x1A16284C), blurRadius: 22, offset: Offset(0, 8))],
         ),
-        child: IntrinsicHeight(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (stats.isNotEmpty) IntrinsicHeight(
           child: Row(
             children: [
               for (var i = 0; i < stats.length; i++) ...[
@@ -349,63 +382,50 @@ class PlaceStatsStrip extends StatelessWidget {
               ],
             ],
           ),
-        ),
+          ),
+          if (actions.isNotEmpty) ...[
+            if (stats.isNotEmpty) const Padding(padding: EdgeInsets.only(top: 10), child: Divider(height: 1, thickness: 1, color: AppColors.playerBorder, indent: 12, endIndent: 12)),
+            Row(children: [
+              for (final a in actions)
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: a.onTap,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(a.icon, size: 20, color: brand.primary),
+                        const SizedBox(height: 3),
+                        Text(a.label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: brand.ink)),
+                      ]),
+                    ),
+                  ),
+                ),
+            ]),
+          ],
+        ]),
       ),
     );
   }
 }
 
-/// Call, Chat, Directions and Share as four round buttons. One the place has no data for is left out.
-class PlaceActions extends StatelessWidget {
-  const PlaceActions({super.key, required this.place, this.onShare, this.showDirections = true});
-  final Map place;
-  final VoidCallback? onShare;
-  final bool showDirections;
+/// One button in the numbers box: Call, Chat, Directions or Share.
+typedef PlaceAction = ({IconData icon, String label, VoidCallback onTap});
 
-  @override
-  Widget build(BuildContext context) {
-    final name = '${place['name'] ?? ''}';
-    final call = venueCallUri(place['contact_phone']);
-    final chat = venueWhatsAppUri(place['contact_phone'], name);
-    final route = showDirections ? venueDirectionsUri(place['lat'], place['lng'], '${place['location'] ?? ''}') : null;
-    VoidCallback open(Uri uri) => () => launchUrl(uri, mode: LaunchMode.externalApplication);
-    final items = [
-      if (call != null) (Icons.call_outlined, tr('Call'), open(call)),
-      if (chat != null) (Icons.chat_bubble_outline_rounded, tr('Chat'), open(chat)),
-      if (route != null) (Icons.near_me_outlined, tr('Directions'), open(route)),
-      if (onShare != null) (Icons.ios_share_rounded, tr('Share'), onShare!),
-    ];
-    if (items.isEmpty) return const SizedBox.shrink();
-    final brand = context.brand;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          for (final (icon, label, tap) in items)
-            Expanded(
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: tap,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Column(children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(color: AppColors.creamDeep, borderRadius: BorderRadius.circular(16)),
-                      child: Icon(icon, size: 21, color: brand.primary),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: brand.ink)),
-                  ]),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+/// The buttons a place has data for: no phone, no Call or Chat; a home service has no Directions.
+List<PlaceAction> placeActions(Map place, {VoidCallback? onShare, bool showDirections = true}) {
+  final name = '${place['name'] ?? ''}';
+  final call = venueCallUri(place['contact_phone']);
+  final chat = venueWhatsAppUri(place['contact_phone'], name);
+  final route = showDirections ? venueDirectionsUri(place['lat'], place['lng'], '${place['location'] ?? ''}') : null;
+  VoidCallback open(Uri uri) => () => launchUrl(uri, mode: LaunchMode.externalApplication);
+  return [
+    if (call != null) (icon: Icons.call_outlined, label: tr('Call'), onTap: open(call)),
+    if (chat != null) (icon: Icons.chat_bubble_outline_rounded, label: tr('Chat'), onTap: open(chat)),
+    if (route != null) (icon: Icons.near_me_outlined, label: tr('Directions'), onTap: open(route)),
+    if (onShare != null) (icon: Icons.ios_share_rounded, label: tr('Share'), onTap: onShare),
+  ];
 }
 
 /// A heading for the page's parts, with an optional link on the right.
@@ -870,4 +890,35 @@ String groupedNumber(int n) {
   }
   if (rest.isNotEmpty) parts.insert(0, rest);
   return '${parts.join(',')},$last';
+}
+
+/// "Verified by KoCourt · Why trust this place": opens the reasons.
+class _TrustPill extends StatelessWidget {
+  const _TrustPill({required this.placeId});
+
+  final int placeId;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.16),
+      shape: const StadiumBorder(),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: () => showTrustSheet(context, placeId, onHelp: () => context.push('/help')),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 5, 6, 5),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.shield_outlined, size: 15, color: AppColors.amber),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(tr('Verified by KoCourt · Why trust this place'),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.white)),
+            ),
+            const Icon(Icons.chevron_right_rounded, size: 18, color: Colors.white),
+          ]),
+        ),
+      ),
+    );
+  }
 }

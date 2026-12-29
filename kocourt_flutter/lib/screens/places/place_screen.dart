@@ -158,6 +158,8 @@ class _PlaceScreenState extends State<PlaceScreen> {
       body: CustomScrollView(
         slivers: [
           PlaceHeroBar(
+            contact: _place,
+            verified: _place['is_verified'] == true,
             saveId: widget.placeId,
             stats: placeStats(summary, middle: capacityStat(_profile['capacity'], _category['capacity_label'])),
             photos: placePhotos(_place),
@@ -171,8 +173,6 @@ class _PlaceScreenState extends State<PlaceScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 16),
-                PlaceActions(place: _place, onShare: share),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
                   child: PlaceHighlights(items: highlights),

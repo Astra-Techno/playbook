@@ -963,7 +963,7 @@ const subscribePlan = async (plan) => {
 
         <template v-else>
             <PlaceHero :photos="lightboxImages.length ? lightboxImages.map(p => p.url) : [heroImg]" :kind="getSport(court.type).label" :name="court.name"
-                :where="court.location || t('Location not set')" :verified="!!court.is_verified" :stats="heroStats" :place="court"
+                :where="court.location || t('Location not set')" :verified="!!court.is_verified" :place-id="court.id" :stats="heroStats" :place="court"
                 @share="shareCourt" @open="openLightbox">
                 <template #top>
                     <div class="flex items-center justify-between px-5 pt-[max(3rem,calc(env(safe-area-inset-top,0px)+0.75rem))]">

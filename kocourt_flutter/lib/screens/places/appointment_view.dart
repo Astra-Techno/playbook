@@ -203,6 +203,9 @@ class _AppointmentViewState extends State<AppointmentView> {
       body: CustomScrollView(
         slivers: [
           PlaceHeroBar(
+            contact: _place,
+            verified: _place['is_verified'] == true,
+            showDirections: !_visit,
             saveId: widget.placeId,
             stats: placeStats(
                     summary,
@@ -219,9 +222,6 @@ class _AppointmentViewState extends State<AppointmentView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 16),
-                // A home service comes to you: call or message, no directions to them.
-                PlaceActions(place: _place, onShare: share, showDirections: !_visit),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
                   child: Column(

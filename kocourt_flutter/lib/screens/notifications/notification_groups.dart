@@ -80,6 +80,8 @@ String? notificationRoute(Map<String, dynamic> n) {
     case 'membership':
     case 'subscription':
       return '/subscriptions';
+    case 'help':
+      return id('help_id') != null ? '/help/${id('help_id')}' : '/help';
   }
   final court = id('court_id');
   return court != null ? '/courts/$court' : null;

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'screens/opening.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -71,7 +72,7 @@ class _KoCourtAppState extends State<KoCourtApp> {
       theme: AppTheme.player,
       routerConfig: _router,
       builder: (context, child) {
-        return ToastOverlay(child: child ?? const SizedBox.shrink());
+        return Opening(child: ToastOverlay(child: child ?? const SizedBox.shrink()));
       },
     );
   }
