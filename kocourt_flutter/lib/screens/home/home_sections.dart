@@ -54,6 +54,8 @@ class HomeSections extends ChangeNotifier {
   List<Map<String, dynamic>> collections = const [];
   List<Map<String, dynamic>> trending = const [];
   List<Map<String, dynamic>> topRated = const [];
+  /// Offers anyone can use at places near the customer, ending soonest first (GET /offers/near).
+  List<Map<String, dynamic>> offers = const [];
   bool loaded = false;
   String? _asked;
 
@@ -99,6 +101,18 @@ class HomeSections extends ChangeNotifier {
       topRated = home.topRated;
     } catch (_) {
       // Home shows its built-in banners and leaves these rows out.
+    }
+    try {
+      final res = await Api().get(
+        '/offers/near',
+        params: {
+          if (lat != null && lng != null) ...{'lat': lat, 'lng': lng},
+        },
+      );
+      final list = res.data is Map ? res.data['offers'] : null;
+      offers = [for (final o in (list is List ? list : const [])) if (o is Map) Map<String, dynamic>.from(o)];
+    } catch (_) {
+      // No offers row.
     }
     loaded = true;
     if (homeSection.value != 'foryou') homeSection.value = pickSection(homeSection.value, sections);

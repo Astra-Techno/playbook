@@ -379,3 +379,120 @@ class _TopRatedRow extends StatelessWidget {
     );
   }
 }
+
+/// "Offers for you": navy photo cards with the offer's badge, the place and the offer's line.
+/// Chips pick a section when offers come from more than one.
+class OffersRow extends StatefulWidget {
+  const OffersRow({super.key, required this.items, required this.onOpen});
+  final List<Map<String, dynamic>> items;
+  final ValueChanged<Map<String, dynamic>> onOpen;
+
+  @override
+  State<OffersRow> createState() => _OffersRowState();
+}
+
+class _OffersRowState extends State<OffersRow> {
+  String _section = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final sections = <String>{for (final o in widget.items) '${(o['place'] as Map?)?['section'] ?? 'sports'}'}.toList();
+    final shown = _section.isEmpty ? widget.items : widget.items.where((o) => '${(o['place'] as Map?)?['section'] ?? 'sports'}' == _section).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 128,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            itemCount: shown.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, i) => _OfferCard(offer: shown[i], onTap: () => widget.onOpen(shown[i])),
+          ),
+        ),
+        if (sections.length > 1)
+          SizedBox(
+            height: 48,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+              children: [
+                for (final key in ['', ...sections])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(key.isEmpty ? tr('All offers') : sectionTab(key)),
+                      selected: _section == key,
+                      onSelected: (_) => setState(() => _section = key),
+                      selectedColor: AppColors.primary,
+                      labelStyle: TextStyle(fontWeight: FontWeight.w700, color: _section == key ? Colors.white : AppColors.primary),
+                      backgroundColor: Colors.white,
+                      side: const BorderSide(color: AppColors.playerBorder),
+                      showCheckmark: false,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _OfferCard extends StatelessWidget {
+  const _OfferCard({required this.offer, required this.onTap});
+  final Map<String, dynamic> offer;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final place = Map<String, dynamic>.from((offer['place'] as Map?) ?? const {});
+    final badge = PaymentService.pick(offer, 'badge');
+    final title = PaymentService.pick(offer, 'title');
+    final line = [place['name'], PaymentService.pick(offer, 'line')].where((s) => '${s ?? ''}'.isNotEmpty).join(' · ');
+    return Semantics(
+      button: true,
+      label: '$title, $line',
+      excludeSemantics: true,
+      child: Material(
+        color: AppColors.primary,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 250,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Opacity(opacity: 0.55, child: _photo(place)),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x3316284C), Color(0xF216284C)]),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        decoration: BoxDecoration(color: AppColors.amber, borderRadius: BorderRadius.circular(6)),
+                        child: Text(badge, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                      ),
+                      const Spacer(),
+                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white)),
+                      Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: Color(0xDDFFFFFF))),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

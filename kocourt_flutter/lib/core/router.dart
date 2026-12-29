@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import '../screens/profile/rewards_screen.dart';
 import '../screens/play/play_screen.dart';
 import '../screens/feed/feed_screen.dart';
 import '../screens/home/not_on_kocourt_screen.dart';
@@ -198,6 +199,7 @@ GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
       GoRoute(path: '/find-courts', pageBuilder: (_, state) => _slideFadePage(const FindCourtsScreen(), state)),
       GoRoute(path: '/not-on-kocourt', pageBuilder: (_, state) => _slideFadePage(NotOnKoCourtScreen(section: state.uri.queryParameters['section']), state)),
       GoRoute(path: '/reviews', pageBuilder: (_, state) => _slideFadePage(const ReviewsScreen(), state)),
+      GoRoute(path: '/rewards', pageBuilder: (_, state) => _slideFadePage(const RewardsScreen(), state)),
 
       // Map
       GoRoute(path: '/games', pageBuilder: (_, state) => _slideFadePage(const MatchesScreen(), state)),
