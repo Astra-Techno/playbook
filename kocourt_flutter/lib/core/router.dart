@@ -25,6 +25,7 @@ import '../screens/notifications/notifications_screen.dart';
 import '../screens/subscriptions/subscriptions_screen.dart';
 import '../screens/matches/matches_screen.dart';
 import '../screens/search/find_courts_screen.dart';
+import '../screens/search/search_screen.dart';
 import '../screens/reviews/reviews_screen.dart';
 import '../screens/chat/chat_screen.dart';
 import '../screens/chat/messages_screen.dart';
@@ -80,6 +81,7 @@ GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
           state.matchedLocation == '/refund-policy' ||
           state.matchedLocation == '/contact' ||
           state.matchedLocation == '/find-courts' ||
+          state.matchedLocation == '/search' ||
           state.matchedLocation == '/play' ||
           state.matchedLocation == '/not-on-kocourt' ||
           state.matchedLocation.startsWith('/courts/') ||
@@ -196,6 +198,18 @@ GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
       GoRoute(path: '/subscriptions', pageBuilder: (_, state) => _slideFadePage(const SubscriptionsScreen(), state)),
       GoRoute(path: '/payment-history', pageBuilder: (_, state) => _slideFadePage(const PaymentHistoryScreen(), state)),
       GoRoute(path: '/notifications', pageBuilder: (_, state) => _slideFadePage(const NotificationsScreen(), state)),
+      // One search for every section: /search?q=badminton&section=sports. Home passes its sections as extra.
+      GoRoute(
+        path: '/search',
+        pageBuilder: (_, state) => _slideFadePage(
+          SearchScreen(
+            sections: state.extra is List ? [for (final s in state.extra as List) if (s is Map) Map<String, dynamic>.from(s)] : const [],
+            initialQuery: state.uri.queryParameters['q'],
+            initialSection: state.uri.queryParameters['section'],
+          ),
+          state,
+        ),
+      ),
       GoRoute(path: '/find-courts', pageBuilder: (_, state) => _slideFadePage(const FindCourtsScreen(), state)),
       GoRoute(path: '/not-on-kocourt', pageBuilder: (_, state) => _slideFadePage(NotOnKoCourtScreen(section: state.uri.queryParameters['section']), state)),
       GoRoute(path: '/reviews', pageBuilder: (_, state) => _slideFadePage(const ReviewsScreen(), state)),

@@ -6,14 +6,14 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
 import {
-    MapPin, ChevronDown, Bell, Search, LayoutGrid, X, Heart, Wrench, Flower2, Trophy,
+    MapPin, ChevronDown, Bell, Search, LayoutGrid, Heart, Wrench, Flower2, Trophy,
     PartyPopper, House, GraduationCap, Star,
 } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationsStore } from '../stores/notifications'
 import { t, label, lang } from '../i18n'
 import { recall, remember } from '../utils/swr'
-import { sections, loadSections, sectionIcon, sectionTint, sectionArt, SECTION_TABS, searchSections } from '../utils/sections'
+import { sections, loadSections, sectionIcon, sectionTint, sectionArt, SECTION_TABS } from '../utils/sections'
 import { findSpot } from '../utils/where'
 import { rupees } from '../utils/format'
 import { freeWhen, nearPrice, nearKind } from '../utils/near'
@@ -69,11 +69,6 @@ const grid = computed(() => {
 })
 const showAll = ref(false)
 
-// ── Search across sections and kinds ──
-const searching = ref(false)
-const query = ref('')
-const hits = computed(() => searchSections(sections.value, query.value, { tab, label, ta: lang.value === 'ta' }))
-const openHit = (h) => { searching.value = false; query.value = ''; open(h.section) }
 
 // ── Planning cards ──
 const PLANS = [
@@ -235,7 +230,7 @@ onUnmounted(() => clearInterval(timer))
                 <button v-else type="button" class="h-11 shrink-0 rounded-full bg-white px-4 text-[14px] font-extrabold text-primary-dark" @click="router.push('/login')">{{ t('Sign in') }}</button>
             </div>
             <h1 class="truncate text-[19px] font-extrabold leading-[1.25] tracking-[-0.2px]">{{ greeting }}</h1>
-            <button type="button" class="mt-2.5 flex h-12 w-full items-center gap-2.5 rounded-2xl bg-white px-3.5 text-left" @click="searching = true">
+            <button type="button" class="mt-2.5 flex h-12 w-full items-center gap-2.5 rounded-2xl bg-white px-3.5 text-left" @click="router.push('/search')">
                 <Search :size="20" class="shrink-0 text-primary" />
                 <span class="truncate text-[15px] text-on-surface-variant">{{ t('Salon, AC repair, wedding hall…') }}</span>
             </button>
@@ -424,29 +419,6 @@ onUnmounted(() => clearInterval(timer))
                 </span>
             </button>
         </template>
-
-        <!-- Search sheet -->
-        <div v-if="searching" class="fixed inset-0 z-50 flex items-end justify-center bg-black/40" @click.self="searching = false">
-            <div class="w-full max-w-[430px] rounded-t-3xl bg-white p-5 pb-8" role="dialog" :aria-label="t('Search for a service or a place')">
-                <div class="flex items-center gap-2">
-                    <div class="relative flex-1">
-                        <Search :size="18" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-primary" />
-                        <input v-model="query" autofocus type="search" class="input-field !pl-10" :placeholder="t('Salon, AC repair, wedding hall…')" />
-                    </div>
-                    <button type="button" class="flex h-11 w-11 items-center justify-center rounded-full bg-surface-container" :aria-label="t('Close')" @click="searching = false"><X :size="20" /></button>
-                </div>
-                <div class="mt-2 max-h-[50vh] overflow-y-auto">
-                    <button v-for="h in hits" :key="h.section + h.label" type="button" class="flex w-full items-center gap-3 py-3 text-left" @click="openHit(h)">
-                        <component :is="sectionIcon(h.section)" :size="22" :style="{ color: sectionTint(h.section).fg }" />
-                        <span class="flex-1">
-                            <span class="block text-[15px] font-semibold text-on-surface">{{ h.label }}</span>
-                            <span v-if="h.label !== tab(h.section)" class="block text-[13px] text-on-surface-variant">{{ tab(h.section) }}</span>
-                        </span>
-                    </button>
-                    <p v-if="!hits.length" class="py-4 text-on-surface-variant">{{ t('Nothing matches. Try another word.') }}</p>
-                </div>
-            </div>
-        </div>
 
         <!-- All sections sheet -->
         <div v-if="showAll" class="fixed inset-0 z-50 flex items-end justify-center bg-black/40" @click.self="showAll = false">
