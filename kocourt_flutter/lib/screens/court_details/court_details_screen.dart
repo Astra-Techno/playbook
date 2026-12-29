@@ -597,6 +597,7 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
         slivers: [
           // The photo with the sport, the name and the area on it.
           PlaceHeroBar(
+            contact: _court!,
             saveId: widget.courtId,
             stats: placeStats(
                     {...?(_court!['summary'] as Map?), if (_avgRating != null) 'rating': _avgRating, 'reviews': _reviewCount},
@@ -617,8 +618,6 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 16),
-                PlaceActions(place: _court!, onShare: _shareVenue),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
                   child: Wrap(
