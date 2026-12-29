@@ -106,7 +106,7 @@ class PlaceHeroBar extends StatelessWidget {
   /// The numbers strip, drawn over the bottom edge of the photo as in the design.
   final List<PlaceStat> stats;
 
-  static const double height = 320;
+  static const double height = 250;
 
   /// Room under the photo for the strip's lower half.
   static const double _under = 44;
