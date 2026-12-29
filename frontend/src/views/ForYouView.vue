@@ -214,7 +214,7 @@ onUnmounted(() => clearInterval(timer))
 <template>
     <div class="min-h-full bg-surface pb-28">
         <!-- Purple header -->
-        <header class="rounded-b-[28px] bg-gradient-to-br from-[#22396B] to-primary px-5 pb-5 text-white" :style="{ paddingTop: 'max(1rem, env(safe-area-inset-top, 0px))' }">
+        <header class="rounded-b-[28px] bg-gradient-to-br from-[#22396B] to-primary px-5 pb-3.5 text-white" :style="{ paddingTop: 'max(0.5rem, env(safe-area-inset-top, 0px))' }">
             <div class="flex items-center gap-2">
                 <button type="button" class="flex min-h-[44px] min-w-0 flex-1 items-center gap-1.5 text-left" @click="router.push('/sports')">
                     <MapPin :size="17" class="shrink-0 text-amber-brand" />
@@ -234,13 +234,13 @@ onUnmounted(() => clearInterval(timer))
                 </button>
                 <button v-else type="button" class="h-11 shrink-0 rounded-full bg-white px-4 text-[14px] font-extrabold text-primary-dark" @click="router.push('/login')">{{ t('Sign in') }}</button>
             </div>
-            <h1 class="mt-1.5 text-[26px] font-extrabold leading-[1.2] tracking-[-0.4px]">{{ greeting }}</h1>
-            <button type="button" class="mt-3.5 flex h-[54px] w-full items-center gap-2.5 rounded-2xl bg-white px-4 text-left" @click="searching = true">
+            <h1 class="truncate text-[19px] font-extrabold leading-[1.25] tracking-[-0.2px]">{{ greeting }}</h1>
+            <button type="button" class="mt-2.5 flex h-12 w-full items-center gap-2.5 rounded-2xl bg-white px-3.5 text-left" @click="searching = true">
                 <Search :size="20" class="shrink-0 text-primary" />
                 <span class="truncate text-[15px] text-on-surface-variant">{{ t('Salon, AC repair, wedding hall…') }}</span>
             </button>
-            <div class="mt-2.5 flex flex-wrap gap-2">
-                <button v-for="q in quick" :key="q.label" type="button" class="min-h-[34px] rounded-full bg-white/15 px-3 text-[13px] font-semibold" @click="open(q.section)">{{ t(q.label) }}</button>
+            <div class="-mx-5 mt-2.5 flex gap-2 overflow-x-auto px-5 scrollbar-hide">
+                <button v-for="q in quick" :key="q.label" type="button" class="min-h-8 shrink-0 whitespace-nowrap rounded-full bg-white/15 px-3 text-[13px] font-semibold" @click="open(q.section)">{{ t(q.label) }}</button>
             </div>
         </header>
 
