@@ -188,7 +188,8 @@ check($r['tier']['name'] === 'Member' && $r['tier']['next']['name'] === 'Silver'
 check($r['invite']['code'] === 'ASHA' . $asha['id'] && $r['invite']['can_enter'] === false, 'and her own invite code');
 $near = OfferController::near($db, 13.08, 80.21, $today);
 check(in_array((int)$evening['id'], array_column($near, 'id'), true) && !in_array((int)$code['id'], array_column($near, 'id'), true), 'Home shows the evening offer nearby, not the code one');
-check(($near[0]['place']['name'] ?? '') === 'Smash Arena', 'with its place');
+$shown = array_values(array_filter($near, fn($o) => (int)$o['id'] === (int)$evening['id']));
+check(($shown[0]['place']['name'] ?? '') === 'Smash Arena', 'with its place');
 check(OfferController::near($db, 28.6, 77.2, $today) === [], 'nothing from Chennai shows in Delhi');
 $est = Offers::estimate($db, $court, ['kind' => 'percent', 'value' => 20, 'days' => '1111111'], date('Y-m-d', strtotime("$sat +3 days")));
 check($est !== null && $est['bookings'] >= 2, 'a new offer\'s estimate counts last month\'s bookings in its hours');

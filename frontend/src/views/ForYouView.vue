@@ -125,6 +125,20 @@ const fetchHome = async () => {
         remember('home_rows', home.value)
     } catch { /* keep the built-in banners and leave these rows out */ }
 }
+// ── Offers anyone can use at places near the customer, ending soonest first (GET /offers/near) ──
+const offers = ref([])
+const offerSection = ref('')
+const fetchOffers = async () => {
+    try {
+        const params = spot.value ? { lat: spot.value.lat, lng: spot.value.lng } : {}
+        const res = await axios.get('/offers/near', { params })
+        offers.value = Array.isArray(res.data?.offers) ? res.data.offers.filter(o => o && o.place) : []
+    } catch { offers.value = [] }
+}
+const offerSections = computed(() => [...new Set(offers.value.map(o => o.place.section || 'sports'))])
+const shownOffers = computed(() => (offerSection.value ? offers.value.filter(o => (o.place.section || 'sports') === offerSection.value) : offers.value))
+const offerLine = (o) => [o.place.name, label(o, 'line')].filter(Boolean).join(' · ')
+
 /** A Home card's words: the admin's Tamil when Tamil is picked and they gave one. */
 const cardText = (c, field) => label(c, field) || ''
 /** Card colours by the tone an admin chose (navy when unknown). */
@@ -185,6 +199,7 @@ onMounted(async () => {
     fetchCourts()
     fetchNear()
     fetchHome()
+    fetchOffers()
     if (s) {
         try {
             const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${s.lat}&lon=${s.lng}&format=json`, { headers: { 'Accept-Language': 'en' } })
@@ -274,6 +289,35 @@ onUnmounted(() => clearInterval(timer))
                 <span class="line-clamp-2 w-full font-semibold leading-[1.2] text-on-surface" :class="lang === 'ta' ? 'text-[9.5px] tracking-[-0.2px]' : 'text-[12px]'">{{ t('All {0} sections').replace('{0}', sections.length) }}</span>
             </button>
         </div>
+
+        <!-- Offers for you: the same row as the app's -->
+        <template v-if="offers.length">
+            <div class="flex items-end justify-between px-5 pb-2.5 pt-6">
+                <div>
+                    <h2 class="text-[19px] font-extrabold text-on-surface">{{ t('Offers for you') }}</h2>
+                    <p class="text-[12.5px] text-on-surface-variant">{{ t('Near you · ending soon first') }}</p>
+                </div>
+                <router-link :to="auth.isLoggedIn ? '/rewards' : '/login'" class="text-[14px] font-bold text-primary">{{ t('Rewards') }}</router-link>
+            </div>
+            <div class="flex gap-3 overflow-x-auto px-5 pb-1 scrollbar-hide">
+                <button v-for="o in shownOffers" :key="`o${o.id}`" type="button" :aria-label="`${label(o, 'title')}, ${offerLine(o)}`"
+                    class="relative h-[128px] w-[250px] shrink-0 overflow-hidden rounded-[18px] bg-primary text-left" @click="router.push(nearLink(o.place))">
+                    <img v-photo v-if="o.place.image_url" :src="o.place.image_url" alt="" class="absolute inset-0 h-full w-full object-cover opacity-55" @error="$event.target.remove()" />
+                    <span class="absolute inset-0 bg-gradient-to-b from-primary/20 to-primary/95" />
+                    <span class="relative flex h-full flex-col p-3">
+                        <span class="self-start rounded-md bg-amber-brand px-[7px] py-[3px] text-[11px] font-black text-primary">{{ label(o, 'badge') }}</span>
+                        <span class="mt-auto block truncate text-[17px] font-extrabold text-white">{{ label(o, 'title') }}</span>
+                        <span class="block truncate text-[12.5px] text-white/85">{{ offerLine(o) }}</span>
+                    </span>
+                </button>
+            </div>
+            <div v-if="offerSections.length > 1" class="flex gap-2 overflow-x-auto px-5 pt-2.5 scrollbar-hide">
+                <button v-for="key in ['', ...offerSections]" :key="`os${key}`" type="button"
+                    class="shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] font-bold"
+                    :class="offerSection === key ? 'border-primary bg-primary text-white' : 'border-outline-variant bg-white text-primary'"
+                    @click="offerSection = key">{{ key ? tab(key) : t('All offers') }}</button>
+            </div>
+        </template>
 
         <!-- Trending: booked most this week -->
         <template v-if="home.trending.length">

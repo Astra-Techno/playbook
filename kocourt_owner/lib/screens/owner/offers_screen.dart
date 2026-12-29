@@ -357,7 +357,7 @@ class _NewOfferScreenState extends State<NewOfferScreen> {
             ],
           ],
           _label(ot('CUSTOMERS SEE')),
-          OfferCoupon(badge: d.badge, title: d.title, line: d.line),
+          OfferCoupon(badge: d.badge, title: d.title, line: d.line, action: ''),
           Text(ot("You give the discount; KoCourt's fee stays the same."),
               style: const TextStyle(fontSize: 13, height: 1.35, color: AppColors.textSecondary)),
           if (estimateLine(estimate).isNotEmpty)

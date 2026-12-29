@@ -461,7 +461,9 @@ class _ReviewSheetState extends State<_ReviewSheet> {
     final title = saved == 0
         ? _t('Offers and points')
         : offer != null
-            ? _t('{0} saved with {1}', [_money(saved), PaymentService.pick(offer!, 'title')])
+            ? (pointsPaise > 0
+                ? _t('{0} saved with {1} and points', [_money(saved), PaymentService.pick(offer!, 'title')])
+                : _t('{0} saved with {1}', [_money(saved), PaymentService.pick(offer!, 'title')]))
             : _t('{0} saved with points', [_money(saved)]);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -665,9 +667,14 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                           if (addonsPaise > 0) _row('   ${_t('incl. kit rental')}', addonsPaise),
                           if (offer != null) _row(PaymentService.pick(offer!, 'title'), offerPaise, minus: true),
                           _row(_t('GST'), price['venue']['tax']),
-                          _row(_t('KoCourt fee'), _paise(price['fee']['base']) + pointsPaise),
-                          if (pointsPaise > 0) _row(_t('KoCourt points'), pointsPaise, minus: true),
-                          _row(_t('GST on fee'), price['fee']['tax']),
+                          // Points pay toward the fee and its GST together, so the fee shows as one line then.
+                          if (pointsPaise > 0) ...[
+                            _row(_t('KoCourt fee with GST'), _paise(price['fee']['total']) + pointsPaise),
+                            _row(_t('KoCourt points'), pointsPaise, minus: true),
+                          ] else ...[
+                            _row(_t('KoCourt fee'), price['fee']['base']),
+                            _row(_t('GST on fee'), price['fee']['tax']),
+                          ],
                           const Padding(padding: EdgeInsets.symmetric(vertical: 4), child: Divider(height: 1, color: AppColors.playerBorder)),
                           _row(day != null ? _t('Pay now') : _t('To pay'), total, bold: true),
                         ],

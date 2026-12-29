@@ -5,7 +5,7 @@ import { reactive } from 'vue'
 import axios from 'axios'
 import { dayTermLines } from './hall'
 
-export const review = reactive({ open: false, quote: null, type: '', summary: [], terms: [], place: null, start: null, end: null, resolve: null })
+export const review = reactive({ open: false, quote: null, type: '', payload: null, summary: [], terms: [], place: null, start: null, end: null, resolve: null })
 
 const loadCashfree = () => new Promise((resolve) => {
     if (window.Cashfree) { resolve(true); return }
@@ -33,21 +33,31 @@ export function refundTermLines(policy, membership = false) {
 }
 
 /**
- * Asks the customer to accept the price; true to pay. place: { name, kind, area, photo } for the
- * card on top; start and end: the booking's time for the date block.
+ * Asks the customer to accept the price. Resolves false, or { quote, payload } to pay: the
+ * offers sheet may change both (an offer, a code, points). place: { name, kind, area, photo }
+ * for the card on top; start and end: the booking's time for the date block.
  */
-export function ask(quote, type, summary, eventStart, { place = null, start = null, end = null } = {}) {
+export function ask(quote, type, summary, eventStart, { place = null, start = null, end = null, payload = null } = {}) {
     const policy = quote.snapshot?.policy || {}
     const terms = eventStart && (quote.snapshot?.day || type === 'balance')
         ? dayTermLines(policy, eventStart, new Date())
         : refundTermLines(policy, type === 'subscription')
-    return new Promise((resolve) => Object.assign(review, { open: true, quote, type, summary, terms, place, start: start || eventStart, end, resolve }))
+    return new Promise((resolve) => Object.assign(review, { open: true, quote, type, payload, summary, terms, place, start: start || eventStart, end, resolve }))
+}
+
+/** The price again with a changed payload (an offer, a code, points); the sheet shows the new one. */
+export async function requote(change) {
+    const payload = { ...(review.payload || {}), ...change }
+    const quote = (await axios.post('/payments/quote', { type: review.type, payload })).data
+    Object.assign(review, { quote, payload })
+    return quote
 }
 
 export function closeReview(accepted) {
     const done = review.resolve
+    const answer = accepted ? { quote: review.quote, payload: review.payload } : false
     Object.assign(review, { open: false, resolve: null })
-    done?.(accepted)
+    done?.(answer)
 }
 
 /**
@@ -85,11 +95,13 @@ async function payOnce({ type, payload, summary = [], eventStart = null, place =
         quote = (await axios.post('/payments/quote', { type, payload })).data
     } catch (e) { return { ok: false, error: failure(e, 'The price could not be worked out. Try again.') } }
 
-    if (!(await ask(quote, type, summary, eventStart, { place, start, end }))) return { ok: false, cancelled: true }
+    const accepted = await ask(quote, type, summary, eventStart, { place, start, end, payload })
+    if (!accepted) return { ok: false, cancelled: true }
+    quote = accepted.quote
 
     let order
     try {
-        order = await createOrder({ amount: quote.amount, type, payload, quote_hash: quote.quote_hash, idempotency_key: idempotencyKey() })
+        order = await createOrder({ amount: quote.amount, type, payload: accepted.payload, quote_hash: quote.quote_hash, idempotency_key: idempotencyKey() })
     } catch (e) { return { ok: false, error: failure(e, 'The payment could not be started. Nothing was charged.') } }
 
     if (!order.demo) {

@@ -327,6 +327,12 @@ const router = createRouter({
             meta: { requiresAdmin: true, title: 'App Builds' },
         },
         {
+            path: '/rewards',
+            name: 'rewards',
+            component: () => import('../views/RewardsView.vue'),
+            meta: { requiresAuth: true, title: 'Rewards' },
+        },
+        {
             path: '/subscriptions',
             name: 'subscriptions',
             component: () => import('../views/SubscriptionsView.vue'),

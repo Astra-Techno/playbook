@@ -1436,6 +1436,8 @@ const playerTamil = <String, String>{
   '{0} points to use': 'பயன்படுத்த {0} புள்ளிகள்',
   'Offers and points': 'சலுகைகள் மற்றும் புள்ளிகள்',
   '{0} saved with {1}': '{1} மூலம் {0} சேமிப்பு',
+  '{0} saved with {1} and points': '{1} மற்றும் புள்ளிகள் மூலம் {0} சேமிப்பு',
+  'KoCourt fee with GST': 'GST உடன் KoCourt கட்டணம்',
   '{0} saved with points': 'புள்ளிகள் மூலம் {0} சேமிப்பு',
   'Change': 'மாற்று',
   'See': 'பார்',
