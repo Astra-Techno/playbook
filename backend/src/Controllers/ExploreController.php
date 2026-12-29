@@ -27,6 +27,7 @@ require_once __DIR__ . '/../HomeCards.php';
  *                                   image_url, rating, reviews, from_price, unit, page (court|place), free}
  *   GET /explore/upcoming           (signed in) bookings still to come, with balances due, and
  *                                   quotes to pay: [{kind, ...}]
+ *   GET /explore/again              (signed in) "Book again": {again: Discovery::again() or null}
  *   GET /explore/home?lat&lng       the rest of Home: banners and collections (set by admins; each
  *                                   collection with how many places near the customer it holds),
  *                                   trending: the most booked this week, top_rated: the best liked.
@@ -58,6 +59,13 @@ class ExploreController
         }
         if ($what === 'home') {
             $this->out(200, self::home($db, self::coord($_GET['lat'] ?? null), self::coord($_GET['lng'] ?? null), DayBooking::now()));
+            return;
+        }
+        if ($what === 'again') {
+            // "Book again": the customer's weekly habit at a sports place, when it is free.
+            require_once __DIR__ . '/../Discovery.php';
+            $user = Auth::require();
+            $this->out(200, ['again' => Discovery::again($db, (int)$user['id'], DayBooking::now())]);
             return;
         }
         if ($what === 'upcoming') { $user = Auth::require(); $this->out(200, ['items' => self::upcoming($db, (int)$user['id'], DayBooking::now())]); return; }

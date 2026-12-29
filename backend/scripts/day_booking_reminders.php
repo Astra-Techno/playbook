@@ -10,6 +10,7 @@
  * - Balances: the player is reminded 3 days before and on the due day; the venue the day after.
  * - Appointments (salons, garages): one reminder about two hours before.
  * - Licences: the owner 30 and 7 days before one ends, and on the day it has run out.
+ * - Sports bookings: the customer, as long before as they chose (2 hours unless they changed it).
  * Safe to run more than once: every message has an event key and is sent once.
  */
 if (PHP_SAPI !== 'cli') {
@@ -26,6 +27,7 @@ require_once __DIR__ . '/../src/Appointment.php';
 require_once __DIR__ . '/../src/Visit.php';
 require_once __DIR__ . '/../src/ClassBatch.php';
 require_once __DIR__ . '/../src/LicenceCheck.php';
+require_once __DIR__ . '/../src/Reminders.php';
 
 $db = Database::getConnection();
 $now = DayBooking::now();
@@ -109,5 +111,8 @@ $counts['appointment'] = Appointment::reminders($db, $now);
 $counts['visit'] = Visit::reminders($db, $now);
 $counts['class_fee'] = ClassBatch::reminders($db, $now);
 $counts['licence'] = LicenceCheck::reminders($db, substr($now, 0, 10));
+$counts['booking'] = Reminders::bookings($db, $now);
+// Watches whose day has passed are over.
+SlotWatch::expire($db, $now);
 
 echo date('c') . ' day booking: ' . json_encode($counts) . "\n";

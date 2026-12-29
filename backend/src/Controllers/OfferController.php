@@ -65,6 +65,11 @@ class OfferController
             if ($method === 'POST' && !isset($seg[3])) {
                 if (!($user = $this->owner($db, $courtId))) return;
                 $offer = Offers::create($db, $courtId, $this->body(), (int)$user['id'], $this->today());
+                // Customers who saved the place hear about it (once, unless they turned it off).
+                if ($offer['starts_on'] <= $this->today()) {
+                    try { require_once __DIR__ . '/../Reminders.php'; Reminders::offerStarted($db, $offer); }
+                    catch (Throwable $e) { error_log('offer notice: ' . $e->getMessage()); }
+                }
                 $this->json(201, ['offer' => Offers::view($offer) + ['running' => true, 'code' => $offer['code'], 'used' => 0]]);
                 return;
             }
