@@ -751,7 +751,7 @@ class CourtController {
         $data     = json_decode(file_get_contents("php://input"));
         $verified = isset($data->is_verified) ? (int)$data->is_verified : 1;
         $db = Database::getConnection();
-        $db->prepare("UPDATE courts SET is_verified=? WHERE id=?")->execute([$verified, $id]);
+        $db->prepare("UPDATE courts SET is_verified=?, verified_at = IF(? = 1, COALESCE(verified_at, NOW()), NULL) WHERE id=?")->execute([$verified, $verified, $id]);
         http_response_code(200);
         echo json_encode(['message' => 'Court verification updated.', 'is_verified' => (bool)$verified]);
     }

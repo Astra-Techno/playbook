@@ -207,6 +207,13 @@ if (($seg[0] ?? '') === 'visits') {
     require_once __DIR__ . '/src/Controllers/VisitController.php';
     (new VisitController())->handle($seg); exit();
 }
+// Trust and help: why trust a place, help chats, sample offers
+if (($seg[0] ?? '') === 'help'
+    || (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && $seg[2] === 'trust')
+    || (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'sample-offers')) {
+    require_once __DIR__ . '/src/Controllers/TrustController.php';
+    (new TrustController())->handle($seg); exit();
+}
 // Discovery and reminders: search, slots to watch, reminder choices
 if (in_array($seg[0] ?? '', ['search', 'watches'], true)
     || (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && $seg[2] === 'watch')

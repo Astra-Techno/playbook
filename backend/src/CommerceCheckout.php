@@ -198,6 +198,13 @@ class CommerceCheckout {
         $out = ['payload' => $payload, 'snapshot' => $snapshot, 'quote_hash' => $hash, 'amount' => $price['total'] / 100];
         if ($offers !== null) $out['offers'] = ['list' => $offers['list'], 'applied' => $offers['applied']['id'] ?? null, 'saving' => $off / 100, 'code' => $offers['code']];
         if ($points !== null) $out['points'] = $points;
+        if ($type === 'booking') {
+            // What comes back if it is cancelled, shown before paying (docs/trust/TRUST.md).
+            require_once __DIR__ . '/Trust.php';
+            $first = min(array_column($payload['slots'], 'start_time'));
+            $startTs = (new DateTimeImmutable($first, new DateTimeZone('Asia/Kolkata')))->getTimestamp();
+            $out['cancel'] = Trust::steps($policy, $startTs, $price['venue']['total'], $price['fee']['total'], time());
+        }
         return $out;
     }
 
