@@ -12,6 +12,7 @@ import '../core/theme.dart';
 import '../core/fonts.dart';
 import '../core/format.dart';
 import 'offer_sheet.dart';
+import '../widgets/trust.dart';
 
 class PaymentResult {
   final bool success;
@@ -393,6 +394,8 @@ class _ReviewSheetState extends State<_ReviewSheet> {
   DateTime? get start => widget.start;
   DateTime? get end => widget.end;
   List<String> get policyLines => widget.policyLines;
+  /// What comes back if it is cancelled, as steps (a sports booking's quote).
+  Map? get cancel => quote['cancel'] is Map && (quote['cancel'] as Map)['steps'] is List ? quote['cancel'] as Map : null;
   String Function(Object?) get dueBy => widget.dueBy;
   Map<String, dynamic> get snapshot => Map<String, dynamic>.from(quote['snapshot'] as Map);
   Map<String, dynamic> get price => Map<String, dynamic>.from(snapshot['price'] as Map);
@@ -682,7 +685,11 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                     ),
                     const SizedBox(height: 12),
                     _earnLine(),
-                    for (final (i, line) in policyLines.indexed)
+                    if (cancel case final steps?) ...[
+                      CancelSteps(cancel: steps),
+                      const SizedBox(height: 12),
+                    ],
+                    for (final (i, line) in (cancel != null ? const <String>[] : policyLines).indexed)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
                         child: Row(
@@ -716,6 +723,8 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                     children: [
                       Text(day != null ? _t('Pay now') : _t('To pay'), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                       Text(_money(total), style: AppFonts.score(fontSize: 22, color: AppColors.primary)),
+                      if (freeTill(cancel) case final free?)
+                        Text(free, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.secondary)),
                     ],
                   ),
                 ),
