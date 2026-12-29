@@ -93,7 +93,23 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     }
   }
 
+  /// One check at a time. The code boxes report "complete" on every change while all four
+  /// are filled (an autofilled code can fire twice), and a second check signed in again with
+  /// a second key: the live server keeps only the newer one, so the app could hold the
+  /// older key and be signed out on its next request.
+  bool _verifying = false;
+
   Future<void> _verifyOtp() async {
+    if (_verifying) return;
+    _verifying = true;
+    try {
+      await _checkCode();
+    } finally {
+      _verifying = false;
+    }
+  }
+
+  Future<void> _checkCode() async {
     setState(() => _error = null);
     if (_otpString.length < 4) {
       setState(() => _error = tr('Enter the 4-digit OTP'));

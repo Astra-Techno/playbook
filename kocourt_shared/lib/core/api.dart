@@ -77,7 +77,8 @@ class Api {
         final quiet = error.requestOptions.extra['quiet'] == true;
         if (!authFailure && !expectedStep && !quiet && !isMissingRoute(error.requestOptions.method, status, data)) {
           ApiErrorBus.publish(failureMessage(error));
-        } else if (_token != null && _token!.isNotEmpty) {
+        } else if (authFailure && _token != null && _token!.isNotEmpty &&
+            sentWithKey(error.requestOptions.headers, _token!)) {
           await _notifyUnauthorized();
         }
 
@@ -91,6 +92,11 @@ class Api {
   /// asked stays hidden; a pop-up would only puzzle the customer, and Home asks for several.
   static bool isMissingRoute(String method, int? status, Object? data) =>
       method.toUpperCase() == 'GET' && status == 404 && data is Map && data.length == 1 && data['message'] == 'Not found';
+
+  /// Whether a request that was refused went out with the key the app holds now. A refusal
+  /// of a request sent before signing in (no key) or with an older key says nothing about
+  /// the new sign-in, and signed the customer straight back out.
+  static bool sentWithKey(Map<String, dynamic> headers, String token) => headers['X-Auth-Token'] == token;
 
   bool _looksUnauthenticated(DioException error) {
     final data = error.response?.data;
