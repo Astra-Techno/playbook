@@ -46,6 +46,13 @@ const router = createRouter({
             meta: { isDetail: true, lang: true }
         },
         {
+            // One search for every section: /search?q=badminton&section=sports (utils/search.js).
+            path: '/search',
+            name: 'search',
+            component: () => import('../views/SearchView.vue'),
+            meta: { lang: true, hideHeader: true, hideBottomNav: true }
+        },
+        {
             // A business that is not a sports venue (those open /courts/:id).
             path: '/places/:id',
             name: 'place',

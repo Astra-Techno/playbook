@@ -669,7 +669,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onPlace: _showLocationPicker,
             onBell: _openNotifications,
             onAvatar: () => context.push('/login'),
-            onSearch: () => showSectionSearch(context, _sections.sections, _openSection),
+            onSearch: () => context.push('/search', extra: _sections.sections),
             onChip: _openSection,
           ),
         ),
