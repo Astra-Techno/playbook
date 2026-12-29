@@ -1,9 +1,10 @@
 <script setup>
 // The top of every business page, as in the app: a big photo with the kind, name and area on
 // it, a white strip of numbers, and Call, Chat, Directions and Share.
-import { computed, ref } from 'vue'
+import { computed, ref, useSlots } from 'vue'
 import SaveHeart from '../saved/SaveHeart.vue'
-import { MapPin, Phone, MessageCircle, Navigation, Share2, Star, BadgeCheck } from 'lucide-vue-next'
+import { MapPin, Phone, MessageCircle, Navigation, Share2, Star, BadgeCheck, ShieldCheck, ChevronRight } from 'lucide-vue-next'
+import TrustSheet from '../trust/TrustSheet.vue'
 import { t } from '../../i18n'
 import { callLink, whatsAppLink, directionsLink } from '../../utils/placePage'
 
@@ -19,6 +20,8 @@ const props = defineProps({
     showDirections: { type: Boolean, default: true },
     /** The place's id: shows the heart that keeps it in Saved. */
     saveId: { type: [Number, String], default: null },
+    /** The place's id for "Why trust this place"; shown when the place is verified. */
+    placeId: { type: [Number, String], default: null },
 })
 const emit = defineEmits(['share', 'open'])
 
@@ -29,12 +32,19 @@ const onScroll = (e) => { at.value = Math.round(e.target.scrollLeft / Math.max(1
 
 const call = computed(() => callLink(props.place.contact_phone))
 const chat = computed(() => whatsAppLink(props.place.contact_phone, props.name, t))
+const slots = useSlots()
+const trustOpen = ref(false)
+// The trust line under the name takes one more row of the photo, as in the app.
+const heroHeight = computed(() => {
+    const pill = props.verified && props.placeId
+    return slots.top ? (pill ? 'h-[312px]' : 'h-[280px]') : (pill ? 'h-[272px]' : 'h-[240px]')
+})
 const route = computed(() => (props.showDirections ? directionsLink(props.place.lat, props.place.lng, props.place.location) : null))
 </script>
 
 <template>
     <div>
-        <div class="relative overflow-hidden bg-gradient-to-br from-[#22396B] to-primary" :class="$slots.top ? 'h-[280px]' : 'h-[240px]'">
+        <div class="relative overflow-hidden bg-gradient-to-br from-[#22396B] to-primary" :class="heroHeight">
             <div v-if="shown.length" class="flex h-full snap-x snap-mandatory overflow-x-auto scrollbar-hide" @scroll.passive="onScroll">
                 <img v-photo v-for="(src, i) in shown" :key="src" :src="src" :alt="i === 0 ? name : ''" :loading="i ? 'lazy' : 'eager'"
                     class="h-full w-full shrink-0 snap-center cursor-pointer object-cover" @error="broken.push(src)" @click="emit('open', i)" />
@@ -53,6 +63,10 @@ const route = computed(() => (props.showDirections ? directionsLink(props.place.
                     {{ name }}<BadgeCheck v-if="verified" :size="22" class="ml-1.5 inline -translate-y-0.5 text-amber-brand" :aria-label="t('Verified')" />
                 </h1>
                 <p v-if="where" class="mt-1 flex items-center gap-1.5 truncate text-[14px] text-white/90"><MapPin :size="15" class="shrink-0 text-amber-brand" />{{ where }}</p>
+                <button v-if="verified && placeId" type="button" class="pointer-events-auto mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[12.5px] font-bold text-white backdrop-blur-sm"
+                    @click="trustOpen = true">
+                    <ShieldCheck :size="14" class="shrink-0 text-amber-brand" /><span class="truncate">{{ t('Verified by KoCourt · Why trust this place') }}</span><ChevronRight :size="14" class="shrink-0" />
+                </button>
             </div>
         </div>
 
@@ -73,6 +87,7 @@ const route = computed(() => (props.showDirections ? directionsLink(props.place.
                 <button type="button" class="place-action" @click="emit('share')"><Share2 :size="20" class="text-primary" />{{ t('Share') }}</button>
             </div>
         </div>
+        <TrustSheet v-if="trustOpen" :place-id="placeId" @close="trustOpen = false" />
     </div>
 </template>
 

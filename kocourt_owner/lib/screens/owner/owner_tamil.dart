@@ -5,6 +5,30 @@
 // First pass, written without a native reviewer: have a Tamil speaker check
 // it before release, especially money and refund wording.
 const ownerTamil = <String, String>{
+  // Customer help (step 6)
+  'All': 'அனைத்தும்',
+  'Answer the customer': 'வாடிக்கையாளருக்குப் பதில் சொல்லுங்கள்',
+  'Answered': 'பதிலளிக்கப்பட்டது',
+  'Booking #{0}': 'முன்பதிவு #{0}',
+  'Change or cancel': 'மாற்றம் அல்லது ரத்து',
+  'Charged the wrong amount': 'தவறான தொகை வசூலிக்கப்பட்டது',
+  'Could not load help chats.': 'உதவி உரையாடல்களை ஏற்ற முடியவில்லை.',
+  'Customer help': 'வாடிக்கையாளர் உதவி',
+  'Customers who need help with a booking': 'முன்பதிவுக்கு உதவி தேவைப்படும் வாடிக்கையாளர்கள்',
+  'KoCourt help': 'KoCourt உதவி',
+  'No help chats': 'உதவி உரையாடல்கள் இல்லை',
+  'Place closed or not ready': 'இடம் மூடியிருந்தது அல்லது தயாராக இல்லை',
+  'Refund asked': 'பணத்திருப்பம் கேட்கப்பட்டது',
+  'Refund has not come': 'பணத்திருப்பம் வரவில்லை',
+  'Refund in their account': 'பணம் அவர்கள் கணக்கில் வந்தது',
+  'Refund needs a look': 'பணத்திருப்பத்தைச் சரிபார்க்க வேண்டும்',
+  'Refund sent to the bank': 'பணத்திருப்பம் வங்கிக்கு அனுப்பப்பட்டது',
+  'Sample from KoCourt, ends by itself': 'KoCourt மாதிரி, தானாக முடியும்',
+  'Solved': 'தீர்ந்தது',
+  'Something else': 'வேறு ஏதாவது',
+  'When a customer asks for help with a booking here, it shows up here.': 'இங்கே ஒரு முன்பதிவுக்கு வாடிக்கையாளர் உதவி கேட்டால், அது இங்கே தெரியும்.',
+  'You': 'நீங்கள்',
+  'cancelled': 'ரத்து செய்யப்பட்டது',
   // Dashboard
   'My venues': 'அரங்கங்கள்',
   'Your venues': 'உங்கள் அரங்கங்கள்',

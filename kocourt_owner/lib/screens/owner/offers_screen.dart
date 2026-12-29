@@ -100,6 +100,7 @@ class _OffersScreenState extends State<OffersScreen> {
                       title: PaymentService.pick(o, 'title'),
                       line: [
                         PaymentService.pick(o, 'line'),
+                        if (o['sample'] == true) ot('Sample from KoCourt, ends by itself'),
                         if (o['code'] != null) otf('Code {0}', [o['code']]),
                         otf('Used {0} times', [o['used'] ?? 0]),
                       ].where((s) => s.isNotEmpty).join(' · '),
