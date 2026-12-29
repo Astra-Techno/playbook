@@ -76,7 +76,7 @@ class ForYouHeader extends StatelessWidget {
     final brand = context.brand;
     final top = MediaQuery.paddingOf(context).top;
     return Container(
-      padding: EdgeInsets.fromLTRB(20, top + 8, 16, 18),
+      padding: EdgeInsets.fromLTRB(20, top + 4, 16, 14),
       decoration: BoxDecoration(
         gradient: brand.gradient,
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
@@ -168,12 +168,15 @@ class ForYouHeader extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 6),
+          // A slim header: one line of greeting, the search box and one row of chips, so
+          // the banner and sections start higher on the first screen.
           Text(
             firstName.isEmpty ? tr('What do you need today?') : trf('What do you need today, {0}?', [firstName]),
-            style: const TextStyle(fontSize: 26, height: 1.2, fontWeight: FontWeight.w800, letterSpacing: -0.4, color: Colors.white),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 19, height: 1.25, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: Colors.white),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           Semantics(
             button: true,
             label: tr('Search for a service or a place'),
@@ -182,8 +185,8 @@ class ForYouHeader extends StatelessWidget {
               onTap: onSearch,
               borderRadius: BorderRadius.circular(16),
               child: Container(
-                height: 54,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
                 child: Row(
                   children: [
@@ -201,22 +204,25 @@ class ForYouHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            child: Row(
+              spacing: 8,
+              children: [
               for (final c in quickChips)
                 InkWell(
                   onTap: () => onChip(c.section),
                   borderRadius: BorderRadius.circular(99),
                   child: Container(
-                    constraints: const BoxConstraints(minHeight: 34),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    constraints: const BoxConstraints(minHeight: 32),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(99)),
                     child: Text(c.label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
