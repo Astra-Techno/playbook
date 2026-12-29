@@ -78,6 +78,7 @@ $all = Discovery::search($db, $f([]), 26.91, 75.79, $now);
 check($all['total'] === 4, 'search finds the four places with this word');
 check($ids($all)[0] === $smash && end($all['results'])['id'] === $far, 'nearest first by default');
 check($ids(Discovery::search($db, $f(['q' => "badminton courts near me $tag"]), 26.91, 75.79, $now)) === [$smash, $cheap, $far], '"badminton courts near me" finds the badminton places: filler words are ignored');
+check(Discovery::search($db, $f(['q' => "nets point $tag"]), 26.91, 75.79, $now)['results'][0]['kind'] === 'Cricket', 'a result is called by its sport');
 check($ids(Discovery::search($db, $f(['q' => "cricket $tag"]), 26.91, 75.79, $now)) === [$cricket], 'a sport stored as a type is found by its name');
 check($ids(Discovery::search($db, $f(['q' => "பேட்மிண்டன் $tag"]), 26.91, 75.79, $now)) === [$smash, $cheap, $far], 'and by its Tamil name');
 check(Discovery::search($db, $f(['q' => "ac $tag"]), 26.91, 75.79, $now)['total'] === 0, '"ac" does not match inside another word ("Arena", "Feather")');

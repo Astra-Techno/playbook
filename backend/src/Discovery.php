@@ -148,6 +148,7 @@ final class Discovery
             $x = $extras[$c['id']] ?? [];
             if ($f['section'] !== null && $c['section'] !== $f['section']) continue;
             if (!self::matches($c, $f['q'], $x)) continue;
+            [, $c['kind'], $c['kind_ta']] = self::kindLabel($c, $x);
             if ($f['km'] !== null && ($c['distance_km'] === null || $c['distance_km'] > $f['km'])) continue;
             if ($f['min_price'] !== null && ($c['from_price'] === null || $c['from_price'] < $f['min_price'])) continue;
             if ($f['max_price'] !== null && ($c['from_price'] === null || $c['from_price'] > $f['max_price'])) continue;
@@ -298,6 +299,7 @@ final class Discovery
                 $c['distance_km'] = round(ExploreController::km($lat, $lng, (float)$c['_row']['lat'], (float)$c['_row']['lng']), 1);
             }
             $c['offer'] = $badges[$id] ?? null;
+            [, $c['kind'], $c['kind_ta']] = self::kindLabel($c, $extras[$id] ?? []);
             if ($c['page'] === 'court') {
                 $at = self::nextFreeHour($booking, $extras[$id] ?? [], $id, $now, $spaces[$id] ?? []);
                 $c['free'] = $at !== null ? ['day' => 0, 'at' => $at] : null;
