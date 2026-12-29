@@ -207,6 +207,13 @@ if (($seg[0] ?? '') === 'visits') {
     require_once __DIR__ . '/src/Controllers/VisitController.php';
     (new VisitController())->handle($seg); exit();
 }
+// Discovery and reminders: search, slots to watch, reminder choices
+if (in_array($seg[0] ?? '', ['search', 'watches'], true)
+    || (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && $seg[2] === 'watch')
+    || (($seg[0] ?? '') === 'me' && ($seg[1] ?? '') === 'reminders')) {
+    require_once __DIR__ . '/src/Controllers/DiscoveryController.php';
+    (new DiscoveryController())->handle($seg); exit();
+}
 // Offers and loyalty: a business's offers, stamp cards, KoCourt points and invites
 if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && $seg[2] === 'offers') {
     require_once __DIR__ . '/src/Controllers/OfferController.php';
@@ -858,6 +865,15 @@ if (isset($seg[0]) && $seg[0] === 'reviews') {
 if (isset($seg[0]) && $seg[0] === 'favorites') {
     require_once __DIR__ . '/src/Controllers/FavoriteController.php';
     $favController = new FavoriteController();
+    if ($_SERVER['REQUEST_METHOD'] === 'GET' && !empty($_GET['full'])) {
+        // Saved places as cards, with their offer and free time today.
+        $favUser = Auth::require();
+        require_once __DIR__ . '/src/Discovery.php';
+        require_once __DIR__ . '/src/DayBooking.php';
+        $c = fn($k) => isset($_GET[$k]) && is_numeric($_GET[$k]) ? (float)$_GET[$k] : null;
+        echo json_encode(['places' => Discovery::saved(Database::getConnection(), (int)$favUser['id'], $c('lat'), $c('lng'), DayBooking::now())]);
+        exit();
+    }
     if ($_SERVER['REQUEST_METHOD'] === 'GET')  { Auth::require(); $favController->index();  exit(); }
     if ($_SERVER['REQUEST_METHOD'] === 'POST') { Auth::require(); $favController->toggle(); exit(); }
 }

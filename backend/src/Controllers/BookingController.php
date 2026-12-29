@@ -163,6 +163,15 @@ class BookingController {
         echo json_encode(['message'=>'Booking cancelled.' . ($refundId ? ' Refund status: ' . str_replace('_',' ',$result['status']) . '.' : ''), 'refund'=>$result]);
 
         $this->notifyCancelled($b, $authUser, $isBookingOwner, $isCourtOwner, $venueCancelled);
+        // Customers watching these hours hear they are free again.
+        if (($b['type'] ?? '') === 'hourly') {
+            try {
+                require_once __DIR__ . '/../SlotWatch.php';
+                require_once __DIR__ . '/../DayBooking.php';
+                SlotWatch::released($booking->conn, (int)$b['court_id'], $b['sub_court_id'] !== null ? (int)$b['sub_court_id'] : null,
+                    $b['start_time'], $b['end_time'], (int)$b['user_id'], DayBooking::now());
+            } catch (Throwable $e) { error_log('slot watch: ' . $e->getMessage()); }
+        }
     }
 
     /** Tell the venue when a player cancels, and the player when the venue does. */
