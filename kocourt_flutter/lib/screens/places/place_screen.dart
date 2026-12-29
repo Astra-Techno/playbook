@@ -159,6 +159,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
         slivers: [
           PlaceHeroBar(
             contact: _place,
+            verified: _place['is_verified'] == true,
             saveId: widget.placeId,
             stats: placeStats(summary, middle: capacityStat(_profile['capacity'], _category['capacity_label'])),
             photos: placePhotos(_place),

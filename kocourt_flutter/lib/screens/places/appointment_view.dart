@@ -204,6 +204,7 @@ class _AppointmentViewState extends State<AppointmentView> {
         slivers: [
           PlaceHeroBar(
             contact: _place,
+            verified: _place['is_verified'] == true,
             showDirections: !_visit,
             saveId: widget.placeId,
             stats: placeStats(

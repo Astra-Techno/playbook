@@ -456,6 +456,10 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
               (Icons.near_me_rounded, tr('Directions'), () => _directions(ticket)),
               (Icons.ios_share_rounded, tr('Share'), () => _shareGame(ticket)),
             ]),
+            if (!cancelled && countdown != tr('Finished') && booking['cancel'] is Map) ...[
+              const SizedBox(height: 12),
+              CancelNowLine(cancel: booking['cancel'] as Map),
+            ],
             const SizedBox(height: 16),
             _squadCard(ticket, brand),
             // Opt-in recap once the game is over: opens the post editor prefilled.
@@ -483,6 +487,12 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
               ),
             ],
             const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => context.push('/help?booking=${ticket.id}'),
+              icon: const Icon(Icons.support_agent_rounded, size: 18),
+              label: Text(tr('Get help with this booking')),
+            ),
+            const SizedBox(height: 4),
             TextButton(
               onPressed: () => context.go('/bookings'),
               child: Text(tr('View my bookings'), style: TextStyle(fontWeight: FontWeight.w700)),

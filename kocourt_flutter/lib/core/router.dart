@@ -28,6 +28,8 @@ import '../screens/search/find_courts_screen.dart';
 import '../screens/search/search_screen.dart';
 import '../screens/saved/saved_screen.dart';
 import '../screens/saved/reminders_screen.dart';
+import '../screens/help/help_screen.dart';
+import '../screens/help/help_chat_screen.dart';
 import '../screens/reviews/reviews_screen.dart';
 import '../screens/chat/chat_screen.dart';
 import '../screens/chat/messages_screen.dart';
@@ -222,6 +224,17 @@ GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
       // Step 5: saved places and watched hours, and reminder choices (signed in).
       GoRoute(path: '/saved', pageBuilder: (_, state) => _slideFadePage(const SavedScreen(), state)),
       GoRoute(path: '/reminders', pageBuilder: (_, state) => _slideFadePage(const RemindersScreen(), state)),
+      GoRoute(
+        path: '/help',
+        pageBuilder: (_, state) => _slideFadePage(HelpScreen(bookingId: int.tryParse(state.uri.queryParameters['booking'] ?? '')), state),
+      ),
+      GoRoute(
+        path: '/help/:id',
+        pageBuilder: (_, state) {
+          final id = int.tryParse(state.pathParameters['id'] ?? '');
+          return _slideFadePage(id == null ? const HelpScreen() : HelpChatScreen(chatId: id), state);
+        },
+      ),
 
       // Map
       GoRoute(path: '/games', pageBuilder: (_, state) => _slideFadePage(const MatchesScreen(), state)),

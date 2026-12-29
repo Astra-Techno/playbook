@@ -1,49 +1,35 @@
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show PredictiveBackEvent, SwipeEdge;
 import 'package:flutter/material.dart';
-import '../core/theme.dart';
 
-/// Sports-broadcast wipe: the new page sweeps in behind a slanted edge with
-/// brand-coloured speed streaks, while the page underneath slides back.
+/// Forward and back (step 6 Opening board): the new page slides in from the right over the one
+/// underneath, which drifts left and dims a little. When the phone asks for less motion, it fades.
 Widget pushPageTransition(
   BuildContext context,
   Animation<double> animation,
   Animation<double> secondaryAnimation,
   Widget child, {
-  /// While the back gesture drives the page, the wipe stays open: the gesture shrinks the page instead.
+  /// While the back gesture drives the page, it stays in place: the gesture shrinks the page instead.
   bool backGesture = false,
 }) {
-  if (MediaQuery.disableAnimationsOf(context)) return child;
+  if (MediaQuery.disableAnimationsOf(context)) return FadeTransition(opacity: animation, child: child);
 
-  final incoming = CurvedAnimation(
-    parent: animation,
-    curve: Curves.easeOutCubic,
-    reverseCurve: Curves.easeInCubic,
-  );
-  final outgoing = CurvedAnimation(
-    parent: secondaryAnimation,
-    curve: Curves.easeOutCubic,
-    reverseCurve: Curves.easeInCubic,
-  );
-  final streak = context.brand.primary;
+  final incoming = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+  final outgoing = CurvedAnimation(parent: secondaryAnimation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
 
   return SlideTransition(
-    position: Tween<Offset>(begin: Offset.zero, end: const Offset(-0.2, 0)).animate(outgoing),
-    child: AnimatedBuilder(
-      animation: incoming,
-      child: child,
-      // The widget tree stays the same at every value so the page keeps its state.
-      builder: (context, page) => CustomPaint(
-        foregroundPainter: _WipeStreakPainter(backGesture ? 1 : incoming.value, streak),
-        child: ClipPath(
-          clipper: _SlantClipper(backGesture ? 1 : incoming.value),
-          clipBehavior: backGesture || incoming.value >= 1 ? Clip.none : Clip.antiAlias,
-          child: page,
-        ),
-      ),
-    ),
+    position: Tween<Offset>(begin: Offset.zero, end: const Offset(-0.25, 0)).animate(outgoing),
+    child: backGesture
+        ? child
+        : SlideTransition(
+            position: Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero).animate(incoming),
+            child: DecoratedBox(
+              // A soft edge so the page reads as lying on top while it slides.
+              decoration: const BoxDecoration(boxShadow: [BoxShadow(color: Color(0x2216284C), blurRadius: 24, offset: Offset(-6, 0))]),
+              child: child,
+            ),
+          ),
   );
 }
 
@@ -54,7 +40,7 @@ Widget ticketPageTransition(
   Animation<double> secondaryAnimation,
   Widget child,
 ) {
-  if (MediaQuery.disableAnimationsOf(context)) return child;
+  if (MediaQuery.disableAnimationsOf(context)) return FadeTransition(opacity: animation, child: child);
 
   final rise = CurvedAnimation(parent: animation, curve: Curves.easeOutBack, reverseCurve: Curves.easeInCubic);
   final fade = CurvedAnimation(parent: animation, curve: const Interval(0, 0.6, curve: Curves.easeOut));
@@ -68,7 +54,7 @@ Widget ticketPageTransition(
   );
 }
 
-/// Theme hook so plain `MaterialPageRoute` pushes get the same wipe; dialogs get the ticket rise.
+/// Theme hook so plain `MaterialPageRoute` pushes get the same slide; dialogs get the ticket rise.
 class SportsPageTransitionsBuilder extends PageTransitionsBuilder {
   const SportsPageTransitionsBuilder();
 
@@ -88,7 +74,7 @@ class SportsPageTransitionsBuilder extends PageTransitionsBuilder {
 
 /// Android's predictive back: while the person swipes back from the edge, the page shrinks
 /// and slides with the finger so the page underneath shows; letting go goes back, and
-/// dragging back to the edge cancels. Taps and the back button keep the normal wipe.
+/// dragging back to the edge cancels. Taps and the back button keep the normal slide.
 class PredictiveBackPage extends StatefulWidget {
   const PredictiveBackPage({super.key, required this.route, required this.animation, required this.secondaryAnimation, required this.child});
 
@@ -174,59 +160,4 @@ class _PredictiveBackPageState extends State<PredictiveBackPage> with WidgetsBin
       },
     );
   }
-}
-
-/// Leading edge at the top for progress [t]; the bottom sits one slant further right.
-double wipeEdgeX(double width, double t) => width - (width * 1.22) * t;
-
-class _SlantClipper extends CustomClipper<Path> {
-  const _SlantClipper(this.t);
-  final double t;
-
-  @override
-  Path getClip(Size size) {
-    final slant = size.width * 0.22;
-    final top = wipeEdgeX(size.width, t);
-    return Path()
-      ..moveTo(top, 0)
-      ..lineTo(size.width + slant, 0)
-      ..lineTo(size.width + slant, size.height)
-      ..lineTo(top + slant, size.height)
-      ..close();
-  }
-
-  @override
-  bool shouldReclip(_SlantClipper oldClipper) => oldClipper.t != t;
-}
-
-class _WipeStreakPainter extends CustomPainter {
-  const _WipeStreakPainter(this.t, this.color);
-  final double t;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (t <= 0 || t >= 1) return;
-    final slant = size.width * 0.22;
-    final top = wipeEdgeX(size.width, t);
-    final strength = math.sin(math.pi * t);
-    void streak(double gap, double width, double alpha) {
-      final x = top - gap;
-      canvas.drawPath(
-        Path()
-          ..moveTo(x - width, 0)
-          ..lineTo(x, 0)
-          ..lineTo(x + slant, size.height)
-          ..lineTo(x - width + slant, size.height)
-          ..close(),
-        Paint()..color = color.withValues(alpha: alpha * strength),
-      );
-    }
-
-    streak(0, 8, 1);
-    streak(16, 3, 0.55);
-  }
-
-  @override
-  bool shouldRepaint(_WipeStreakPainter oldDelegate) => oldDelegate.t != t || oldDelegate.color != color;
 }

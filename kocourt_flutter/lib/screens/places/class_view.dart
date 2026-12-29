@@ -53,6 +53,7 @@ class ClassPlaceView extends StatelessWidget {
         slivers: [
           PlaceHeroBar(
             contact: place,
+            verified: place['is_verified'] == true,
             saveId: placeId,
             stats: placeStats(summary, middle: batches.isEmpty ? null : PlaceStat('${batches.length}', batches.length == 1 ? tr('batch open') : tr('batches open'))),
             photos: placePhotos(place),

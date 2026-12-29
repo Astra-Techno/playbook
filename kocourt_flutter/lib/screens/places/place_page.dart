@@ -120,6 +120,10 @@ class PlaceHeroBar extends StatelessWidget {
   List<PlaceAction> _actions() => contact == null ? const [] : placeActions(contact!, onShare: onShare, showDirections: showDirections);
 
   /// Room under the photo for the box's lower part: the numbers (about 76) and the buttons row (about 60).
+  /// Room for "Verified by KoCourt · Why trust this place" under the place's name.
+  double _trustRow() => verified && _placeId != null ? 34 : 0;
+  int? get _placeId => int.tryParse('${contact?['id'] ?? ''}');
+
   double _under() {
     final h = (stats.isEmpty ? 0.0 : 76.0) + (_actions().isEmpty ? 0.0 : (stats.isEmpty ? 64.0 : 60.0));
     return h == 0 ? 0 : (h - _overlap).clamp(0.0, 400.0);
@@ -130,7 +134,7 @@ class PlaceHeroBar extends StatelessWidget {
     final brand = context.brand;
     return SliverAppBar(
       pinned: true,
-      expandedHeight: height + _under(),
+      expandedHeight: height + _under() + _trustRow(),
       backgroundColor: AppColors.playerSurface,
       surfaceTintColor: Colors.transparent,
       automaticallyImplyLeading: false,
@@ -180,8 +184,12 @@ class PlaceHeroBar extends StatelessWidget {
                     left: 20,
                     right: 20,
                     bottom: under == 0 ? 30 : under + 52,
-                    child: IgnorePointer(
-                      child: Column(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IgnorePointer(
+                          child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -220,7 +228,13 @@ class PlaceHeroBar extends StatelessWidget {
                             ]),
                           ],
                         ],
-                      ),
+                          ),
+                        ),
+                        if (_trustRow() > 0) ...[
+                          const SizedBox(height: 8),
+                          _TrustPill(placeId: _placeId!),
+                        ],
+                      ],
                     ),
                   ),
                   if (under > 0) Positioned(left: 0, right: 0, bottom: 0, child: PlaceStatsStrip(stats: stats, actions: actions, overPhoto: true)),
@@ -876,4 +890,35 @@ String groupedNumber(int n) {
   }
   if (rest.isNotEmpty) parts.insert(0, rest);
   return '${parts.join(',')},$last';
+}
+
+/// "Verified by KoCourt · Why trust this place": opens the reasons.
+class _TrustPill extends StatelessWidget {
+  const _TrustPill({required this.placeId});
+
+  final int placeId;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.16),
+      shape: const StadiumBorder(),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: () => showTrustSheet(context, placeId, onHelp: () => context.push('/help')),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 5, 6, 5),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.shield_outlined, size: 15, color: AppColors.amber),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(tr('Verified by KoCourt · Why trust this place'),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.white)),
+            ),
+            const Icon(Icons.chevron_right_rounded, size: 18, color: Colors.white),
+          ]),
+        ),
+      ),
+    );
+  }
 }

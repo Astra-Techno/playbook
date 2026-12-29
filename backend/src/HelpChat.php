@@ -192,7 +192,7 @@ class HelpChat
     public static function stage(string $status): string
     {
         return match ($status) {
-            'success' => 'done',
+            'success', 'simulated' => 'done',
             'failed' => 'problem',
             'pending', 'retry_wait', 'manual_review' => 'asked',
             default => 'sent',
