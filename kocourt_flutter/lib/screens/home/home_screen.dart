@@ -582,10 +582,14 @@ class _HomeScreenState extends State<HomeScreen> {
         onRefresh: () async {
           await _detectLocation();
         },
+        // Start below the navy header, not on top of it, and settle in the content.
+        edgeOffset: _headerHeight(),
+        displacement: 64,
         color: AppColors.playerPrimary,
         child: CustomScrollView(
           controller: _scroll,
-          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+          // The header stays put while pulling, so the refresh spinner comes out from under it.
+          physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
           cacheExtent: 500,
           slivers: [
             if (homeSection.value == forYouKey) ..._forYou() else ...[
@@ -650,6 +654,19 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())).then((_) => _loadNotificationCount());
+  }
+
+  /// The navy header's height, so pull to refresh starts under it (0 before it is laid out).
+  double _headerHeight() {
+    final box = _headerKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final b = _headerKey.currentContext?.findRenderObject() as RenderBox?;
+        if (mounted && b != null && b.hasSize) setState(() {});
+      });
+      return 0;
+    }
+    return box.size.height;
   }
 
   /// The For you landing (see for_you.dart and the approved home design).

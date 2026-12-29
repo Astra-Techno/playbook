@@ -34,7 +34,7 @@ const route = computed(() => (props.showDirections ? directionsLink(props.place.
 
 <template>
     <div>
-        <div class="relative h-[300px] overflow-hidden bg-gradient-to-br from-[#22396B] to-primary">
+        <div class="relative h-[240px] overflow-hidden bg-gradient-to-br from-[#22396B] to-primary">
             <div v-if="shown.length" class="flex h-full snap-x snap-mandatory overflow-x-auto scrollbar-hide" @scroll.passive="onScroll">
                 <img v-photo v-for="(src, i) in shown" :key="src" :src="src" :alt="i === 0 ? name : ''" :loading="i ? 'lazy' : 'eager'"
                     class="h-full w-full shrink-0 snap-center cursor-pointer object-cover" @error="broken.push(src)" @click="emit('open', i)" />
