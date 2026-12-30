@@ -3,7 +3,7 @@ import { t, lang } from './i18n'
 import { ref, watch, useTemplateRef, onMounted } from 'vue'
 import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import {
-    CalendarDays, User,
+    CalendarDays, User, Search,
     CheckCircle2, XCircle, Info,
     House, MessageCircle,
     Star, X, Loader2
@@ -211,6 +211,7 @@ const submitPromptRating = async () => {
             <RouterLink v-for="item in [
                 { to: '/',         icon: House,         label: 'Home'     },
                 { to: '/bookings', icon: CalendarDays,  label: 'Bookings' },
+                { to: '/search',   icon: Search,        label: 'Search'   },
                 { to: '/chats',    icon: MessageCircle, label: 'Chats'    },
                 { to: '/profile',  icon: User,          label: 'Profile'  },
             ]" :key="item.to" :to="item.to"

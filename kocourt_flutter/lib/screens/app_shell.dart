@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'bookings/bookings_screen.dart';
 import 'chat/messages_screen.dart';
 import 'profile/profile_screen.dart';
+import 'search/search_screen.dart';
 import '../core/lang.dart';
 
 class AppShell extends StatefulWidget {
@@ -27,6 +28,7 @@ class _AppShellState extends State<AppShell> {
     // Home keeps the id 'explore' so tests that tap nav_explore still find it.
     AppNavItem(icon: Icons.home_outlined, label: tr('Home'), id: 'explore'),
     AppNavItem(icon: AppIcons.calendarDays, label: tr('Bookings')),
+    AppNavItem(icon: AppIcons.search, label: tr('Search')),
     AppNavItem(icon: AppIcons.messageCircle, label: tr('Chats')),
     AppNavItem(icon: AppIcons.user, label: tr('Profile')),
   ];
@@ -91,6 +93,7 @@ class _AppShellState extends State<AppShell> {
             child: [
               const HomeScreen(),
               const BookingsScreen(),
+              const SearchScreen(asTab: true),
               context.watch<AuthProvider>().isLoggedIn ? const MessagesScreen() : const _SignInToChat(),
               const ProfileScreen(),
             ][_currentIndex],

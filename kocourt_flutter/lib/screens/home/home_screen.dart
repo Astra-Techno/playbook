@@ -669,53 +669,49 @@ class _HomeScreenState extends State<HomeScreen> {
     return box.size.height;
   }
 
-  /// The For you landing (see for_you.dart and the approved home design).
+  /// The For you landing (see for_you.dart and the approved "KoCourt new home" design):
+  /// a slim light top, the coloured section row, one big banner, then photo rows.
   List<Widget> _forYou() {
     final auth = context.watch<AuthProvider>();
     final first = auth.isLoggedIn ? auth.userName.split(' ').first : '';
     return [
       SliverToBoxAdapter(
+        child: ForYouHeader(
+          key: _headerKey,
+          place: _locating ? tr('Detecting...') : tr(_locationLabel),
+          firstName: first,
+          fullName: auth.isLoggedIn ? auth.userName : '',
+          signedIn: auth.isLoggedIn,
+          avatarUrl: auth.avatarUrl,
+          unread: _unreadNotifications,
+          onPlace: _showLocationPicker,
+          onBell: _openNotifications,
+          onAvatar: () => context.push('/login'),
+        ),
+      ),
+      SliverToBoxAdapter(
         child: ListenableBuilder(
           listenable: _sections,
-          builder: (context, _) => ForYouHeader(
-            key: _headerKey,
-            place: _locating ? tr('Detecting...') : tr(_locationLabel),
-            firstName: first,
-            fullName: auth.isLoggedIn ? auth.userName : '',
-            signedIn: auth.isLoggedIn,
-            avatarUrl: auth.avatarUrl,
-            unread: _unreadNotifications,
-            onPlace: _showLocationPicker,
-            onBell: _openNotifications,
-            onAvatar: () => context.push('/login'),
-            onSearch: () => context.push('/search', extra: _sections.sections),
-            onChip: _openSection,
-          ),
+          builder: (_, _) => SectionRail(sections: _sections.sections, onOpen: _openSection),
         ),
       ),
       SliverToBoxAdapter(
         child: Padding(
-          padding: const EdgeInsets.only(top: 18),
+          padding: const EdgeInsets.only(top: 14),
           child: ListenableBuilder(
             listenable: _sections,
             builder: (_, _) => HeroBanner(sections: _sections.sections, banners: _sections.banners, onOpen: _openSection),
           ),
         ),
       ),
+      SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildPopular())),
       const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.only(top: 12), child: UpcomingStrip())),
       // A weekly habit at a sports place, when its next date is free.
       const SliverToBoxAdapter(child: BookAgainCard()),
-      SliverToBoxAdapter(child: ForYouHeading(tr('Browse by section'))),
-      SliverToBoxAdapter(
-        child: ListenableBuilder(
-          listenable: _sections,
-          builder: (_, _) => SectionGrid(sections: _sections.sections, onOpen: _openSection),
-        ),
-      ),
+      SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildFreeRow())),
       SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildOffers())),
       SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildTrending())),
       SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildCollections())),
-      SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildFreeRow())),
       SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildTopRated())),
       _buildGhostSection(),
       const SliverToBoxAdapter(child: SizedBox(height: 120)),
@@ -791,7 +787,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Top rated: a numbered list of the best liked near the customer; Popular until there are reviews.
   Widget _buildTopRated() {
     final items = _sections.topRated;
-    if (items.isEmpty) return _buildPopular();
+    if (items.isEmpty) return const SizedBox.shrink();
     final place = _placeName;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -859,52 +855,60 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Popular near you: the best liked places of every section near the customer, with their photos.
-  /// Until the server answers (or when it has none), the nearest courts.
+  /// Popular near you: tall photo cards of the best liked places of every section near the
+  /// customer, with an offer ribbon where the place runs one. Until the server answers (or
+  /// when it has none), the nearest courts.
   Widget _buildPopular() {
     final venues = context.watch<VenueProvider>();
-    final place = _locationLabel == 'All Venues' ? '' : tr(_locationLabel);
-    final heading = ForYouHeading(place.isEmpty ? tr('Popular near you') : trf('Popular in {0}', [place]));
-    final near = _sections.popular;
-    if (near.isNotEmpty) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          heading,
-          for (final p in near.take(6))
-            PopularRow(
-              kind: nearKind(p),
-              name: '${p['name'] ?? ''}',
-              line: [
-                if (p['rating'] != null) '★ ${p['rating']}',
-                if (p['distance_km'] != null) trf('{0} km away', [p['distance_km']]),
-                if (nearPriceLine(p).isNotEmpty) nearPriceLine(p),
-              ].join(' · '),
-              photo: p['page'] == 'court' ? getVenueImage(p) : photoLink(p['image_url']),
-              section: '${p['section'] ?? 'sports'}',
-              onTap: () => _openNear(p),
-            ),
-        ],
-      );
-    }
-    final shown = venues.venues.take(4).toList();
-    if (shown.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        heading,
-        for (final v in shown)
-          PopularRow(
-            kind: [tr('Sports'), if (sportLabel(v['type']).isNotEmpty && sportLabel(v['type']) != 'Other') tr(sportLabel(v['type']))].join(' · '),
+    final place = _placeName;
+    final ribbons = <String, String>{
+      for (final o in _sections.offers) '${o['court_id']}': PaymentService.pick(o, 'badge'),
+    };
+    final cards = <Widget>[
+      for (final p in _sections.popular.take(10))
+        PopularCard(
+          name: '${p['name'] ?? ''}',
+          line: [
+            if (p['distance_km'] != null) trf('{0} km', [p['distance_km']]),
+            if (nearPriceLine(p).isNotEmpty) nearPriceLine(p) else nearKind(p),
+          ].join(' · '),
+          photo: p['page'] == 'court' ? getVenueImage(p) : photoLink(p['image_url']),
+          section: '${p['section'] ?? 'sports'}',
+          rating: p['rating'] is num ? p['rating'] as num : num.tryParse('${p['rating'] ?? ''}'),
+          reviews: int.tryParse('${p['reviews'] ?? 0}') ?? 0,
+          ribbon: ribbons['${p['id']}'],
+          onTap: () => _openNear(p),
+        ),
+      if (_sections.popular.isEmpty)
+        for (final v in venues.venues.take(6))
+          PopularCard(
             name: '${v['name'] ?? ''}',
             line: [
-              if (v['distance_km'] != null) trf('{0} km away', [v['distance_km']]),
+              if (v['distance_km'] != null) trf('{0} km', [v['distance_km']]),
               if (venueListRate(v) != null) trf('from {0}', [rupees(venueListRate(v))]),
             ].join(' · '),
             photo: getVenueImage(v),
             section: 'sports',
+            rating: v['rating'] is num ? v['rating'] as num : num.tryParse('${v['rating'] ?? ''}'),
+            ribbon: ribbons['${v['id']}'],
             onTap: () => _openVenue(v),
           ),
+    ];
+    if (cards.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ForYouHeading(place.isEmpty ? tr('Popular near you') : trf('Popular in {0}', [place])),
+        SizedBox(
+          height: 262,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            itemCount: cards.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (_, i) => cards[i],
+          ),
+        ),
       ],
     );
   }

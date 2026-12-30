@@ -1726,6 +1726,18 @@ const TA = {
     'All offers': 'எல்லா சலுகைகளும்',
     'Rewards and offers': 'வெகுமதிகள் மற்றும் சலுகைகள்',
     'Copied': 'நகலெடுக்கப்பட்டது',
+    // New home (slim top, section row, photo cards, Search tab)
+    "Good morning": "காலை வணக்கம்",
+    "Good afternoon": "மதிய வணக்கம்",
+    "Good evening": "மாலை வணக்கம்",
+    "Good morning, {0}": "காலை வணக்கம், {0}",
+    "Good afternoon, {0}": "மதிய வணக்கம், {0}",
+    "Good evening, {0}": "மாலை வணக்கம், {0}",
+    "Popular searches": "பிரபலமான தேடல்கள்",
+    "Bike service": "பைக் சர்வீஸ்",
+    "Caterer": "சமையல் சேவை",
+    "{0} km": "{0} கி.மீ",
+    "Location: {0}. Change": "இடம்: {0}. மாற்று",
 }
 
 // Lines built with a number or a date in them (utils/business.js, businessDay.js, timeslots.js).
