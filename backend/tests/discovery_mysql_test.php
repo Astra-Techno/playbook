@@ -199,6 +199,15 @@ check(Reminders::offerStarted($db, $o) === 0, 'once');
 $code = Offers::find($db, $insert('offers', ['court_id' => $smash, 'kind' => 'flat', 'value' => 50, 'days' => '1111111', 'starts_on' => date('Y-m-d'), 'audience' => 'code', 'code' => 'VIP50']));
 check(Reminders::offerStarted($db, $code) === 0, 'an offer with a code is not announced');
 
+// Everyday words and a place's menu: "haircut" finds a salon, "wedding hall" a marriage hall.
+$salon = ['name' => 'Style Zone', 'kind' => 'Salon', 'category' => 'salon', 'section' => 'beauty', 'location' => 'Bazaar St'];
+$hall = ['name' => 'Sri Murugan Mahal', 'kind' => 'Marriage & party hall', 'category' => 'hall', 'section' => 'venues', 'location' => 'Sivakasi'];
+check(Discovery::matches($salon, 'haircut', []), '"haircut" finds a salon');
+check(Discovery::matches($salon, 'முடி வெட்டு', []), 'the Tamil word finds a salon too');
+check(Discovery::matches($hall, 'wedding hall', []), '"wedding hall" finds a marriage hall');
+check(!Discovery::matches($hall, 'haircut', []), '"haircut" does not find a hall');
+check(Discovery::matches(['category' => 'clinic'] + $salon, 'threading', ['services' => 'Eyebrow threading']), 'a service on the menu is found');
+
 // Leave the shared test database as it was: other tests count places and offers near them.
 foreach ([$smash, $cheap, $far, $cricket] as $id) {
     foreach (['slot_watches', 'favorites', 'offers', 'bookings', 'reviews', 'sub_courts', 'user_notifications'] as $t) $db->prepare("DELETE FROM $t WHERE court_id = ?")->execute([$id]);

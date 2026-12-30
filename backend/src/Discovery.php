@@ -49,11 +49,45 @@ final class Discovery
     public const FILLER = ['court', 'courts', 'ground', 'grounds', 'place', 'places', 'near', 'me', 'nearby', 'in', 'at', 'the', 'a', 'an', 'for', 'and',
         'book', 'booking', 'best', 'top', 'cheap', 'good', 'shop', 'shops', 'service', 'services', 'today', 'tonight', 'now'];
 
-    /** Whether every word the customer typed is in the place's name, kind, sport or area. */
+    /**
+     * Everyday words people search with that a kind's name does not hold: "haircut" finds salons and
+     * barbers, "wedding hall" finds marriage halls. English and Tamil.
+     */
+    public const WORDS = [
+        'salon' => 'haircut hair cut shave beard trim facial hair colour colour unisex முடி வெட்டு சலூன்',
+        'barber' => 'haircut hair cut shave beard trim salon முடி வெட்டு சவரம் சலூன்',
+        'beauty_parlour' => 'facial threading waxing makeup hair cut haircut bridal பியூட்டி பார்லர் அழகு நிலையம்',
+        'spa' => 'massage body massage relax ஸ்பா மசாஜ்',
+        'bridal_makeup' => 'makeup bride wedding makeup மேக்கப் மணப்பெண்',
+        'hall' => 'wedding hall marriage hall mandapam mahal kalyana mandapam reception party function hall திருமண மண்டபம் கல்யாண மண்டபம் மஹால்',
+        'community_hall' => 'function hall party hall meeting hall மண்டபம்',
+        'temple_hall' => 'wedding hall marriage temple kalyana mandapam திருமண மண்டபம் கோவில்',
+        'farmhouse' => 'farm stay party farm resort பண்ணை வீடு',
+        'caterer' => 'catering food cooking wedding food samayal சமையல் கேட்டரிங்',
+        'photographer' => 'photography photos video wedding photos camera புகைப்படம் வீடியோ',
+        'bike_service' => 'bike repair two wheeler scooter repair mechanic பைக் சர்வீஸ் மெக்கானிக்',
+        'car_service' => 'car repair mechanic garage workshop கார் சர்வீஸ் மெக்கானிக்',
+        'vehicle_wash' => 'bike wash car wash water wash வாட்டர் வாஷ்',
+        'tyres' => 'puncture tyre tube பஞ்சர் டயர்',
+        'ac_service' => 'ac repair ac cleaning ac gas ஏசி சர்வீஸ்',
+        'electrician' => 'wiring fan light switch எலக்ட்ரீசியன்',
+        'plumber' => 'pipe leak tap motor பிளம்பர்',
+        'clinic' => 'doctor hospital fever checkup டாக்டர் மருத்துவர்',
+        'dentist' => 'teeth tooth dental பல் மருத்துவர்',
+        'tuition' => 'tutor coaching classes home tuition டியூஷன்',
+        'fitness_gym' => 'workout fitness weight training ஜிம்',
+        'tailor' => 'stitching blouse alteration தையல்',
+        'mobile_repair' => 'phone repair screen battery மொபைல் சர்வீஸ்',
+        'pet_grooming' => 'dog grooming pet bath நாய்',
+        'vet_clinic' => 'dog doctor pet doctor animal hospital கால்நடை மருத்துவர்',
+    ];
+
+    /** Whether every word the customer typed is in the place's name, kind, sport, area or the services it lists. */
     public static function matches(array $card, string $q, array $extra): bool
     {
         if ($q === '') return true;
         $hay = self::norm(implode(' ', [self::kindLabel($card, $extra)[1], self::kindLabel($card, $extra)[2], $card['name'], $card['kind'], $card['kind_ta'] ?? '', $card['category'], $card['location'] ?? '', $extra['type'] ?? '',
+            self::WORDS[$card['category']] ?? '', $extra['services'] ?? '',
             BusinessCategory::label($card['section'], 'en', 'sector'), BusinessCategory::label($card['section'], 'ta', 'sector')]));
         foreach (explode(' ', self::norm($q)) as $word) {
             if ($word === '' || in_array($word, self::FILLER, true)) continue;
@@ -74,6 +108,16 @@ final class Discovery
         $s->execute(array_values($ids));
         $out = [];
         foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $r) $out[(int)$r['id']] = $r;
+        // The services on a menu ("Haircut", "Facial"), so a search finds the places that offer them.
+        try {
+            $m = $db->prepare("SELECT court_id, GROUP_CONCAT(name SEPARATOR ' ') AS names FROM appointment_services WHERE active = 1 AND court_id IN ($in) GROUP BY court_id");
+            $m->execute(array_values($ids));
+            foreach ($m->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                if (isset($out[(int)$r['court_id']])) $out[(int)$r['court_id']]['services'] = (string)$r['names'];
+            }
+        } catch (PDOException $e) {
+            // No menus yet on this database: search by name and kind alone.
+        }
         return $out;
     }
 
