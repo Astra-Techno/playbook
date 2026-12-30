@@ -18,6 +18,8 @@ $fullDay = ['id' => 3, 'name' => 'Full day', 'start_time' => '06:00:00', 'end_ti
 
 check(DayBooking::window($morning, '2027-02-14') === ['2027-02-14 06:00:00', '2027-02-14 15:00:00'], 'a session is a window on its date');
 check(DayBooking::window($evening, '2027-02-28') === ['2027-02-28 16:00:00', '2027-03-01 01:00:00'], 'a reception past midnight ends the next day, across a month end');
+$wedding = ['id' => 6, 'name' => 'Wedding', 'start_time' => '15:00:00', 'end_time' => '14:00:00', 'ends_next_day' => 0, 'starts_day_before' => 1, 'price' => '90000.00'];
+check(DayBooking::window($wedding, '2027-03-01') === ['2027-02-28 15:00:00', '2027-03-01 14:00:00'], 'a wedding package starts the afternoon before its date, across a month start');
 
 $rates = [
     ['id' => 1, 'session_id' => null, 'date_from' => '2027-02-01', 'date_to' => '2027-02-28', 'price' => null, 'percent' => '20', 'label' => 'Season'],
@@ -61,7 +63,7 @@ if (!in_array('sqlite', PDO::getAvailableDrivers(), true)) {
 }
 $db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 $db->exec('CREATE TABLE sub_courts (id INTEGER PRIMARY KEY, court_id INT, name TEXT, sort_order INT DEFAULT 0)');
-$db->exec('CREATE TABLE hall_sessions (id INTEGER PRIMARY KEY, court_id INT, sub_court_id INT, name TEXT, start_time TEXT, end_time TEXT, ends_next_day INT DEFAULT 0, price REAL, sort_order INT DEFAULT 0, active INT DEFAULT 1)');
+$db->exec('CREATE TABLE hall_sessions (id INTEGER PRIMARY KEY, court_id INT, sub_court_id INT, name TEXT, start_time TEXT, end_time TEXT, ends_next_day INT DEFAULT 0, starts_day_before INT DEFAULT 0, price REAL, sort_order INT DEFAULT 0, active INT DEFAULT 1)');
 $db->exec('CREATE TABLE hall_date_rates (id INTEGER PRIMARY KEY, court_id INT, session_id INT, date_from TEXT, date_to TEXT, price REAL, percent REAL, label TEXT)');
 $db->exec("CREATE TABLE bookings (id INTEGER PRIMARY KEY, court_id INT, sub_court_id INT, start_time TEXT, end_time TEXT, status TEXT)");
 $db->exec('CREATE TABLE booking_holds (id INTEGER PRIMARY KEY, court_id INT, sub_court_id INT, start_time TEXT, end_time TEXT, expires_at TEXT, released_at TEXT)');
@@ -112,6 +114,17 @@ check($day($mini, '2027-02-14', 3)['status'] === 'blocked' && $day($mini, '2027-
 
 [$jf, $jt] = DayBooking::monthRange('2028-01');
 check($day(DayBooking::days($jf, $jt, DayBooking::load($db, 1, 10, $jf, $jt, $now), $now), '2028-01-26', 1)['status'] === 'blocked', 'the yearly venue block repeats');
+
+// A wedding package on venue 2: booked on the wedding date, it starts the afternoon before.
+$db->exec("INSERT INTO hall_sessions (id, court_id, sub_court_id, name, start_time, end_time, ends_next_day, starts_day_before, price, sort_order, active) VALUES (6, 2, NULL, 'Wedding', '15:00:00', '14:00:00', 0, 1, 90000, 1, 1)");
+$db->exec("INSERT INTO hall_date_rates VALUES (7, 2, NULL, '2027-03-11', '2027-03-11', 120000, NULL, 'Muhurtham')");
+$db->exec("INSERT INTO bookings VALUES (40, 2, NULL, '2027-03-10 18:00:00', '2027-03-10 22:00:00', 'confirmed')");
+$wk = DayBooking::days('2027-03-11', '2027-03-12', DayBooking::load($db, 2, null, '2027-03-11', '2027-03-12', $now), $now);
+$pkg = $day($wk, '2027-03-11', 6);
+check($pkg['date'] === '2027-03-11' && $pkg['start'] === '2027-03-10 15:00:00' && $pkg['end'] === '2027-03-11 14:00:00', 'the package shows on the wedding date, from 3 PM the day before');
+check($pkg['status'] === 'booked', 'an evening booking the day before takes the package, though the month starts on the wedding date');
+check($pkg['price'] === 120000.0 && $pkg['label'] === 'Muhurtham', "the wedding date's muhurtham price applies");
+check($day($wk, '2027-03-12', 6)['status'] === 'free', 'the next day is free');
 
 check(DayBooking::space($db, 1, null) === [null, 'Choose which space to book'], 'a venue with two halls asks which');
 check(DayBooking::space($db, 1, 11) === [11, null], 'a chosen hall of the venue is used');

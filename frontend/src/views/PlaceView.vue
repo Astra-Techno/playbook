@@ -8,7 +8,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import { BadgeCheck, Clock, Home, Zap, Smartphone, IndianRupee, Mail, Wallet } from 'lucide-vue-next'
-import { rupees, clockRange } from '../utils/format'
+import { rupees, clockRange, clock } from '../utils/format'
 import { hhmm, weekday } from '../utils/when'
 import { detailLines, termsLine, licenceLine, bookingModel } from '../utils/place'
 import { t, label, lang } from '../i18n'
@@ -71,7 +71,9 @@ onMounted(load)
 watch(() => route.params.id, (id) => { if (id) load() })
 
 const closedDays = computed(() => (hours.value?.closed_days || []).map(weekday).join(', '))
-const sessionTime = (s) => clockRange(`2000-01-01 ${s.start_time}`, `2000-01-01 ${s.end_time}`) + (s.ends_next_day ? ' (next day)' : '')
+const sessionTime = (s) => (s.starts_day_before
+    ? `${clock(`2000-01-01 ${s.start_time}`)} ${t('the day before')} – ${clock(`2000-01-01 ${s.end_time}`)}`
+    : clockRange(`2000-01-01 ${s.start_time}`, `2000-01-01 ${s.end_time}`) + (s.ends_next_day ? ` ${t('(next day)')}` : ''))
 const booksHere = computed(() => (model.value === 'session' && sessions.value.length > 0) || model.value === 'quote'
     || ((model.value === 'appointment' || model.value === 'visit') && menu.value.length > 0)
     || (model.value === 'class' && batches.value.length > 0))

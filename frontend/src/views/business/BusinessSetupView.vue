@@ -13,7 +13,7 @@ import IconSelect from '../../components/ui/IconSelect.vue'
 import { sectionIcon, sectionTint } from '../../utils/sections'
 import { kindIcon } from '../../utils/near'
 import {
-    kindGroups, categoryOf, detailFields, missingSteps, setupBody, sessionBody, rateBody, sessionHours, rateWords,
+    kindGroups, categoryOf, detailFields, missingSteps, setupBody, sessionBody, rateBody, sessionHours, rateWords, startsDayBefore, hour12, weddingHallKinds, weddingPackage,
     cleanClock, optionWord, WEEKDAYS, untilWords,
 } from '../../utils/business'
 import { rupees } from '../../utils/format'
@@ -110,11 +110,17 @@ function toggleDay(d) {
 }
 
 // ── Sessions ────────────────────────────────────────────────────────────────
-const sessionForm = ref(null) // { id?, name, start, end, price, spaceId }
+const sessionForm = ref(null) // { id?, name, start, end, price, spaceId, dayBefore }
 const openSession = (s = null) => {
     sessionForm.value = s
-        ? { id: s.id, name: s.name, start: s.start_time, end: s.end_time, price: String(s.price ?? ''), spaceId: s.sub_court_id || '' }
-        : { name: '', start: '', end: '', price: '', spaceId: '' }
+        ? { id: s.id, name: s.name, start: s.start_time, end: s.end_time, price: String(s.price ?? ''), spaceId: s.sub_court_id || '', dayBefore: startsDayBefore(s) }
+        : { name: '', start: '', end: '', price: '', spaceId: '', dayBefore: false }
+}
+// Weddings run from the reception the evening before to the muhurtham: one ready-made session.
+const offersWedding = computed(() => weddingHallKinds.includes(f.value.category) && !(setup.value?.sessions || []).some(x => x.active !== false && startsDayBefore(x)))
+const openWedding = () => {
+    const w = weddingPackage(t('Wedding (reception + muhurtham)'))
+    sessionForm.value = { name: w.name, start: w.start_time, end: w.end_time, price: '', spaceId: '', dayBefore: true }
 }
 async function saveSession() {
     const r = sessionBody({ ...sessionForm.value, spaceId: sessionForm.value.spaceId || null })
@@ -284,6 +290,7 @@ const rateDates = (r) => (r.date_from === r.date_to ? untilWords(r.date_from) : 
                         </li>
                         <li v-if="!setup.sessions.some(x => x.active !== false)" class="p-4 text-[13.5px] text-on-surface-variant">{{ t('No sessions yet.') }}</li>
                     </ul>
+                    <button v-if="offersWedding" type="button" class="btn-secondary mt-3 w-full" @click="openWedding">{{ t('Add a wedding package') }}</button>
                 </section>
 
                 <section class="mt-8">
@@ -331,7 +338,12 @@ const rateDates = (r) => (r.date_from === r.date_to ? untilWords(r.date_from) : 
                         <label class="bs-l">{{ t('Ends') }}<input v-model="sessionForm.end" class="input-field mt-1" placeholder="15" /></label>
                         <label class="bs-l">{{ t('Price ₹') }}<input v-model="sessionForm.price" class="input-field mt-1" inputmode="numeric" /></label>
                     </div>
-                    <p v-if="cleanClock(sessionForm.start) && cleanClock(sessionForm.end)" class="mt-1.5 text-[12.5px] text-on-surface-variant">{{ sessionHours({ start_time: cleanClock(sessionForm.start), end_time: cleanClock(sessionForm.end), ends_next_day: cleanClock(sessionForm.end) <= cleanClock(sessionForm.start) }) }}</p>
+                    <label class="mt-3 flex items-start gap-3 text-[14px] text-on-surface">
+                        <input v-model="sessionForm.dayBefore" type="checkbox" class="mt-1 h-4 w-4 accent-primary" />
+                        <span><span class="font-semibold">{{ t('Starts the day before') }}</span><br /><span class="text-[12.5px] text-on-surface-variant">{{ t('For a wedding: the reception the evening before, the muhurtham on the date booked.') }}</span></span>
+                    </label>
+                    <p v-if="sessionForm.dayBefore && cleanClock(sessionForm.start) && cleanClock(sessionForm.end)" class="mt-1.5 text-[12.5px] text-on-surface-variant">{{ t('Starts at {0} the day before and ends at {1} on the date booked. Prices for that date apply.').replace('{0}', hour12(cleanClock(sessionForm.start))).replace('{1}', hour12(cleanClock(sessionForm.end))) }}</p>
+                    <p v-else-if="cleanClock(sessionForm.start) && cleanClock(sessionForm.end)" class="mt-1.5 text-[12.5px] text-on-surface-variant">{{ sessionHours({ start_time: cleanClock(sessionForm.start), end_time: cleanClock(sessionForm.end), ends_next_day: cleanClock(sessionForm.end) <= cleanClock(sessionForm.start) }) }}</p>
                     <label v-if="setup.spaces.length" class="bs-l mt-3 block">{{ t('Hall or space') }}
                         <select v-model="sessionForm.spaceId" class="input-field mt-1"><option value="">{{ t('The whole place') }}</option><option v-for="sp in setup.spaces" :key="sp.id" :value="sp.id">{{ sp.name }}</option></select>
                     </label>

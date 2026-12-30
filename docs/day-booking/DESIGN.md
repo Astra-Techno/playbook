@@ -93,6 +93,7 @@ CREATE TABLE hall_sessions (
   start_time    TIME NOT NULL,
   end_time      TIME NOT NULL,
   ends_next_day TINYINT(1) NOT NULL DEFAULT 0,  -- a reception that runs past midnight
+  starts_day_before TINYINT(1) NOT NULL DEFAULT 0,  -- a wedding package: from 3 PM the day before (migration 073)
   price         DECIMAL(10,2) NOT NULL,
   sort_order    INT NOT NULL DEFAULT 0,
   active        TINYINT(1) NOT NULL DEFAULT 1,
@@ -399,3 +400,15 @@ PRs 1–4 are server-side and can ship before any app change, because nothing is
 - **`booking_group` is `p<payment id>`** of the advance order, not its hold key. Every booking the order made already carries `payment_id`, so no new column is needed.
 - **Cancelling one session of a hall booking cancels the whole order.** The notice is counted from the first session.
 - **Hall bookings cannot be moved.** The player talks to the venue, or cancels.
+
+## Wedding packages (migration 073, schema v66)
+
+A Tamil wedding usually runs from the reception the evening before to the muhurtham the next morning. A hall session can **start the day before** its date: "Wedding (reception + muhurtham)", 3 PM the day before to 2 PM on the date.
+
+- The session is shown, booked and **priced on the wedding date**, so a muhurtham-day rate applies to it.
+- `DayBooking::window` starts it on the eve; `DayBooking::load` reads bookings, holds and blocks from the day before the range, so an evening booking on the eve takes the package.
+- Each calendar session carries its own `date`; the apps send that date when booking, never the start's.
+- A package is at most 24 hours and does not also "end the next day".
+- The business app and website offer **Add a wedding package** for marriage, temple and community halls, with a "Starts the day before" switch on every session.
+- The ticket shows **Check-in** and **Check-out** with their dates whenever a booking spans two days.
+

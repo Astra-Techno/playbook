@@ -772,22 +772,32 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
             margin: const EdgeInsets.only(bottom: 8),
             child: ListTile(
               title: Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(sessionHours(s, nextDay: ot('next day'))),
+              subtitle: Text(sessionHours(s, nextDay: ot('next day'), dayBefore: ot('day before'))),
               trailing: Text(inr(s['price']), style: const TextStyle(fontWeight: FontWeight.w700)),
               onTap: () => _editSession(s),
             ),
           ),
         OutlinedButton.icon(onPressed: () => _editSession(null), icon: const Icon(Icons.add), label: Text(ot('Add a session'))),
+        // Weddings run from the reception the evening before to the muhurtham: one ready-made session.
+        if (weddingHallKinds.contains(_category) && !rows.any(startsDayBefore)) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => _editSession(null, preset: weddingPackage(name: ot('Wedding (reception + muhurtham)'))),
+            icon: const Icon(Icons.favorite_border),
+            label: Text(ot('Add a wedding package')),
+          ),
+        ],
       ],
     );
   }
 
-  Future<void> _editSession(Map<String, dynamic>? s) async {
+  Future<void> _editSession(Map<String, dynamic>? s, {Map<String, dynamic>? preset}) async {
     final changed = await showAppSheet<bool>(
       context: context,
       builder: (_) => _SessionSheet(
         courtId: widget.courtId,
         session: s,
+        preset: preset,
         spaces: [
           for (final x in (_setup?['spaces'] as List? ?? const []))
             if (x is Map) Map<String, dynamic>.from(x),
@@ -868,17 +878,20 @@ class _Upper extends TextInputFormatter {
 class _SessionSheet extends StatefulWidget {
   final int courtId;
   final Map<String, dynamic>? session;
+  final Map<String, dynamic>? preset; // a new session filled in, such as a wedding package
   final List<Map<String, dynamic>> spaces;
-  const _SessionSheet({required this.courtId, required this.session, required this.spaces});
+  const _SessionSheet({required this.courtId, required this.session, required this.spaces, this.preset});
 
   @override
   State<_SessionSheet> createState() => _SessionSheetState();
 }
 
 class _SessionSheetState extends State<_SessionSheet> {
-  late final _name = TextEditingController(text: widget.session?['name'] ?? '');
-  late final _start = TextEditingController(text: widget.session?['start_time'] ?? '');
-  late final _end = TextEditingController(text: widget.session?['end_time'] ?? '');
+  late final Map _from = widget.session ?? widget.preset ?? const {};
+  late final _name = TextEditingController(text: '${_from['name'] ?? ''}');
+  late final _start = TextEditingController(text: '${_from['start_time'] ?? ''}');
+  late final _end = TextEditingController(text: '${_from['end_time'] ?? ''}');
+  late bool _dayBefore = startsDayBefore(_from);
   late final _price = TextEditingController(text: widget.session == null ? '' : '${(widget.session!['price'] as num).round()}');
   late int? _space = widget.session?['sub_court_id'] as int?;
   bool _busy = false;
@@ -903,7 +916,8 @@ class _SessionSheetState extends State<_SessionSheet> {
       'name': _name.text.trim(),
       'start_time': start,
       'end_time': end,
-      'ends_next_day': endsNextDay(start, end),
+      'ends_next_day': !_dayBefore && endsNextDay(start, end),
+      'starts_day_before': _dayBefore,
       'price': num.tryParse(_price.text.trim()),
       'sub_court_id': _space,
     };
@@ -964,7 +978,22 @@ class _SessionSheetState extends State<_SessionSheet> {
             ),
           ],
         ),
-        if (start != null && end != null && endsNextDay(start, end))
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          value: _dayBefore,
+          onChanged: (v) => setState(() => _dayBefore = v),
+          title: Text(ot('Starts the day before')),
+          subtitle: Text(ot('For a wedding: the reception the evening before, the muhurtham on the date booked.')),
+        ),
+        if (_dayBefore && start != null && end != null)
+          Text(
+            otf('Starts at {0} the day before and ends at {1} on the date booked. Prices for that date apply.', [
+              hour12(start),
+              hour12(end),
+            ]),
+            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          )
+        else if (start != null && end != null && endsNextDay(start, end))
           Text(ot('Ends the next day'), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
         AppTextField(controller: _price, label: ot('Price (₹)'), keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly]),
         if (widget.spaces.length > 1)

@@ -34,13 +34,15 @@ final class PlaceSetup
         if (mb_strlen($name) < 2 || mb_strlen($name) > 40) throw new InvalidArgumentException('Give the session a name (2 to 40 characters)');
         $start = self::clock($b['start_time'] ?? null, 'Start time');
         $end = self::clock($b['end_time'] ?? null, 'End time');
-        $next = !empty($b['ends_next_day']);
-        if (!$next && $end <= $start) throw new InvalidArgumentException('The session ends before it starts. Turn on "ends next day" for an overnight session.');
+        $before = !empty($b['starts_day_before']);
+        $next = !$before && !empty($b['ends_next_day']);
+        if ($before && $end > $start) throw new InvalidArgumentException('A session can be at most 24 hours long');
+        if (!$before && !$next && $end <= $start) throw new InvalidArgumentException('The session ends before it starts. Turn on "ends next day" for an overnight session.');
         if ($next && $end > $start) throw new InvalidArgumentException('A session can be at most 24 hours long');
         $price = $b['price'] ?? null;
         if (!is_numeric($price) || (float)$price <= 0 || (float)$price > 10000000) throw new InvalidArgumentException('Enter the price for this session');
         return ['name' => $name, 'start_time' => "$start:00", 'end_time' => "$end:00", 'ends_next_day' => $next ? 1 : 0,
-            'price' => round((float)$price, 2), 'sort_order' => (int)($b['sort_order'] ?? 0)];
+            'starts_day_before' => $before ? 1 : 0, 'price' => round((float)$price, 2), 'sort_order' => (int)($b['sort_order'] ?? 0)];
     }
 
     /** A special-date rate: dates, optionally one session, and a fixed price or a percentage. */
@@ -151,11 +153,11 @@ final class PlaceSetup
         $stmt = $db->prepare('SELECT * FROM booking_profiles WHERE court_id = ?');
         $stmt->execute([$id]);
         $p = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
-        $stmt = $db->prepare('SELECT id, sub_court_id, name, start_time, end_time, ends_next_day, price, sort_order, active FROM hall_sessions WHERE court_id = ? ORDER BY active DESC, sort_order, start_time, id');
+        $stmt = $db->prepare('SELECT id, sub_court_id, name, start_time, end_time, ends_next_day, starts_day_before, price, sort_order, active FROM hall_sessions WHERE court_id = ? ORDER BY active DESC, sort_order, start_time, id');
         $stmt->execute([$id]);
         $sessions = array_map(fn($s) => ['id' => (int)$s['id'], 'sub_court_id' => $s['sub_court_id'] !== null ? (int)$s['sub_court_id'] : null,
             'name' => $s['name'], 'start_time' => substr($s['start_time'], 0, 5), 'end_time' => substr($s['end_time'], 0, 5),
-            'ends_next_day' => (bool)$s['ends_next_day'], 'price' => (float)$s['price'], 'sort_order' => (int)$s['sort_order'], 'active' => (bool)$s['active']],
+            'ends_next_day' => (bool)$s['ends_next_day'], 'starts_day_before' => (bool)$s['starts_day_before'], 'price' => (float)$s['price'], 'sort_order' => (int)$s['sort_order'], 'active' => (bool)$s['active']],
             $stmt->fetchAll(PDO::FETCH_ASSOC));
         $stmt = $db->prepare('SELECT id, session_id, date_from, date_to, price, percent, label FROM hall_date_rates WHERE court_id = ? AND date_to >= ? ORDER BY date_from, id');
         $stmt->execute([$id, substr(DayBooking::now(), 0, 10)]);
@@ -424,13 +426,13 @@ final class PlaceSetup
             $stmt = $db->prepare('SELECT COUNT(*) FROM hall_sessions WHERE court_id = ? AND active = 1');
             $stmt->execute([$id]);
             if ((int)$stmt->fetchColumn() >= self::MAX_SESSIONS) throw new InvalidArgumentException('A place can offer at most ' . self::MAX_SESSIONS . ' sessions');
-            $db->prepare('INSERT INTO hall_sessions (court_id, sub_court_id, name, start_time, end_time, ends_next_day, price, sort_order, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)')
-                ->execute([$id, $space, $s['name'], $s['start_time'], $s['end_time'], $s['ends_next_day'], $s['price'], $s['sort_order']]);
+            $db->prepare('INSERT INTO hall_sessions (court_id, sub_court_id, name, start_time, end_time, ends_next_day, starts_day_before, price, sort_order, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)')
+                ->execute([$id, $space, $s['name'], $s['start_time'], $s['end_time'], $s['ends_next_day'], $s['starts_day_before'], $s['price'], $s['sort_order']]);
             return ['id' => (int)$db->lastInsertId()];
         }
         $active = array_key_exists('active', $b) ? (!empty($b['active']) ? 1 : 0) : 1;
-        $upd = $db->prepare('UPDATE hall_sessions SET sub_court_id = ?, name = ?, start_time = ?, end_time = ?, ends_next_day = ?, price = ?, sort_order = ?, active = ? WHERE id = ? AND court_id = ?');
-        $upd->execute([$space, $s['name'], $s['start_time'], $s['end_time'], $s['ends_next_day'], $s['price'], $s['sort_order'], $active, $sessionId, $id]);
+        $upd = $db->prepare('UPDATE hall_sessions SET sub_court_id = ?, name = ?, start_time = ?, end_time = ?, ends_next_day = ?, starts_day_before = ?, price = ?, sort_order = ?, active = ? WHERE id = ? AND court_id = ?');
+        $upd->execute([$space, $s['name'], $s['start_time'], $s['end_time'], $s['ends_next_day'], $s['starts_day_before'], $s['price'], $s['sort_order'], $active, $sessionId, $id]);
         $stmt = $db->prepare('SELECT 1 FROM hall_sessions WHERE id = ? AND court_id = ?');
         $stmt->execute([$sessionId, $id]);
         if (!$stmt->fetchColumn()) throw new DomainException('Session not found', 404);

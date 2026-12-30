@@ -289,4 +289,16 @@ void main() {
     expect(halls.first.placeId, 7);
     expect(halls.first.dates, ['2027-02-13', '2027-02-14']);
   });
+
+  test('a wedding package is booked on the wedding date though it starts the day before', () {
+    final pkg = {'date': '2027-03-21', 'session_id': 7, 'name': 'Wedding', 'start': '2027-03-20 15:00:00', 'end': '2027-03-21 14:00:00'};
+    expect(sessionDate(pkg), '2027-03-21');
+    expect(sessionTimes(pkg), '3 PM the day before – 2 PM');
+    final body = enquiryBody(sessions: [pkg], eventType: 'Wedding', guests: '', message: '').body!;
+    expect(body['sessions'], [{'date': '2027-03-21', 'session_id': 7}]);
+    final evening = {'start': '2027-03-20 16:00:00', 'end': '2027-03-21 01:00:00'};
+    expect(sessionDate(evening), '2027-03-20', reason: 'an older reply without a date uses the start');
+    expect(sessionTimes(evening), '4 PM–1 AM (next day)');
+    expect(sessionTimes({'date': '2027-03-20', 'start': '2027-03-20 06:00:00', 'end': '2027-03-20 15:00:00'}), '6 AM–3 PM');
+  });
 }

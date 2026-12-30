@@ -1,7 +1,7 @@
 // Halls (booked by the session) and wedding services (priced per job) on the web: the month
 // grid, enquiry bodies, enquiries, orders and their terms. Same rules as the customer app
 // (kocourt_flutter/lib/screens/places/places_logic.dart, kocourt_shared payment_service.dart).
-import { rupees, friendlyDay, clockRange } from './format'
+import { rupees, friendlyDay, clockRange, clock } from './format'
 
 const at = (v) => {
     if (!v) return null
@@ -82,6 +82,22 @@ function eventChecks(eventType, guests, message) {
     return { event, guests: n, message: String(message || '').trim() }
 }
 
+/** The date a calendar session is booked on. A wedding package starts the day before it. */
+export const sessionDate = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(String(s?.date || '')) ? s.date : String(s?.start || '').slice(0, 10))
+
+/**
+ * A session's hours on its date, like the app: "6 AM–3 PM", "4 PM–1 AM (next day)",
+ * or for a wedding package "3 PM the day before – 2 PM". Words come back for t().
+ */
+export function sessionTimes(s, tr = (x) => x) {
+    const a = String(s?.start || ''), b = String(s?.end || '')
+    if (a.length < 16 || b.length < 16) return ''
+    const d = sessionDate(s)
+    const at = (x) => new Date(x.replace(' ', 'T'))
+    if (a.slice(0, 10) < d) return `${clock(at(a))} ${tr('the day before')} – ${clock(at(b))}`
+    return clockRange(at(a), at(b)) + (b.slice(0, 10) > d ? ` ${tr('(next day)')}` : '')
+}
+
 /** Body for POST /places/:id/enquiries to a hall, or { error }. */
 export function enquiryBody({ sessions, eventType, guests, message, spaceId }) {
     if (!sessions?.length) return { error: 'Choose at least one session' }
@@ -90,7 +106,7 @@ export function enquiryBody({ sessions, eventType, guests, message, spaceId }) {
     return {
         body: {
             ...(spaceId ? { sub_court_id: spaceId } : {}),
-            sessions: sessions.map(s => ({ date: String(s.start).slice(0, 10), session_id: s.session_id })),
+            sessions: sessions.map(s => ({ date: sessionDate(s), session_id: s.session_id })),
             event_type: c.event,
             ...(c.guests ? { guests: c.guests } : {}),
             ...(c.message ? { message: c.message } : {}),
