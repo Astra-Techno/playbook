@@ -444,27 +444,17 @@ Future<List<Map<String, dynamic>>> fetchSectionPlaces(BuildContext context, Stri
 /// A section's landing below the menu, laid out like Sports: a search, what is free and
 /// popular, the customer's bookings, then the businesses on KoCourt near them (to book or send
 /// an enquiry) by kind, and the ones on Google Maps that are not on KoCourt yet.
-class SectionLanding extends StatefulWidget {
-  const SectionLanding({super.key, required this.section});
+/// A section's landing below the shared top (header, search, section row, Upcoming), laid out
+/// like Sports: the big "Free right now" cards, your bookings, popular, then every place.
+class SectionLanding extends StatelessWidget {
+  const SectionLanding({super.key, required this.section, this.query = ''});
   final Map<String, dynamic> section;
 
-  @override
-  State<SectionLanding> createState() => _SectionLandingState();
-}
-
-class _SectionLandingState extends State<SectionLanding> {
-  final _search = TextEditingController();
-  String _query = '';
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
+  /// What the customer typed in the search at the top of the page.
+  final String query;
 
   @override
   Widget build(BuildContext context) {
-    final section = widget.section;
     final key = '${section['key']}';
     final kinds = sectionKinds(section);
     final label = section['label'] != null ? trLabel(section) : sectionTab(key);
@@ -472,9 +462,8 @@ class _SectionLandingState extends State<SectionLanding> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (kinds.isNotEmpty) ...[
-          SectionSearchBar(controller: _search, hint: trf('Search {0}…', [label.toLowerCase()]), onChanged: (v) => setState(() => _query = v)),
           SectionHighlights(key: ValueKey('highlights_$key'), section: key, label: label),
-          PlacesBody(key: ValueKey('places_${key}_${kinds.join(',')}'), services: key != 'venues', kinds: kinds, query: _query),
+          PlacesBody(key: ValueKey('places_${key}_${kinds.join(',')}'), services: key != 'venues', kinds: kinds, query: query),
         ] else
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),

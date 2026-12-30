@@ -26,7 +26,7 @@ import '../events/events_screen.dart';
 import 'home_sections.dart';
 import 'home_rows.dart';
 import 'for_you.dart';
-import 'sections_logic.dart' show freeWhenLine, nearKind, nearPriceLine, sectionGreeting;
+import 'sections_logic.dart' show freeWhenLine, nearKind, nearPriceLine, sectionGreeting, sectionTab;
 import '../../core/lang.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -38,6 +38,10 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final _searchController = TextEditingController();
+  // A section's own search (Halls, Beauty, …), at the same place as Sports' search.
+  final _sectionSearch = TextEditingController();
+  String _sectionQuery = '';
+  String _searchSection = '';
   String _locationLabel = 'All Venues';
   bool _locating = false;
 
@@ -66,7 +70,27 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _onPlayTime() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    // A new section starts with an empty search.
+    if (_searchSection != homeSection.value) {
+      _searchSection = homeSection.value;
+      _sectionSearch.clear();
+      _sectionQuery = '';
+    }
+    setState(() {});
+  }
+
+  /// The search under the header: Sports searches venues (with filters); a section narrows its list.
+  Widget _buildTopSearch() {
+    final key = homeSection.value;
+    if (key == 'sports') return _buildSearchBar();
+    final section = _sections.find(key);
+    final label = section != null && section['label'] != null ? trLabel(section) : sectionTab(key);
+    return SectionSearchBar(
+      controller: _sectionSearch,
+      hint: trf('Search {0}…', [label.toLowerCase()]),
+      onChanged: (v) => setState(() => _sectionQuery = v),
+    );
   }
 
   @override
@@ -77,6 +101,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _scroll.dispose();
     _debounce?.cancel();
     _searchController.dispose();
+    _sectionSearch.dispose();
     super.dispose();
   }
 
@@ -594,6 +619,8 @@ class _HomeScreenState extends State<HomeScreen> {
           slivers: [
             if (homeSection.value == forYouKey) ..._forYou() else ...[
             _buildHeader(),
+            // Search first, under the greeting, the same on every section.
+            SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildTopSearch())),
             SliverToBoxAdapter(child: SectionMenu(sections: _sections)),
             // What's coming up, across every kind of booking, before anything to browse.
             const SliverToBoxAdapter(child: UpcomingStrip()),
@@ -607,12 +634,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       : SectionLanding(
                     key: ValueKey('section_${homeSection.value}'),
                     section: _sections.find(homeSection.value) ?? {'key': homeSection.value, 'kinds': const []},
+                    query: _sectionQuery,
                   ),
                 ),
               ),
               const SliverToBoxAdapter(child: SizedBox(height: 100)),
             ] else ...[
-            SliverToBoxAdapter(child: _buildSearchBar()),
             SliverToBoxAdapter(child: _buildOpenNow()),
             const SliverToBoxAdapter(
               child: Padding(

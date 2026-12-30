@@ -272,6 +272,7 @@ const playerTamil = <String, String>{
   'Block this player': 'இந்த வீரரைத் தடு',
   'Block {0}?': '{0}-ஐத் தடுக்கவா?',
   'Book': 'முன்பதிவு செய்',
+  'View': 'பார்க்க',
   'Book a court to get started': 'தொடங்க ஒரு கோர்ட்டை முன்பதிவு செய்யுங்கள்',
   'Book a court to join a group chat with\nother players in your time slot': 'உங்கள் நேரத்தில் உள்ள மற்ற வீரர்களுடன் குழு அரட்டையில் சேர\nஒரு கோர்ட்டை முன்பதிவு செய்யுங்கள்',
   'Book a place for your event': 'உங்கள் நிகழ்ச்சிக்கு இடத்தை முன்பதிவு செய்யுங்கள்',
