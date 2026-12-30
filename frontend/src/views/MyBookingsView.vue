@@ -140,7 +140,9 @@ const autoPromptReview = () => {
         parseLocal(b.start_time) < now &&
         parseLocal(b.start_time) >= cutoff &&
         !reviewed.has(String(b.id)) &&
-        !dismissed.has(String(b.id))
+        !dismissed.has(String(b.id)) &&
+        // The server marks places already reviewed (one review per place), from any page or phone.
+        b.reviewed !== true
     )
     if (!target) return
     setTimeout(() => {
@@ -325,7 +327,7 @@ const openChat = (booking) => {
                                 {{ t('Cancel booking') }}
                             </button>
                             <template v-else>
-                                <button v-if="!reviewedIds.has(String(booking.id))"
+                                <button v-if="!reviewedIds.has(String(booking.id)) && booking.reviewed !== true"
                                     @click="openRatingModal(booking)"
                                     class="flex items-center gap-1 text-xs font-semibold px-3 py-2 rounded-xl bg-white text-ending border border-outline-variant">
                                     <Star :size="11" /> {{ t('Rate court') }}
