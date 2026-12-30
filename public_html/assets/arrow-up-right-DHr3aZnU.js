@@ -1,0 +1,6 @@
+import{c as r}from"./index-kOjRChHh.js";/**
+ * @license lucide-vue-next v0.575.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const a=r("arrow-up-right",[["path",{d:"M7 7h10v10",key:"1tivn9"}],["path",{d:"M7 17 17 7",key:"1vkiza"}]]);export{a as A};
