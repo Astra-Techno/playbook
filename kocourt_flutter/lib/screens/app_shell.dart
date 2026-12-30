@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'home/home_screen.dart';
 import 'package:go_router/go_router.dart';
@@ -39,16 +38,24 @@ class _AppShellState extends State<AppShell> {
     if (visible != _navVisible && mounted) setState(() => _navVisible = visible);
   }
 
-  /// Like Facebook: hide while the page scrolls down, show on scroll up or when scrolling stops.
+  /// Like the big booking apps: hide while the page scrolls down, show again on scrolling up,
+  /// when scrolling stops, and always near the top. Uses every scroll movement (drag, fling,
+  /// wheel), not only the start of a drag, so it works the same on every phone.
   bool _onScroll(ScrollNotification n) {
     if (n.metrics.axis != Axis.vertical) return false;
-    if (n is UserScrollNotification) {
+    if (n is ScrollUpdateNotification) {
+      final delta = n.scrollDelta ?? 0;
       _navTimer?.cancel();
-      if (n.direction == ScrollDirection.reverse) _setNav(false);
-      if (n.direction == ScrollDirection.forward) _setNav(true);
-      // Flutter sends direction idle right after ScrollEndNotification;
-      // cancelling without re-arming left the nav hidden for good.
-      if (n.direction == ScrollDirection.idle) _showNavSoon();
+      if (n.metrics.pixels <= 80) {
+        _setNav(true);
+      } else if (delta > 2) {
+        _setNav(false);
+        _showNavSoon(); // scrolling stopped: show it again
+      } else if (delta < -2) {
+        _setNav(true);
+      } else {
+        _showNavSoon();
+      }
     } else if (n is ScrollEndNotification) {
       _showNavSoon();
     }
