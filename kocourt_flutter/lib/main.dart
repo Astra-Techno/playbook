@@ -61,7 +61,7 @@ class _KoCourtAppState extends State<KoCourtApp> {
   @override
   void initState() {
     super.initState();
-    PlayerPush.start(_router, widget.authProvider);
+    PlayerPush.start(_router, widget.authProvider, toast: context.read<ToastProvider>(), bell: context.read<NotificationsProvider>());
   }
 
   @override

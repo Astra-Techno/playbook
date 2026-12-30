@@ -283,16 +283,15 @@ class AuthController {
         echo json_encode(['user' => $user]);
     }
 
-    // POST /auth/fcm-token  { token: "..." }
+    // POST /auth/fcm-token  { token, app: customer|business|web, platform: android|ios|web }
+    // Each app on each phone keeps its own token, so a person gets pushes on all of them.
     public function saveFcmToken() {
         $authUser = Auth::require();
         $data     = json_decode(file_get_contents("php://input"));
-        $token    = trim($data->token ?? '');
-        if (!$token) { http_response_code(400); echo json_encode(['message' => 'token required']); return; }
-        $db = Database::getConnection();
-        // One phone, one account: whoever signed in last on it gets its pushes.
-        $db->prepare("UPDATE users SET fcm_token = NULL WHERE fcm_token = ? AND id <> ?")->execute([$token, (int)$authUser['id']]);
-        $db->prepare("UPDATE users SET fcm_token = ? WHERE id = ?")->execute([$token, (int)$authUser['id']]);
+        $token    = trim((string)($data->token ?? ''));
+        if ($token === '' || strlen($token) > 255) { http_response_code(400); echo json_encode(['message' => 'token required']); return; }
+        // Apps from before this change send no app name: they are the customer app.
+        Push::remember(Database::getConnection(), (int)$authUser['id'], $token, (string)($data->app ?? 'customer'), (string)($data->platform ?? 'android'));
         echo json_encode(['success' => true]);
     }
 

@@ -245,7 +245,7 @@ final class ChangeRequests
         $owner = $db->prepare('SELECT owner_id FROM courts WHERE id = ?');
         $owner->execute([$r['court_id']]);
         $ownerId = (int)$owner->fetchColumn();
-        if ($ownerId) Notify::row($db, $ownerId, 'business_changes', $title, $body, (int)$r['court_id'], ['request' => $r['id']]);
+        if ($ownerId) Notify::send($db, $ownerId, 'business_changes', $title, $body, (int)$r['court_id'], ['request' => (string)$r['id'], 'app' => 'business']);
     }
 
     private static function view(PDO $db, array $r): array

@@ -33,18 +33,74 @@ class Push {
         return !self::tokenIsDead($status, $response);
     }
 
-    /** Look up the user's device token and send; a dead token is cleared. */
+    /**
+     * Send to every phone and browser the user signed in on, in the app the notice belongs to:
+     * the business app for notices to a business's owner or staff, the customer app for the rest,
+     * and the website for both. $data['app'] ('customer', 'business' or 'all') overrides the choice.
+     * Dead tokens are removed.
+     */
     public static function sendToUser(int $userId, string $title, string $body, array $data = []): void {
         if (!$userId || !self::account()) return;
         try {
-            $db   = Database::getConnection();
-            $stmt = $db->prepare("SELECT fcm_token FROM users WHERE id = ? AND fcm_token IS NOT NULL LIMIT 1");
-            $stmt->execute([$userId]);
-            $token = (string)$stmt->fetchColumn();
-            if ($token !== '' && !self::send($token, $title, $body, $data)) {
-                $db->prepare('UPDATE users SET fcm_token = NULL WHERE id = ? AND fcm_token = ?')->execute([$userId, $token]);
+            $db = Database::getConnection();
+            $app = self::appFor($db, $userId, $data);
+            unset($data['app']);
+            // Which side it is for, so the website (which serves both) opens the right page.
+            if ($app !== 'all') $data['for'] = $app;
+            foreach (self::tokens($db, $userId, $app) as $token) {
+                if (!self::send($token, $title, $body, $data)) self::forget($db, $userId, $token);
             }
         } catch (\Throwable $e) { /* a failed push must never break the request that sent it */ }
+    }
+
+    /** 'customer', 'business' or 'all'. */
+    public static function appFor(PDO $db, int $userId, array $data): string {
+        $asked = (string)($data['app'] ?? '');
+        if (in_array($asked, ['customer', 'business', 'all'], true)) return $asked;
+        $courtId = (int)($data['court_id'] ?? 0);
+        if ($courtId > 0) {
+            $stmt = $db->prepare('SELECT 1 FROM courts WHERE id = ? AND owner_id = ?
+                                  UNION SELECT 1 FROM court_staff WHERE court_id = ? AND user_id = ? LIMIT 1');
+            $stmt->execute([$courtId, $userId, $courtId, $userId]);
+            if ($stmt->fetchColumn()) return 'business';
+        }
+        return 'customer';
+    }
+
+    /** The device tokens to send to. A user with no saved devices still has the old single token. */
+    public static function tokens(PDO $db, int $userId, string $app): array {
+        $tokens = [];
+        try {
+            $sql = 'SELECT token FROM push_devices WHERE user_id = ?' . ($app === 'all' ? '' : " AND app IN (?, 'web')");
+            $stmt = $db->prepare($sql);
+            $stmt->execute($app === 'all' ? [$userId] : [$userId, $app]);
+            $tokens = $stmt->fetchAll(PDO::FETCH_COLUMN);
+            $any = $db->prepare('SELECT 1 FROM push_devices WHERE user_id = ? LIMIT 1');
+            $any->execute([$userId]);
+            if ($any->fetchColumn()) return array_values(array_unique(array_map('strval', $tokens)));
+        } catch (PDOException $e) { /* table not made yet: fall back to the old token */ }
+        if ($app === 'business') return [];
+        $stmt = $db->prepare('SELECT fcm_token FROM users WHERE id = ? AND fcm_token IS NOT NULL LIMIT 1');
+        $stmt->execute([$userId]);
+        $old = (string)$stmt->fetchColumn();
+        return $old !== '' ? [$old] : [];
+    }
+
+    /** Remember a device for this user (a phone signed in to another account moves over). */
+    public static function remember(PDO $db, int $userId, string $token, string $app, string $platform): void {
+        $app = in_array($app, ['customer', 'business', 'web'], true) ? $app : 'customer';
+        $platform = in_array($platform, ['android', 'ios', 'web'], true) ? $platform : 'android';
+        $db->prepare('INSERT INTO push_devices (token, user_id, app, platform) VALUES (?,?,?,?)
+                      ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), app = VALUES(app), platform = VALUES(platform), updated_at = NOW()')
+           ->execute([$token, $userId, $app, $platform]);
+        // The old single-token column now only serves users who have no saved devices.
+        $db->prepare('UPDATE users SET fcm_token = NULL WHERE fcm_token = ?')->execute([$token]);
+    }
+
+    /** Stop sending to a device: signed out there, or the app was removed. */
+    public static function forget(PDO $db, int $userId, string $token): void {
+        try { $db->prepare('DELETE FROM push_devices WHERE user_id = ? AND token = ?')->execute([$userId, $token]); } catch (PDOException $e) {}
+        $db->prepare('UPDATE users SET fcm_token = NULL WHERE id = ? AND fcm_token = ?')->execute([$userId, $token]);
     }
 
     /** FCM v1 message body. Data values must all be strings. */

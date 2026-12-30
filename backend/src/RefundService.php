@@ -1,4 +1,6 @@
 <?php
+
+require_once __DIR__ . '/Push.php';
 require_once __DIR__ . '/CommerceSettings.php';
 require_once __DIR__ . '/CashfreeRefundGateway.php';
 require_once __DIR__ . '/RefundWebhookPlan.php';
@@ -154,6 +156,7 @@ final class RefundService {
         return $this->finish($r,$token,$state,$state === 'manual_review' ? 'provider_review' : null,gmdate('Y-m-d H:i:s',time()+(int)$policy['refund.poll_minutes']*60));
     }
     private function finish(array $r,string $token,string $state,?string $error,?string $next=null): array {
+        $tell = null;
         $this->db->beginTransaction();
         try {
             $s = $this->db->prepare("UPDATE refund_requests SET status=?,error_code=?,next_attempt_at=?,updated_at=?,lease_token=NULL,lease_until=NULL WHERE id=? AND lease_token=? AND status<>'success'");
@@ -162,14 +165,23 @@ final class RefundService {
                 $this->event((int)$r['id'],$state,'worker',$error);
                 if ($state !== $r['status'] && in_array($state,['success','failed','manual_review'],true)) {
                     // Persist an inbox notice in the same transaction as the status.
-                    $user=$this->db->prepare('SELECT user_id FROM payments WHERE id=?'); $user->execute([$r['payment_id']]);
+                    $user=$this->db->prepare('SELECT user_id FROM payments WHERE id=?'); $user->execute([$r['payment_id']]); $payerId=(int)$user->fetchColumn();
                     try {
-                        $this->db->prepare('INSERT INTO user_notifications (user_id,type,title,body) VALUES (?,?,?,?)')->execute([$user->fetchColumn(),'refund','Refund update','Refund ' . $r['refund_id'] . ': ' . str_replace('_',' ',$state) . '. INR ' . number_format($r['amount_paise']/100,2,'.','')]);
+                        $this->db->prepare('INSERT INTO user_notifications (user_id,type,title,body) VALUES (?,?,?,?)')->execute([$payerId,'refund','Refund update','Refund ' . $r['refund_id'] . ': ' . str_replace('_',' ',$state) . '. INR ' . number_format($r['amount_paise']/100,2,'.','')]);
                     } catch(PDOException $e) { /* Older installations without inbox support still retain refund_events. */ }
+                    $tell = [$payerId, $state];
                 }
             }
             $this->db->commit();
         } catch(Throwable $e) { if ($this->db->inTransaction()) $this->db->rollBack(); throw $e; }
+        if ($tell) {
+            // After the commit, so a rolled-back status never sends a push.
+            [$payerId, $state] = $tell;
+            $rupees = 'Rs ' . number_format($r['amount_paise']/100, 0);
+            Push::sendToUser($payerId, $state === 'success' ? 'Refund sent' : 'Refund being checked',
+                $state === 'success' ? "$rupees is on its way back to you. Banks take 5-7 working days." : "Your $rupees refund needs a quick check. Our team is on it.",
+                ['type' => 'refund', 'app' => 'customer', 'payment_id' => (string)$r['payment_id']]);
+        }
         return $this->row((int)$r['id']);
     }
     public function run(int $limit=25): int {

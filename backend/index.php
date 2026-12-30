@@ -103,6 +103,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'OPTIONS') {
 
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/src/Auth.php';
+require_once __DIR__ . '/src/Notify.php';
 
 $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 
@@ -417,7 +418,11 @@ if (isset($seg[0]) && $seg[0] === 'auth') {
         $db = Database::getConnection();
         // This device only: the player stays signed in on their other phones.
         Auth::revokeCurrent($db, (int)$authUser['id']);
-        $db->prepare('UPDATE users SET fcm_token = NULL WHERE id = ?')->execute([(int)$authUser['id']]);
+        // The app sends this phone's push token, so only this phone stops getting pushes.
+        $out = json_decode((string)file_get_contents('php://input'), true);
+        $pushToken = is_array($out) ? trim((string)($out['push_token'] ?? '')) : '';
+        if ($pushToken !== '') Push::forget($db, (int)$authUser['id'], $pushToken);
+        else $db->prepare('UPDATE users SET fcm_token = NULL WHERE id = ?')->execute([(int)$authUser['id']]);
         echo json_encode(['message' => 'Signed out']);
         exit();
     }

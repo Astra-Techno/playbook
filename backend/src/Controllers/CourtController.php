@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../Push.php';
+
 require_once __DIR__ . '/../AccountLookup.php';
 
 require_once __DIR__ . '/../Models/Court.php';
@@ -703,6 +705,7 @@ class CourtController {
                 "{$courtName} is now available for booking.",
                 $courtId,
             ]);
+            Push::sendToUser((int)$uid, "{$courtName} is now on KoCourt", 'The place you asked for can be booked now.', ['type' => 'venue_live', 'app' => 'customer', 'court_id' => (string)$courtId]);
         }
     }
 

@@ -13,6 +13,7 @@ import { useAuthStore } from './stores/auth'
 import { useToastStore } from './stores/toast'
 import PayReview from './components/PayReview.vue'
 import { useNotificationsStore } from './stores/notifications'
+import { enableWebPush, listenForPushes } from './utils/webPush'
 import AppHeader from './components/AppHeader.vue'
 import AdminBar from './components/AdminBar.vue'
 
@@ -23,6 +24,7 @@ const notifications = useNotificationsStore()
 // Fetch notifications when user logs in; clear on logout
 watch(() => auth.user?.id, async (uid) => {
     if (uid) {
+        enableWebPush() // renews this browser's push if it was turned on before; never asks
         await notifications.fetch(uid)
         notifications.venueAlerts.filter(n => !n.read_at).forEach(n => {
             toastStore.info(n.type === 'booking_invite' ? '🏸 ' + n.title : n.title)
@@ -35,6 +37,11 @@ watch(() => auth.user?.id, async (uid) => {
 
 const route   = useRoute()
 const router  = useRouter()
+// A push while the site is in front: a banner, and the bell's count refreshes.
+listenForPushes(router, (title, body) => {
+    toastStore.info(body ? `${title}: ${body}` : title)
+    if (auth.user?.id) notifications.fetch(auth.user.id)
+})
 const mainEl  = useTemplateRef('mainEl')
 const pageMotion = ref('page-fade')
 const tabPaths = new Set(['/', '/feed', '/matches', '/bookings', '/profile'])

@@ -7,6 +7,7 @@ import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
 import { Bell, CheckCheck, Loader2 } from 'lucide-vue-next'
 import KoCard from '../components/KoCard.vue'
+import { webPushAvailable, pushPermission, enableWebPush } from '../utils/webPush'
 
 const router = useRouter()
 const auth   = useAuthStore()
@@ -91,6 +92,16 @@ const timeAgo = (dt) => {
 
 const isUnread = (n) => !n.read_at && !n.is_read
 
+// Browser alerts: offered until turned on; a browser that blocked them says how to allow them.
+const turningOn = ref(false)
+const showPushCard = computed(() => webPushAvailable && pushPermission.value !== 'granted')
+const turnOnPush = async () => {
+    turningOn.value = true
+    const on = await enableWebPush({ ask: true })
+    turningOn.value = false
+    if (on) toast.success(t('Alerts are on for this browser'))
+}
+
 onMounted(() => {
     if (!auth.isLoggedIn) { router.replace('/login'); return }
     fetchNotifications()
@@ -114,6 +125,23 @@ onMounted(() => {
                 <Loader2 v-if="markingAll" :size="12" class="animate-spin" />
                 <CheckCheck v-else :size="12" />
                 {{ t('Mark all read') }}
+            </button>
+        </div>
+
+        <!-- Browser alerts -->
+        <div v-if="showPushCard" class="mx-5 mt-4 rounded-2xl bg-cream border border-gray-100 p-4 flex items-start gap-3">
+            <div class="w-10 h-10 rounded-full bg-white flex items-center justify-center shrink-0">
+                <Bell :size="18" class="text-on-surface" />
+            </div>
+            <div class="flex-1 min-w-0">
+                <p class="text-sm font-black text-on-surface">{{ t('Get alerts on this browser') }}</p>
+                <p v-if="pushPermission === 'denied'" class="text-xs text-on-surface-variant mt-0.5">{{ t('Alerts are blocked in this browser. Allow them in the site settings.') }}</p>
+                <p v-else class="text-xs text-on-surface-variant mt-0.5">{{ t('Bookings, messages and replies, even when KoCourt is closed.') }}</p>
+            </div>
+            <button v-if="pushPermission !== 'denied'" type="button" @click="turnOnPush" :disabled="turningOn"
+                class="btn-primary !px-4 !py-2 text-xs shrink-0 disabled:opacity-50">
+                <Loader2 v-if="turningOn" :size="12" class="animate-spin" />
+                <span v-else>{{ t('Turn on') }}</span>
             </button>
         </div>
 

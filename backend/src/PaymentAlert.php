@@ -41,7 +41,7 @@ final class PaymentAlert
             $admins = $db->query("SELECT id FROM users WHERE role = 'admin'")->fetchAll(PDO::FETCH_COLUMN);
             $new = false;
             foreach ($admins as $adminId) {
-                $new = Notify::once($db, (int)$adminId, 'payment_alert', 'Payment needs support', "Order $orderId: $problem", null, self::eventKey($orderId, $kind), ['order_id' => $orderId]) || $new;
+                $new = Notify::once($db, (int)$adminId, 'payment_alert', 'Payment needs support', "Order $orderId: $problem", null, self::eventKey($orderId, $kind), ['order_id' => $orderId, 'app' => 'all']) || $new;
             }
             if (!$logEveryTime && ($new || !$admins)) error_log($line);
         } catch (Throwable $ignored) {

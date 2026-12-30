@@ -34,11 +34,13 @@ jobs:
             key: OWNER
     env:
       API_BASE_URL: ${{ inputs.api_base_url || 'https://www.kocourt.com/api' }}
-      # Player push (Firebase). Leave the secrets unset and the app builds with push off.
-      FIREBASE_API_KEY: ${{ secrets.PLAYER_FIREBASE_API_KEY }}
-      FIREBASE_APP_ID: ${{ secrets.PLAYER_FIREBASE_APP_ID }}
-      FIREBASE_SENDER_ID: ${{ secrets.PLAYER_FIREBASE_SENDER_ID }}
-      FIREBASE_PROJECT_ID: ${{ secrets.PLAYER_FIREBASE_PROJECT_ID }}
+      # Push (Firebase). Both apps live in one Firebase project, so only the app id differs:
+      # OWNER_FIREBASE_APP_ID for the business app; the other three fall back to the PLAYER_ ones.
+      # Leave the secrets unset and the app builds with push off.
+      FIREBASE_API_KEY: ${{ secrets[format('{0}_FIREBASE_API_KEY', matrix.key)] || secrets.PLAYER_FIREBASE_API_KEY }}
+      FIREBASE_APP_ID: ${{ secrets[format('{0}_FIREBASE_APP_ID', matrix.key)] }}
+      FIREBASE_SENDER_ID: ${{ secrets[format('{0}_FIREBASE_SENDER_ID', matrix.key)] || secrets.PLAYER_FIREBASE_SENDER_ID }}
+      FIREBASE_PROJECT_ID: ${{ secrets[format('{0}_FIREBASE_PROJECT_ID', matrix.key)] || secrets.PLAYER_FIREBASE_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v4
 

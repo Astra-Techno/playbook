@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import 'core/push.dart';
 import 'core/router.dart';
 
 void main() async {
@@ -43,6 +44,12 @@ class KoCourtOwnerApp extends StatefulWidget {
 
 class _KoCourtOwnerAppState extends State<KoCourtOwnerApp> {
   late final _router = createOwnerRouter(widget.authProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    OwnerPush.start(_router, widget.authProvider, toast: context.read<ToastProvider>(), bell: context.read<NotificationsProvider>());
+  }
 
   @override
   Widget build(BuildContext context) {
