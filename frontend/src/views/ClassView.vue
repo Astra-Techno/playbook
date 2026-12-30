@@ -44,10 +44,12 @@ const ticket = computed(() => {
     const active = s.value?.state === 'active'
     return {
         start, end,
-        badge: active ? ticketBadge('confirmed', start, end) || '' : t('Left the batch'),
+        badge: active ? ticketBadge('confirmed', start, end) || '' : s.value?.state === 'finished' ? t('Course finished') : t('Left the batch'),
         facts: [
             ...(start ? [{ label: fill('Next · {0}', [ticketWeekday(start)]), value: ticketDate(start) }, { label: t('Time'), value: ticketTimeRange(start, end) }] : []),
-            Number(s.value?.plan_months) > 1
+            s.value?.course
+                ? { label: t('Classes done'), value: `${s.value.course.done} / ${s.value.course.sessions}` }
+                : Number(s.value?.plan_months) > 1
                 ? { label: t('Plan'), value: t('{0} months').replace('{0}', s.value.plan_months) }
                 : { label: t('Fee'), value: Number(s.value?.fee) > 0 ? rupees(s.value.fee) : t('Free') },
         ],
@@ -78,6 +80,12 @@ async function freeze() {
         freezing.value = false
     } catch (e) { toast.error(e.response?.data?.message || t('Could not freeze it.')) } finally { busy.value = false }
 }
+const progress = computed(() => {
+    const c = s.value?.course
+    if (!c) return ''
+    if (s.value.state === 'finished') return t('Finished: all {0} classes').replace('{0}', c.sessions)
+    return t('{0} of {1} classes done · {2} left').replace('{0}', c.done).replace('{1}', c.sessions).replace('{2}', c.left)
+})
 const frozenWords = computed(() => {
     const f = s.value?.freeze
     if (!f?.until) return ''
@@ -112,11 +120,13 @@ async function leave() {
                 :no-qr="[s.batch, s.student].filter(Boolean).join(' · ')" :footer="s.when" :dimmed="s.state !== 'active'" />
             <TicketActions :actions="actions" />
             <span class="mt-4 inline-block rounded-full px-2.5 py-1 text-[11.5px] font-bold uppercase tracking-wide" :class="stampClass">{{ t(state) }}</span>
+            <p v-if="progress" class="mt-3 text-[15px] font-bold text-on-surface">{{ progress }}</p>
+            <p v-if="s.course?.note" class="text-[13.5px] text-on-surface-variant">{{ s.course.note }}</p>
 
             <template v-if="s.state === 'active'">
                 <h2 class="mb-2 mt-6 text-[16px] font-bold text-on-surface">{{ t('Fee') }}</h2>
                 <div class="rounded-2xl p-4" :class="['due', 'overdue'].includes(s.fee_state) ? 'bg-amber-50' : 'bg-surface-container-low'">
-                    <p class="flex items-center gap-2 text-[15px] font-bold text-on-surface"><Wallet :size="16" />{{ Number(s.plan_months) > 1 ? `${rupees(payFee(s))} · ${t('{0} months').replace('{0}', s.plan_months)}` : feeWord(s.fee) }}</p>
+                    <p class="flex items-center gap-2 text-[15px] font-bold text-on-surface"><Wallet :size="16" />{{ s.course ? t('{0} for {1} classes').replace('{0}', rupees(s.fee)).replace('{1}', s.course.sessions) : Number(s.plan_months) > 1 ? `${rupees(payFee(s))} · ${t('{0} months').replace('{0}', s.plan_months)}` : feeWord(s.fee) }}</p>
                     <p v-if="feeLine(s)" class="mt-1 text-[13.5px] text-on-surface-variant">{{ feeLine(s) }}</p>
                     <p class="mt-1 text-[12.5px] text-on-surface-variant">{{ t('Pay at the class. They mark it paid.') }}</p>
                     <p v-if="frozenWords" class="mt-2 text-[14px] font-bold text-on-surface">{{ frozenWords }}</p>

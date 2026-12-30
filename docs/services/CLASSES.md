@@ -121,6 +121,19 @@ API: `POST /batches/:id/trial {date, name}`, `GET /places/:id/trials` (team), `P
 
 Built in `backend/src/ClassPlans.php` (migration 079). Tests: `tests/class_plans_test.php`, `tests/class_plans_mysql_test.php`.
 
+## 7. Courses of a set number of classes
+
+Driving schools sell packages, such as 15 classes with the learner's licence (LLR) included. Music and dance schools sell 8- or 12-class packages. A batch can be a **course** instead of a monthly batch:
+
+- The team sets the number of classes (1 to 100) and what it includes (optional, like "LLR included"). The fee is the course price, **paid once** at the class. A course has no plans by months and no freezing. A trial day (§6) still works.
+- The team marks each class done for a student (and can take the last one back). The customer sees "4 of 15 classes done · 11 left" on the ticket and in Bookings, and is told after each class.
+- At the last class the student has **finished** (state `finished`): the seat frees, the ticket says "Course finished", and it moves to past bookings. Taking the last class back reopens it, if a seat is free.
+- A batch with students stays a course or a monthly batch, because their fees were agreed that way. To change it, make a new batch.
+
+API: the batch body takes `course: {sessions, note}` or `course: null`; the batch and student replies carry `course` (`{sessions, note}`, and for a student also `done`, `left`, `finished_on`). `POST /students/:id/class-done {undo?}` (team).
+
+Built in `backend/src/ClassCourse.php` (migration 080). Tests: `tests/class_course_test.php`, `tests/class_course_mysql_test.php`.
+
 ## Later
 
 - Attendance, and paying the fee online (see Decisions).

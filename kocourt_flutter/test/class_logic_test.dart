@@ -158,4 +158,16 @@ void main() {
     expect(rows.single['start_time'], '2027-01-20 06:00:00');
     expect(isClassRow(rows.single), isTrue);
   });
+
+  test('a course of set classes', () {
+    final b = {'fee': 4500, 'course': {'sessions': 15, 'note': 'LLR included'}};
+    expect(batchFee(b), '₹4,500 for 15 classes');
+    expect(batchFee({'fee': 1300}), '₹1,300 a month');
+    expect(courseNote(b), 'LLR included');
+    expect(joinFeeLine(b), 'Pay ₹4,500 at the class, once, for 15 classes.');
+    expect(courseProgress({'state': 'active', 'course': {'sessions': 15, 'done': 4, 'left': 11}}), '4 of 15 classes done · 11 left');
+    expect(courseProgress({'state': 'finished', 'course': {'sessions': 15, 'done': 15, 'left': 0}}), 'Finished: all 15 classes');
+    expect(classState({'state': 'finished'}), 'Finished');
+  });
 }
+

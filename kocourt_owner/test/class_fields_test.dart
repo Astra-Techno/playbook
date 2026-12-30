@@ -114,4 +114,17 @@ void main() {
     expect(freezeBody(from: '2027-01-20', days: '10', left: 15).body, {'from': '2027-01-20', 'days': 10});
     expect(freezeBody(from: '2027-01-20', days: '16', left: 15).error, 'Freeze for 1 to 15 days');
   });
+
+  test('a course of set classes', () {
+    String t(String x) => x;
+    expect(courseFields(on: false, sessions: '', note: '').body, {'course': null});
+    final c = courseFields(on: true, sessions: '15', note: ' LLR  included ');
+    expect(c.body!['course'], {'sessions': 15, 'note': 'LLR included'});
+    expect(c.body!['plans'], isEmpty);
+    expect(courseFields(on: true, sessions: '0', note: '').error, 'A course has 1 to 100 classes');
+    expect(courseLine({'course': {'sessions': 15, 'note': 'LLR included'}}, t), '15 classes · LLR included');
+    expect(courseLine({'course': null}, t), '');
+    expect(courseProgress({'state': 'active', 'course': {'sessions': 15, 'done': 4}}, t), '4 of 15 classes done');
+    expect(courseProgress({'state': 'finished', 'course': {'sessions': 15, 'done': 15}}, t), 'Finished: all 15 classes');
+  });
 }

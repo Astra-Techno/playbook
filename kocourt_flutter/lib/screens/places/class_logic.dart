@@ -108,6 +108,7 @@ String _ordinal(int n) {
 String joinFeeLine(Map b, {DateTime? today}) {
   final fee = b['fee'] is num ? b['fee'] as num : num.tryParse('${b['fee'] ?? ''}') ?? 0;
   if (fee <= 0) return tr('There is no fee for this batch.');
+  if (b['course'] is Map) return trf('Pay {0} at the class, once, for {1} classes.', [rupees(fee), '${(b['course'] as Map)['sessions']}']);
   final t = _day(today ?? DateTime.now());
   final first = firstFeeDay(b, today: t);
   final when = first == t ? tr('today') : trf('on {0}', [trDay(first, now: t)]);
@@ -159,6 +160,7 @@ String feeLine(Map s, {DateTime? now}) {
 String classState(Map s) => switch ('${s['state']}') {
   'left' => tr('Left'),
   'removed' => tr('Removed'),
+  'finished' => tr('Finished'),
   _ => switch ('${s['fee_state']}') {
     'due' => tr('Fee due'),
     'overdue' => tr('Fee overdue'),
@@ -259,5 +261,26 @@ String frozenLine(Map s) {
   if (days < 1 || days > left) return (body: null, error: trf('Freeze for 1 to {0} days', ['$left']));
   final ymd = '${from.year}-${from.month.toString().padLeft(2, '0')}-${from.day.toString().padLeft(2, '0')}';
   return (body: {'from': ymd, 'days': days}, error: null);
+}
+
+// ── Courses of a set number of classes (ClassCourse) ─────────────────────
+
+/// A batch's price: "₹4,500 for 15 classes" for a course, else "₹1,300 a month".
+String batchFee(Map b) {
+  final c = b['course'];
+  if (c is! Map) return monthlyFee(b['fee']);
+  final fee = b['fee'] is num ? b['fee'] as num : num.tryParse('${b['fee'] ?? ''}') ?? 0;
+  return fee <= 0 ? trf('{0} classes, free', ['${c['sessions']}']) : trf('{0} for {1} classes', [rupees(fee), '${c['sessions']}']);
+}
+
+/// What a course includes ("LLR included"), or ''.
+String courseNote(Map b) => b['course'] is Map ? '${(b['course'] as Map)['note'] ?? ''}'.trim() : '';
+
+/// A student's course: "4 of 15 classes done · 11 left", "Finished: all 15 classes", or ''.
+String courseProgress(Map s) {
+  final c = s['course'];
+  if (c is! Map) return '';
+  if (s['state'] == 'finished') return trf('Finished: all {0} classes', ['${c['sessions']}']);
+  return trf('{0} of {1} classes done · {2} left', ['${c['done']}', '${c['sessions']}', '${c['left']}']);
 }
 

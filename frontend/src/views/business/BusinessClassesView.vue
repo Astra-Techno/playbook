@@ -54,6 +54,16 @@ const bf = reactive({ name: '', forWhom: '', weekdays: [], start: '', end: '', s
 // Gyms: 3, 6 and 12 months for one price, freezing, and a trial day.
 const PLAN_MONTHS = [3, 6, 12]
 const pf = reactive({ prices: { 3: '', 6: '', 12: '' }, freezeDays: '0', trialOn: false, trialFee: '' })
+// Driving schools, music and dance: a course of a set number of classes for one price.
+const cf = reactive({ on: false, sessions: '', note: '' })
+function courseBody() {
+    if (!cf.on) return { body: { course: null } }
+    const n = Number(String(cf.sessions).trim())
+    if (!Number.isInteger(n) || n < 1 || n > 100) return { error: t('A course has 1 to 100 classes') }
+    const note = String(cf.note || '').trim().replace(/\s+/g, ' ')
+    if (note.length > 120) return { error: t('Keep "what it includes" under 120 characters') }
+    return { body: { course: { sessions: n, note }, plans: [], freeze_days: 0 } }
+}
 function planBody() {
     const plans = []
     for (const m of PLAN_MONTHS) {
@@ -73,6 +83,7 @@ function openBatchForm(b = null) {
     batchForm.value = b || {}
     const prices = { 3: '', 6: '', 12: '' }
     for (const p of b?.plans || []) prices[p.months] = String(p.fee)
+    Object.assign(cf, { on: !!b?.course, sessions: b?.course ? String(b.course.sessions) : '', note: b?.course?.note || '' })
     Object.assign(pf, { prices, freezeDays: String(b?.freeze_days ?? 0), trialOn: !!b?.trial, trialFee: b?.trial ? String(b.trial.fee ?? 0) : '' })
     Object.assign(bf, b
         ? { name: b.name, forWhom: b.for_whom || '', weekdays: [...b.weekdays], start: b.start_time, end: b.end_time, seats: String(b.seats), fee: String(b.fee), mode: b.mode, startsOn: b.starts_on || '', open: b.status === 'open' }
@@ -84,7 +95,9 @@ async function saveBatch() {
     if (r.error) { toast.error(r.error); return }
     const p = planBody()
     if (p.error) { toast.error(p.error); return }
-    const body = { ...r.body, ...p.body }
+    const c = courseBody()
+    if (c.error) { toast.error(c.error); return }
+    const body = { ...r.body, ...p.body, ...c.body }
     busy.value = true
     try {
         const res = batchForm.value.id ? await axios.post(`/batches/${batchForm.value.id}`, body) : await axios.post(`/places/${id.value}/batches`, body)
@@ -142,7 +155,16 @@ async function cancelTrial(x) {
     try { await axios.post(`/trials/${x.id}/cancel`, {}); toast.success(t('Trial cancelled.')); await loadTrials() }
     catch (e) { fail(e, 'Could not save.') } finally { busy.value = false }
 }
+// A course class done (undo: take the last one back).
+async function classDone(s, undo) {
+    busy.value = true
+    try { await axios.post(`/students/${s.id}/class-done`, { undo }); toast.success(undo ? t('Taken back.') : t('Class marked done.')); await refresh(s.batch_id) }
+    catch (e) { fail(e, 'Could not save.') } finally { busy.value = false }
+}
+const courseFee = (fee, n) => t('{0} for {1} classes').replace('{0}', rupees(fee)).replace('{1}', n)
+const progress = (s) => t('{0} of {1} classes done').replace('{0}', s.course.done).replace('{1}', s.course.sessions)
 const extraLine = (b) => [
+    ...(b.course ? [t('{0} classes').replace('{0}', b.course.sessions), ...(b.course.note ? [b.course.note] : [])] : []),
     ...(b.plans || []).map(p => `${t('{0} months').replace('{0}', p.months)} ${rupees(p.fee)}`),
     ...(b.trial ? [Number(b.trial.fee) > 0 ? t('Trial {0}').replace('{0}', rupees(b.trial.fee)) : t('Free trial')] : []),
 ].join(' · ')
@@ -182,7 +204,7 @@ const active = (list) => (list || []).filter(s => s.state === 'active')
                             <p class="text-[15px] font-bold text-on-surface">{{ b.name }}<template v-if="b.status !== 'open'"> {{ t('· Closed') }}</template></p>
                             <p v-if="b.for_whom" class="text-on-surface-variant">{{ b.for_whom }}</p>
                             <p class="text-on-surface-variant">{{ b.when }} · {{ b.mode === 'online' ? t('Online') : t('At the class') }}</p>
-                            <p class="mt-0.5 font-semibold text-on-surface">{{ b.fee ? `${rupees(b.fee)} a month` : t('Free') }} · {{ t(seatsLine(b)) }}</p>
+                            <p class="mt-0.5 font-semibold text-on-surface">{{ b.course ? courseFee(b.fee, b.course.sessions) : b.fee ? `${rupees(b.fee)} a month` : t('Free') }} · {{ t(seatsLine(b)) }}</p>
                             <p v-if="extraLine(b)" class="font-semibold text-on-surface">{{ extraLine(b) }}</p>
                             <p v-if="b.starts_on" class="text-[12.5px] text-on-surface-variant">{{ t('Starts') }} {{ untilWords(b.starts_on) }}</p>
                         </div>
@@ -213,10 +235,13 @@ const active = (list) => (list || []).filter(s => s.state === 'active')
                                     <p class="font-semibold text-on-surface">{{ s.student }}<template v-if="s.age">, {{ s.age }}</template></p>
                                     <span class="shrink-0 text-[12px] font-bold" :class="feeTone(s.fee_state)">{{ t(feeWord(s.fee_state)) }}</span>
                                 </div>
-                                <p class="text-[12.5px] text-on-surface-variant">{{ s.parent?.name && s.parent.name !== s.student ? `${s.parent.name} · ` : '' }}{{ t('Joined') }} {{ untilWords(s.joined_on) }}<template v-if="s.due_on && s.fee_state !== 'paid'"> · {{ t('due') }} {{ untilWords(s.due_on) }}</template><template v-if="s.paid_until && s.fee_state === 'paid'"> · {{ t('paid to') }} {{ untilWords(s.paid_until) }}</template><template v-if="s.plan_months > 1"> · {{ t('{0}-month plan {1}').replace('{0}', s.plan_months).replace('{1}', rupees(s.plan_fee)) }}</template></p>
+                                <p class="text-[12.5px] text-on-surface-variant">{{ s.parent?.name && s.parent.name !== s.student ? `${s.parent.name} · ` : '' }}{{ t('Joined') }} {{ untilWords(s.joined_on) }}<template v-if="s.due_on && s.fee_state !== 'paid'"> · {{ t('due') }} {{ untilWords(s.due_on) }}</template><template v-if="s.paid_until && s.fee_state === 'paid' && !s.course"> · {{ t('paid to') }} {{ untilWords(s.paid_until) }}</template><template v-if="s.plan_months > 1"> · {{ t('{0}-month plan {1}').replace('{0}', s.plan_months).replace('{1}', rupees(s.plan_fee)) }}</template></p>
+                                <p v-if="s.course" class="text-[12.5px] font-bold text-on-surface">{{ progress(s) }}</p>
                                 <p v-if="s.freeze?.until" class="text-[12.5px] font-bold text-on-surface">{{ t('Frozen {0} to {1}').replace('{0}', untilWords(s.freeze.from)).replace('{1}', untilWords(s.freeze.until)) }}</p>
                                 <div class="mt-1.5 flex flex-wrap gap-2">
                                     <a v-if="s.parent?.phone" :href="`tel:${s.parent.phone}`" class="bc-btn h-8"><Phone :size="13" />{{ t('Call') }}</a>
+                                    <button v-if="s.course" type="button" class="bc-btn h-8" :disabled="busy" @click="classDone(s, false)">{{ t('Class done') }}</button>
+                                    <button v-if="s.course && s.course.done > 0" type="button" class="bc-btn h-8" :disabled="busy" @click="classDone(s, true)">{{ t('Undo last class') }}</button>
                                     <button v-if="s.fee && s.fee_state !== 'paid' && s.fee_state !== 'first'" type="button" class="bc-btn h-8" :disabled="busy" @click="markPaid(s)">{{ t('Mark as paid') }}: {{ rupees(s.plan_fee ?? s.fee) }}</button>
                                     <button v-if="s.can_freeze" type="button" class="bc-btn h-8" :disabled="busy" @click="freezeStudent(s)">{{ t('Freeze') }}</button>
                                     <button type="button" class="bc-btn h-8 text-error" :disabled="busy" @click="removeStudent(s)">{{ t('Remove') }}</button>
@@ -263,12 +288,19 @@ const active = (list) => (list || []).filter(s => s.state === 'active')
                         <label class="bc-l">{{ t('Starts') }}<input v-model="bf.start" class="input-field mt-1" placeholder="17:00" /></label>
                         <label class="bc-l">{{ t('Ends') }}<input v-model="bf.end" class="input-field mt-1" placeholder="18:00" /></label>
                         <label class="bc-l">{{ t('Seats') }}<input v-model="bf.seats" class="input-field mt-1" inputmode="numeric" /></label>
-                        <label class="bc-l">{{ t('Fee a month ₹') }}<input v-model="bf.fee" class="input-field mt-1" inputmode="numeric" :placeholder="t('0 for free')" /></label>
+                        <label class="bc-l">{{ cf.on ? t('Course fee (₹)') : t('Fee a month ₹') }}<input v-model="bf.fee" class="input-field mt-1" inputmode="numeric" :placeholder="t('0 for free')" /></label>
                     </div>
                     <div class="mt-3 flex gap-2" role="radiogroup" :aria-label="t('Where')">
                         <button v-for="m in [['place', 'At the class'], ['online', 'Online']]" :key="m[0]" type="button" role="radio" :aria-checked="bf.mode === m[0]" class="bc-chip" :class="bf.mode === m[0] && 'bc-chip-on'" @click="bf.mode = m[0]">{{ m[1] }}</button>
                     </div>
                     <label class="bc-l mt-3 block">{{ t('Starts on (optional)') }}<input v-model="bf.startsOn" type="date" class="input-field mt-1" /></label>
+                    <label class="mt-4 flex items-center gap-2 text-[14px] text-on-surface"><input v-model="cf.on" type="checkbox" class="h-5 w-5 accent-primary" />{{ t('A course of set classes') }}</label>
+                    <p class="text-[12px] text-on-surface-variant">{{ t('Like 15 driving classes for one price, paid once. You mark each class done.') }}</p>
+                    <div v-if="cf.on" class="mt-2 grid grid-cols-3 gap-2">
+                        <label class="bc-l">{{ t('Number of classes') }}<input v-model="cf.sessions" class="input-field mt-1" inputmode="numeric" /></label>
+                        <label class="bc-l col-span-2">{{ t('What it includes (optional)') }}<input v-model="cf.note" class="input-field mt-1" maxlength="120" :placeholder="t('LLR included, study material…')" /></label>
+                    </div>
+                    <template v-if="!cf.on">
                     <p class="bc-l mt-4">{{ t('Longer plans (optional)') }}</p>
                     <p class="text-[12px] text-on-surface-variant">{{ t('For gyms: members pay for 3, 6 or 12 months at once, usually for less.') }}</p>
                     <div class="mt-1 grid grid-cols-3 gap-2">
@@ -276,6 +308,7 @@ const active = (list) => (list || []).filter(s => s.state === 'active')
                     </div>
                     <label class="bc-l mt-3 block">{{ t('Freeze days allowed') }}<input v-model="pf.freezeDays" class="input-field mt-1" inputmode="numeric" /></label>
                     <p class="text-[12px] text-on-surface-variant">{{ t('A paid member can pause for this many days each time they pay. 0 for none.') }}</p>
+                    </template>
                     <label class="mt-3 flex items-center gap-2 text-[14px] text-on-surface"><input v-model="pf.trialOn" type="checkbox" class="h-5 w-5 accent-primary" />{{ t('Offer a trial day') }}</label>
                     <p class="text-[12px] text-on-surface-variant">{{ t('One trial per person, on a class day in the next two weeks.') }}</p>
                     <label v-if="pf.trialOn" class="bc-l mt-2 block w-1/2">{{ t('Trial price (₹)') }}<input v-model="pf.trialFee" class="input-field mt-1" inputmode="numeric" placeholder="0" /></label>
@@ -302,7 +335,7 @@ const active = (list) => (list || []).filter(s => s.state === 'active')
                         <button type="button" :aria-pressed="sf.plan === 1" class="bc-chip" :class="sf.plan === 1 && 'bc-chip-on'" @click="sf.plan = 1">{{ rupees(studentFor.fee) }} {{ t('a month') }}</button>
                         <button v-for="p in studentFor.plans" :key="p.months" type="button" :aria-pressed="sf.plan === p.months" class="bc-chip" :class="sf.plan === p.months && 'bc-chip-on'" @click="sf.plan = p.months">{{ t('{0} months').replace('{0}', p.months) }} {{ rupees(p.fee) }}</button>
                     </div>
-                    <label v-if="studentFor.fee" class="mt-3 flex items-center gap-2 text-[14px] text-on-surface"><input v-model="sf.firstMonthPaid" type="checkbox" class="h-5 w-5 accent-primary" />{{ sf.plan > 1 ? t('Plan paid ({0})').replace('{0}', rupees(sfFee)) : `${t('The first month is paid')} (${rupees(studentFor.fee)})` }}</label>
+                    <label v-if="studentFor.fee" class="mt-3 flex items-center gap-2 text-[14px] text-on-surface"><input v-model="sf.firstMonthPaid" type="checkbox" class="h-5 w-5 accent-primary" />{{ studentFor.course ? t('Course fee paid ({0})').replace('{0}', rupees(studentFor.fee)) : sf.plan > 1 ? t('Plan paid ({0})').replace('{0}', rupees(sfFee)) : `${t('The first month is paid')} (${rupees(studentFor.fee)})` }}</label>
                     <button type="submit" class="btn-primary mt-5 w-full" :disabled="busy">{{ t('Add student') }}</button>
                 </form>
             </div>

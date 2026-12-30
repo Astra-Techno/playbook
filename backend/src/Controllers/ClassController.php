@@ -17,6 +17,7 @@ require_once __DIR__ . '/../ClassPlans.php';
  *   GET  /students/:id                  one seat (the customer or the team)
  *   POST /students/:id/paid             the team marks the month due paid
  *   POST /students/:id/leave            the customer leaves, or the team removes {reason}
+ *   POST /students/:id/class-done       the team marks a course class done {undo?}
  *   POST /students/:id/freeze           the member or the team freezes a paid membership {from, days}
  *   POST /batches/:id/trial             a customer books a trial {date, name}
  *   GET  /places/:id/trials             the coming trials (the team)
@@ -109,6 +110,7 @@ class ClassController
             }
             if ($method !== 'POST') throw new DomainException('Method not allowed', 405);
             if ($action === 'paid') return ['message' => 'Marked paid.', 'student' => ClassBatch::paid($db, $id, $user)];
+            if ($action === 'class-done') return ['message' => 'Saved.', 'student' => ClassCourse::markClass($db, $id, $user, ($this->body()['undo'] ?? false) === true)];
             if ($action === 'freeze') return ['message' => 'Frozen.', 'student' => ClassPlans::freeze($db, $id, $user, $this->body())];
             if ($action === 'leave') {
                 $s = ClassBatch::leave($db, $id, $user, (string)($this->body()['reason'] ?? ''));

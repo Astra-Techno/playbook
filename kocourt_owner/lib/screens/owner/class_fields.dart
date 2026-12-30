@@ -173,3 +173,32 @@ String trialLine(Map b, String Function(String) t, String Function(Object?) mone
   return (body: {'from': from, 'days': d}, error: null);
 }
 
+
+// ── Courses of a set number of classes (ClassCourse) ─────────────────────
+
+/// The course part of a batch body: {'course': null} for a monthly batch, else
+/// {'course': {sessions, note}}, or the first thing wrong.
+({Map<String, dynamic>? body, String? error}) courseFields({required bool on, required String sessions, required String note}) {
+  if (!on) return (body: {'course': null}, error: null);
+  final n = _int(sessions);
+  if (n == null || n < 1 || n > 100) return (body: null, error: 'A course has 1 to 100 classes');
+  final t = note.trim().replaceAll(RegExp(r'\s+'), ' ');
+  if (t.length > 120) return (body: null, error: 'Keep "what it includes" under 120 characters');
+  return (body: {'course': {'sessions': n, 'note': t}, 'plans': const [], 'freeze_days': 0}, error: null);
+}
+
+/// "15 classes · LLR included", or '' for a monthly batch.
+String courseLine(Map b, String Function(String) t) {
+  final c = b['course'];
+  if (c is! Map) return '';
+  final note = '${c['note'] ?? ''}'.trim();
+  return [t('{0} classes').replaceAll('{0}', '${c['sessions']}'), if (note.isNotEmpty) note].join(' · ');
+}
+
+/// "4 of 15 classes done", "Finished: all 15 classes", or ''.
+String courseProgress(Map s, String Function(String) t) {
+  final c = s['course'];
+  if (c is! Map) return '';
+  if (s['state'] == 'finished') return t('Finished: all {0} classes').replaceAll('{0}', '${c['sessions']}');
+  return t('{0} of {1} classes done').replaceAll('{0}', '${c['done']}').replaceAll('{1}', '${c['sessions']}');
+}
