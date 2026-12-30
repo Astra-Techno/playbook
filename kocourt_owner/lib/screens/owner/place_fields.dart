@@ -25,6 +25,11 @@ bool isServiceBusiness(Object? category) => serviceKinds.contains('$category');
 /// Booked through enquiries and quotes: a place by the session, or a service priced per job.
 bool isEnquiryBusiness(Object? category) => isSessionPlace(category) || isServiceBusiness(category);
 
+/// Any business that is not a sports venue booked by the hour: halls, services,
+/// appointments, home visits and classes. These have no sport, amenities or hourly rate.
+bool isOtherBusiness(Object? category) =>
+    isEnquiryBusiness(category) || isAppointmentBusiness(category) || isVisitBusiness(category) || isClassBusiness(category);
+
 int? _int(Object? v) => v is int ? v : (v is num ? v.toInt() : int.tryParse('${v ?? ''}'));
 double? _num(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
 

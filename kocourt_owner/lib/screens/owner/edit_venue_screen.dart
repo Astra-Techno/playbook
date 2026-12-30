@@ -9,6 +9,7 @@ import 'location_pick.dart';
 import '../../widgets/sheets/location_sheet.dart';
 import 'owner_copy.dart';
 import 'place_setup_screen.dart';
+import 'place_fields.dart';
 
 class EditVenueScreen extends StatefulWidget {
   final int? courtId;
@@ -36,7 +37,11 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
   // Adding: a sports venue (booked by the hour) or another kind of business, set up
   // next in Business setup. Null until the owner picks.
   bool? _sports;
-  bool get _business => isCreate && _sports == false;
+  // The saved kind of an existing business (hall, salon, plumber, tuition...); null for sports.
+  String? _category;
+  // A hall, service, salon, home service or class: no sport, amenities, hourly rate or
+  // pay-at-venue switch; those live in Business setup.
+  bool get _business => isCreate ? _sports == false : isOtherBusiness(_category);
   // Every kind of business the platform takes (hall, caterer, salon, plumber, tuition...),
   // picked here so Business setup opens on it.
   List<Map<String, dynamic>> _kinds = [];
@@ -84,6 +89,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
           _rateCtrl.text = '${c['hourly_rate'] ?? ''}';
           _descCtrl.text = c['description'] ?? '';
           _type = c['type'] ?? 'shuttle';
+          _category = c['category'] == null ? null : '${c['category']}';
           _imageUrl = c['image_url'];
           _openTimeCtrl.text = _clock(c['open_time']);
           _closeTimeCtrl.text = _clock(c['close_time']);
@@ -225,13 +231,13 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
         'location': _locationCtrl.text.trim(),
         'lat': _lat,
         'lng': _lng,
-        'type': _business ? 'other' : _type,
+        'type': isCreate && _business ? 'other' : _type,
         'hourly_rate': _rateCtrl.text.trim(),
         'description': _descCtrl.text.trim(),
         'image_url': _imageUrl ?? '',
         'open_time': _openTimeCtrl.text.trim(),
         'close_time': _closeTimeCtrl.text.trim(),
-        'amenities': _business ? <String>[] : _amenities,
+        'amenities': isCreate && _business ? <String>[] : _amenities,
         'landmark': _landmarkCtrl.text.trim(),
         'contact_phone': phone,
         'pay_at_venue': _payAtVenue,
@@ -270,7 +276,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: Text(isCreate ? ot('Add a business') : ot('Edit Venue'), style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(isCreate ? ot('Add a business') : (_business ? ot('Edit business') : ot('Edit Venue')), style: const TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           TextButton(
             onPressed: _canSave ? _save : null,
@@ -506,7 +512,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                     inputFormatters: const [IndianMobileFormatter()],
                     decoration: InputDecoration(labelText: ot('Phone customers can call (optional)'), hintText: '10-digit mobile', prefixText: '+91 '),
                   ),
-                  SwitchListTile(
+                  if (!_business) SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: _payAtVenue,
                     onChanged: (v) => setState(() => _payAtVenue = v),
@@ -548,7 +554,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Text(
-                        ot('Your lowest price, shown on your listing. You set your full prices in the next step.'),
+                        isCreate ? ot('Your lowest price, shown on your listing. You set your full prices in the next step.') : ot('Your lowest price, shown on your listing. Change your full prices in Business setup.'),
                         style: TextStyle(fontSize: 12, color: AppColors.textMuted, height: 1.4),
                       ),
                     ),
@@ -560,7 +566,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                   ),
                   const SizedBox(height: 16),
                   _label(ot('DESCRIPTION')),
-                  TextField(controller: _descCtrl, maxLines: 3, decoration: InputDecoration(hintText: ot('Facilities, parking, etc.'))),
+                  TextField(controller: _descCtrl, maxLines: 3, decoration: InputDecoration(hintText: _business ? ot('What you offer, and anything customers should know') : ot('Facilities, parking, etc.'))),
                   if (!_business) ...[
                   const SizedBox(height: 16),
                   _label(ot('AMENITIES')),
