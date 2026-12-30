@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
@@ -9,6 +10,7 @@ import 'ghost_places.dart' show placesToShow;
 import 'widgets/ghost_card.dart';
 import '../places/places_body.dart';
 import 'section_art.dart';
+import 'for_you.dart' show ForYouHeading;
 import 'section_landing.dart';
 import '../../core/lang.dart';
 
@@ -292,69 +294,71 @@ class _UpcomingStripState extends State<UpcomingStrip> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 6, 12, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(tr('Upcoming'), style: AppFonts.display(fontSize: 18, color: brand.ink)),
-              ),
-              TextButton(onPressed: () => context.push('/bookings'), child: Text(tr('All bookings'))),
-            ],
-          ),
-        ),
+        ForYouHeading(tr('Upcoming'), link: tr('All bookings'), onLink: () => context.push('/bookings')),
         SizedBox(
-          height: 112,
+          height: 80,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             itemCount: _items.length,
             separatorBuilder: (_, _) => const SizedBox(width: 10),
             itemBuilder: (context, i) {
-              final c = upcomingCard(_items[i]);
+              final item = _items[i];
+              final c = upcomingCard(item);
+              final start = DateTime.tryParse('${item['start'] ?? ''}'.replaceFirst(' ', 'T'));
               final accent = c.urgent ? AppColors.accentDark : brand.primary;
               return Semantics(
                 button: true,
                 label: '${c.top}, ${c.title}, ${c.line}',
                 excludeSemantics: true,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: c.route == null ? null : () => context.push(c.route!).then((_) => _load()),
-                  child: Container(
-                    width: 236,
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                    decoration: BoxDecoration(
-                      color: c.urgent ? AppColors.accent.withValues(alpha: 0.14) : Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: c.urgent ? AppColors.accentDark.withValues(alpha: 0.5) : AppColors.playerBorder),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          c.top,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: accent),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          c.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                        ),
-                        if (c.line.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            c.line,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                child: Material(
+                  color: c.urgent ? const Color(0xFFFFF4DF) : Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: c.route == null ? null : () => context.push(c.route!).then((_) => _load()),
+                    child: Container(
+                      width: 272,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: c.urgent ? AppColors.accentDark.withValues(alpha: 0.45) : AppColors.playerBorder),
+                      ),
+                      child: Row(
+                        children: [
+                          // A ticket stub: the day and month, in navy, or amber when it needs the customer.
+                          Container(
+                            width: 54,
+                            height: 58,
+                            decoration: BoxDecoration(color: c.urgent ? AppColors.amber : brand.primary, borderRadius: BorderRadius.circular(13)),
+                            child: start == null
+                                ? Icon(Icons.receipt_long_rounded, color: c.urgent ? brand.primary : AppColors.amber)
+                                : Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text('${start.day}',
+                                          style: TextStyle(fontSize: 21, height: 1.05, fontWeight: FontWeight.w800, color: c.urgent ? brand.primary : Colors.white)),
+                                      Text(DateFormat('MMM').format(start).toUpperCase(),
+                                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: c.urgent ? brand.primary : AppColors.amber)),
+                                    ],
+                                  ),
                           ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(c.top, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: accent)),
+                                Text(c.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: brand.ink)),
+                                if (c.line.isNotEmpty)
+                                  Text(c.line, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted, size: 20),
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),

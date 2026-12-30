@@ -128,6 +128,7 @@ final class AdminDashboard
         };
         return [
             ['key' => 'licences', 'label' => 'Licences to check', 'count' => $safe("SELECT COUNT(*) FROM place_licences WHERE status = 'pending'"), 'page' => 'licences'],
+            ['key' => 'changes', 'label' => 'Business changes to approve', 'count' => $safe("SELECT COUNT(*) FROM court_change_requests WHERE status = 'pending'"), 'page' => 'changes'],
             ['key' => 'reviews', 'label' => 'Businesses waiting for review', 'count' => $n("SELECT COUNT(*) FROM courts WHERE publication_state = 'pending_review'"), 'page' => 'businesses?status=pending_review'],
             ['key' => 'claims', 'label' => 'Claims to check', 'count' => $n("SELECT COUNT(*) FROM courts WHERE claim_status = 'pending'"), 'page' => 'claims'],
             ['key' => 'refunds', 'label' => 'Refunds needing a person', 'count' => $safe("SELECT COUNT(*) FROM refund_requests WHERE status IN ('failed', 'manual_review')")

@@ -42,12 +42,31 @@ import '../screens/payments/payment_history_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
+/// A page opened with nothing under it (after a booking, or from a notification) goes back
+/// to Home instead of closing the app.
+class BackHome extends StatelessWidget {
+  const BackHome({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final below = Navigator.of(context).canPop();
+    return PopScope(
+      canPop: below,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) GoRouter.of(context).go('/');
+      },
+      child: child,
+    );
+  }
+}
+
 CustomTransitionPage<void> _slideFadePage(Widget child, GoRouterState state) {
   return CustomTransitionPage(
     key: state.pageKey,
     // Keyed by path: going from /courts/1 to /courts/2 reuses the page, and without
     // this the screen kept showing the first id's data.
-    child: KeyedSubtree(key: ValueKey(state.uri.path), child: child),
+    child: KeyedSubtree(key: ValueKey(state.uri.path), child: BackHome(child: child)),
     transitionDuration: const Duration(milliseconds: 320),
     reverseTransitionDuration: const Duration(milliseconds: 280),
     transitionsBuilder: pushPageTransition,
@@ -60,7 +79,7 @@ CustomTransitionPage<void> _ticketPage(Widget child, GoRouterState state) {
     key: state.pageKey,
     // Keyed by path: going from /courts/1 to /courts/2 reuses the page, and without
     // this the screen kept showing the first id's data.
-    child: KeyedSubtree(key: ValueKey(state.uri.path), child: child),
+    child: KeyedSubtree(key: ValueKey(state.uri.path), child: BackHome(child: child)),
     transitionDuration: const Duration(milliseconds: 520),
     reverseTransitionDuration: const Duration(milliseconds: 260),
     transitionsBuilder: ticketPageTransition,

@@ -53,12 +53,12 @@ void main() {
       balanceOnline: false,
       instantBooking: false,
       gstRegistered: true,
-      gstin: ' 33aaaaa0000a1z5 ',
+      gstin: ' 33aaaaa0000a1z9 ',
     );
     expect(body['capacity'], 500);
     expect(body['details'], {'ac': 'full', 'rooms': 4, 'veg_only': true});
     expect(body['advance_percent'], 25);
-    expect(body['gstin'], '33AAAAA0000A1Z5');
+    expect(body['gstin'], '33AAAAA0000A1Z9');
     expect(body['instant_booking'], isFalse);
   });
 

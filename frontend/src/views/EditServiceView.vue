@@ -12,7 +12,8 @@ import { useToastStore } from '../stores/toast'
 import {
     ArrowLeft, Check, Camera, Loader2, LocateFixed,
     Wind, Flag, Target, Activity, CircleDot, Layers3, Dumbbell, Waves, Swords,
-    Sun, Moon, Lock, ChevronDown, Plus, Trash2
+    Sun, Moon, Lock, ChevronDown, Plus, Trash2,
+    Hourglass, ShieldCheck,
 } from 'lucide-vue-next'
 
 const route  = useRoute()
@@ -31,6 +32,17 @@ const showPeakHours = ref(false)
 
 // Gallery photos (existing courts only)
 const galleryPhotos   = ref([])
+// Once listed, changes to the main details wait for the KoCourt team.
+const needsApproval = ref(false)
+const pending = ref(null)
+const FIELD_NAMES = { name: 'Name', location: 'Location', lat: 'Location', lng: 'Location', landmark: 'Landmark', image_url: 'Cover photo', description: 'Description', contact_phone: 'Phone number' }
+const waitingNames = computed(() => {
+    const names = new Set(Object.keys(pending.value?.changes || {}).map(k => t(FIELD_NAMES[k] || k)))
+    const n = pending.value?.photos?.length || 0
+    if (n) names.add(n === 1 ? t('1 new photo') : t('{0} new photos').replace('{0}', n))
+    return [...names]
+})
+const refreshPending = () => axios.get(`/courts/${courtId}`).then(r => { pending.value = r.data?.court?.pending_changes || null }).catch(() => {})
 const galleryUploading = ref(false)
 const deletingPhotoId  = ref(null)
 
@@ -44,8 +56,8 @@ const uploadGalleryPhoto = async (event) => {
         const uploadRes = await axios.post('/upload', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
         const url = uploadRes.data.url
         const res = await axios.post('/court-photos', { court_id: courtId, owner_id: auth.user?.id, url })
-        galleryPhotos.value.push({ id: res.data.id, url })
-        toast.success('Photo added')
+        galleryPhotos.value.push({ id: res.data.id, url, pending: !!res.data.pending })
+        if (res.data.pending) { toast.success(t('Photo added. It shows once KoCourt approves it.')); refreshPending() } else toast.success('Photo added')
     } catch { toast.error('Upload failed') }
     finally { galleryUploading.value = false; event.target.value = '' }
 }
@@ -55,6 +67,7 @@ const deleteGalleryPhoto = async (photo) => {
     try {
         await axios.delete(`/court-photos/${photo.id}`, { data: { owner_id: auth.user?.id } })
         galleryPhotos.value = galleryPhotos.value.filter(p => p.id !== photo.id)
+        if (needsApproval.value) refreshPending()
     } catch { toast.error('Failed to delete') }
     finally { deletingPhotoId.value = null }
 }
@@ -144,6 +157,10 @@ onMounted(async () => {
             peak_members_only:  !!court.peak_members_only,
             amenities:          Array.isArray(court.amenities) ? [...court.amenities] : [],
         })
+        needsApproval.value = !!court.changes_need_approval
+        pending.value = court.pending_changes || null
+        // The form shows what the owner asked for while it waits, so a second edit builds on it.
+        for (const [k, v] of Object.entries(pending.value?.changes || {})) if (k in form.value) form.value[k] = v ?? ''
     } catch { toast.error('Could not load court') }
     finally { loading.value = false }
 })
@@ -216,8 +233,8 @@ const save = async () => {
                 return
             }
         } else {
-            await axios.put(`/courts/${courtId}`, { ...form.value, owner_id: auth.user?.id })
-            toast.success('Service updated!')
+            const res = await axios.put(`/courts/${courtId}`, { ...form.value, owner_id: auth.user?.id })
+            toast.success(res.data?.pending_changes ? t('Saved. Changes to your name, location, photos or details show once KoCourt approves them.') : 'Service updated!')
         }
         router.replace('/my-venues')
     } catch { toast.error(isCreate ? 'Failed to add venue' : 'Update failed') }
@@ -249,6 +266,16 @@ const save = async () => {
 
         <div v-else class="px-4 py-5 space-y-4 pb-8">
 
+            <!-- ── Changes wait for the KoCourt team once listed ── -->
+            <div v-if="!isCreate && needsApproval" class="flex gap-2.5 rounded-2xl p-3"
+                :class="waitingNames.length ? 'bg-amber-100/70' : 'bg-slate-100'" role="status">
+                <component :is="waitingNames.length ? Hourglass : ShieldCheck" :size="18" class="shrink-0 mt-0.5" :class="waitingNames.length ? 'text-amber-700' : 'text-primary'" />
+                <div>
+                    <p class="text-[13.5px] font-bold text-primary">{{ waitingNames.length ? t('Waiting for KoCourt approval') : t('Changes are checked by KoCourt') }}</p>
+                    <p class="text-[12.5px] text-on-surface-variant leading-snug mt-0.5">{{ waitingNames.length ? waitingNames.join(', ') + '. ' + t('Customers see your old details until then.') : t('Name, location, photos, description and phone number show once the KoCourt team approves them. Prices and hours change at once.') }}</p>
+                </div>
+            </div>
+
             <!-- ── Business type: category, then sub category ── -->
             <div class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm space-y-3">
                 <p class="text-[15px] font-extrabold text-on-surface">{{ t('Business type') }}</p>
@@ -258,13 +285,13 @@ const save = async () => {
                     <IconSelect v-else-if="kindRows.length" :key="'sub-' + sector" v-model="kindKey" :options="kindRows" :label="t('Sub category')" :placeholder="t('Choose a sub category')" />
                 </template>
                 <template v-else-if="!isBusiness">
-                    <IconSelect :model-value="'sports'" :options="sectorOptions.filter(o => o.value === 'sports')" :label="t('Category')" />
-                    <IconSelect v-model="form.type" :options="sportRows" :label="t('Sub category')" />
+                    <IconSelect :model-value="'sports'" :options="sectorOptions.filter(o => o.value === 'sports')" :label="t('Category')" disabled />
+                    <IconSelect v-model="form.type" :options="sportRows" :label="t('Sub category')" :disabled="needsApproval" />
                 </template>
                 <template v-else>
-                    <IconSelect model-value="saved" :options="[{ value: 'saved', label: savedKind ? label(savedKind, 'sector_label') : t('Another business'), ...look(savedKind?.sector) }]" :label="t('Category')" />
-                    <IconSelect model-value="saved" :options="[{ value: 'saved', label: savedKind ? label(savedKind) : savedCategory, ...look(savedKind?.sector, savedKind && kindIcon(savedKind.icon, savedKind.sector)) }]" :label="t('Sub category')" />
-                    <p class="text-[12px] text-outline">{{ t('To change it, open Business setup.') }}</p>
+                    <IconSelect model-value="saved" :options="[{ value: 'saved', label: savedKind ? label(savedKind, 'sector_label') : t('Another business'), ...look(savedKind?.sector) }]" :label="t('Category')" disabled />
+                    <IconSelect model-value="saved" :options="[{ value: 'saved', label: savedKind ? label(savedKind) : savedCategory, ...look(savedKind?.sector, savedKind && kindIcon(savedKind.icon, savedKind.sector)) }]" :label="t('Sub category')" disabled />
+                    <p class="text-[12px] text-outline">{{ t('Your business type is set. To change it, contact the KoCourt team.') }}</p>
                 </template>
             </div>
             <template v-if="!isCreate || sector">
@@ -344,6 +371,7 @@ const save = async () => {
                     <div v-for="photo in galleryPhotos" :key="photo.id"
                         class="relative aspect-square rounded-xl overflow-hidden bg-gray-100">
                         <img :src="photo.url" class="w-full h-full object-cover" />
+                        <span v-if="photo.pending" class="absolute inset-x-0 bottom-0 bg-amber-400 text-primary text-[10.5px] font-bold text-center py-0.5">{{ t('Waiting') }}</span>
                         <button @click="deleteGalleryPhoto(photo)" :disabled="deletingPhotoId === photo.id"
                             class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 flex items-center justify-center active:scale-90 transition-transform">
                             <Loader2 v-if="deletingPhotoId === photo.id" :size="11" class="animate-spin text-white" />

@@ -16,6 +16,19 @@ class OwnerAppShell extends StatefulWidget {
 
 class _OwnerAppShellState extends State<OwnerAppShell> {
   int _currentIndex = 0;
+  // The tabs visited before this one, so back steps through them and only closes the app from the first.
+  final List<int> _visited = [];
+
+  void _openTab(int index) {
+    if (index == _currentIndex) return;
+    _visited.remove(index);
+    if (index == 0) {
+      _visited.clear();
+    } else {
+      _visited.add(_currentIndex);
+    }
+    _currentIndex = index;
+  }
 
   static const _tabs = [
     (AppIcons.layoutGrid, 'venues'),
@@ -33,7 +46,12 @@ class _OwnerAppShellState extends State<OwnerAppShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: _currentIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _currentIndex = _visited.isEmpty ? 0 : _visited.removeLast());
+      },
+      child: Scaffold(
       // Rebuilt when the owner switches language, so open tabs redraw in it.
       body: ValueListenableBuilder<String>(
         valueListenable: ownerLanguage,
@@ -56,7 +74,7 @@ class _OwnerAppShellState extends State<OwnerAppShell> {
           // The same bar as the customer app: the open tab in purple, no pill.
           pill: false,
           currentIndex: _currentIndex,
-          onTap: (index) => setState(() => _currentIndex = index),
+          onTap: (index) => setState(() => _openTab(index)),
           items: [
             for (var i = 0; i < _tabs.length; i++)
               AppNavItem(
@@ -68,6 +86,7 @@ class _OwnerAppShellState extends State<OwnerAppShell> {
           ],
         ),
       ),
+    ),
     );
   }
 }

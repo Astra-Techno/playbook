@@ -158,14 +158,16 @@ $note->execute([$owner['id']]);
 check($note->fetchColumn() === 'Licence ran out', 'the last one says it ran out');
 
 // ── A change of kind ───────────────────────────────────────────────────────
-PlaceSetup::save($db, $court(), $owner, ['category' => 'plumber', 'per_window' => 1]);
+// The business type is fixed once listed; the KoCourt team changes it.
+$kocourt = ['id' => $owner['id'], 'name' => 'KoCourt team', 'role' => 'admin'];
+PlaceSetup::save($db, $court(), $kocourt, ['category' => 'plumber', 'per_window' => 1]);
 check($court()['licence_until'] === null && VenuePublicationPolicy::visible($court()), 'as a plumber it needs no licence');
-PlaceSetup::save($db, $court(), $owner, ['category' => 'electrician', 'per_window' => 1]);
+PlaceSetup::save($db, $court(), $kocourt, ['category' => 'electrician', 'per_window' => 1]);
 check($court()['licence_until'] === $in(20) && $listed(), 'back as an electrician, its approved licence counts again');
-PlaceSetup::save($db, $court(), $owner, ['category' => 'pest_control', 'per_window' => 1]);
+PlaceSetup::save($db, $court(), $kocourt, ['category' => 'pest_control', 'per_window' => 1]);
 check(!$listed() && LicenceCheck::forOwner($db, $court())['state'] === 'none', 'an electrician licence does not cover pest control');
 $pest = LicenceCheck::submit($db, $court(), $owner, $form, $file($png), false);
-PlaceSetup::save($db, $court(), $owner, ['category' => 'electrician', 'per_window' => 1]);
+PlaceSetup::save($db, $court(), $kocourt, ['category' => 'electrician', 'per_window' => 1]);
 check(str_contains((string)refusal(fn() => LicenceCheck::review($db, $pest['pending']['id'], $admin, 'approve', [])), 'changed its kind'), 'a licence sent for another kind cannot be approved');
 
 // ── Who can do what (controller rules) ─────────────────────────────────────

@@ -52,7 +52,7 @@ CustomTransitionPage<void> _slideFadePage(Widget child, GoRouterState state) {
     key: state.pageKey,
     // Keyed by path: going from /courts/1 to /courts/2 reuses the page, and without
     // this the screen kept showing the first id's data.
-    child: KeyedSubtree(key: ValueKey(state.uri.path), child: child),
+    child: KeyedSubtree(key: ValueKey(state.uri.path), child: _BackHome(child: child)),
     transitionDuration: const Duration(milliseconds: 320),
     reverseTransitionDuration: const Duration(milliseconds: 280),
     transitionsBuilder: pushPageTransition,
@@ -202,4 +202,23 @@ GoRouter createOwnerRouter(AuthProvider auth) {
       ),
     ],
   );
+}
+
+/// A page opened with nothing under it (from a notification) goes back to the first tab
+/// instead of closing the app.
+class _BackHome extends StatelessWidget {
+  const _BackHome({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final below = Navigator.of(context).canPop();
+    return PopScope(
+      canPop: below,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) GoRouter.of(context).go('/');
+      },
+      child: child,
+    );
+  }
 }

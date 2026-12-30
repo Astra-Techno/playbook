@@ -140,9 +140,9 @@ const slideCount = computed(() => banners.value.length || slides.value.length)
 const freeCards = computed(() => [
     ...freeNow.value.slice(0, 3).map(x => ({
         key: `c${x.c.id}`, when: `${t('Free')} ${hourLabel(x.h)}`, kind: sportName(x.c) || t('Sports'), name: x.c.name,
-        line: rateOf(x.c) != null ? t('{0} an hour').replace('{0}', rupees(rateOf(x.c))) : x.c.location, to: `/courts/${x.c.id}`,
+        line: rateOf(x.c) != null ? t('{0} an hour').replace('{0}', rupees(rateOf(x.c))) : x.c.location, to: `/courts/${x.c.id}`, section: 'sports',
     })),
-    ...near.value.free_now.map(x => ({ key: `p${x.id}`, when: freeWhen(x), kind: nearKind(x), name: x.name, line: nearPrice(x) || x.location, to: nearLink(x) })),
+    ...near.value.free_now.map(x => ({ key: `p${x.id}`, when: freeWhen(x), kind: nearKind(x), name: x.name, line: nearPrice(x) || x.location, to: nearLink(x), section: x.section || 'sports' })),
 ].slice(0, 8))
 // An offer's badge ("20% OFF") per place, for the ribbon on its photo card.
 const ribbons = computed(() => Object.fromEntries(offers.value.map(o => [String(o.court_id ?? o.place?.id), label(o, 'badge')])))
@@ -273,7 +273,10 @@ onUnmounted(() => clearInterval(timer))
 
         <!-- Popular near you: tall photo cards, an offer ribbon where the place runs one -->
         <template v-if="popularCards.length">
-            <h2 class="px-5 pb-2.5 pt-6 text-[19px] font-extrabold text-on-surface">{{ place ? t('Popular in {0}').replace('{0}', place) : t('Popular near you') }}</h2>
+            <div class="px-5 pb-2.5 pt-[22px]">
+                <h2 class="truncate text-[18.5px] font-extrabold text-on-surface">{{ t('Popular near you') }}</h2>
+                <p v-if="place" class="truncate text-[12.5px] text-on-surface-variant">{{ place }}</p>
+            </div>
             <div class="flex gap-3 overflow-x-auto px-5 pb-1 scrollbar-hide">
                 <button v-for="c in popularCards" :key="c.key" type="button" class="w-[148px] shrink-0 text-left" :aria-label="[c.name, c.line, c.ribbon].filter(Boolean).join(', ')" @click="router.push(c.to)">
                     <span class="relative flex h-[190px] w-full items-center justify-center overflow-hidden rounded-2xl p-7" :style="{ background: sectionTint(c.section).bg }">
@@ -295,18 +298,23 @@ onUnmounted(() => clearInterval(timer))
 
         <!-- Free right now -->
         <template v-if="freeCards.length">
-            <div class="flex items-end px-5 pb-2.5 pt-6">
-                <h2 class="flex-1 text-[19px] font-extrabold text-on-surface">{{ t('Free right now') }}</h2>
-                <button v-if="freeNow.length" type="button" class="text-[13px] font-bold text-primary" @click="router.push('/sports')">{{ t('See all') }}</button>
+            <div class="flex items-center px-5 pb-2.5 pt-[22px]">
+                <h2 class="flex-1 truncate text-[18.5px] font-extrabold text-on-surface">{{ t('Free right now') }}</h2>
+                <button v-if="freeNow.length" type="button" class="flex items-center text-[13.5px] font-bold text-primary" @click="router.push('/sports')">{{ t('See all') }}<ChevronRight :size="17" /></button>
             </div>
             <div class="flex gap-2.5 overflow-x-auto px-5 pb-1 scrollbar-hide">
                 <button v-for="x in freeCards" :key="x.key" type="button"
-                    class="flex h-[128px] w-[168px] shrink-0 flex-col rounded-[18px] border border-outline-variant bg-white p-3.5 text-left"
+                    class="flex w-[264px] shrink-0 items-center gap-3 rounded-[18px] border border-outline-variant bg-white p-3 text-left"
                     @click="router.push(x.to)">
-                    <span class="flex items-center gap-1.5 text-[12px] font-extrabold text-[#15803D]"><span class="h-2 w-2 rounded-full bg-[#16A34A]"></span>{{ x.when }}</span>
-                    <span class="mt-2 truncate text-[11px] font-extrabold uppercase tracking-[0.8px] text-on-surface-variant">{{ x.kind }}</span>
-                    <span class="line-clamp-2 text-[15px] font-bold leading-[1.25] text-on-surface">{{ x.name }}</span>
-                    <span class="mt-auto truncate text-[12.5px] text-on-surface-variant">{{ x.line }}</span>
+                    <span class="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[14px] p-2" :style="{ background: sectionTint(x.section).bg }">
+                        <img v-if="sectionArt(x.section)" :src="sectionArt(x.section)" alt="" class="h-full w-full object-contain" />
+                        <component :is="sectionIcon(x.section)" v-else :size="22" :style="{ color: sectionTint(x.section).fg }" />
+                    </span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block truncate text-[15px] font-bold text-on-surface">{{ x.name }}</span>
+                        <span class="block truncate text-[12.5px] text-on-surface-variant">{{ [x.kind, x.line].filter(Boolean).join(' · ') }}</span>
+                        <span class="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-[#DCFCE7] px-2 py-[3px] text-[11.5px] font-extrabold text-[#15803D]"><span class="h-1.5 w-1.5 rounded-full bg-[#16A34A]"></span>{{ x.when }}</span>
+                    </span>
                 </button>
             </div>
         </template>
@@ -342,7 +350,10 @@ onUnmounted(() => clearInterval(timer))
 
         <!-- Trending: booked most this week -->
         <template v-if="home.trending.length">
-            <h2 class="px-5 pb-2.5 pt-6 text-[19px] font-extrabold text-on-surface">{{ place ? t('Trending in {0}').replace('{0}', place) : t('Trending near you') }}</h2>
+            <div class="px-5 pb-2.5 pt-[22px]">
+                <h2 class="truncate text-[18.5px] font-extrabold text-on-surface">{{ t('Trending near you') }}</h2>
+                <p v-if="place || t('Booked most this week')" class="truncate text-[12.5px] text-on-surface-variant">{{ place || t('Booked most this week') }}</p>
+            </div>
             <div class="flex gap-3 overflow-x-auto px-5 pb-1 scrollbar-hide">
                 <button v-for="x in home.trending" :key="`t${x.id}`" type="button"
                     class="flex w-[196px] shrink-0 flex-col overflow-hidden rounded-[18px] border border-outline-variant bg-white pb-3 text-left" @click="router.push(nearLink(x))">
@@ -393,7 +404,10 @@ onUnmounted(() => clearInterval(timer))
 
         <!-- Top rated near you: a numbered list -->
         <template v-if="home.top_rated.length">
-            <h2 class="px-5 pb-2.5 pt-6 text-[19px] font-extrabold text-on-surface">{{ place ? t('Top rated in {0}').replace('{0}', place) : t('Top rated near you') }}</h2>
+            <div class="px-5 pb-2.5 pt-[22px]">
+                <h2 class="truncate text-[18.5px] font-extrabold text-on-surface">{{ t('Top rated near you') }}</h2>
+                <p v-if="place" class="truncate text-[12.5px] text-on-surface-variant">{{ place }}</p>
+            </div>
             <div class="mx-5 divide-y divide-outline-variant rounded-[18px] border border-outline-variant bg-white">
                 <button v-for="(x, i) in home.top_rated" :key="`r${x.id}`" type="button" class="flex w-full items-center gap-3 px-3.5 py-2.5 text-left" @click="router.push(nearLink(x))">
                     <span class="w-6 shrink-0 text-[22px] font-extrabold text-primary">{{ i + 1 }}</span>

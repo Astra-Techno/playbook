@@ -20,6 +20,8 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _currentIndex = 0;
+  // The tabs visited before this one, so back steps through them and only closes the app from Home.
+  final List<int> _visited = [];
   bool _navVisible = true;
   Timer? _navTimer;
 
@@ -77,7 +79,16 @@ class _AppShellState extends State<AppShell> {
     final tabMotion = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 180);
-    return Scaffold(
+    return PopScope(
+      canPop: _currentIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        setState(() {
+          _currentIndex = _visited.isEmpty ? 0 : _visited.removeLast();
+          _navVisible = true;
+        });
+      },
+      child: Scaffold(
       body: NotificationListener<ScrollNotification>(
         onNotification: _onScroll,
         child: AnimatedSwitcher(
@@ -110,10 +121,19 @@ class _AppShellState extends State<AppShell> {
           currentIndex: _currentIndex,
           pill: false,
           onTap: (index) => setState(() {
+            if (index != _currentIndex) {
+              _visited.remove(index);
+              if (index == 0) {
+                _visited.clear();
+              } else {
+                _visited.add(_currentIndex);
+              }
+            }
             _currentIndex = index;
             _navVisible = true;
           }),
         ),
+      ),
       ),
     );
   }

@@ -169,7 +169,8 @@ check(count($rows) === 2 && in_array((float)$q['amount'], array_map(fn($r) => (f
 
 // ── 4. Changing the kind of place ──────────────────────────────────────────
 $club = $venue('sports');
-$save = fn(array $v, string $kind) => PlaceSetup::save($db, $v['court'](), $v['owner'], ['category' => $kind]);
+// The business type is fixed once listed; the KoCourt team changes it.
+$save = fn(array $v, string $kind) => PlaceSetup::save($db, $v['court'](), ['role' => 'admin'] + $v['owner'], ['category' => $kind]);
 $plan = $insert('plans', ['court_id' => $club['id'], 'name' => 'Monthly', 'price' => 1000, 'duration_days' => 30, 'slot_type' => 'morning_peak']);
 $member = $insert('user_subscriptions', ['user_id' => $user('Member')['id'], 'plan_id' => $plan, 'court_id' => $club['id'], 'slot_type' => 'morning_peak', 'start_date' => $today, 'end_date' => $date, 'status' => 'active']);
 check(str_contains((string)refusal(fn() => $save($club, 'hall')), '1 active member'), 'a sports venue with an active member cannot become a hall');

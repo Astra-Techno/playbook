@@ -9,6 +9,7 @@ const props = defineProps({
     options: { type: Array, default: () => [] },
     placeholder: { type: String, default: '' },
     label: { type: String, default: '' },
+    disabled: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update:modelValue', 'change'])
 const open = ref(false)
@@ -29,13 +30,13 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', away))
 <template>
     <div ref="root" class="relative">
         <span v-if="label" class="block text-xs font-semibold text-on-surface-variant mb-1">{{ label }}</span>
-        <button type="button" :aria-label="label" aria-haspopup="listbox" :aria-expanded="open" @click="open = !open"
-            class="w-full flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-left focus:outline-none focus:ring-2">
+        <button type="button" :aria-label="label" aria-haspopup="listbox" :aria-expanded="open" :disabled="disabled" @click="open = !open"
+            class="w-full flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-left focus:outline-none focus:ring-2" :class="disabled && 'bg-gray-50 cursor-not-allowed opacity-90'">
             <span v-if="picked" class="w-8 h-8 rounded-[9px] flex items-center justify-center shrink-0" :style="{ background: picked.bg, color: picked.fg }">
                 <component :is="picked.icon" :size="17" />
             </span>
             <span class="flex-1 truncate text-sm" :class="picked ? 'font-semibold text-on-surface' : 'text-outline'">{{ picked ? picked.label : placeholder }}</span>
-            <ChevronDown :size="18" class="text-on-surface-variant shrink-0 transition-transform" :class="open && 'rotate-180'" />
+            <ChevronDown v-if="!disabled" :size="18" class="text-on-surface-variant shrink-0 transition-transform" :class="open && 'rotate-180'" />
         </button>
         <ul v-if="open" role="listbox"
             class="absolute z-40 mt-1 w-full max-h-80 overflow-auto rounded-2xl bg-white py-1.5 shadow-xl ring-1 ring-black/5">

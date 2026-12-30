@@ -76,10 +76,12 @@ $setup = PlaceSetup::save($db, $court(), $owner, ['category' => 'salon', 'at_onc
 check($setup['appointment']['at_once'] === 2 && $setup['appointment']['open_time'] === '09:00' && $setup['appointment']['closed_days'] === [$closedDay], 'setup: chairs, hours, closed day');
 check($setup['ready'] === ['menu'], 'not ready without a menu');
 // A dentist sets up like any appointment business, but stays hidden until its registration is checked.
-$dentist = PlaceSetup::save($db, $court(), $owner, ['category' => 'dentist', 'at_once' => 1]);
+// The business type is fixed once listed; the KoCourt team changes it.
+$kocourt = ['id' => $owner['id'], 'name' => 'KoCourt team', 'role' => 'admin'];
+$dentist = PlaceSetup::save($db, $court(), $kocourt, ['category' => 'dentist', 'at_once' => 1]);
 check(in_array('licence', $dentist['ready'], true) && $dentist['licence']['state'] === 'none' && !$dentist['licence']['cleared'], 'a dentist waits for the registration check');
 check(!VenuePublicationPolicy::visible($court()), 'and customers cannot find it meanwhile');
-PlaceSetup::save($db, $court(), $owner, ['category' => 'salon', 'at_once' => 2]);
+PlaceSetup::save($db, $court(), $kocourt, ['category' => 'salon', 'at_once' => 2]);
 Appointment::saveMenuItem($db, $court(), ['name' => 'Haircut', 'minutes' => 30, 'price' => 150], null);
 Appointment::saveMenuItem($db, $court(), ['name' => 'Shave', 'minutes' => 15, 'price' => 60], null);
 $menu = Appointment::saveMenuItem($db, $court(), ['name' => 'Old style', 'minutes' => 20, 'price' => 90], null);
@@ -166,7 +168,7 @@ check(str_starts_with((string)$s->fetchColumn(), 'Appointment at '), 'the remind
 check(Appointment::reminders($db, $now) === 0, 'and only once');
 
 // The kind cannot change while appointments are ahead.
-check(str_contains((string)refusal(fn() => PlaceSetup::save($db, $court(), $owner, ['category' => 'caterer', 'events_at_once' => 1])), 'bookings still to come'), 'no switching kind with appointments ahead');
+check(str_contains((string)refusal(fn() => PlaceSetup::save($db, $court(), $kocourt, ['category' => 'caterer', 'events_at_once' => 1])), 'bookings still to come'), 'no switching kind with appointments ahead');
 
 echo $failed ? "\n$failed failed\n" : "\nall passed\n";
 exit($failed ? 1 : 0);
