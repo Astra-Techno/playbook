@@ -1726,4 +1726,6 @@ const playerTamil = <String, String>{
   'Classes done': 'முடிந்த வகுப்புகள்',
   'for the course': 'பாடநெறிக்கு',
   'Once for the course, to the teacher': 'பாடநெறிக்கு ஒருமுறை, ஆசிரியரிடம்',
+  'Pay a token of {0} now to book the date. The rest is due later.': 'தேதியை உறுதிசெய்ய இப்போது {0} டோக்கன் செலுத்துங்கள். மீதி பின்னர் செலுத்தலாம்.',
+  'Pay {0} token to book': '{0} டோக்கன் செலுத்தி முன்பதிவு',
 };

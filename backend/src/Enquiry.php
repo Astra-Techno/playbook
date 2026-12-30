@@ -11,7 +11,8 @@ require_once __DIR__ . '/Notify.php';
  * Enquiries and quotes for places booked by the session (docs/day-booking/DESIGN.md §6, PR 4).
  *
  *   player: dates + sessions, event, guests, message → enquiry 'new' (dates not held)
- *   venue:  quote (price for everything, note, valid 24/48/72 h) → 'quoted', dates held
+ *   venue:  quote (price for everything, note, valid 24/48/72 h or 7/14 days, an optional token
+ *           advance instead of the usual advance) → 'quoted', dates held
  *           for that player until the quote expires; a new quote replaces the old one
  *   player: pays the advance at the quoted price → 'booked'
  *   player: one service enquiry sent to up to MAX_SEVERAL businesses of one kind; they share
@@ -30,7 +31,9 @@ final class Enquiry
     public const EXPIRED = 'expired';
     public const WITHDRAWN = 'withdrawn';
 
-    public const VALID_HOURS = [24, 48, 72];
+    // 7 and 14 days are for peak dates booked months ahead, while the family decides.
+    public const VALID_HOURS = [24, 48, 72, 168, 336];
+    public const MIN_TOKEN = 500;
     public const UNANSWERED_DAYS = 14;
     public const EXPIRING_HOURS = 6;
     public const MAX_OPEN_PER_PLACE = 1;
@@ -87,6 +90,26 @@ final class Enquiry
     {
         $days = (int)round((strtotime(substr($dueAt, 0, 10)) - strtotime(substr($now, 0, 10))) / 86400);
         return [3 => 'due-3', 0 => 'due-0', -1 => 'overdue'][$days] ?? null;
+    }
+
+    /**
+     * A token advance in paise, or the refusal: at least ₹500, and less than the business's usual
+     * advance on this price (else it is no token).
+     */
+    private static function tokenRefusal(PDO $db, int $courtId, int $token, float $price): int
+    {
+        $stmt = $db->prepare('SELECT advance_percent FROM booking_profiles WHERE court_id = ?');
+        $stmt->execute([$courtId]);
+        $usual = (int)floor($price * (float)($stmt->fetchColumn() ?: 25) / 100);
+        if ($usual <= self::MIN_TOKEN) throw new InvalidArgumentException('This price is too small for a token. Leave the token out.');
+        if ($token < self::MIN_TOKEN || $token >= $usual) throw new InvalidArgumentException('The token: ₹' . number_format(self::MIN_TOKEN) . ' to less than the usual advance of ₹' . number_format($usual));
+        return $token * 100;
+    }
+
+    /** What the family pays now: the token if the quote asks one and it is less, else the usual advance. */
+    public static function advanceWith(?int $tokenPaise, int $advancePaise): int
+    {
+        return $tokenPaise !== null && $tokenPaise > 0 ? min($advancePaise, $tokenPaise) : $advancePaise;
     }
 
     /** The quote's end, from now and the hours the venue chose. */
@@ -230,7 +253,10 @@ final class Enquiry
         $price = $body['price'] ?? null;
         if (!is_numeric($price) || (float)$price <= 0 || (float)$price > 10000000) throw new InvalidArgumentException('Enter the price for all the sessions');
         $hours = (int)($body['valid_hours'] ?? 48);
-        if (!in_array($hours, self::VALID_HOURS, true)) throw new InvalidArgumentException('A quote is valid for 24, 48 or 72 hours');
+        if (!in_array($hours, self::VALID_HOURS, true)) throw new InvalidArgumentException('A quote is valid for 24, 48 or 72 hours, or 7 or 14 days');
+        $token = $body['token'] ?? null;
+        $token = $token === null || $token === '' || $token === 0 ? null : $token;
+        if ($token !== null && (!is_numeric($token) || (int)$token != $token)) throw new InvalidArgumentException('The token in whole rupees');
         $note = trim((string)($body['note'] ?? ''));
         if (mb_strlen($note) > 300) throw new InvalidArgumentException('Keep the note under 300 characters');
         require_once __DIR__ . '/SlotLock.php';
@@ -255,12 +281,16 @@ final class Enquiry
                 }
             }
             $expires = self::expiresAt($now, $hours);
+            // A hold cannot run past the start of the event.
+            $first = min(array_column($picked['slots'], 'start_time'));
+            if ($expires >= $first) throw new InvalidArgumentException('The hold would end after the event starts. Choose a shorter one.');
+            $tokenPaise = $token !== null ? self::tokenRefusal($db, $courtId, (int)$token, (float)$price) : null;
             $key = 'enq' . $id . '_' . bin2hex(random_bytes(8));
             $hold = $db->prepare('INSERT INTO booking_holds (hold_key, user_id, court_id, sub_court_id, start_time, end_time, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
             foreach ($picked['slots'] as $s) $hold->execute([$key, (int)$enquiry['user_id'], $courtId, $picked['space'], $s['start_time'], $s['end_time'], $expires]);
             $paise = (int)round((float)$price * 100);
-            $db->prepare('UPDATE hall_enquiries SET status = ?, quote_paise = ?, quote_note = ?, quote_expires_at = ?, hold_key = ? WHERE id = ?')
-                ->execute([self::QUOTED, $paise, $note !== '' ? $note : null, $expires, $key, $id]);
+            $db->prepare('UPDATE hall_enquiries SET status = ?, quote_paise = ?, quote_note = ?, quote_expires_at = ?, hold_key = ?, token_paise = ? WHERE id = ?')
+                ->execute([self::QUOTED, $paise, $note !== '' ? $note : null, $expires, $key, $tokenPaise, $id]);
             $db->commit();
         } catch (Throwable $e) {
             if ($db->inTransaction()) $db->rollBack();
@@ -269,7 +299,8 @@ final class Enquiry
             SlotLock::release($db, $courtId);
         }
         self::tell($db, (int)$enquiry['user_id'], 'enquiry', 'Quote from ' . $enquiry['place'],
-            '₹' . number_format($paise / 100) . ' for your ' . $enquiry['event_type'] . '. The dates are held for you until ' . date('D j M, g:i A', strtotime($expires)) . '.',
+            '₹' . number_format($paise / 100) . ' for your ' . $enquiry['event_type'] . '. The dates are held for you until ' . date('D j M, g:i A', strtotime($expires)) . '.'
+                . ($tokenPaise !== null ? ' Pay a token of ₹' . number_format($tokenPaise / 100) . ' to book the date; the rest is due later.' : ''),
             $courtId, ['enquiry_id' => $id]);
         return self::find($db, $id);
     }
@@ -373,7 +404,8 @@ final class Enquiry
                 $w = $s ? DayBooking::window($s, $r['date']) : [null, null];
                 return ['date' => $r['date'], 'session_id' => (int)$r['session_id'], 'name' => $s['name'] ?? null, 'start' => $w[0], 'end' => $w[1]];
             }, $ranges),
-            'quote' => $e['quote_paise'] !== null ? ['price' => (int)$e['quote_paise'] / 100, 'note' => $e['quote_note'], 'expires_at' => $e['quote_expires_at']] : null,
+            'quote' => $e['quote_paise'] !== null ? ['price' => (int)$e['quote_paise'] / 100, 'note' => $e['quote_note'], 'expires_at' => $e['quote_expires_at'],
+                'token' => isset($e['token_paise']) && $e['token_paise'] !== null ? (int)$e['token_paise'] / 100 : null] : null,
             'payment_id' => ($e['booking_group'] ?? null) ? (int)substr((string)$e['booking_group'], 1) : null,
             'model' => BusinessCategory::model($e['category'] ?? null),
             'venue' => ServiceBooking::venueLine($db, $e),
