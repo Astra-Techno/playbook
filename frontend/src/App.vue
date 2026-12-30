@@ -65,7 +65,23 @@ onMounted(() => { if (auth.isLoggedIn) auth.refreshUser() })
 
 watch(() => route.path, () => {
     if (mainEl.value) mainEl.value.scrollTop = 0
+    navShown.value = true
 })
+
+// Like the big booking apps: the bottom bar hides while the page scrolls down, and shows again
+// on scrolling up, when scrolling stops, and always near the top.
+const navShown = ref(true)
+let lastTop = 0
+let navTimer = null
+function onMainScroll(e) {
+    const top = e.target.scrollTop
+    const delta = top - lastTop
+    lastTop = top
+    clearTimeout(navTimer)
+    if (top <= 80 || delta < -2) { navShown.value = true; return }
+    if (delta > 2) navShown.value = false
+    navTimer = setTimeout(() => { navShown.value = true }, 450)
+}
 
 const isActive = (path) =>
     path === '/' ? route.path === '/' || route.path === '/sports' || route.name === 'section' : route.path.startsWith(path)
@@ -175,7 +191,7 @@ const submitPromptRating = async () => {
         <AdminBar />
 
         <!-- Page content -->
-        <main ref="mainEl" class="relative flex-1 min-h-0 scrollbar-hide overscroll-y-contain touch-pan-y overflow-x-clip"
+        <main ref="mainEl" @scroll.passive="onMainScroll" class="relative flex-1 min-h-0 scrollbar-hide overscroll-y-contain touch-pan-y overflow-x-clip"
             :class="[
                 route.meta.fullScreen ? 'overflow-hidden' : 'overflow-y-auto',
                 auth.isLoggedIn && !route.meta.fullScreen && !route.meta.hideBottomNav
@@ -202,10 +218,11 @@ const submitPromptRating = async () => {
             </footer>
         </main>
 
-        <!-- Bottom nav: floating white bar, the open tab in purple (as in the customer app) -->
+        <!-- Bottom nav: a round glass pill floating over the page, the open tab on its own pill (as in the customer app) -->
         <nav v-if="auth.isLoggedIn && !route.meta.hideBottomNav"
-            class="absolute inset-x-3 z-50 flex h-[66px] items-center justify-around rounded-[24px] border border-outline-variant bg-white px-1
-                   shadow-[0_8px_24px_rgba(26,21,48,0.10)]"
+            class="absolute inset-x-4 z-50 flex h-[68px] items-center justify-around rounded-full border border-white/90 bg-[#F4F4F6]/[0.78] px-1.5 backdrop-blur-xl
+                   shadow-[0_10px_28px_rgba(0,0,0,0.12)] transition-transform duration-200 ease-out"
+            :class="navShown ? 'translate-y-0' : 'translate-y-[160%]'"
             :style="{ bottom: 'max(0.625rem, env(safe-area-inset-bottom, 0px))' }">
 
             <RouterLink v-for="item in [
@@ -215,8 +232,8 @@ const submitPromptRating = async () => {
                 { to: '/chats',    icon: MessageCircle, label: 'Chats'    },
                 { to: '/profile',  icon: User,          label: 'Profile'  },
             ]" :key="item.to" :to="item.to"
-                class="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 transition-all active:scale-90"
-                :class="isActive(item.to) ? 'text-primary' : 'text-on-surface-variant'">
+                class="mx-px my-1.5 flex h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-full transition-all active:scale-90"
+                :class="isActive(item.to) ? 'bg-[#D9D9E0] text-primary' : 'text-on-surface'">
                 <component :is="item.icon" :size="22"
                     :stroke-width="isActive(item.to) ? 2.4 : 1.8" />
                 <span class="max-w-full truncate px-0.5" :class="[isActive(item.to) ? 'font-bold' : 'font-semibold', lang === 'ta' ? 'text-[9.5px]' : 'text-[11.5px]']">{{ t(item.label) }}</span>

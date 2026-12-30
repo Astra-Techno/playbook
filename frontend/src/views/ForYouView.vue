@@ -228,17 +228,17 @@ onUnmounted(() => clearInterval(timer))
             </div>
         </header>
 
-        <!-- The coloured section row: each section's drawing on its own tint -->
+        <!-- The section row: each section's drawing alone, on the white page -->
         <nav class="flex gap-1 overflow-x-auto px-3.5 pt-2 scrollbar-hide" :aria-label="t('All sections')">
             <button v-for="s in sections" :key="s.key" type="button" class="flex w-[74px] shrink-0 flex-col items-center gap-1.5 text-center active:scale-95" @click="open(s.key)">
-                <span class="flex h-16 w-16 items-center justify-center rounded-[22px] p-[9px]" :style="{ background: sectionTint(s.key).bg }">
+                <span class="flex h-[60px] w-[60px] items-center justify-center">
                     <img v-if="sectionArt(s.key)" :src="sectionArt(s.key)" alt="" class="h-full w-full object-contain" />
                     <component :is="sectionIcon(s.key)" v-else :size="28" :stroke-width="1.8" :style="{ color: sectionTint(s.key).fg }" />
                 </span>
                 <span class="line-clamp-2 w-full font-semibold leading-[1.2] text-on-surface" :class="lang === 'ta' ? 'text-[9.5px] tracking-[-0.2px]' : 'text-[12px]'">{{ tab(s.key) }}</span>
             </button>
             <button v-if="sections.length > 4" type="button" class="flex w-[74px] shrink-0 flex-col items-center gap-1.5 text-center active:scale-95" @click="showAll = true">
-                <span class="flex h-16 w-16 items-center justify-center rounded-[22px] bg-[#EFE7D7] text-primary"><LayoutGrid :size="28" :stroke-width="1.8" /></span>
+                <span class="flex h-[60px] w-[60px] items-center justify-center text-primary"><LayoutGrid :size="28" :stroke-width="1.8" /></span>
                 <span class="w-full font-semibold leading-[1.2] text-on-surface" :class="lang === 'ta' ? 'text-[9.5px]' : 'text-[12px]'">{{ t('All') }}</span>
             </button>
         </nav>

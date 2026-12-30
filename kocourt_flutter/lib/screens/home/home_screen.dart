@@ -600,7 +600,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: AppColors.playerSurface,
       body: StatusBarScrim(
-        headerColor: homeSection.value == forYouKey ? context.brand.primaryDark : null,
+        headerColor: null, // the header is white, like the page
         headerKey: _headerKey,
         scroll: _scroll,
         child: RefreshIndicator(
@@ -620,8 +620,18 @@ class _HomeScreenState extends State<HomeScreen> {
             if (homeSection.value == forYouKey) ..._forYou() else ...[
             _buildHeader(),
             // Search first, under the greeting, the same on every section.
-            SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildTopSearch())),
-            SliverToBoxAdapter(child: SectionMenu(sections: _sections)),
+            // Greeting, search and the section row, on white like the page below.
+            SliverToBoxAdapter(
+              child: Container(
+                color: Colors.white,
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Column(children: [
+                  ListenableBuilder(listenable: _sections, builder: (_, _) => _buildTopSearch()),
+                  SectionMenu(sections: _sections),
+                ]),
+              ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 6)),
             // What's coming up, across every kind of booking, before anything to browse.
             const SliverToBoxAdapter(child: UpcomingStrip()),
             if (homeSection.value == 'sports') const SliverToBoxAdapter(child: BookAgainCard()),
@@ -949,7 +959,7 @@ class _HomeScreenState extends State<HomeScreen> {
       floating: true,
       snap: true,
       toolbarHeight: 88,
-      backgroundColor: AppColors.playerSurface,
+      backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
       flexibleSpace: SafeArea(
         bottom: false,

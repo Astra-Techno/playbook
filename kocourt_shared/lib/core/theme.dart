@@ -24,13 +24,13 @@ class BrandTokens extends ThemeExtension<BrandTokens> {
     required this.gradient,
   });
 
-  // Customer app: navy header, cream ground, amber highlights.
+  // Customer app: white page and header, navy text, amber highlights.
   static const player = BrandTokens(
     primary: Color(0xFF16284C),
     primaryDark: Color(0xFF0E1A33),
     primaryLight: Color(0xFF2A4479),
     onPrimary: Color(0xFFFFFFFF),
-    surface: Color(0xFFF8F3E9),
+    surface: Color(0xFFFFFFFF),
     ink: Color(0xFF14213D),
     gradient: LinearGradient(
       colors: [Color(0xFF22396B), Color(0xFF16284C)],
@@ -102,7 +102,7 @@ class AppColors {
   static const playerPrimary = Color(0xFF16284C);
   static const playerPrimaryDark = Color(0xFF0E1A33);
   static const playerPrimaryLight = Color(0xFF2A4479);
-  static const playerSurface = Color(0xFFF8F3E9);
+  static const playerSurface = Color(0xFFFFFFFF);
   static const playerInk = Color(0xFF14213D);
   static const playerBorder = Color(0xFFE8E0D0);
 
