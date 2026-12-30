@@ -283,6 +283,39 @@ List<(String, List<String>)> timeGroups(List<String> times) {
   ];
 }
 
+/// Every start time of GET /places/:id/slots, free or already taken.
+List<({String time, bool free})> slotTimes(Object? reply) {
+  final times = reply is Map ? reply['times'] : null;
+  return [
+    for (final t in (times is List ? times : const []))
+      if (t is Map && t['time'] != null) (time: '${t['time']}', free: t['free'] == true),
+  ];
+}
+
+typedef SlotHour = ({int hour, List<({String time, bool free})> times, int free});
+
+/// All times grouped by hour (taken ones too, shown greyed): one row of hours, then that hour's
+/// quarter-hours, so a whole day of 15-minute times fits in two short rows.
+List<SlotHour> slotHours(Object? reply) {
+  final byHour = <int, List<({String time, bool free})>>{};
+  for (final t in slotTimes(reply)) {
+    final h = int.tryParse(t.time.split(':').first);
+    if (h != null) (byHour[h] ??= []).add(t);
+  }
+  final hours = byHour.keys.toList()..sort();
+  return [
+    for (final h in hours) (hour: h, times: byHour[h]!, free: byHour[h]!.where((t) => t.free).length),
+  ];
+}
+
+/// The hour to open: the one holding the chosen time, else the first with a free time.
+int openHour(List<SlotHour> hours, String? chosen) {
+  final held = hours.indexWhere((h) => h.times.any((t) => t.time == chosen));
+  if (held >= 0) return held;
+  final free = hours.indexWhere((h) => h.free > 0);
+  return free >= 0 ? free : 0;
+}
+
 /// Why a day shows no times, for the customer; null when it has some free.
 String? noTimesReason(Object? reply) {
   if (reply is! Map) return null;

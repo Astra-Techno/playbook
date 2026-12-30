@@ -60,6 +60,33 @@ export function picked(menu, ids) {
 /** The free start times of GET /places/:id/slots. */
 export const freeTimes = (reply) => (Array.isArray(reply?.times) ? reply.times.filter(t => t?.free === true).map(t => String(t.time)) : [])
 
+/** Every start time of GET /places/:id/slots, free or already taken. */
+export const slotTimes = (reply) => (Array.isArray(reply?.times)
+    ? reply.times.filter(t => t?.time != null).map(t => ({ time: String(t.time), free: t.free === true })) : [])
+
+/**
+ * All times grouped by hour (taken ones too, shown greyed): one row of hours, then that hour's
+ * quarter-hours, so a whole day of 15-minute times fits in two short rows. Same as the app.
+ */
+export function slotHours(reply) {
+    const byHour = new Map()
+    for (const t of slotTimes(reply)) {
+        const h = int(t.time.split(':')[0])
+        if (!byHour.has(h)) byHour.set(h, [])
+        byHour.get(h).push(t)
+    }
+    return [...byHour.keys()].sort((a, b) => a - b)
+        .map(hour => ({ hour, times: byHour.get(hour), free: byHour.get(hour).filter(t => t.free).length }))
+}
+
+/** The hour to open: the one holding the chosen time, else the first with a free time. */
+export function openHour(hours, chosen) {
+    const held = hours.findIndex(h => h.times.some(t => t.time === chosen))
+    if (held >= 0) return held
+    const free = hours.findIndex(h => h.free > 0)
+    return free >= 0 ? free : 0
+}
+
 /** Free times by part of the day, keeping only parts that have some. */
 export function timeGroups(times) {
     const h = (t) => int(String(t).split(':')[0])

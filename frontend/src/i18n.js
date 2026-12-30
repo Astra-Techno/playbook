@@ -17,6 +17,9 @@ document.documentElement.lang = lang.value
 const TA = {
     'View': 'பார்க்க',
     'Opening secure payment…': 'பாதுகாப்பான கட்டணப் பக்கம் திறக்கிறது…',
+    'Free': 'காலி',
+    'free': 'காலி',
+    'Taken': 'எடுக்கப்பட்டது',
     'Get alerts on this browser': 'இந்த உலாவியில் அறிவிப்புகள் பெறுங்கள்',
     'Bookings, messages and replies, even when KoCourt is closed.': 'முன்பதிவுகள், செய்திகள், பதில்கள் — KoCourt மூடியிருந்தாலும் வரும்.',
     'Alerts are blocked in this browser. Allow them in the site settings.': 'இந்த உலாவியில் அறிவிப்புகள் தடுக்கப்பட்டுள்ளன. தள அமைப்புகளில் அனுமதியுங்கள்.',
