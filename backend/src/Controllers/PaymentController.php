@@ -258,6 +258,8 @@ class PaymentController {
                         $enquiryHold = $enquiryRow['hold_key'] ?? null;
                         Enquiry::release($db, $enquiryHold, $holdNow);
                     }
+                    // Trying again after cancelling the payment page: their own unpaid hold must not block them.
+                    PaymentHold::releaseOwnUnpaid($db, $user_id, $holdCourtId, $holdSlots, $holdNow);
                     $slotCheck = new Booking();
                     foreach ($holdSlots as $slot) {
                         if (!$slotCheck->isSlotAvailable($holdCourtId, $slot['start'], $slot['end'], $slot['sub_court_id'])) {
