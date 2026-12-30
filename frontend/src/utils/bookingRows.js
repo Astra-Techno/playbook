@@ -37,6 +37,8 @@ export function bookingCard(b, now = new Date()) {
     if (b.kind === 'class') {
         const s = b.class
         const next = nextClassLine(s, now)
+        // A trial has no page of its own: its place's page, where it can be cancelled.
+        if (s.trial) return { kind: 'Trial', title: s.place, state: 'Trial', route: `/places/${s.place_id}`, when: next, line: [s.batch, s.student].filter(Boolean).join(' · ') }
         return {
             kind: 'Class', title: s.place, state: classState(s), route: `/classes/${s.id}`,
             when: next ? `Next: ${next}` : s.when,

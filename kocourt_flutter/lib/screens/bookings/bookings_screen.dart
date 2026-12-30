@@ -271,7 +271,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                                   if (isHallRow(shown[i])) return HallBookingCard(booking: shown[i]);
                                   if (isAppointmentRow(shown[i])) return AppointmentCard(booking: shown[i]);
                                   if (isVisitRow(shown[i])) return VisitCard(booking: shown[i]);
-                                  if (isClassRow(shown[i])) return ClassCard(student: Map<String, dynamic>.from(shown[i]['class'] as Map));
+                                  if (isClassRow(shown[i])) return ClassCard(student: Map<String, dynamic>.from(shown[i]['class'] as Map), onChanged: _loadBookings);
                                   if (!_showPast && i == 0) return _buildNextUp(shown.first);
                                   return _buildBookingCard(shown[i]);
                                 },

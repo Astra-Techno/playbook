@@ -116,13 +116,13 @@ String joinFeeLine(Map b, {DateTime? today}) {
 }
 
 /// The body for POST /batches/:id/join, or what is wrong with it.
-({Map<String, dynamic>? body, String? error}) joinBody({required String student, required String age}) {
+({Map<String, dynamic>? body, String? error}) joinBody({required String student, required String age, int plan = 1}) {
   final s = student.trim().replaceAll(RegExp(r'\s+'), ' ');
   if (s.length < 2 || s.length > 60) return (body: null, error: "Enter the student's name");
   final a = age.trim();
   final n = a.isEmpty ? null : int.tryParse(a);
   if (a.isNotEmpty && (n == null || n < 2 || n > 99)) return (body: null, error: tr('Age: 2 to 99, or leave it out'));
-  return (body: {'student_name': s, 'student_age': n}, error: null);
+  return (body: {'student_name': s, 'student_age': n, if (plan > 1) 'plan_months': plan}, error: null);
 }
 
 DateTime? _at(Object? v) => DateTime.tryParse('${v ?? ''}'.replaceFirst(' ', 'T'));
@@ -148,9 +148,9 @@ String feeLine(Map s, {DateTime? now}) {
   final on = due == null ? '' : dayInLine(due, now: now);
   return switch ('${s['fee_state']}') {
     'paid' => due == null ? tr('Fee paid') : trf('Fee paid until {0}', [on]),
-    'first' => trf('First fee {0} due {1}', [rupees(s['fee']), on]),
-    'due' => trf('Fee {0} due {1}', [rupees(s['fee']), on]),
-    'overdue' => trf('Fee {0} overdue since {1}', [rupees(s['fee']), on]),
+    'first' => trf('First fee {0} due {1}', [rupees(payFee(s)), on]),
+    'due' => trf('Fee {0} due {1}', [rupees(payFee(s)), on]),
+    'overdue' => trf('Fee {0} overdue since {1}', [rupees(payFee(s)), on]),
     _ => '',
   };
 }
@@ -184,9 +184,80 @@ List<Map<String, dynamic>> classRows(Object? reply) {
   return [
     for (final s in (r['active'] as List? ?? const []))
       if (s is Map) row(s, true),
+    // A booked trial: a class card too, with its day as the next class.
+    for (final t in (r['trials'] as List? ?? const []))
+      if (t is Map)
+        {
+          'kind': 'class',
+          'class': {...Map<String, dynamic>.from(t), 'trial': true, 'student': t['name'], 'state': 'active', 'next': {'start': t['start'], 'end': t['end']}},
+          'status': 'confirmed',
+          'start_time': t['start'] ?? '',
+          'end_time': t['end'] ?? '',
+        },
     for (final s in (r['past'] as List? ?? const []))
       if (s is Map) row(s, false),
   ];
 }
 
 bool isClassRow(Map row) => row['kind'] == 'class' && row['class'] is Map;
+
+// ── Gym plans by months, freezing and trials ─────────────────────────────
+
+/// What one payment is: the plan's price for 3, 6 or 12 months, or the monthly fee.
+num payFee(Map s) {
+  final months = (s['plan_months'] as num?)?.toInt() ?? 1;
+  final plan = num.tryParse('${s['plan_fee'] ?? ''}');
+  return months > 1 && plan != null ? plan : (num.tryParse('${s['fee'] ?? ''}') ?? 0);
+}
+
+/// A batch's longer plans: [{months, fee, per_month}].
+List<Map<String, dynamic>> plansOf(Map b) => [
+  for (final p in (b['plans'] as List? ?? const []))
+    if (p is Map) Map<String, dynamic>.from(p),
+];
+
+/// "3 months ₹3,300 (₹1,100 a month)".
+String planLine(Map p) => trf('{0} months {1} ({2} a month)', ['${p['months']}', rupees(p['fee']), rupees(p['per_month'])]);
+
+/// What the join sheet says on a plan: "Pay ₹3,300 at the class today, for 3 months."
+String planFeeLine(Map p) => trf('Pay {0} at the class, for {1} months.', [rupees(p['fee']), '${p['months']}']);
+
+/// "Trial ₹100", "Free trial", or '' when the batch has none.
+String trialLine(Map b) {
+  final t = b['trial'];
+  if (t is! Map) return '';
+  final fee = num.tryParse('${t['fee'] ?? 0}') ?? 0;
+  return fee > 0 ? trf('Trial {0}', [rupees(fee)]) : tr('Free trial');
+}
+
+/// The days a trial can be booked on.
+List<DateTime> trialDays(Map b) => [
+  for (final d in (b['trial_days'] as List? ?? const []))
+    if (DateTime.tryParse('$d') != null) DateTime.parse('$d'),
+];
+
+/// The body for POST /batches/:id/trial, or what is wrong.
+({Map<String, dynamic>? body, String? error}) trialBody({required DateTime? day, required String name}) {
+  if (day == null) return (body: null, error: tr('Choose a day'));
+  final n = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+  if (n.length < 2 || n.length > 60) return (body: null, error: tr('Enter the name of who is coming'));
+  final ymd = '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+  return (body: {'date': ymd, 'name': n}, error: null);
+}
+
+/// "Frozen until 25 Jan", or '' when not frozen.
+String frozenLine(Map s) {
+  final f = s['freeze'];
+  final until = f is Map ? DateTime.tryParse('${f['until'] ?? ''}') : null;
+  if (until == null) return '';
+  final from = DateTime.tryParse('${(f as Map)['from'] ?? ''}');
+  return f['on'] == true || from == null ? trf('Frozen until {0}', [trDay(until)]) : trf('Frozen {0} to {1}', [trDay(from), trDay(until)]);
+}
+
+/// The freeze body {from, days}, or what is wrong: [left] days are allowed.
+({Map<String, dynamic>? body, String? error}) freezeBody({required DateTime from, required int days, required int left}) {
+  if (days < 1 || days > left) return (body: null, error: trf('Freeze for 1 to {0} days', ['$left']));
+  final ymd = '${from.year}-${from.month.toString().padLeft(2, '0')}-${from.day.toString().padLeft(2, '0')}';
+  return (body: {'from': ymd, 'days': days}, error: null);
+}
+

@@ -118,3 +118,58 @@ Set<int> weekdaysOf(Map b) => {
   for (final d in (b['weekdays'] as List? ?? const []))
     if (d is num) d.toInt(),
 };
+
+// ── Gym plans by months, freezing and trials (ClassPlans) ─────────────────
+
+const planMonths = [3, 6, 12];
+
+/// The plans, freeze days and trial part of a batch body, or the first thing wrong.
+/// [prices] maps 3, 6 and 12 months to the price typed ('' for not sold).
+({Map<String, dynamic>? body, String? error}) batchPlanFields({
+  required Map<int, String> prices,
+  required String freezeDays,
+  required bool trialOn,
+  required String trialFee,
+}) {
+  final plans = <Map<String, int>>[];
+  for (final m in planMonths) {
+    final t = (prices[m] ?? '').trim();
+    if (t.isEmpty) continue;
+    final f = _int(t);
+    if (f == null || f < 1 || f > 100000 * m) return (body: null, error: 'Give the price for {0} months in rupees'.replaceAll('{0}', '$m'));
+    plans.add({'months': m, 'fee': f});
+  }
+  final d = freezeDays.trim().isEmpty ? 0 : _int(freezeDays);
+  if (d == null || d < 0 || d > 90) return (body: null, error: 'Freeze: 0 to 90 days');
+  final fee = trialFee.trim().isEmpty ? 0 : _int(trialFee);
+  if (trialOn && (fee == null || fee < 0 || fee > 2000)) return (body: null, error: 'The trial costs ₹0 to ₹2000');
+  return (body: {'plans': plans, 'freeze_days': d, 'trial': trialOn ? {'fee': fee} : null}, error: null);
+}
+
+/// A batch's plans from its reply: months to the price, for the form.
+Map<int, String> planPricesOf(Map? b) => {
+  for (final p in (b?['plans'] as List? ?? const []))
+    if (p is Map && p['months'] is num) (p['months'] as num).toInt(): '${(p['fee'] as num?)?.round() ?? ''}',
+};
+
+/// "3 months ₹3,300 · 12 months ₹11,000", in the words given by [t].
+String plansLine(Map b, String Function(String) t, String Function(Object?) money) => [
+  for (final p in (b['plans'] as List? ?? const []))
+    if (p is Map) '${t('{0} months').replaceAll('{0}', '${p['months']}')} ${money(p['fee'])}',
+].join(' · ');
+
+/// "Trial ₹100", "Free trial", or ''.
+String trialLine(Map b, String Function(String) t, String Function(Object?) money) {
+  final trial = b['trial'];
+  if (trial is! Map) return '';
+  final fee = (trial['fee'] as num?) ?? 0;
+  return fee > 0 ? t('Trial {0}').replaceAll('{0}', money(fee)) : t('Free trial');
+}
+
+/// The freeze body {from, days}, or what is wrong: [left] days are allowed.
+({Map<String, dynamic>? body, String? error}) freezeBody({required String from, required String days, required int left}) {
+  final d = _int(days);
+  if (d == null || d < 1 || d > left) return (body: null, error: 'Freeze for 1 to {0} days'.replaceAll('{0}', '$left'));
+  return (body: {'from': from, 'days': d}, error: null);
+}
+

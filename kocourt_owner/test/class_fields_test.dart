@@ -83,4 +83,35 @@ void main() {
     expect(weekdaysOf({'weekdays': [2, 4, 6]}), {2, 4, 6});
     expect(rowsOf({'batches': [{'id': 1}, 'x']}, 'batches'), [{'id': 1}]);
   });
+
+  test('gym plans, freezing and a trial', () {
+    final r = batchPlanFields(prices: {3: '3300', 6: '', 12: '11,000'}, freezeDays: '15', trialOn: true, trialFee: '');
+    expect(r.body, {
+      'plans': [
+        {'months': 3, 'fee': 3300},
+        {'months': 12, 'fee': 11000},
+      ],
+      'freeze_days': 15,
+      'trial': {'fee': 0},
+    });
+    expect(batchPlanFields(prices: {}, freezeDays: '', trialOn: false, trialFee: 'x').body, {'plans': <Map>[], 'freeze_days': 0, 'trial': null});
+    expect(batchPlanFields(prices: {6: '0'}, freezeDays: '0', trialOn: false, trialFee: '').error, 'Give the price for 6 months in rupees');
+    expect(batchPlanFields(prices: {}, freezeDays: '120', trialOn: false, trialFee: '').error, 'Freeze: 0 to 90 days');
+    expect(batchPlanFields(prices: {}, freezeDays: '', trialOn: true, trialFee: '5000').error, 'The trial costs ₹0 to ₹2000');
+    final b = {
+      'plans': [
+        {'months': 3, 'fee': 3300},
+      ],
+      'trial': {'fee': 100},
+    };
+    expect(planPricesOf(b), {3: '3300'});
+    String same(String s) => s;
+    String money(Object? v) => '₹$v';
+    expect(plansLine(b, same, money), '3 months ₹3300');
+    expect(trialLine(b, same, money), 'Trial ₹100');
+    expect(trialLine({'trial': {'fee': 0}}, same, money), 'Free trial');
+    expect(trialLine({'trial': null}, same, money), '');
+    expect(freezeBody(from: '2027-01-20', days: '10', left: 15).body, {'from': '2027-01-20', 'days': 10});
+    expect(freezeBody(from: '2027-01-20', days: '16', left: 15).error, 'Freeze for 1 to 15 days');
+  });
 }
