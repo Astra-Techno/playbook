@@ -88,6 +88,18 @@ API: `POST /enquiries/:id/quote` takes `valid_hours` 24, 48, 72, 168 or 336, and
 
 Built in `Enquiry::quote` and `CommerceCheckout::quoteDay` (migration 081, `hall_enquiries.token_paise`). Test: `tests/quote_token_mysql_test.php`.
 
+## 11. A site visit before the quote
+
+Painters, masons, waterproofing, welding, CCTV, solar, borewell drilling, packers and movers, and interior designers usually come to see the site before they price the job (`ServiceBooking::SITE_VISIT_KINDS`). For these kinds:
+
+- The enquiry sheet asks for **What work?** and **Address of the site** in place of the event, the guests and the hall. **Visit my place first** is optional: the customer picks a day from today up to 14 days ahead, on or before the first work date, and morning (9 AM to 12 PM), afternoon (12 to 4 PM) or evening (4 to 7 PM). The visit is free and books nothing.
+- The business is told "They ask for a site visit first: Sat 3 Jan, 9 AM – 12 PM." On the enquiry it chooses **Set visit time**: a day, and a time from 7 AM to 9 PM before the work starts. The customer is told when and where, and the enquiry shows "Site visit: Sat 3 Jan, 10:30 AM".
+- After the visit, the business sends the price as a usual quote (§4, §10). The business can set a visit even if the customer did not ask for one.
+
+API: `POST /places/:id/enquiries` takes `site_visit: {date, window}`. `POST /enquiries/:id/visit {at: 'Y-m-d H:i'}` is for the business's team. Enquiries carry `site_visit {wanted_on, window, window_label, at}` and `can_set_visit`, and the place's `service.site_visit` says the kind visits.
+
+Built in `ServiceBooking` and `Enquiry` (migration 082). Test: `tests/site_visit_mysql_test.php`.
+
 ## 9. Next
 
 - The appointment engine (vehicles, beauty, health) and the visit engine (home services).

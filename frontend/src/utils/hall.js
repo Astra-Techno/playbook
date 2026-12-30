@@ -115,13 +115,15 @@ export function enquiryBody({ sessions, eventType, guests, message, spaceId }) {
 }
 
 /** Body for POST /places/:id/enquiries to a service, or { error }. dates: [{date, from, to}]. */
-export function serviceEnquiryBody({ dates, eventType, guests, message, venueCourtId, venueText = '' }) {
+export function serviceEnquiryBody({ dates, eventType, guests, message, venueCourtId, venueText = '', siteVisit = null, homeWork = false }) {
     if (!dates?.length) return { error: 'Choose at least one date' }
     if (dates.length > 7) return { error: 'Choose up to 7 dates' }
     const c = eventChecks(eventType, guests, '')
-    if (c.error) return c
+    if (c.error) return homeWork && c.error === 'Say what the event is' ? { error: 'Say what work you need' } : c
     const where = String(venueText || '').trim()
-    if (!venueCourtId && where.length < 3) return { error: 'Say where the event is: your hall, or an address' }
+    if (!venueCourtId && where.length < 3) return { error: homeWork ? 'Enter the address of the site' : 'Say where the event is: your hall, or an address' }
+    const first = [...dates].map(d => d.date).sort()[0]
+    if (siteVisit && siteVisit.date > first) return { error: 'The site visit must be before the work starts' }
     if (where.length > 200) return { error: 'Keep the address under 200 characters' }
     const note = String(message || '').trim()
     if (note.length > 500) return { error: 'Keep the message under 500 characters' }
@@ -132,8 +134,34 @@ export function serviceEnquiryBody({ dates, eventType, guests, message, venueCou
             ...(c.guests ? { guests: c.guests } : {}),
             ...(venueCourtId ? { venue_court_id: venueCourtId } : { venue_text: where }),
             ...(note ? { message: note } : {}),
+            ...(siteVisit ? { site_visit: { date: siteVisit.date, window: siteVisit.window } } : {}),
         },
     }
+}
+
+// ── Site visit before the quote (painters, masons, CCTV, solar…) ─────────────
+
+/** The parts of the day a customer can ask for, with their hours (ServiceBooking::VISIT_WINDOWS). */
+export const visitWindows = [['morning', '9 AM – 12 PM'], ['afternoon', '12 – 4 PM'], ['evening', '4 – 7 PM']]
+
+/** Days for the visit, as YYYY-MM-DD: today to 14 days ahead, on or before the first work date. */
+export function siteVisitDays(firstWorkDate, now = new Date()) {
+    const out = []
+    for (let i = 0; i <= 14; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+        if (key <= firstWorkDate) out.push(key)
+    }
+    return out
+}
+
+/** "Site visit: Sat 3 Jan, 10:30 AM", or what was asked while the business has not set a time. */
+export function siteVisitLine(e, tr = (x) => x, now = new Date()) {
+    const v = e?.site_visit
+    if (!v) return null
+    if (v.at) return tr('Site visit: {0}, {1}').replace('{0}', friendlyDay(v.at, now)).replace('{1}', clock(at(v.at)))
+    if (!v.wanted_on) return null
+    return tr('Site visit asked for {0}, {1}. Waiting for a time.').replace('{0}', friendlyDay(`${v.wanted_on} 00:00:00`, now)).replace('{1}', tr(v.window || ''))
 }
 
 /** How many businesses one enquiry can go to (Enquiry::MAX_SEVERAL on the server). */

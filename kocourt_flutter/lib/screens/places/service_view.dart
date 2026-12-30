@@ -398,6 +398,7 @@ class _ServiceViewState extends State<ServiceView> {
         dates: dates,
         kind: '${_category['key'] ?? ''}',
         kindLabel: trLabel(_category),
+        siteVisit: _service['site_visit'] == true,
         lat: double.tryParse('${_place['lat'] ?? ''}'),
         lng: double.tryParse('${_place['lng'] ?? ''}'),
       ),
@@ -438,7 +439,16 @@ IconData serviceIcon(String kind) => switch (kind) {
 /// message; then the enquiry, to this business and, if the family picks them, up to two more
 /// of the same kind to compare prices. Pops true once sent.
 class _ServiceEnquirySheet extends StatefulWidget {
-  const _ServiceEnquirySheet({required this.placeId, required this.dates, this.kind = '', this.kindLabel = '', this.lat, this.lng});
+  const _ServiceEnquirySheet({
+    required this.placeId,
+    required this.dates,
+    this.kind = '',
+    this.kindLabel = '',
+    this.lat,
+    this.lng,
+    this.siteVisit = false,
+  });
+  final bool siteVisit;
   final int placeId;
   final List<ServiceDate> dates;
   final String kind;
@@ -460,11 +470,15 @@ class _ServiceEnquirySheetState extends State<_ServiceEnquirySheet> {
   bool _busy = false;
   List<Map<String, dynamic>> _others = const [];
   final Set<int> _also = {};
+  bool _visit = false;
+  late final List<DateTime> _visitDays = siteVisitDays(widget.dates.map((d) => d.date).reduce((a, b) => a.compareTo(b) <= 0 ? a : b), DateTime.now());
+  late DateTime? _visitDay = _visitDays.length > 1 ? _visitDays[1] : _visitDays.firstOrNull;
+  String _visitWindow = 'morning';
 
   @override
   void initState() {
     super.initState();
-    _loadHalls();
+    if (!widget.siteVisit) _loadHalls();
     _loadOthers();
   }
 
@@ -519,8 +533,10 @@ class _ServiceEnquirySheetState extends State<_ServiceEnquirySheet> {
       eventType: _event.text,
       guests: _guests.text,
       message: _message.text,
-      venueCourtId: _hall,
+      venueCourtId: widget.siteVisit ? null : _hall,
       venueText: _where.text,
+      homeWork: widget.siteVisit,
+      siteVisit: _visit && _visitDay != null ? (date: ymd(_visitDay!), window: _visitWindow) : null,
     );
     if (r.error != null) {
       context.toastError(r.error!);
@@ -557,11 +573,39 @@ class _ServiceEnquirySheetState extends State<_ServiceEnquirySheet> {
   @override
   Widget build(BuildContext context) {
     return FormSheet(
-      title: tr('Your event'),
+      title: tr(widget.siteVisit ? 'Your work' : 'Your event'),
       subtitle: [for (final d in widget.dates) '${trDay(DateTime.parse(d.date))} · ${hoursLine(d.from, d.to)}'].join('\n'),
       submitLabel: _busy ? tr('Please wait…') : (_also.isEmpty ? tr('Send enquiry') : trf('Send to {0}', [_also.length + 1])),
       onSubmit: _busy ? null : _send,
       children: [
+        if (widget.siteVisit) ...[
+          AppTextField(controller: _event, label: tr('What work?'), hint: tr('Paint a 2BHK house, tile the kitchen…'), maxLength: 60),
+          AppTextField(controller: _where, label: tr('Address of the site'), hint: tr('House or shop address, town'), maxLength: 200),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _visit,
+            onChanged: _visitDays.isEmpty ? null : (on) => setState(() => _visit = on),
+            title: Text(tr('Visit my place first'), style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(tr('They come to see the site, then send the price. Free, no booking yet.')),
+          ),
+          if (_visit) ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final d in _visitDays) ChoiceChip(label: Text(trDay(d)), selected: _visitDay == d, onSelected: (_) => setState(() => _visitDay = d)),
+              ],
+            ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final (key, hours) in visitWindows)
+                  ChoiceChip(label: Text('${capitalised(tr(key))} · $hours'), selected: _visitWindow == key, onSelected: (_) => setState(() => _visitWindow = key)),
+              ],
+            ),
+          ],
+        ] else ...[
         Wrap(
           spacing: 8,
           runSpacing: 4,
@@ -584,7 +628,14 @@ class _ServiceEnquirySheetState extends State<_ServiceEnquirySheet> {
           ],
         ),
         if (_hall == null) AppTextField(controller: _where, label: tr('Address of the event'), hint: tr('Hall name or house address, town'), maxLength: 200),
-        AppTextField(controller: _message, label: tr('Message (optional)'), hint: tr('Menu, style, anything they should know…'), maxLines: 3, maxLength: 500),
+        ],
+        AppTextField(
+          controller: _message,
+          label: tr('Message (optional)'),
+          hint: tr(widget.siteVisit ? 'Rooms, size, anything they should know…' : 'Menu, style, anything they should know…'),
+          maxLines: 3,
+          maxLength: 500,
+        ),
         if (_others.isNotEmpty) ...[
           Text(
             trf('Also ask {0} near you (optional)', [widget.kindLabel.isEmpty ? 'others' : widget.kindLabel.toLowerCase()]),
