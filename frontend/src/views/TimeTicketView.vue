@@ -5,7 +5,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
-import { Navigation, Phone, Truck, CalendarPlus, Store } from 'lucide-vue-next'
+import { Navigation, Phone, Truck, CalendarPlus, Store, RefreshCw } from 'lucide-vue-next'
 import KoTicket from '../components/ticket/KoTicket.vue'
 import TicketActions from '../components/ticket/TicketActions.vue'
 import TicketHello from '../components/ticket/TicketHello.vue'
@@ -24,6 +24,14 @@ const failed = ref(false)
 const busy = ref(false)
 
 const pass = ref({ payload: null, code: null })
+// Every 3 or 6 months: stop the reminder for the next visit.
+async function stopRepeat() {
+    busy.value = true
+    try {
+        item.value = (await axios.post(`/visits/${item.value.id}/repeat`, { months: 0 })).data?.visit || item.value
+        toast.success(t('You will not be reminded.'))
+    } catch (e) { toast.error(e.response?.data?.message || t('Could not change it.')) } finally { busy.value = false }
+}
 async function load() {
     failed.value = false
     try {
@@ -46,7 +54,8 @@ const facts = computed(() => [
     // A vehicle: when it is dropped off and when it will be ready, as the app's ticket.
     ...(start.value && item.value?.dropoff === true
         ? [{ label: t('Drop off'), value: clock(start.value) }, ...(readyLine(item.value, t) ? [{ label: t('Ready'), value: readyLine(item.value, t) }] : [])]
-        : start.value && !item.value?.token ? [{ label: visit.value ? t('Arrives') : t('Time'), value: ticketTimeRange(start.value, end.value) }] : []),
+        : start.value && !item.value?.token ? [{ label: item.value?.urgent ? t('Urgent') : visit.value ? t('Arrives') : t('Time'), value: ticketTimeRange(start.value, end.value) }] : []),
+    ...(item.value?.repeat_months ? [{ label: t('Repeat'), value: t('{0} months').replace('{0}', item.value.repeat_months) }] : []),
     ...(item.value?.person ? [{ label: t('With'), value: item.value.person.name }] : []),
     { label: t('To pay'), value: item.value?.token && !Number(item.value?.total) ? t('At the clinic') : rupees(item.value?.total) },
 ])
@@ -103,6 +112,11 @@ async function cancel() {
             <div v-if="!visit && item.status === 'confirmed' && prepNotes(item.items).length" class="mt-3 rounded-xl bg-amber-brand/15 p-3 text-[14px] text-on-surface">
                 <p class="font-bold">{{ t('How to get ready') }}</p>
                 <p v-for="n in prepNotes(item.items)" :key="n">{{ n }}</p>
+            </div>
+            <div v-if="visit && item.next_due" class="mt-3 flex items-center gap-2 rounded-xl bg-amber-brand/15 p-3 text-[13.5px] text-on-surface">
+                <RefreshCw :size="16" class="shrink-0" />
+                <span class="flex-1">{{ t('Every {0} months').replace('{0}', item.repeat_months) }}. {{ t('Next one due {0}; we remind you a week before.').replace('{0}', ticketDate(ticketTime(item.next_due + ' 00:00:00'))) }}</span>
+                <button type="button" class="shrink-0 rounded-full border border-surface-variant/60 bg-white px-3 py-1 text-[12.5px] font-bold" :disabled="busy" @click="stopRepeat">{{ t('Stop') }}</button>
             </div>
             <TicketActions :actions="actions" />
             <span class="mt-4 inline-block rounded-full px-2.5 py-1 text-[11.5px] font-bold uppercase tracking-wide" :class="stampClass">{{ t(state) }}</span>

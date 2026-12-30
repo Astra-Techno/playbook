@@ -180,8 +180,9 @@ class _AppointmentViewState extends State<AppointmentView> {
   Future<void> _bookVisit() async {
     final choice = picked(_menu, _picked);
     final day = _day;
-    final from = _time!;
-    final to = windowsOf(_slots).firstWhere((w) => w.from == from).to;
+    final urgent = _time == _urgentTime ? urgentOf(_slots) : null;
+    final from = urgent != null ? '' : _time!;
+    final to = urgent != null ? '' : windowsOf(_slots).firstWhere((w) => w.from == from).to;
     final id = await showAppSheet<int>(
       context: context,
       builder: (_) => VisitConfirmSheet(
@@ -196,6 +197,8 @@ class _AppointmentViewState extends State<AppointmentView> {
         placeLat: _place['lat'],
         placeLng: _place['lng'],
         areaKm: _appointment['area_km'],
+        urgent: urgent,
+        repeats: repeatsOffered(_slots),
       ),
     );
     if (!mounted) return;
@@ -586,8 +589,65 @@ class _AppointmentViewState extends State<AppointmentView> {
     if (_picked.isEmpty) return Text(tr('Choose a job first, to see when they can come.'), style: note);
     if (_loadingTimes && _slots == null) return const LinearProgressIndicator();
     if (_timesError != null) return LoadError(message: _timesError!, onRetry: _loadTimes);
+    final urgent = urgentOf(_slots);
     final reason = noWindowsReason(_slots);
-    if (reason != null) return Text(reason, style: note);
+    final windows = urgent != null && windowsOf(_slots).isEmpty
+        ? Text(tr('No window left today. Try tomorrow.'), style: note)
+        : reason != null
+        ? Text(reason, style: note)
+        : _windowChips();
+    if (urgent == null) return windows;
+    // Today: as soon as possible, above the windows.
+    final on = _time == _urgentTime;
+    final free = urgent['free'] == true;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: free
+              ? () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _time = _urgentTime);
+                }
+              : null,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: on ? AppColors.amber.withValues(alpha: 0.18) : Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: on ? AppColors.amber : AppColors.playerBorder, width: on ? 2 : 1),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.bolt_rounded, color: free ? AppColors.textPrimary : AppColors.textSecondary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(tr('Urgent'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      Text(free ? urgentLine(urgent) : tr('Everyone is busy right now. Choose a window.'), style: const TextStyle(fontSize: 13)),
+                      if (free && urgentFeeLine(urgent).isNotEmpty) Text(urgentFeeLine(urgent), style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                    ],
+                  ),
+                ),
+                if (on) const Icon(Icons.check_circle_rounded),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        windows,
+      ],
+    );
+  }
+
+  /// Stands for "as soon as possible" in _time.
+  static const _urgentTime = 'urgent';
+
+  Widget _windowChips() {
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -610,6 +670,7 @@ class _AppointmentViewState extends State<AppointmentView> {
   Widget _bar() {
     final choice = picked(_menu, _picked);
     final window = _visit && _time != null ? windowsOf(_slots).where((w) => w.from == _time).firstOrNull : null;
+    final urgent = _visit && _time == _urgentTime ? urgentOf(_slots) : null;
     final session = _tokens ? tokenSessions(_slots).where((x) => x['no'] == _session).firstOrNull : null;
     return SafeArea(
       child: Container(
@@ -635,6 +696,8 @@ class _AppointmentViewState extends State<AppointmentView> {
                   Text(
                     _time == null
                         ? (_visit ? tr('Now choose when they arrive') : tr('Now choose a time'))
+                        : urgent != null
+                        ? tr('Today, as soon as possible')
                         : (window != null
                             ? '${trDay(_day)}, ${clockRange(window.from, window.to)}'
                             : _dropOff

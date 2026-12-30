@@ -5,6 +5,16 @@
 // First pass, written without a native reviewer: have a Tamil speaker check
 // it before release, especially money and refund wording.
 const ownerTamil = <String, String>{
+  'Take urgent jobs today': 'இன்று அவசர வேலைகளை ஏற்கவும்',
+  'Customers can ask for a visit as soon as possible, while you are open.': 'நீங்கள் திறந்திருக்கும்போது வாடிக்கையாளர்கள் விரைவில் வருகை கேட்கலாம்.',
+  'You arrive within': 'நீங்கள் வரும் நேரம்',
+  'Urgent charge (₹)': 'அவசரக் கட்டணம் (₹)',
+  'Added to the bill. 0 for none, up to ₹2000.': 'பில்லில் சேர்க்கப்படும். இல்லையெனில் 0, அதிகபட்சம் ₹2000.',
+  'Repeat visits': 'மீண்டும் வருகைகள்',
+  'Every {0} months': 'ஒவ்வொரு {0} மாதமும்',
+  'For RO or pest control: customers are reminded a week before the next visit is due.': 'RO அல்லது பூச்சிக் கட்டுப்பாட்டுக்கு: அடுத்த வருகைக்கு ஒரு வாரம் முன் வாடிக்கையாளருக்கு நினைவூட்டப்படும்.',
+  'The urgent charge is ₹0 to ₹2000': 'அவசரக் கட்டணம் ₹0 முதல் ₹2000 வரை',
+  'Urgent': 'அவசரம்',
   'How to get ready (optional)': 'எப்படித் தயாராக வேண்டும் (விருப்பம்)',
   '12 hours fasting. Water is fine.': '12 மணி நேரம் உண்ணாவிரதம். தண்ணீர் குடிக்கலாம்.',
   'Shown when booking, on the ticket, and the evening before.': 'முன்பதிவின்போதும், டிக்கெட்டிலும், முந்தைய மாலையிலும் காட்டப்படும்.',

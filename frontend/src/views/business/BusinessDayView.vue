@@ -176,6 +176,7 @@ const twelve = (hhmm) => clockOf(`2000-01-01 ${hhmm}:00`)
                         <p class="font-semibold text-on-surface">{{ r.customer?.name || t('Customer') }}<template v-if="r.source && r.source !== 'app'"> {{ t('· taken by the team') }}</template></p>
                         <p v-if="r.person" class="font-semibold text-on-surface">{{ t('with {0}').replace('{0}', r.person.name) }}</p>
                         <p class="text-on-surface-variant">{{ r.services }}<template v-if="r.total != null"> · {{ rupees(r.total) }}</template></p>
+                        <p v-if="r.urgent || r.repeat_months" class="font-bold" :class="r.urgent ? 'text-error' : 'text-on-surface'">{{ [r.urgent ? t('Urgent') : '', r.repeat_months ? t('Every {0} months').replace('{0}', r.repeat_months) : ''].filter(Boolean).join(' · ') }}</p>
                         <p v-if="visits && r.address" class="text-on-surface-variant">{{ r.address }}</p>
                         <p v-if="r.dropoff && r.status !== 'cancelled'" class="font-semibold text-on-surface">{{ readyLine(r, t) }}</p>
                         <p v-if="r.pickup" class="text-on-surface-variant">{{ t('Pick up from {0}').replace('{0}', r.pickup.address) }}<template v-if="r.pickup.drop"> · {{ t('drop back when ready') }}</template></p>
