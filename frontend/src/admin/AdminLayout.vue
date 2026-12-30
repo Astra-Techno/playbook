@@ -7,7 +7,7 @@ import axios from 'axios'
 import { useAuthStore } from '../stores/auth'
 import AdminCommand from './AdminCommand.vue'
 import {
-    LifeBuoy, Tag,
+    LifeBuoy, Tag, FilePen,
     LayoutDashboard, GalleryHorizontal, Store, BadgeCheck, Settings, HandCoins, FileCheck2, MapPinned, CalendarCheck, Wallet, Users, Flag, ShieldCheck, History, Menu, X, Search, LogOut, ArrowLeft, ChevronRight,
 } from 'lucide-vue-next'
 
@@ -28,6 +28,7 @@ const nav = [
         { to: '/admin', label: 'Overview', key: 'o', icon: LayoutDashboard, exact: true },
         { to: '/admin/businesses', label: 'Businesses', key: 'b', icon: Store },
         { to: '/admin/licences', label: 'Licence checks', key: 'l', icon: BadgeCheck, badge: 'licences' },
+        { to: '/admin/changes', label: 'Business changes', key: 'g', icon: FilePen, badge: 'changes' },
         { to: '/admin/bookings', label: 'Bookings', key: 'k', icon: CalendarCheck },
         { to: '/admin/money', label: 'Money', key: 'm', icon: Wallet, badge: 'refunds' },
         { to: '/admin/payouts', label: 'Owner payouts', key: 'p', icon: HandCoins, badge: 'payouts' },

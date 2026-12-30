@@ -54,6 +54,9 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
   Map<String, dynamic>? _kind;
   String? _imageUrl;
   List<Map<String, dynamic>> _photos = [];
+  // Once listed, changes to the main details wait for the KoCourt team.
+  bool _needsApproval = false;
+  Map<String, dynamic>? _pending;
   bool _canManage = true;
   String? _loadError;
   final _openTimeCtrl = TextEditingController(text: '06:00');
@@ -100,6 +103,9 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
           _openTimeCtrl.text = _clock(c['open_time']);
           _closeTimeCtrl.text = _clock(c['close_time']);
           if (c['amenities'] is List) _amenities = List<String>.from(c['amenities']);
+          _needsApproval = c['changes_need_approval'] == true;
+          _pending = c['pending_changes'] is Map ? Map<String, dynamic>.from(c['pending_changes']) : null;
+          _showPending();
           await _loadPhotos();
         }
       }
@@ -107,6 +113,72 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
       _loadError = Api.failureMessage(error, fallback: ot('Could not load this venue.'));
     }
     if (mounted) setState(() => _loading = false);
+  }
+
+  /// The form shows what the owner asked for while it waits, so a second edit builds on it.
+  void _showPending() {
+    final changes = _pending?['changes'];
+    if (changes is! Map) return;
+    if (changes.containsKey('name')) _nameCtrl.text = '${changes['name'] ?? ''}';
+    if (changes.containsKey('location')) _locationCtrl.text = '${changes['location'] ?? ''}';
+    if (changes.containsKey('landmark')) _landmarkCtrl.text = '${changes['landmark'] ?? ''}';
+    if (changes.containsKey('contact_phone')) _phoneCtrl.text = '${changes['contact_phone'] ?? ''}';
+    if (changes.containsKey('description')) _descCtrl.text = '${changes['description'] ?? ''}';
+    if (changes.containsKey('image_url')) _imageUrl = changes['image_url'] as String?;
+    if (changes.containsKey('lat')) _lat = double.tryParse('${changes['lat']}');
+    if (changes.containsKey('lng')) _lng = double.tryParse('${changes['lng']}');
+  }
+
+  static const _fieldNames = {
+    'name': 'Name',
+    'location': 'Location',
+    'lat': 'Location',
+    'lng': 'Location',
+    'landmark': 'Landmark',
+    'image_url': 'Cover photo',
+    'description': 'Description',
+    'contact_phone': 'Phone number',
+  };
+
+  /// "Waiting for KoCourt approval" with what waits, or the rule before anything is sent.
+  Widget _approvalNote() {
+    final changes = _pending?['changes'] is Map ? Map<String, dynamic>.from(_pending!['changes']) : <String, dynamic>{};
+    final photos = _pending?['photos'] is List ? (_pending!['photos'] as List).length : 0;
+    final names = <String>{for (final k in changes.keys) ot(_fieldNames[k] ?? k)};
+    if (photos > 0) names.add(photos == 1 ? ot('1 new photo') : otf('{0} new photos', [photos]));
+    final waiting = names.isNotEmpty;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: waiting ? AppColors.amber.withValues(alpha: 0.16) : AppColors.surfaceDim,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(waiting ? Icons.hourglass_top_rounded : Icons.verified_user_outlined, size: 20, color: waiting ? const Color(0xFFB45309) : AppColors.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(waiting ? ot('Waiting for KoCourt approval') : ot('Changes are checked by KoCourt'),
+                    style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
+                const SizedBox(height: 2),
+                Text(
+                  waiting
+                      ? '${names.join(', ')}. ${ot('Customers see your old details until then.')}'
+                      : ot('Name, location, photos, description and phone number show once the KoCourt team approves them. Prices and hours change at once.'),
+                  style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.35),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   String _clock(dynamic value) {
@@ -133,16 +205,33 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
       final uploaded = await Api().dio.post('${Api.baseUrl}/upload', data: formData);
       final url = '${uploaded.data['url'] ?? uploaded.data['file_url'] ?? ''}'.trim();
       if (url.isEmpty) throw StateError('Upload did not return a photo url.');
-      await Api().post('/court-photos', data: courtPhotoBody(
+      final added = await Api().post('/court-photos', data: courtPhotoBody(
         courtId: courtId,
         url: url,
         sortOrder: _photos.length,
       ));
       await _loadPhotos();
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      setState(() {});
+      if (added.data is Map && added.data['pending'] == true) {
+        context.toastSuccess(ot('Photo added. It shows once KoCourt approves it.'));
+        _refreshPending();
+      }
     } catch (error) {
       if (!mounted) return;
       context.toastError(Api.failureMessage(error, fallback: ot('Could not add this photo.')));
+    }
+  }
+
+  /// Fetches what waits for approval again, after a photo is added or removed.
+  Future<void> _refreshPending() async {
+    try {
+      final res = await Api().get('/courts/${widget.courtId}');
+      final c = res.data is Map ? res.data['court'] : null;
+      if (!mounted || c is! Map) return;
+      setState(() => _pending = c['pending_changes'] is Map ? Map<String, dynamic>.from(c['pending_changes']) : null);
+    } catch (_) {
+      // The note catches up on the next visit.
     }
   }
 
@@ -153,6 +242,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
       await Api().delete('/court-photos/$id');
       await _loadPhotos();
       if (mounted) setState(() {});
+      if (_needsApproval) _refreshPending();
     } catch (error) {
       if (!mounted) return;
       context.toastError(Api.failureMessage(error, fallback: ot('Could not remove this photo.')));
@@ -203,7 +293,8 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
       context.toastError(ot('Choose a sub category.'));
       return;
     }
-    if (_business && _kind == null && _kinds.isNotEmpty) {
+    // Only a new business picks its sub category here; an existing one keeps the one it has.
+    if (isCreate && _business && _kind == null && _kinds.isNotEmpty) {
       context.toastError(ot('Choose a sub category.'));
       return;
     }
@@ -242,11 +333,13 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
         'pay_at_venue': _payAtVenue,
       };
       int? newId;
+      var waiting = false;
       if (isCreate) {
         final res = await Api().post('/courts', data: data);
         newId = int.tryParse('${res.data is Map ? res.data['id'] : ''}');
       } else {
-        await Api().put('/courts/${widget.courtId}', data: data);
+        final res = await Api().put('/courts/${widget.courtId}', data: data);
+        waiting = res.data is Map && res.data['pending_changes'] is Map;
       }
       if (!mounted) return;
       if (_business && newId != null) {
@@ -258,7 +351,11 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
         );
         return;
       }
-      context.toastSuccess(isCreate ? ot('Venue added.') : ot('Venue saved.'));
+      context.toastSuccess(isCreate
+          ? ot('Venue added.')
+          : waiting
+              ? ot('Saved. Changes to your name, location, photos or details show once KoCourt approves them.')
+              : ot('Venue saved.'));
       Navigator.pop(context);
     } catch (error) {
       if (mounted) context.toastError(Api.failureMessage(error, fallback: ot('Save failed')));
@@ -329,6 +426,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (!isCreate && _needsApproval) _approvalNote(),
                   _section(ot('Business type')),
                   ..._typeFields(),
                   const SizedBox(height: 8),
@@ -448,6 +546,20 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
                                     borderRadius: BorderRadius.circular(12),
                                     child: Image.network(url, width: 88, height: 88, fit: BoxFit.cover),
                                   ),
+                                  if (photo['pending'] == true)
+                                    Positioned(
+                                      left: 0,
+                                      right: 0,
+                                      bottom: 0,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(vertical: 3),
+                                        decoration: const BoxDecoration(
+                                          color: AppColors.amber,
+                                          borderRadius: BorderRadius.vertical(bottom: Radius.circular(12)),
+                                        ),
+                                        child: Text(ot('Waiting'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                                      ),
+                                    ),
                                   Positioned(
                                     top: 2,
                                     right: 2,
@@ -594,7 +706,8 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
             label: ot('Sub category'),
             value: _sportItems.any((i) => i.value == _type) ? _type : null,
             items: _sportItems,
-            onChanged: (v) => setState(() => _type = v ?? _type),
+            // A listed venue keeps its sport: only the KoCourt team changes it.
+            onChanged: _needsApproval ? null : (v) => setState(() => _type = v ?? _type),
           ),
         ];
       }
@@ -602,7 +715,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
       return [
         _fixed(ot('Category'), kind == null ? ot('Another business') : _kindLabel(kind, 'sector_label'), '${kind?['sector'] ?? ''}'),
         _fixed(ot('Sub category'), kind == null ? _category ?? '' : _kindLabel(kind), '${kind?['sector'] ?? ''}', icon: kind == null ? null : kindIcon(kind['icon'], '${kind['sector']}')),
-        Text(ot('To change it, open Business setup.'), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+        Text(ot('Your business type is set. To change it, contact the KoCourt team.'), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
       ];
     }
     final subKinds = [for (final c in _kinds) if ('${c['sector']}' == _sector) c];

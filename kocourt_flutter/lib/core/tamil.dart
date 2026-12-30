@@ -131,6 +131,7 @@ const playerTamil = <String, String>{
   'Booked once this week': 'இந்த வாரம் ஒரு முறை பதிவானது',
   'Booked {0} times this week': 'இந்த வாரம் {0} முறை பதிவானது',
   'Trending near you': 'அருகில் பிரபலமாகிறவை',
+  'Booked most this week': 'இந்த வாரம் அதிகம் முன்பதிவானவை',
   'Trending in {0}': '{0}-இல் பிரபலமாகிறவை',
   'Collections': 'தொகுப்புகள்',
   'Top rated near you': 'அருகில் சிறந்த மதிப்பீடு',

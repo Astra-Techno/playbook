@@ -64,7 +64,7 @@ class Court {
         // (stored as "places/…", or its proxy link) only when the business has added none.
         return "COALESCE(
             CASE WHEN $a.image_url <> '' AND $a.image_url NOT LIKE 'places/%' AND $a.image_url NOT LIKE '%place-photo?ref=%' THEN $a.image_url END,
-            (SELECT cp.url FROM court_photos cp WHERE cp.court_id = $a.id ORDER BY cp.sort_order, cp.id LIMIT 1),
+            (SELECT cp.url FROM court_photos cp WHERE cp.court_id = $a.id AND cp.pending = 0 ORDER BY cp.sort_order, cp.id LIMIT 1),
             NULLIF($a.image_url, ''),
             (SELECT pl.photo_reference FROM places pl WHERE pl.court_id = $a.id AND pl.photo_reference IS NOT NULL AND pl.photo_reference <> '' ORDER BY pl.id LIMIT 1))";
     }

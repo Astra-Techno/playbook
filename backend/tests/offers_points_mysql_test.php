@@ -59,7 +59,7 @@ $owner = $user('Owner');
 $court = $insert('courts', ['owner_id' => $owner['id'], 'name' => 'Smash Arena', 'location' => 'Anna Nagar', 'hourly_rate' => 400, 'category' => 'badminton',
     'open_time' => '06:00:00', 'close_time' => '23:00:00', 'publication_state' => 'live', 'accepting_bookings' => 1, 'lat' => 13.08, 'lng' => 80.21]);
 // KoCourt's fee here: 3% with GST, as on the live site's sports courts.
-$db->prepare('REPLACE INTO config (`key`, `value`) VALUES (?, ?)')->execute(['commerce_policy.venue.' . $court, json_encode(['fee.enabled' => true, 'fee.mode' => 'percentage', 'fee.amount' => 3, 'company.gst_registered' => true, 'company.gstin' => '33AAACK1234A1Z5', 'fee.tax_inclusive' => false])]);
+$db->prepare('REPLACE INTO config (`key`, `value`) VALUES (?, ?)')->execute(['commerce_policy.venue.' . $court, json_encode(['fee.enabled' => true, 'fee.mode' => 'percentage', 'fee.amount' => 3, 'company.gst_registered' => true, 'company.gstin' => '33AAACK1234A1ZH', 'fee.tax_inclusive' => false])]);
 $hour = fn(string $day, string $h, array $extra = []) => ['court_id' => $court, 'slots' => [['start_time' => "$day $h:00:00", 'end_time' => "$day " . sprintf('%02d', (int)$h + 1) . ':00:00']]] + $extra;
 $ravi = $user('Ravi Kumar');
 

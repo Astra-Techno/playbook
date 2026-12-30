@@ -7,8 +7,11 @@ import { t, label } from '../../i18n'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
-import { AlertCircle, CheckCircle2, Pencil, Trash2, Plus, X } from 'lucide-vue-next'
+import { AlertCircle, CheckCircle2, Pencil, Trash2, Plus, X, Lock, Hourglass } from 'lucide-vue-next'
 import { useToastStore } from '../../stores/toast'
+import IconSelect from '../../components/ui/IconSelect.vue'
+import { sectionIcon, sectionTint } from '../../utils/sections'
+import { kindIcon } from '../../utils/near'
 import {
     kindGroups, categoryOf, detailFields, missingSteps, setupBody, sessionBody, rateBody, sessionHours, rateWords,
     cleanClock, optionWord, WEEKDAYS, untilWords,
@@ -34,7 +37,17 @@ const category = computed(() => categoryOf(setup.value, f.category))
 const model = computed(() => category.value?.model || 'slot')
 const fields = computed(() => detailFields(category.value))
 const groups = computed(() => kindGroups(setup.value))
+// Category, then sub category, in the colours customers see. Once the business is sent for review
+// or listed, the type is fixed: only the KoCourt team changes it.
+const sector = ref('')
+const locked = computed(() => !!setup.value?.type_locked && !!category.value)
+const look = (section, icon) => ({ icon: icon || sectionIcon(section), ...sectionTint(section) })
+const sectorRows = computed(() => groups.value.map(g => ({ value: g.key, label: label(g), ...look(g.key) })))
+const kindRows = computed(() => (groups.value.find(g => g.key === sector.value)?.kinds || [])
+    .map(k => ({ value: k.key, label: label(k), ...look(k.sector, kindIcon(k.icon, k.sector)) })))
+function pickSector(v) { if (v !== (category.value?.sector || '')) { f.category = ''; f.details = {} } }
 const missing = computed(() => missingSteps(setup.value))
+const gstWaiting = computed(() => ['gst_registered', 'gstin'].some(k => k in (setup.value?.pending_changes?.changes || {})))
 const savedModel = computed(() => categoryOf(setup.value, setup.value?.category)?.model || 'slot')
 const hasSessions = computed(() => savedModel.value === 'session')
 
@@ -42,6 +55,7 @@ function fill(d) {
     setup.value = d
     // Just added: the sub category chosen on the add page.
     f.category = (d.category && d.category !== 'sports' ? d.category : route.query.category) || d.category || ''
+    sector.value = categoryOf(d, f.category)?.sector || ''
     const p = d.profile || {}
     f.capacity = p.capacity ?? ''
     f.details = { ...(p.details || {}) }
@@ -51,6 +65,10 @@ function fill(d) {
     f.instantBooking = !!p.instant_booking
     f.gstRegistered = !!d.gst?.registered
     f.gstin = d.gst?.gstin || ''
+    // A GST change waiting for the KoCourt team shows as asked.
+    const asked = d.pending_changes?.changes || {}
+    if ('gst_registered' in asked) f.gstRegistered = !!asked.gst_registered
+    if ('gstin' in asked) f.gstin = asked.gstin || ''
     if (d.service) Object.assign(f.service, { eventsAtOnce: String(d.service.events_at_once ?? 1), priceFrom: d.service.price_from ?? '', areaKm: String(d.service.area_km ?? '') })
     const h = d.appointment || d.visit
     if (h) {
@@ -159,12 +177,16 @@ const rateDates = (r) => (r.date_from === r.date_to ? untilWords(r.date_from) : 
             <form class="mt-5 space-y-6" @submit.prevent="save">
                 <section>
                     <h2 class="bs-h">{{ t('What kind of business') }}</h2>
-                    <select v-model="f.category" class="input-field" :aria-label="t('Kind of business')">
-                        <option value="" disabled>{{ t('Choose…') }}</option>
-                        <optgroup v-for="g in groups" :key="g.key" :label="label(g)">
-                            <option v-for="k in g.kinds" :key="k.key" :value="k.key">{{ label(k) }}</option>
-                        </optgroup>
-                    </select>
+                    <div v-if="locked" class="space-y-3">
+                        <IconSelect :model-value="'c'" :options="[{ value: 'c', label: label(category, 'sector_label'), ...look(category.sector) }]" :label="t('Category')" disabled />
+                        <IconSelect :model-value="'k'" :options="[{ value: 'k', label: label(category), ...look(category.sector, kindIcon(category.icon, category.sector)) }]" :label="t('Sub category')" disabled />
+                        <p class="flex items-center gap-1.5 text-[12.5px] text-on-surface-variant"><Lock :size="13" />{{ t('Your business type is set. To change it, contact the KoCourt team.') }}</p>
+                    </div>
+                    <div v-else class="space-y-3">
+                        <IconSelect v-model="sector" @change="pickSector" :options="sectorRows" :label="t('Category')" :placeholder="t('Choose a category')" />
+                        <IconSelect v-if="kindRows.length" :key="'sub-' + sector" v-model="f.category" :options="kindRows" :label="t('Sub category')" :placeholder="t('Choose a sub category')" />
+                        <p class="text-[12.5px] text-on-surface-variant">{{ t('Choose carefully: once your business is sent for review, the type cannot be changed.') }}</p>
+                    </div>
                     <p v-if="category && category.licence" class="mt-1.5 text-[12.5px] text-on-surface-variant">{{ t('This kind needs a licence checked by KoCourt before customers can find you.') }}</p>
                 </section>
 
@@ -234,6 +256,8 @@ const rateDates = (r) => (r.date_from === r.date_to ? untilWords(r.date_from) : 
                         <h2 class="bs-h">GST</h2>
                         <label class="flex items-center gap-2 text-[14px] text-on-surface"><input v-model="f.gstRegistered" type="checkbox" class="h-5 w-5 accent-primary" />{{ t('Registered for GST') }}</label>
                         <label v-if="f.gstRegistered" class="bs-l mt-2 block">GSTIN<input v-model="f.gstin" class="input-field mt-1 uppercase" maxlength="15" /></label>
+                        <p v-if="gstWaiting" class="mt-2 flex items-center gap-1.5 rounded-xl bg-amber-100/70 px-3 py-2 text-[12.5px] font-semibold text-amber-900"><Hourglass :size="14" />{{ t('GST change waiting for KoCourt approval') }}</p>
+                        <p v-else-if="setup?.type_locked" class="mt-1.5 text-[12px] text-on-surface-variant">{{ t('Once listed, GST changes are checked by the KoCourt team.') }}</p>
                     </section>
                 </template>
 

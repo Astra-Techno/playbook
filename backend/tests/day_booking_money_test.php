@@ -29,7 +29,7 @@ check(DayBookingMoney::split(10000000, 0, 0, '2027-02-14 06:00:00', $now)['advan
 // ── What is charged now ────────────────────────────────────────────────────
 $policy = CommerceSettings::defaults();
 $policy['venue.gst_registered'] = true;
-$policy['venue.gstin'] = '33ABCDE1234F1Z5';
+$policy['venue.gstin'] = '33ABCDE1234F1Z7';
 $policy['fee.enabled'] = true;
 $policy['fee.mode'] = 'fixed';
 $policy['fee.amount'] = 499;

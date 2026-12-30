@@ -425,20 +425,38 @@ class ForYouHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 24, 12, 10),
+      padding: const EdgeInsets.fromLTRB(20, 22, 16, 10),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: context.brand.ink)),
-                if (sub != null) Text(sub!, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 18.5, fontWeight: FontWeight.w800, color: context.brand.ink)),
+                if (sub != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+                  ),
               ],
             ),
           ),
-          if (link != null) TextButton(onPressed: onLink, child: Text(link!)),
+          if (link != null)
+            InkWell(
+              onTap: onLink,
+              borderRadius: BorderRadius.circular(20),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(link!, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: context.brand.primary)),
+                    Icon(Icons.chevron_right_rounded, size: 18, color: context.brand.primary),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -699,14 +717,16 @@ class PopularRow extends StatelessWidget {
   }
 }
 
-/// A small white card in Free right now.
+/// A compact card in Free right now: the section's colour and drawing, the name, what it is
+/// and its price, and a green "Free 1 PM" pill.
 class FreeNowCard extends StatelessWidget {
-  const FreeNowCard({super.key, required this.when, required this.kind, required this.name, required this.line, required this.onTap});
-  final String when, kind, name, line;
+  const FreeNowCard({super.key, required this.when, required this.kind, required this.name, required this.line, required this.onTap, this.section = 'sports'});
+  final String when, kind, name, line, section;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final tint = sectionTint(section);
     return Semantics(
       button: true,
       label: '$when, $name, $line',
@@ -718,38 +738,49 @@ class FreeNowCard extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(18),
           child: Container(
-            width: 168,
-            padding: const EdgeInsets.all(14),
+            width: 264,
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.playerBorder)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Container(width: 8, height: 8, decoration: const BoxDecoration(color: Color(0xFF16A34A), shape: BoxShape.circle)),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(when,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF15803D))),
-                    ),
-                  ],
+                Container(
+                  width: 52,
+                  height: 52,
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(color: tint.bg, borderRadius: BorderRadius.circular(14)),
+                  child: sectionArtKeys.contains(section)
+                      ? SvgPicture.asset('assets/sections/$section.svg', fit: BoxFit.contain)
+                      : Icon(Icons.storefront_outlined, color: tint.fg),
                 ),
-                const SizedBox(height: 8),
-                Text(kind.toUpperCase(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: AppColors.textMuted)),
-                Text(name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 15, height: 1.25, fontWeight: FontWeight.w700, color: context.brand.ink)),
-                const Spacer(),
-                Text(line,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: context.brand.ink)),
+                      const SizedBox(height: 1),
+                      Text([kind, line].where((t) => t.isNotEmpty).join(' · '),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(20)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFF16A34A), shape: BoxShape.circle)),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(when,
+                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF15803D))),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),

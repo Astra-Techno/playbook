@@ -10,6 +10,7 @@ import 'licence_fields.dart';
 import 'licence_screen.dart';
 import 'owner_copy.dart';
 import 'place_fields.dart';
+import 'section_look.dart';
 
 /// Setting up a hall, farm house or studio: what it is, its details and terms, its sessions
 /// and their prices, and special-date rates (muhurtham days, seasons).
@@ -29,6 +30,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
   bool _saving = false;
 
   String? _category;
+  String? _sector;
   bool _startApplied = false;
   final _capacity = TextEditingController();
   final _advance = TextEditingController();
@@ -101,6 +103,10 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
     final gst = data['gst'] is Map ? data['gst'] as Map : const {};
     _gst = gst['registered'] == true;
     _gstin.text = '${gst['gstin'] ?? ''}';
+    // A GST change waiting for the KoCourt team shows as asked.
+    final asked = data['pending_changes'] is Map && data['pending_changes']['changes'] is Map ? data['pending_changes']['changes'] as Map : const {};
+    if (asked.containsKey('gst_registered')) _gst = asked['gst_registered'] == true;
+    if (asked.containsKey('gstin')) _gstin.text = '${asked['gstin'] ?? ''}';
     final service = data['service'] is Map ? data['service'] as Map : const {};
     String text(Object? v) => v == null ? '' : '${v is num && v % 1 == 0 ? v.toInt() : v}';
     _eventsAtOnce.text = text(service['events_at_once'] ?? 1);
@@ -250,6 +256,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
                       _terms(),
                       _section(ot('GST')),
                       _gstCard(),
+                      _gstNote(),
                     ],
                     const SizedBox(height: 16),
                     FilledButton(
@@ -344,60 +351,137 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
 
   String _label(Map c) => ownerLanguage.value == 'ta' && (c['label_ta'] ?? '') != '' ? '${c['label_ta']}' : '${c['label']}';
 
+  /// Every kind this setup serves, in the server's order.
+  List<Map<String, dynamic>> get _allKinds => [
+        ...sessionCategories(_setup),
+        ...serviceCategories(_setup),
+        ...appointmentCategories(_setup),
+        ...visitCategories(_setup),
+        ...classCategories(_setup),
+      ];
+
+  String _sectorLabel(Map c) =>
+      ownerLanguage.value == 'ta' && '${c['sector_label_ta'] ?? ''}' != '' ? '${c['sector_label_ta']}' : '${c['sector_label'] ?? ''}';
+
+  void _pickKind(Map<String, dynamic> c) => setState(() {
+        if (_category != c['key']) _details.clear();
+        _category = '${c['key']}';
+        // A new home service starts at the usual travel distance, as the server does.
+        if (c['model'] == 'visit' && _areaKm.text.trim().isEmpty) _areaKm.text = '10';
+      });
+
+  /// Category, then sub category, in the colours customers see. Once the business is sent for
+  /// review or listed, its type is fixed: only the KoCourt team changes it.
   Widget _kinds() {
-    Widget chips(List<Map<String, dynamic>> kinds) => Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final c in kinds)
-          ChoiceChip(
-            label: Text(_label(c)),
-            selected: _category == c['key'],
-            onSelected: (_) => setState(() {
-              if (_category != c['key']) _details.clear();
-              _category = '${c['key']}';
-              // A new home service starts at the usual travel distance, as the server does.
-              if (c['model'] == 'visit' && _areaKm.text.trim().isEmpty) _areaKm.text = '10';
-            }),
+    final kinds = _allKinds;
+    final current = categoryOf(_setup, _category);
+    if (_setup?['type_locked'] == true && current != null) {
+      final sector = '${current['sector'] ?? ''}';
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _fixedKind(ot('Category'), SectionOption(section: sector, label: _sectorLabel(current))),
+          _fixedKind(ot('Sub category'), SectionOption(section: sector, label: _label(current), icon: kindIcon(current['icon'], sector))),
+          Row(
+            children: [
+              Icon(Icons.lock_outline, size: 14, color: AppColors.textMuted),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(ot('Your business type is set. To change it, contact the KoCourt team.'),
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+              ),
+            ],
           ),
-      ],
-    );
-    final services = serviceCategories(_setup);
-    final appointments = appointmentCategories(_setup);
-    final visits = visitCategories(_setup);
-    final classes = classCategories(_setup);
-    const note = TextStyle(fontSize: 13, color: AppColors.textSecondary);
+        ],
+      );
+    }
+    final sectors = <String, String>{};
+    for (final c in kinds) {
+      sectors.putIfAbsent('${c['sector']}', () => _sectorLabel(c));
+    }
+    _sector ??= current == null ? null : '${current['sector']}';
+    final subKinds = [for (final c in kinds) if ('${c['sector']}' == _sector) c];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(ot('A place rented by the session'), style: note),
-        const SizedBox(height: 6),
-        chips(sessionCategories(_setup)),
-        if (services.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Text(ot('A wedding or event service, priced for each job'), style: note),
-          const SizedBox(height: 6),
-          chips(services),
-        ],
-        if (appointments.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Text(ot('A salon, garage or similar, booked by time'), style: note),
-          const SizedBox(height: 6),
-          chips(appointments),
-        ],
-        if (visits.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Text(ot("A home service that goes to the customer's address"), style: note),
-          const SizedBox(height: 6),
-          chips(visits),
-        ],
-        if (classes.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Text(ot('Classes in batches, with a monthly fee'), style: note),
-          const SizedBox(height: 6),
-          chips(classes),
-        ],
+        _kindDropdown(
+          key: const ValueKey('setup-sector'),
+          label: ot('Category'),
+          hint: ot('Choose a category'),
+          value: sectors.containsKey(_sector) ? _sector : null,
+          items: [for (final e in sectors.entries) DropdownMenuItem(value: e.key, child: SectionOption(section: e.key, label: e.value))],
+          onChanged: (v) => setState(() {
+            if (v == _sector) return;
+            _sector = v;
+            _category = null;
+            _details.clear();
+          }),
+        ),
+        if (subKinds.isNotEmpty)
+          _kindDropdown(
+            key: ValueKey('setup-sub-$_sector'),
+            label: ot('Sub category'),
+            hint: ot('Choose a sub category'),
+            value: subKinds.any((c) => c['key'] == _category) ? _category : null,
+            items: [
+              for (final c in subKinds)
+                DropdownMenuItem(
+                  value: '${c['key']}',
+                  child: SectionOption(section: '${c['sector']}', label: _label(c), icon: kindIcon(c['icon'], '${c['sector']}')),
+                ),
+            ],
+            onChanged: (v) => _pickKind(subKinds.firstWhere((c) => c['key'] == v)),
+          ),
+        Text(ot('Choose carefully: once your business is sent for review, the type cannot be changed.'),
+            style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
       ],
+    );
+  }
+
+  Widget _kindDropdown({Key? key, required String label, required String hint, required String? value, required List<DropdownMenuItem<String>> items, required ValueChanged<String?> onChanged}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: DropdownButtonFormField<String>(
+          key: key,
+          initialValue: value,
+          isExpanded: true,
+          itemHeight: 56,
+          menuMaxHeight: 460,
+          borderRadius: BorderRadius.circular(14),
+          items: items,
+          onChanged: onChanged,
+          hint: Text(hint),
+          decoration: InputDecoration(labelText: label),
+        ),
+      );
+
+  Widget _fixedKind(String label, Widget value) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: InputDecorator(decoration: InputDecoration(labelText: label, enabled: false), child: value),
+      );
+
+  bool get _gstWaiting {
+    final changes = _setup?['pending_changes'] is Map ? (_setup!['pending_changes'] as Map)['changes'] : null;
+    return changes is Map && (changes.containsKey('gst_registered') || changes.containsKey('gstin'));
+  }
+
+  Widget _gstNote() {
+    if (!_gstWaiting && _setup?['type_locked'] != true) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: _gstWaiting
+          ? Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(color: AppColors.amber.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(12)),
+              child: Row(
+                children: [
+                  const Icon(Icons.hourglass_top_rounded, size: 16, color: Color(0xFFB45309)),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(ot('GST change waiting for KoCourt approval'), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.primary))),
+                ],
+              ),
+            )
+          : Text(ot('Once listed, GST changes are checked by the KoCourt team.'), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
     );
   }
 
@@ -661,7 +745,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
           AppTextField(
             controller: _gstin,
             label: ot('GSTIN'),
-            hint: '33AAAAA0000A1Z5',
+            hint: '33AAAAA0000A1Z9',
             maxLength: 15,
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9A-Za-z]')), _Upper()],
           ),

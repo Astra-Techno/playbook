@@ -15,6 +15,22 @@ export function setLang(value) {
 document.documentElement.lang = lang.value
 
 const TA = {
+    'Booked most this week': 'இந்த வாரம் அதிகம் முன்பதிவானவை',
+    'GST change waiting for KoCourt approval': 'GST மாற்றம் KoCourt ஒப்புதலுக்காகக் காத்திருக்கிறது',
+    'Once listed, GST changes are checked by the KoCourt team.': 'பட்டியலிடப்பட்ட பிறகு, GST மாற்றங்களை KoCourt குழு சரிபார்க்கும்.',
+    'Your business type is set. To change it, contact the KoCourt team.': 'உங்கள் வணிக வகை அமைக்கப்பட்டுவிட்டது. மாற்ற, KoCourt குழுவைத் தொடர்பு கொள்ளவும்.',
+    'Choose carefully: once your business is sent for review, the type cannot be changed.': 'கவனமாகத் தேர்ந்தெடுக்கவும்: உங்கள் வணிகம் சரிபார்ப்புக்கு அனுப்பப்பட்ட பிறகு, வகையை மாற்ற முடியாது.',
+    'Waiting for KoCourt approval': 'KoCourt ஒப்புதலுக்காகக் காத்திருக்கிறது',
+    'Changes are checked by KoCourt': 'மாற்றங்களை KoCourt சரிபார்க்கும்',
+    'Customers see your old details until then.': 'அதுவரை வாடிக்கையாளர்கள் உங்கள் பழைய விவரங்களைப் பார்ப்பார்கள்.',
+    'Name, location, photos, description and phone number show once the KoCourt team approves them. Prices and hours change at once.': 'பெயர், இடம், புகைப்படங்கள், விளக்கம் மற்றும் தொலைபேசி எண் KoCourt குழு ஒப்புதல் அளித்த பிறகு காட்டப்படும். விலைகளும் நேரங்களும் உடனே மாறும்.',
+    'Saved. Changes to your name, location, photos or details show once KoCourt approves them.': 'சேமிக்கப்பட்டது. உங்கள் பெயர், இடம், புகைப்படங்கள் அல்லது விவரங்களில் செய்த மாற்றங்கள் KoCourt ஒப்புதலுக்குப் பிறகு காட்டப்படும்.',
+    'Photo added. It shows once KoCourt approves it.': 'புகைப்படம் சேர்க்கப்பட்டது. KoCourt ஒப்புதலுக்குப் பிறகு காட்டப்படும்.',
+    '1 new photo': '1 புதிய புகைப்படம்',
+    '{0} new photos': '{0} புதிய புகைப்படங்கள்',
+    'Landmark': 'அடையாளம்',
+    'Cover photo': 'முதன்மைப் புகைப்படம்',
+    'Phone number': 'தொலைபேசி எண்',
     'Your shop or business name': 'உங்கள் கடை அல்லது வணிகத்தின் பெயர்',
     'Your lowest price, shown on your listing. You set your full prices in the next step.': 'உங்கள் குறைந்த விலை, பட்டியலில் காட்டப்படும். முழு விலைகளை அடுத்த படியில் அமைக்கலாம்.',
     'Business type': 'வணிக வகை',

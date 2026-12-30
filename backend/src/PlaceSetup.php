@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/ChangeRequests.php';
+
 require_once __DIR__ . '/AdminAccess.php';
 
 require_once __DIR__ . '/ServiceBooking.php';
@@ -185,6 +187,10 @@ final class PlaceSetup
             'place' => ['id' => $id, 'name' => $court['name']],
             'category' => $category,
             'categories' => BusinessCategory::catalogue(),
+            // Once sent for review or listed, the business type is fixed: only the KoCourt team changes it.
+            'type_locked' => ChangeRequests::typeLocked($db, $court, ''),
+            // What waits for the KoCourt team (GST, name, photos…), for the owner to see.
+            'pending_changes' => ChangeRequests::pending($db, $id),
             'profile' => $p ? [
                 'capacity' => $p['capacity'] !== null ? (int)$p['capacity'] : null,
                 'details' => json_decode((string)($p['details'] ?? ''), true) ?: (object)[],
@@ -242,6 +248,11 @@ final class PlaceSetup
     {
         $id = (int)$court['id'];
         $category = (string)($b['category'] ?? $court['category'] ?? '');
+        // The business type is chosen once: a new business picks it while it is a draft, and
+        // after that only the KoCourt team can change it.
+        if ($category !== '' && !AdminAccess::allowed($user, 'businesses') && ChangeRequests::typeLocked($db, $court, $category)) {
+            throw new DomainException('Your business type is set. To change it, contact the KoCourt team.', 409);
+        }
         if (BusinessCategory::exists($category) && BusinessCategory::model($category) === BusinessCategory::SLOT) return self::backToHourly($db, $court, $category);
         if (!BusinessCategory::exists($category) || !in_array(BusinessCategory::model($category), self::MODELS, true)) throw new InvalidArgumentException('Choose a kind of place or service');
         $model = BusinessCategory::model($category);
@@ -312,6 +323,13 @@ final class PlaceSetup
                 'venue.gstin' => strtoupper(trim((string)($b['gstin'] ?? $policy['venue.gstin']))),
             ];
             CommerceSettings::normalize(array_replace($policy, $gst)); // GSTIN format, and required when registered
+            // Once listed, GST changes wait for the KoCourt team, like the name and photos.
+            if (ChangeRequests::needed($court) && !AdminAccess::allowed($user, 'businesses')) {
+                $now = ['gst_registered' => (bool)$policy['venue.gst_registered'], 'gstin' => (string)$policy['venue.gstin']];
+                $asked = ['gst_registered' => (bool)$gst['venue.gst_registered'], 'gstin' => (string)$gst['venue.gstin']];
+                ChangeRequests::holdFields($db, $court, (int)$user['id'], $now, $asked);
+                $gst = null;
+            }
         }
         $db->beginTransaction();
         try {
@@ -329,18 +347,7 @@ final class PlaceSetup
             }
             if ($appointment !== null) Appointment::saveSetup($db, $id, $appointment);
             if ($visit !== null) Visit::saveSetup($db, $id, $visit);
-            if ($gst !== null) {
-                $key = CommerceSettings::KEY . '.venue.' . $id;
-                $stmt = $db->prepare('SELECT `value` FROM config WHERE `key` = ?');
-                $stmt->execute([$key]);
-                $old = $stmt->fetchColumn() ?: null;
-                $stored = json_decode($old ?: '{}', true) ?: [];
-                $json = json_encode(array_replace($stored, $gst), JSON_THROW_ON_ERROR);
-                if ($json !== $old) {
-                    $db->prepare('INSERT INTO config (`key`, `value`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)')->execute([$key, $json]);
-                    $db->prepare('INSERT INTO config_audit (config_key, old_value, new_value, actor_id) VALUES (?, ?, ?, ?)')->execute([$key, $old, $json, (int)$user['id']]);
-                }
-            }
+            if ($gst !== null) self::saveGst($db, $id, $gst, (int)$user['id']);
             $db->commit();
         } catch (Throwable $e) {
             if ($db->inTransaction()) $db->rollBack();
@@ -360,6 +367,20 @@ final class PlaceSetup
      * mistake. Refused while customers still count on a session booking or an enquiry. The
      * sessions, rates and terms are kept, so choosing the kind again brings them back.
      */
+    /** Writes a business's GST registration and GSTIN, with an audit row. Call inside a transaction. */
+    public static function saveGst(PDO $db, int $id, array $gst, int $actorId): void
+    {
+        $key = CommerceSettings::KEY . '.venue.' . $id;
+        $stmt = $db->prepare('SELECT `value` FROM config WHERE `key` = ?');
+        $stmt->execute([$key]);
+        $old = $stmt->fetchColumn() ?: null;
+        $stored = json_decode($old ?: '{}', true) ?: [];
+        $json = json_encode(array_replace($stored, $gst), JSON_THROW_ON_ERROR);
+        if ($json === $old) return;
+        $db->prepare('INSERT INTO config (`key`, `value`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)')->execute([$key, $json]);
+        $db->prepare('INSERT INTO config_audit (config_key, old_value, new_value, actor_id) VALUES (?, ?, ?, ?)')->execute([$key, $old, $json, $actorId]);
+    }
+
     private static function backToHourly(PDO $db, array $court, string $category): array
     {
         $id = (int)$court['id'];

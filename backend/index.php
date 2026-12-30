@@ -144,6 +144,12 @@ if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'home-cards') {
     (new HomeCardController())->handle($seg); exit();
 }
 
+// Changes to listed businesses wait for the KoCourt team
+if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'change-requests') {
+    require_once __DIR__ . '/src/Controllers/ChangeRequestController.php';
+    (new ChangeRequestController())->admin($seg); exit();
+}
+
 // Licence checks: electricians and health care send a licence; admins approve it
 if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'licences') {
     require_once __DIR__ . '/src/Controllers/LicenceController.php';

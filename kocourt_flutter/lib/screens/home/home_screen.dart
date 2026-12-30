@@ -705,7 +705,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
       SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildPopular())),
-      const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.only(top: 12), child: UpcomingStrip())),
+      const SliverToBoxAdapter(child: UpcomingStrip()),
       // A weekly habit at a sports place, when its next date is free.
       const SliverToBoxAdapter(child: BookAgainCard()),
       SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildFreeRow())),
@@ -757,7 +757,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ForYouHeading(place.isEmpty ? tr('Trending near you') : trf('Trending in {0}', [place])),
+        ForYouHeading(tr('Trending near you'), sub: place.isEmpty ? tr('Booked most this week') : place),
         TrendingRow(items: items, onOpen: _openNear),
       ],
     );
@@ -792,7 +792,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ForYouHeading(place.isEmpty ? tr('Top rated near you') : trf('Top rated in {0}', [place])),
+        ForYouHeading(tr('Top rated near you'), sub: place.isEmpty ? null : place),
         TopRatedList(items: items, onOpen: _openNear),
       ],
     );
@@ -833,6 +833,7 @@ class _HomeScreenState extends State<HomeScreen> {
           kind: nearKind(p),
           name: '${p['name'] ?? ''}',
           line: nearPriceLine(p).isNotEmpty ? nearPriceLine(p) : '${p['location'] ?? ''}',
+          section: '${p['section'] ?? 'sports'}',
           onTap: () => _openNear(p),
         ),
     ];
@@ -842,7 +843,7 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         ForYouHeading(tr('Free right now'), link: courts.isNotEmpty ? tr('See all') : null, onLink: courts.isNotEmpty ? () => _openSection('sports') : null),
         SizedBox(
-          height: 128,
+          height: 78,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -898,9 +899,9 @@ class _HomeScreenState extends State<HomeScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ForYouHeading(place.isEmpty ? tr('Popular near you') : trf('Popular in {0}', [place])),
+        ForYouHeading(tr('Popular near you'), sub: place.isEmpty ? null : place),
         SizedBox(
-          height: 262,
+          height: 246,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),

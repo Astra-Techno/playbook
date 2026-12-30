@@ -96,7 +96,7 @@ class CommerceSettings {
             } else {
                 if (!is_string($value) || strlen($value) > 250) throw new InvalidArgumentException("Invalid $key");
                 $value = trim($value);
-                if ($field[2] === 'gstin' && $value !== '' && !preg_match('/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/', $value)) throw new InvalidArgumentException("Invalid GSTIN in $key");
+                if ($field[2] === 'gstin' && $value !== '' && !self::gstinValid($value)) throw new InvalidArgumentException("Invalid GSTIN in $key: check the number (its last character must match the rest)");
             }
             $result[$key] = $value;
         }
@@ -169,5 +169,21 @@ class CommerceSettings {
         $split = $policy['settlement.split_enabled'] ? (int)round($paidPaise * $policy['settlement.split_percent'] / 100) : 0;
         $tax = (int)round(($gateway + $split) * $policy['settlement.cost_gst_percent'] / 100);
         return ['gateway' => $gateway, 'split' => $split, 'tax' => $tax, 'total' => $gateway + $split + $tax, 'estimate_only' => true];
+    }
+
+    /**
+     * A GSTIN's shape and its check digit: the 15th character is worked out from the first 14
+     * (alternate weights 1 and 2 in base 36), so a typo or a made-up number fails here.
+     */
+    public static function gstinValid(string $gstin): bool
+    {
+        if (!preg_match('/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/', $gstin)) return false;
+        $chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        $sum = 0;
+        for ($i = 0; $i < 14; $i++) {
+            $p = strpos($chars, $gstin[$i]) * ($i % 2 === 0 ? 1 : 2);
+            $sum += intdiv($p, 36) + $p % 36;
+        }
+        return $gstin[14] === $chars[(36 - $sum % 36) % 36];
     }
 }
