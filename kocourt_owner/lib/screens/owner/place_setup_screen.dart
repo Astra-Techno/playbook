@@ -48,6 +48,9 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
   bool _tokensOn = false;
   final _tokenMinutes = TextEditingController(text: '10');
   final List<_TokenRow> _tokenRows = [];
+  // Salons and the like: the people customers can pick, and minutes kept free after each customer.
+  final List<({int? id, TextEditingController name})> _people = [];
+  int _gap = 0;
   final Map<String, Object?> _details = {};
   final Map<String, TextEditingController> _numbers = {};
   bool _balanceOnline = false;
@@ -67,6 +70,9 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
     }
     for (final r in _tokenRows) {
       r.dispose();
+    }
+    for (final p in _people) {
+      p.name.dispose();
     }
     super.dispose();
   }
@@ -133,6 +139,13 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
     for (final r in _tokenRows) {
       r.dispose();
     }
+    for (final p in _people) {
+      p.name.dispose();
+    }
+    _people
+      ..clear()
+      ..addAll([for (final p in peopleInputs(appointment['people'])) (id: p.id, name: TextEditingController(text: p.name))]);
+    _gap = (appointment['gap_minutes'] as num?)?.toInt() ?? 0;
     _tokenRows
       ..clear()
       ..addAll([for (final i in tokenSessionInputs(tokens)) _TokenRow(i, ot)]);
@@ -188,6 +201,11 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
       context.toastError(ot(tokens.error!));
       return;
     }
+    final people = peopleFields([for (final p in _people) (id: p.id, name: p.name.text)]);
+    if (_appointment && people.error != null) {
+      context.toastError(ot(people.error!));
+      return;
+    }
     setState(() => _saving = true);
     try {
       final res = await Api().put(
@@ -211,6 +229,8 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
               ? {
                   ...appointmentSetupFields(atOnce: _atOnce.text, openTime: _open, closeTime: _close, closedDays: _closedDays),
                   if (tokenKinds.contains(_category)) 'tokens': tokens.body,
+                  if (!(tokenKinds.contains(_category) && _tokensOn)) 'people': people.body,
+                  if (!(tokenKinds.contains(_category) && _tokensOn)) 'gap_minutes': _gap,
                 }
               : null,
           visit: _visit
@@ -567,7 +587,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppTextField(
+        if (_visit || _people.isEmpty) AppTextField(
           controller: _atOnce,
           label: _visit ? ot('Visits you can make in each window') : ot('Customers you serve at once'),
           helperText: _visit
@@ -616,6 +636,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
           ],
         ),
         if (!_visit && tokenKinds.contains(_category)) ..._tokenForm(),
+        if (!_visit && !(tokenKinds.contains(_category) && _tokensOn)) ..._peopleForm(),
       ],
     );
   }
@@ -681,6 +702,59 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
           label: Text(ot('Add a session')),
         ),
     ],
+  ];
+
+  /// Who takes bookings (customers pick one, or anyone free), and a gap after each customer.
+  List<Widget> _peopleForm() => [
+    const SizedBox(height: 16),
+    Text(ot('Who takes bookings?'), style: const TextStyle(fontWeight: FontWeight.w700)),
+    const SizedBox(height: 2),
+    Text(
+      _people.isEmpty
+          ? ot('Optional. Add the people who serve customers, and customers can pick one or anyone free.')
+          : ot('Each person serves one customer at a time, so this sets how many can book at once.'),
+      style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+    ),
+    const SizedBox(height: 6),
+    for (final p in _people)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(
+          children: [
+            Expanded(child: AppTextField(controller: p.name, label: ot('Name'), maxLength: 40)),
+            IconButton(
+              tooltip: ot('Remove'),
+              onPressed: () => setState(() => _people.remove(p..name.dispose())),
+              icon: const Icon(Icons.delete_outline_rounded),
+            ),
+          ],
+        ),
+      ),
+    if (_people.length < 10)
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: () => setState(() => _people.add((id: null, name: TextEditingController()))),
+          icon: const Icon(Icons.person_add_alt_rounded),
+          label: Text(ot('Add a person')),
+        ),
+      ),
+    const SizedBox(height: 12),
+    Text(ot('Gap between customers'), style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+    const SizedBox(height: 6),
+    Wrap(
+      spacing: 6,
+      children: [
+        for (final g in gapChoices)
+          ChoiceChip(
+            label: Text(g == 0 ? ot('None') : otf('{0} min', ['$g'])),
+            selected: _gap == g,
+            onSelected: (_) => setState(() => _gap = g),
+          ),
+      ],
+    ),
+    const SizedBox(height: 4),
+    Text(ot('Kept free after each customer, for cleaning or setting up.'), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
   ];
 
   Future<void> _pickTokenTime(_TokenRow r, bool start) async {

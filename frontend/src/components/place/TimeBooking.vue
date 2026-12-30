@@ -13,7 +13,7 @@ import { savedSpot } from '../../utils/where'
 import {
     maxServices, menuOf, closedDaysOf, bookingDays, firstOpenDay, picked, freeTimes, slotHours, openHour, noTimesReason,
     bookBody, windowsOf, noWindowsReason, reach, reachLine, addressError, visitBookBody, durationWord, ymd,
-    isDropOff, offersPickup, readyAbout, isTokenClinic, tokenDaysAhead, tokenSessions, tokenSessionLine, tokenBody,
+    isDropOff, offersPickup, readyAbout, isTokenClinic, tokenDaysAhead, tokenSessions, tokenSessionLine, tokenBody, peopleOf, withWhom,
 } from '../../utils/timeslots'
 import { weekday } from '../../utils/when'
 import { t } from '../../i18n'
@@ -30,6 +30,10 @@ const closed = computed(() => closedDaysOf(props.hours))
 // A clinic that gives tokens: a session instead of a time; services are optional.
 const tokens = computed(() => !props.visit && isTokenClinic(props.hours))
 const session = ref(null)
+// A salon that lists its people: one of them, or anyone free (null).
+const people = computed(() => (props.visit || tokens.value ? [] : peopleOf(props.hours)))
+const person = ref(null)
+const whom = computed(() => (people.value.length ? withWhom(people.value, person.value, t) : ''))
 const sessions = computed(() => tokenSessions(reply.value))
 const chosenSession = computed(() => sessions.value.find(x => x.no === session.value) || null)
 const sessionAbout = computed(() => (chosenSession.value ? t('about {0}').replace('{0}', clock(String(chosenSession.value.next_time).slice(11, 16))) : ''))
@@ -82,7 +86,7 @@ async function loadTimes() {
     try {
         const res = tokens.value
             ? await axios.get(`/places/${props.place.id}/tokens`, { params: { date: ymd(day.value) } })
-            : await axios.get(`/places/${props.place.id}/${props.visit ? 'windows' : 'slots'}`, { params: { date: ymd(day.value), services: ids.value.join(',') } })
+            : await axios.get(`/places/${props.place.id}/${props.visit ? 'windows' : 'slots'}`, { params: { date: ymd(day.value), services: ids.value.join(','), ...(person.value != null ? { person: person.value } : {}) } })
         if (mine !== request) return
         reply.value = res.data
         if (tokens.value && !sessions.value.some(x => x.no === session.value && x.state === 'open')) session.value = null
@@ -90,7 +94,7 @@ async function loadTimes() {
         if (!times.value.includes(time.value)) time.value = null
     } catch { if (mine === request) reply.value = null } finally { if (mine === request) loading.value = false }
 }
-watch([ids, day], loadTimes)
+watch([ids, day, person], loadTimes)
 watch(day, () => { session.value = null })
 if (tokens.value) loadTimes()
 
@@ -126,7 +130,7 @@ async function book() {
         body = tokenBody({ day: day.value, session: chosenSession.value.no, serviceIds: ids.value, note: note.value })
     } else {
         if (pickMeUp.value && pickupAddress.value.trim().length < 10) { toast.error(t('Enter the full pickup address')); return }
-        body = bookBody({ day: day.value, time: time.value, serviceIds: ids.value, note: note.value, pickupAddress: pickMeUp.value ? pickupAddress.value : '', dropBack: dropBack.value })
+        body = bookBody({ day: day.value, time: time.value, serviceIds: ids.value, note: note.value, pickupAddress: pickMeUp.value ? pickupAddress.value : '', dropBack: dropBack.value, personId: person.value })
     }
     busy.value = true
     try {
@@ -163,6 +167,15 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
         </ul>
         </template>
 
+        <template v-if="ids.length && people.length">
+            <h2 class="mb-2 mt-5 text-[17px] font-bold text-on-surface">{{ t('Who would you like?') }}</h2>
+            <div class="flex flex-wrap gap-2" role="radiogroup" :aria-label="t('Who would you like?')">
+                <button v-for="p in [null, ...people]" :key="p?.id ?? 'any'" type="button" role="radio" :aria-checked="person === (p?.id ?? null)"
+                    class="h-10 rounded-full border px-4 text-[14px] font-semibold"
+                    :class="person === (p?.id ?? null) ? 'border-primary bg-primary text-white' : 'border-surface-variant/60 bg-white text-on-surface'"
+                    @click="person = p?.id ?? null; time = null">{{ p ? p.name : t('Anyone free') }}</button>
+            </div>
+        </template>
         <template v-if="ids.length || tokens">
             <h2 class="mb-2 mt-5 text-[17px] font-bold text-on-surface">{{ t('Choose a day') }}</h2>
             <div class="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 scrollbar-hide" role="listbox" :aria-label="t('Choose a day')">
@@ -256,7 +269,7 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
                     <template v-if="visit && chosenWindow">{{ t('arrives') }} {{ clock(chosenWindow.from) }} – {{ clock(chosenWindow.to) }}</template>
                     <template v-else-if="tokens && chosenSession">{{ t(chosenSession.name) }} · {{ t('Token {0}').replace('{0}', chosenSession.next_token) }}, {{ sessionAbout }}</template>
                     <template v-else-if="dropOff">{{ t('drop off {0}').replace('{0}', clock(time)) }} · {{ readyWord }}</template>
-                    <template v-else>{{ clock(time) }}</template>
+                    <template v-else>{{ clock(time) }}<template v-if="whom"> · {{ whom }}</template></template>
                 </p>
                 <p v-if="!tokens || ids.length" class="text-[13.5px] text-on-surface-variant">{{ choice.items.map(m => m.name).join(', ') }} · {{ rupees(choice.total) }}</p>
                 <p v-if="tokens" class="mt-1 text-[12.5px] text-on-surface-variant">{{ t('Come a little before your time. If the doctor runs late, your ticket shows the new time.') }}</p>

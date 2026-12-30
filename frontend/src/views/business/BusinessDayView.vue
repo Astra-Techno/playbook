@@ -174,6 +174,7 @@ const twelve = (hhmm) => clockOf(`2000-01-01 ${hhmm}:00`)
                             <span class="shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-bold" :class="tone(r)">{{ t(statusWord(r)) }}</span>
                         </div>
                         <p class="font-semibold text-on-surface">{{ r.customer?.name || t('Customer') }}<template v-if="r.source && r.source !== 'app'"> {{ t('· taken by the team') }}</template></p>
+                        <p v-if="r.person" class="font-semibold text-on-surface">{{ t('with {0}').replace('{0}', r.person.name) }}</p>
                         <p class="text-on-surface-variant">{{ r.services }}<template v-if="r.total != null"> · {{ rupees(r.total) }}</template></p>
                         <p v-if="visits && r.address" class="text-on-surface-variant">{{ r.address }}</p>
                         <p v-if="r.dropoff && r.status !== 'cancelled'" class="font-semibold text-on-surface">{{ readyLine(r, t) }}</p>

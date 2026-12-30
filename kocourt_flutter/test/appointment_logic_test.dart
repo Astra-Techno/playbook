@@ -202,4 +202,14 @@ void main() {
     expect(tokenQueueLine({'no': 13, 'serving': 13}), 'Your turn now');
     expect(appointmentWhen({'start': '2027-01-06 11:00:00', 'token': {'no': 13}}, now: DateTime(2027, 1, 6, 8)), 'Today · Token 13 · about 11 AM');
   });
+
+  test('picking a person, or anyone free', () {
+    final people = peopleOf({'people': [{'id': 3, 'name': 'Ravi'}, {'id': 4, 'name': 'Selvi'}]});
+    expect(people.length, 2);
+    expect(peopleOf(null), isEmpty);
+    expect(withWhom(people, 4), 'with Selvi');
+    expect(withWhom(people, null), 'with anyone free');
+    expect(bookBody(day: DateTime(2027, 1, 6), time: '10:00', serviceIds: [1], personId: 3)['person_id'], 3);
+    expect(bookBody(day: DateTime(2027, 1, 6), time: '10:00', serviceIds: [1]).containsKey('person_id'), isFalse);
+  });
 }

@@ -47,6 +47,7 @@ const facts = computed(() => [
     ...(start.value && item.value?.dropoff === true
         ? [{ label: t('Drop off'), value: clock(start.value) }, ...(readyLine(item.value, t) ? [{ label: t('Ready'), value: readyLine(item.value, t) }] : [])]
         : start.value && !item.value?.token ? [{ label: visit.value ? t('Arrives') : t('Time'), value: ticketTimeRange(start.value, end.value) }] : []),
+    ...(item.value?.person ? [{ label: t('With'), value: item.value.person.name }] : []),
     { label: t('To pay'), value: item.value?.token && !Number(item.value?.total) ? t('At the clinic') : rupees(item.value?.total) },
 ])
 const actions = computed(() => {

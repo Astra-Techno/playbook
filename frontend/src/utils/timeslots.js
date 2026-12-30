@@ -111,9 +111,10 @@ export function noTimesReason(reply) {
 }
 
 /** The body for POST /places/:id/appointments. */
-export const bookBody = ({ day, time, serviceIds, note = '', pickupAddress = '', dropBack = false }) => ({
+export const bookBody = ({ day, time, serviceIds, note = '', pickupAddress = '', dropBack = false, personId = null }) => ({
     date: ymd(day), time, service_ids: serviceIds, ...(note.trim() ? { note: note.trim() } : {}),
     ...(String(pickupAddress || '').trim() ? { pickup: { address: pickupAddress.trim(), drop: !!dropBack } } : {}),
+    ...(personId != null ? { person_id: personId } : {}),
 })
 
 // ── Vehicles left for the day (bike, car, auto, car AC service) ─────────────
@@ -243,5 +244,16 @@ export function tokenQueueLine(token, tr = (x) => x) {
     const now = tr('Now serving token {0}').replace('{0}', serving)
     if (serving > no) return now
     return `${now} · ${ahead === 0 ? tr('you are next') : tr('{0} ahead of you').replace('{0}', ahead)}`
+}
+
+// ── Picking a person ─────────────────────────────────────────────────────────
+
+/** The people a business lists for customers to pick: [{id, name}]. */
+export const peopleOf = (hours) => (Array.isArray(hours?.people) ? hours.people.filter(p => p && p.id != null) : [])
+
+/** "with Ravi", or "with anyone free" when the customer did not mind. */
+export function withWhom(people, personId, tr = (x) => x) {
+    const p = people.find(x => x.id === personId)
+    return p ? tr('with {0}').replace('{0}', p.name) : tr('with anyone free')
 }
 

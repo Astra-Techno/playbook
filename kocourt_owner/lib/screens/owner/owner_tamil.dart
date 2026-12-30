@@ -5,6 +5,16 @@
 // First pass, written without a native reviewer: have a Tamil speaker check
 // it before release, especially money and refund wording.
 const ownerTamil = <String, String>{
+  'Who takes bookings?': 'யார் முன்பதிவு எடுக்கிறார்கள்?',
+  'Optional. Add the people who serve customers, and customers can pick one or anyone free.': 'விருப்பம். வாடிக்கையாளர்களுக்குச் சேவை செய்பவர்களைச் சேர்த்தால், அவர்களில் ஒருவரையோ காலியாக உள்ள யாரையோ தேர்வு செய்யலாம்.',
+  'Each person serves one customer at a time, so this sets how many can book at once.': 'ஒவ்வொருவரும் ஒரு நேரத்தில் ஒரு வாடிக்கையாளருக்குச் சேவை செய்வார்கள்; ஒரே நேரத்தில் எத்தனை பேர் முன்பதிவு செய்யலாம் என்பதை இது முடிவு செய்யும்.',
+  'Add a person': 'ஒருவரைச் சேர்',
+  'Gap between customers': 'வாடிக்கையாளர்களுக்கு இடையே இடைவெளி',
+  '{0} min': '{0} நிமி',
+  'Kept free after each customer, for cleaning or setting up.': 'ஒவ்வொரு வாடிக்கையாளருக்குப் பிறகும் சுத்தம் செய்ய அல்லது தயார் செய்ய காலியாக வைக்கப்படும்.',
+  'Give each person a name (2 to 40 letters)': 'ஒவ்வொருவருக்கும் பெயர் கொடுங்கள் (2 முதல் 40 எழுத்துகள்)',
+  'Up to 10 people': '10 பேர் வரை',
+  'with {0}': '{0} உடன்',
   'Give tokens instead of times': 'நேரத்துக்குப் பதில் டோக்கன் கொடு',
   'Patients take a token number for a session and see an estimated time. You call them in order.': 'நோயாளிகள் ஒரு பிரிவுக்கு டோக்கன் எண் பெற்று தோராய நேரத்தைப் பார்ப்பார்கள். நீங்கள் வரிசைப்படி அழைப்பீர்கள்.',
   'Minutes per patient': 'ஒரு நோயாளிக்கு நிமிடங்கள்',

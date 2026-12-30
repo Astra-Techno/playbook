@@ -1670,4 +1670,9 @@ const playerTamil = <String, String>{
   'Take a token': 'டோக்கன் பெறு',
   'Take a token in the app': 'ஆப்பில் டோக்கன் பெறுங்கள்',
   'To pay at the clinic': 'மருத்துவமனையில் செலுத்த வேண்டியது',
+  'Who would you like?': 'யாரிடம் வேண்டும்?',
+  'Anyone free': 'காலியாக உள்ள யாரும்',
+  'with anyone free': 'காலியாக உள்ள யாருடனும்',
+  'with {0}': '{0} உடன்',
+  'With': 'யாருடன்',
 };

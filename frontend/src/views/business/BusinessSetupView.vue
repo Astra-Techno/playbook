@@ -75,6 +75,8 @@ function fill(d) {
     if (h) {
         Object.assign(f.hours, { openTime: h.open_time || '09:00', closeTime: h.close_time || '19:00', closedDays: [...(h.closed_days || [])] })
         if (d.appointment) f.hours.atOnce = String(d.appointment.at_once ?? 1)
+        team.people = (d.appointment?.people || []).map(p => ({ id: p.id, name: p.name }))
+        team.gap = Number(d.appointment?.gap_minutes) || 0
         const tk = d.appointment?.tokens
         tokens.on = !!tk
         tokens.minutes = String(tk?.minutes ?? 10)
@@ -96,6 +98,22 @@ const fail = (e, fallback) => toast.error(e.response?.data?.message || e.respons
 const defaultSessions = () => [{ name: 'Morning', start: '09:00', end: '13:00', limit: '30' }, { name: 'Evening', start: '17:00', end: '21:00', limit: '30' }]
 const tokens = reactive({ on: false, minutes: '10', sessions: defaultSessions() })
 const canTokens = computed(() => model.value === 'appointment' && tokenKinds.includes(f.category))
+// Salons and the like: the people customers can pick, and minutes kept free after each customer.
+const team = reactive({ people: [], gap: 0 })
+const canPeople = computed(() => model.value === 'appointment' && !(canTokens.value && tokens.on))
+const GAPS = [0, 5, 10, 15]
+function peopleBody() {
+    const out = [], seen = new Set()
+    for (const p of team.people) {
+        const name = String(p.name || '').trim().replace(/\s+/g, ' ')
+        if (!name) continue
+        if (name.length < 2 || name.length > 40) return { error: 'Give each person a name (2 to 40 letters)' }
+        if (seen.has(name.toLowerCase())) return { error: `${name} is listed twice` }
+        seen.add(name.toLowerCase())
+        out.push(p.id != null ? { id: p.id, name } : { name })
+    }
+    return { body: out }
+}
 
 async function save() {
     if (!f.category) { toast.error('Choose what kind of business this is'); return }
@@ -112,6 +130,12 @@ async function save() {
             const tk = tokenSetupFields({ on: tokens.on, minutes: tokens.minutes, sessions: tokens.sessions.map(x => ({ ...x, start: cleanClock(x.start) || x.start, end: cleanClock(x.end) || x.end })) })
             if (tk.error) { toast.error(t(tk.error)); return }
             body.tokens = tk.body
+        }
+        if (canPeople.value) {
+            const pb = peopleBody()
+            if (pb.error) { toast.error(t(pb.error)); return }
+            body.people = pb.body
+            body.gap_minutes = team.gap
         }
         const res = await axios.put(`/places/${id.value}/setup`, body)
         toast.success(res.data?.message || 'Saved.')
@@ -261,6 +285,22 @@ const rateDates = (r) => (r.date_from === r.date_to ? untilWords(r.date_from) : 
                                 class="h-9 rounded-full border px-3 text-[13px] font-semibold" :class="f.hours.closedDays.includes(i) ? 'border-on-surface bg-on-surface text-white' : 'border-surface-variant/70 text-on-surface'" @click="toggleDay(i)">{{ w }}</button>
                         </div>
                         <label v-if="model === 'visit'" class="bs-l mt-3 block w-1/3">{{ t('Travel up to km') }}<input v-model="f.hours.areaKm" class="input-field mt-1" inputmode="numeric" /></label>
+                        <template v-if="canPeople">
+                            <p class="mt-4 text-[14px] font-semibold text-on-surface">{{ t('Who takes bookings?') }}</p>
+                            <p class="text-[12.5px] text-on-surface-variant">{{ team.people.length ? t('Each person serves one customer at a time, so this sets how many can book at once.') : t('Optional. Add the people who serve customers, and customers can pick one or anyone free.') }}</p>
+                            <div v-for="(p, i) in team.people" :key="i" class="mt-2 flex items-center gap-2">
+                                <input v-model="p.name" class="input-field flex-1" maxlength="40" :placeholder="t('Name')" />
+                                <button type="button" class="rounded-full p-2 hover:bg-surface-container" :aria-label="t('Remove')" @click="team.people.splice(i, 1)"><Trash2 :size="16" /></button>
+                            </div>
+                            <button v-if="team.people.length < 10" type="button" class="mt-2 inline-flex items-center gap-1 text-[13.5px] font-bold text-primary" @click="team.people.push({ id: null, name: '' })"><Plus :size="15" />{{ t('Add a person') }}</button>
+                            <p class="bs-l mt-4">{{ t('Gap between customers') }}</p>
+                            <div class="mt-1 flex flex-wrap gap-1.5">
+                                <button v-for="g in GAPS" :key="g" type="button" :aria-pressed="team.gap === g"
+                                    class="h-9 rounded-full border px-3 text-[13px] font-semibold" :class="team.gap === g ? 'border-on-surface bg-on-surface text-white' : 'border-surface-variant/70 text-on-surface'"
+                                    @click="team.gap = g">{{ g ? t('{0} min').replace('{0}', g) : t('None') }}</button>
+                            </div>
+                            <p class="mt-1 text-[12px] text-on-surface-variant">{{ t('Kept free after each customer, for cleaning or setting up.') }}</p>
+                        </template>
                         <template v-if="canTokens">
                             <label class="mt-4 flex items-start gap-3 text-[14px] text-on-surface">
                                 <input v-model="tokens.on" type="checkbox" class="mt-1 h-4 w-4 accent-primary" />
