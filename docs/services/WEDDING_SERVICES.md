@@ -11,7 +11,7 @@ Draft, 25 Dec 2026. The first booking method after halls: businesses that price 
    - the event (Wedding, Engagement…) and the number of guests
    - where it is: a hall in the app, or an address
    - a note
-4. The business sends one price for everything, valid for 24, 48 or 72 hours. While the quote is open, it holds those times.
+4. The business sends one price for everything, valid for 24, 48 or 72 hours, or 7 or 14 days for peak dates (§10). While the quote is open, it holds those times.
 5. The family pays the advance; the balance is due before the event, in the app if the business allows it, or in person.
 6. They see it in My bookings as one card, with a ticket that says where the business will come, as for a hall.
 
@@ -75,6 +75,18 @@ A family asks up to three businesses of one kind at once, to compare prices.
 - **My enquiries:** the group shows as "Compare 3 prices", priced quotes first, cheapest first, with the lowest marked.
 - **Paying one:** the family's other open enquiries in the request are withdrawn, their held dates freed, and each business told "The customer chose another business". Those then read "You chose another". A payment that arrives for a withdrawn one is refunded, as before.
 - **Database:** migration 059 (schema v52) adds `hall_enquiries.request_key`.
+
+## 10. Longer date holds and a token advance
+
+Popular muhurtham dates book 8 to 18 months ahead, and businesses take a small token to block the date. A quote now offers both, for halls and services alike:
+
+- **Longer holds:** besides 24, 48 or 72 hours, a quote can hold the dates for **7 or 14 days** while the family decides. A hold cannot run past the start of the event.
+- **Token advance:** the business can ask a token (at least ₹500, and less than its usual advance on that price) instead of the usual advance. The family pays the token in the app, which books the date. The rest of the price is the balance, due on the business's usual balance day. Refunds follow the same scale as any booking.
+- The family sees "Pay a token of ₹2,000 now to book the date. The rest is due later." on the quote and on the pay button, and is told in the quote notification.
+
+API: `POST /enquiries/:id/quote` takes `valid_hours` 24, 48, 72, 168 or 336, and `token` (rupees, optional); the quote in replies carries `token`. Checkout charges the token (and the platform fee) in place of the advance.
+
+Built in `Enquiry::quote` and `CommerceCheckout::quoteDay` (migration 081, `hall_enquiries.token_paise`). Test: `tests/quote_token_mysql_test.php`.
 
 ## 9. Next
 

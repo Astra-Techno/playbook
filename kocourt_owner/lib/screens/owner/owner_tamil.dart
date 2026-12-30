@@ -5,6 +5,14 @@
 // First pass, written without a native reviewer: have a Tamil speaker check
 // it before release, especially money and refund wording.
 const ownerTamil = <String, String>{
+  '7 or 14 days: for peak dates booked months ahead, while the family decides.': '7 அல்லது 14 நாட்கள்: மாதங்களுக்கு முன்பே பதிவாகும் முக்கிய தேதிகளுக்கு, குடும்பம் முடிவு செய்யும் வரை.',
+  'Token to book the date (optional, ₹)': 'தேதியை உறுதிசெய்ய டோக்கன் தொகை (விருப்பம், ₹)',
+  'For peak muhurtham dates: the family pays this instead of the usual advance, and the rest is the balance. At least ₹500.': 'முக்கிய முகூர்த்த தேதிகளுக்கு: வழக்கமான முன்பணத்திற்குப் பதிலாக குடும்பம் இதைச் செலுத்தும், மீதி நிலுவையாகும். குறைந்தது ₹500.',
+  'A quote is valid for 24, 48 or 72 hours, or 7 or 14 days': 'விலைப்புள்ளி 24, 48 அல்லது 72 மணி நேரம், அல்லது 7 அல்லது 14 நாட்கள் செல்லும்',
+  'The token: at least ₹500, or leave it out': 'டோக்கன்: குறைந்தது ₹500, அல்லது விட்டுவிடுங்கள்',
+  'The token must be less than the price': 'டோக்கன் விலையை விடக் குறைவாக இருக்க வேண்டும்',
+  '{0} days': '{0} நாட்கள்',
+  'token': 'டோக்கன்',
   '{0} for the course': 'பாடநெறிக்கு {0}',
   '{0} classes': '{0} வகுப்புகள்',
   'Finished: all {0} classes': 'முடிந்தது: அனைத்து {0} வகுப்புகளும்',

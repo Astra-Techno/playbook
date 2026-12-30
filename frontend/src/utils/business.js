@@ -307,14 +307,20 @@ export function enquiryDates(e) {
 }
 
 /** The body for POST /enquiries/:id/quote, or why it can't be sent yet. */
-export function quoteBody({ price, note, hours }) {
+export const QUOTE_HOURS = [24, 48, 72, 168, 336]
+
+export function quoteBody({ price, note, hours, token = '' }) {
     const p = num(price)
     if (p == null || p <= 0) return { body: null, error: 'Enter the price for all the sessions' }
     if (p > 10000000) return { body: null, error: 'Enter the price in rupees' }
     const n = String(note || '').trim()
     if (n.length > 300) return { body: null, error: 'Keep the note under 300 characters' }
-    if (![24, 48, 72].includes(Number(hours))) return { body: null, error: 'A quote is valid for 24, 48 or 72 hours' }
-    return { body: { price: p, note: n, valid_hours: Number(hours) }, error: null }
+    if (!QUOTE_HOURS.includes(Number(hours))) return { body: null, error: 'A quote is valid for 24, 48 or 72 hours, or 7 or 14 days' }
+    // A token advance books a peak date for a small amount; the rest is the balance.
+    const tk = String(token ?? '').trim() === '' ? null : num(token)
+    if (tk !== null && (!Number.isInteger(tk) || tk < 500)) return { body: null, error: 'The token: at least ₹500, or leave it out' }
+    if (tk !== null && tk >= p) return { body: null, error: 'The token must be less than the price' }
+    return { body: { price: p, note: n, valid_hours: Number(hours), ...(tk !== null ? { token: tk } : {}) }, error: null }
 }
 
 // ── Balances ──────────────────────────────────────────────────────────────────

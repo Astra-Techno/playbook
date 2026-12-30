@@ -194,6 +194,11 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
                 '“${quote['note']}”',
                 style: const TextStyle(fontStyle: FontStyle.italic, color: AppColors.textSecondary),
               ),
+            if (payable && quote['token'] is num)
+              Text(
+                trf('Pay a token of {0} now to book the date. The rest is due later.', [rupees(quote['token'])]),
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              ),
             if (payable && expires != null)
               Text(
                 trf('Your dates are held until {0}, {1}', [trDay(expires), clock(expires)]),
@@ -228,7 +233,7 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
                 if (payable)
                   FilledButton(
                     onPressed: _busy == null ? () => _pay(e) : null,
-                    child: Text(_busy == e['id'] ? tr('Please wait…') : tr('Pay advance to book')),
+                    child: Text(_busy == e['id'] ? tr('Please wait…') : quote?['token'] is num ? trf('Pay {0} token to book', [rupees(quote!['token'])]) : tr('Pay advance to book')),
                   ),
                 TextButton(onPressed: _busy == null ? () => _withdraw(e) : null, child: Text(tr('Withdraw'))),
               ],

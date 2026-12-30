@@ -9,7 +9,7 @@ require_once __DIR__ . '/../Enquiry.php';
  *   GET  /places/:id/enquiries?status=    the venue's inbox (owner, staff)
  *   GET  /enquiries/mine                  the player's enquiries and quotes
  *   GET  /enquiries/:id                   one enquiry (player or venue)
- *   POST /enquiries/:id/quote             venue {price, note, valid_hours: 24|48|72}; holds the dates
+ *   POST /enquiries/:id/quote             venue {price, note, valid_hours: 24|48|72|168|336, token?}; holds the dates
  *   POST /enquiries/:id/decline           venue {reason}
  *   POST /enquiries/:id/withdraw          player
  */

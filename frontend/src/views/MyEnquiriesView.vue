@@ -89,11 +89,12 @@ async function withdraw(e) {
                                 <span v-if="cheapestQuote(group) === e.id" class="inline-flex items-center gap-1 rounded-full bg-secondary/10 px-2 py-0.5 text-[11px] font-bold text-secondary"><Tag :size="11" />{{ t('Lowest price') }}</span>
                             </p>
                             <p v-if="e.quote.note" class="mt-0.5 text-[13px] text-on-surface-variant">{{ e.quote.note }}</p>
+                            <p v-if="e.quote.token" class="mt-1 text-[13px] font-bold text-on-surface">{{ t('Pay a token of {0} now to book the date. The rest is due later.').replace('{0}', rupees(e.quote.token)) }}</p>
                             <p v-if="e.quote.expires_at" class="mt-0.5 text-[12px] text-on-surface-variant">{{ t('Held until') }} {{ friendlyDay(e.quote.expires_at) }}</p>
                         </div>
 
                         <div class="mt-3 flex items-center gap-2">
-                            <button v-if="canPayQuote(e)" type="button" class="btn-primary flex-1" :disabled="busy !== null" @click="payQuote(e)">{{ t('Pay advance and book') }}</button>
+                            <button v-if="canPayQuote(e)" type="button" class="btn-primary flex-1" :disabled="busy !== null" @click="payQuote(e)">{{ e.quote?.token ? t('Pay {0} token to book').replace('{0}', rupees(e.quote.token)) : t('Pay advance and book') }}</button>
                             <button type="button" class="h-11 shrink-0 rounded-xl border border-surface-variant px-4 text-[14px] font-bold text-on-surface-variant disabled:opacity-50" :disabled="busy !== null" @click="withdraw(e)">{{ t('Withdraw') }}</button>
                         </div>
                     </article>

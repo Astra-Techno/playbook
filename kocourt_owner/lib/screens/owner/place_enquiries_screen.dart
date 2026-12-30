@@ -219,6 +219,7 @@ class _QuoteSheet extends StatefulWidget {
 class _QuoteSheetState extends State<_QuoteSheet> {
   late final _price = TextEditingController(text: widget.enquiry['quote'] is Map ? '${(widget.enquiry['quote']['price'] as num).round()}' : '');
   final _note = TextEditingController();
+  final _token = TextEditingController();
   int _hours = 48;
   bool _busy = false;
 
@@ -226,11 +227,12 @@ class _QuoteSheetState extends State<_QuoteSheet> {
   void dispose() {
     _price.dispose();
     _note.dispose();
+    _token.dispose();
     super.dispose();
   }
 
   Future<void> _send() async {
-    final r = quoteBody(price: _price.text, note: _note.text, hours: _hours);
+    final r = quoteBody(price: _price.text, note: _note.text, hours: _hours, token: _token.text);
     if (r.error != null) {
       context.toastError(ot(r.error!));
       return;
@@ -269,8 +271,21 @@ class _QuoteSheetState extends State<_QuoteSheet> {
         Wrap(
           spacing: 8,
           children: [
-            for (final h in [24, 48, 72]) ChoiceChip(label: Text(otf('{0} hours', [h])), selected: _hours == h, onSelected: (_) => setState(() => _hours = h)),
+            for (final h in quoteHours)
+              ChoiceChip(
+                label: Text(h >= 168 ? otf('{0} days', [h ~/ 24]) : otf('{0} hours', [h])),
+                selected: _hours == h,
+                onSelected: (_) => setState(() => _hours = h),
+              ),
           ],
+        ),
+        Text(ot('7 or 14 days: for peak dates booked months ahead, while the family decides.'), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        AppTextField(
+          controller: _token,
+          label: ot('Token to book the date (optional, ₹)'),
+          helperText: ot('For peak muhurtham dates: the family pays this instead of the usual advance, and the rest is the balance. At least ₹500.'),
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         ),
       ],
     );

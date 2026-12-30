@@ -242,6 +242,11 @@ class CommerceCheckout {
         if ($venuePaise <= 0) throw new InvalidArgumentException('Venue price must be positive');
         $full = CommerceSettings::price($venuePaise, $policy);
         $split = DayBookingMoney::split($full['venue']['total'], (float)$profile['advance_percent'], (int)$profile['balance_due_days'], $slots[0]['start_time'], $now);
+        // A quote with a token advance: the family pays the token now to book the date; the rest is the balance.
+        if ($enquiry && $split['balance_due_at'] !== null && !empty($enquiry['token_paise'])) {
+            $advance = Enquiry::advanceWith((int)$enquiry['token_paise'], $split['advance']);
+            $split = ['advance' => $advance, 'balance' => $full['venue']['total'] - $advance, 'balance_due_at' => $split['balance_due_at']];
+        }
         $charged = DayBookingMoney::charged($full, $split['advance']);
 
         // Each session's share of the full price (its booking's price) and of what is paid now (its refund terms).

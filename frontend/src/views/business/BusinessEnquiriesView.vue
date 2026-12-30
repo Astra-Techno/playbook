@@ -8,7 +8,7 @@ import { useRoute } from 'vue-router'
 import axios from 'axios'
 import { Phone, Send, X } from 'lucide-vue-next'
 import { useToastStore } from '../../stores/toast'
-import { enquiryRows, enquiryDates, enquiryStatusWord, quoteBody, untilWords } from '../../utils/business'
+import { enquiryRows, enquiryDates, enquiryStatusWord, quoteBody, untilWords, QUOTE_HOURS } from '../../utils/business'
 import { rupees } from '../../utils/format'
 
 const route = useRoute()
@@ -43,10 +43,10 @@ const tone = (s) => ({ new: 'bg-primary/10 text-primary', quoted: 'bg-amber-100 
 
 // ── Quote and decline sheets ──────────────────────────────────────────────
 const quoting = ref(null)
-const q = reactive({ price: '', note: '', hours: 48 })
+const q = reactive({ price: '', note: '', hours: 48, token: '' })
 function openQuote(e) {
     quoting.value = e
-    Object.assign(q, { price: e.quote?.price ? String(e.quote.price) : '', note: e.quote?.note || '', hours: 48 })
+    Object.assign(q, { price: e.quote?.price ? String(e.quote.price) : '', note: e.quote?.note || '', hours: 48, token: e.quote?.token ? String(e.quote.token) : '' })
 }
 async function sendQuote() {
     const r = quoteBody(q)
@@ -102,7 +102,7 @@ async function decline() {
                 <p v-if="e.venue" class="text-on-surface-variant">{{ t('At') }} {{ e.venue }}</p>
                 <p v-if="e.message" class="mt-1.5 italic text-on-surface-variant">“{{ e.message }}”</p>
                 <template v-if="e.quote">
-                    <p class="mt-2 font-bold text-on-surface">{{ t('Your quote:') }} {{ rupees(e.quote.price) }}</p>
+                    <p class="mt-2 font-bold text-on-surface">{{ t('Your quote:') }} {{ rupees(e.quote.price) }}<template v-if="e.quote.token"> · {{ t('token') }} {{ rupees(e.quote.token) }}</template></p>
                     <p v-if="e.status === 'quoted' && e.quote.expires_at" class="text-[12.5px] text-on-surface-variant">{{ t('Dates held for them until') }} {{ clock(e.quote.expires_at) }}</p>
                 </template>
                 <div class="mt-2.5 flex flex-wrap gap-2">
@@ -128,10 +128,13 @@ async function decline() {
                     <label class="be-l mt-3 block">{{ t('Total price (₹)') }}<input v-model="q.price" class="input-field mt-1" inputmode="numeric" /></label>
                     <label class="be-l mt-3 block">{{ t('Note (optional)') }}<textarea v-model="q.note" class="input-field mt-1 min-h-[64px]" maxlength="300" :placeholder="t('What the price includes')" /></label>
                     <p class="be-l mt-3">{{ t('Valid for') }}</p>
-                    <div class="mt-1 flex gap-2" role="radiogroup" :aria-label="t('Valid for')">
-                        <button v-for="h in [24, 48, 72]" :key="h" type="button" role="radio" :aria-checked="q.hours === h"
-                            class="h-9 rounded-full border px-4 text-[13px] font-semibold" :class="q.hours === h ? 'border-on-surface bg-on-surface text-white' : 'border-surface-variant/70'" @click="q.hours = h">{{ h }} {{ t('hours') }}</button>
+                    <div class="mt-1 flex flex-wrap gap-2" role="radiogroup" :aria-label="t('Valid for')">
+                        <button v-for="h in QUOTE_HOURS" :key="h" type="button" role="radio" :aria-checked="q.hours === h"
+                            class="h-9 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold" :class="q.hours === h ? 'border-on-surface bg-on-surface text-white' : 'border-surface-variant/70'" @click="q.hours = h">{{ h >= 168 ? t('{0} days').replace('{0}', h / 24) : `${h} ${t('hours')}` }}</button>
                     </div>
+                    <p class="mt-1 text-[12px] text-on-surface-variant">{{ t('7 or 14 days: for peak dates booked months ahead, while the family decides.') }}</p>
+                    <label class="be-l mt-3 block">{{ t('Token to book the date (optional, ₹)') }}<input v-model="q.token" class="input-field mt-1" inputmode="numeric" /></label>
+                    <p class="mt-1 text-[12px] text-on-surface-variant">{{ t('For peak muhurtham dates: the family pays this instead of the usual advance, and the rest is the balance. At least ₹500.') }}</p>
                     <button type="submit" class="btn-primary mt-5 w-full" :disabled="busy">{{ busy ? t('Sending…') : t('Send') }}</button>
                 </form>
             </div>

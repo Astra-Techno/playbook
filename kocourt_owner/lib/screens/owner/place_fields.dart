@@ -441,12 +441,20 @@ List<(String, List<String>)> enquiryDates(Map e) {
 }
 
 /// The body for POST /enquiries/:id/quote, or why it can't be sent yet.
-({Map<String, dynamic>? body, String? error}) quoteBody({required String price, required String note, required int hours}) {
+/// How long a quote holds the dates: 24, 48 or 72 hours, or 7 or 14 days for peak dates.
+const quoteHours = [24, 48, 72, 168, 336];
+
+({Map<String, dynamic>? body, String? error}) quoteBody({required String price, required String note, required int hours, String token = ''}) {
   final p = num.tryParse(price.replaceAll(',', '').trim());
   if (p == null || p <= 0) return (body: null, error: 'Enter the price for all the sessions');
   if (note.trim().length > 300) return (body: null, error: 'Keep the note under 300 characters');
-  if (![24, 48, 72].contains(hours)) return (body: null, error: 'A quote is valid for 24, 48 or 72 hours');
-  return (body: {'price': p, 'note': note.trim(), 'valid_hours': hours}, error: null);
+  if (!quoteHours.contains(hours)) return (body: null, error: 'A quote is valid for 24, 48 or 72 hours, or 7 or 14 days');
+  // A token advance books a peak date for a small amount; the rest is the balance.
+  final t = token.replaceAll(',', '').trim();
+  final tk = t.isEmpty ? null : int.tryParse(t);
+  if (t.isNotEmpty && (tk == null || tk < 500)) return (body: null, error: 'The token: at least ₹500, or leave it out');
+  if (tk != null && tk >= p) return (body: null, error: 'The token must be less than the price');
+  return (body: {'price': p, 'note': note.trim(), 'valid_hours': hours, 'token': ?tk}, error: null);
 }
 
 /// Balances from GET /places/:id/balances.

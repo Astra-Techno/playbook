@@ -9,6 +9,14 @@ import 'package:kocourt_owner/screens/owner/visit_fields.dart';
 import 'package:kocourt_owner/screens/owner/class_fields.dart';
 
 void main() {
+  test('a quote can hold for 7 or 14 days and ask a token', () {
+    expect(quoteBody(price: '80000', note: '', hours: 336, token: '2000').body, {'price': 80000, 'note': '', 'valid_hours': 336, 'token': 2000});
+    expect(quoteBody(price: '80000', note: '', hours: 168).body!.containsKey('token'), isFalse);
+    expect(quoteBody(price: '80000', note: '', hours: 100).error, isNotNull);
+    expect(quoteBody(price: '80000', note: '', hours: 48, token: '400').error, 'The token: at least ₹500, or leave it out');
+    expect(quoteBody(price: '1000', note: '', hours: 48, token: '1000').error, 'The token must be less than the price');
+  });
+
   final setup = {
     'category': 'sports',
     'categories': [
@@ -436,4 +444,6 @@ List<String> _jobErrors() {
     e(advance: '20')!,
     e(advance: '5')!,
   ];
+
 }
+
