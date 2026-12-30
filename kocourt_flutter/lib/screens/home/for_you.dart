@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'home_sections.dart';
 import 'section_art.dart';
@@ -33,15 +34,16 @@ const forYouKey = 'foryou';
   _ => (bg: const Color(0xFFEFE7D7), fg: const Color(0xFF0E1A33)),
 };
 
-/// Quick chips under the search: what people book most, and the section each opens.
-List<({String label, String section})> get quickChips => [
-  (label: tr('Haircut'), section: 'beauty'),
-  (label: tr('AC service'), section: 'home'),
-  (label: tr('Wedding hall'), section: 'venues'),
-  (label: tr('Badminton'), section: 'sports'),
-];
+/// "Good morning", "Good afternoon" or "Good evening", with the first name when signed in.
+String greetingFor(DateTime now, String firstName) {
+  final name = firstName.trim();
+  if (now.hour < 12) return name.isEmpty ? tr('Good morning') : trf('Good morning, {0}', [name]);
+  if (now.hour < 17) return name.isEmpty ? tr('Good afternoon') : trf('Good afternoon, {0}', [name]);
+  return name.isEmpty ? tr('Good evening') : trf('Good evening, {0}', [name]);
+}
 
-/// The purple top of the For you page.
+/// The slim, light top of the For you page: the greeting, the area (tap to change),
+/// the bell and the avatar. Search lives in the bottom bar.
 class ForYouHeader extends StatelessWidget {
   const ForYouHeader({
     super.key,
@@ -49,18 +51,16 @@ class ForYouHeader extends StatelessWidget {
     required this.firstName,
     this.fullName = '',
     required this.signedIn,
-    required this.avatarUrl,
+    this.avatarUrl,
     required this.unread,
     required this.onPlace,
     required this.onBell,
     required this.onAvatar,
-    required this.onSearch,
-    required this.onChip,
   });
 
   final String place;
   final String firstName;
-  /// For the avatar's initials (first and last word); the greeting uses [firstName].
+  /// The whole name, for the avatar's initials.
   final String fullName;
   final bool signedIn;
   final String? avatarUrl;
@@ -68,163 +68,179 @@ class ForYouHeader extends StatelessWidget {
   final VoidCallback onPlace;
   final VoidCallback onBell;
   final VoidCallback onAvatar;
-  final VoidCallback onSearch;
-  final ValueChanged<String> onChip;
 
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
     final top = MediaQuery.paddingOf(context).top;
-    return Container(
-      padding: EdgeInsets.fromLTRB(20, top + 4, 16, 14),
-      decoration: BoxDecoration(
-        gradient: brand.gradient,
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, top + 10, 16, 4),
+      child: Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Semantics(
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  greetingFor(DateTime.now(), firstName),
+                  maxLines: inTamil ? 2 : 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: inTamil ? 19 : 22, height: 1.2, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: brand.ink),
+                ),
+                Semantics(
                   button: true,
                   label: trf('Location: {0}. Change', [place]),
                   excludeSemantics: true,
                   child: InkWell(
                     onTap: onPlace,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(10),
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 44),
+                      constraints: const BoxConstraints(minHeight: 32),
                       child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(AppIcons.mapPin, size: 17, color: AppColors.amber),
-                          const SizedBox(width: 6),
+                          const Icon(AppIcons.mapPin, size: 15, color: Color(0xFFB45309)),
+                          const SizedBox(width: 4),
                           Flexible(
                             child: Text(place,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
+                                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Color(0xFFB45309))),
                           ),
-                          const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Color(0xFFE3C68C)),
+                          const Icon(Icons.chevron_right_rounded, size: 18, color: Color(0xFFB45309)),
                         ],
                       ),
                     ),
                   ),
                 ),
-              ),
-              Semantics(
-                button: true,
-                label: tr('Open notifications'),
-                excludeSemantics: true,
-                child: InkWell(
-                  onTap: onBell,
-                  customBorder: const CircleBorder(),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), shape: BoxShape.circle),
-                        child: const Icon(AppIcons.bell, size: 20, color: Colors.white),
-                      ),
-                      if (unread > 0)
-                        Positioned(
-                          top: -2,
-                          right: -2,
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-                            decoration: const BoxDecoration(color: AppColors.error, shape: BoxShape.circle),
-                            child: Text(unread > 9 ? '9+' : '$unread',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              if (!signedIn)
-                SizedBox(
-                  height: 44,
-                  child: FilledButton(
-                    onPressed: onAvatar,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: brand.primaryDark,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-                    ),
-                    child: Text(tr('Sign in'), style: const TextStyle(fontWeight: FontWeight.w800)),
-                  ),
-                )
-              else
-                Semantics(
-                  label: trf('Signed in as {0}', [firstName]),
-                  child: AppAvatar(name: fullName.isEmpty ? firstName : fullName, url: avatarUrl, size: 44),
-                ),
-            ],
+              ],
+            ),
           ),
-          // A slim header: one line of greeting, the search box and one row of chips, so
-          // the banner and sections start higher on the first screen.
-          Text(
-            firstName.isEmpty ? tr('What do you need today?') : trf('What do you need today, {0}?', [firstName]),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 19, height: 1.25, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: Colors.white),
-          ),
-          const SizedBox(height: 10),
           Semantics(
             button: true,
-            label: tr('Search for a service or a place'),
+            label: tr('Open notifications'),
             excludeSemantics: true,
             child: InkWell(
-              onTap: onSearch,
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                height: 48,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-                child: Row(
-                  children: [
-                    Icon(AppIcons.search, size: 20, color: brand.primary),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(tr('Salon, AC repair, wedding hall…'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 15, color: AppColors.textMuted)),
+              onTap: onBell,
+              customBorder: const CircleBorder(),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: [BoxShadow(color: brand.ink.withValues(alpha: 0.10), blurRadius: 6, offset: const Offset(0, 1))],
                     ),
+                    child: Icon(AppIcons.bell, size: 20, color: brand.ink),
+                  ),
+                  if (unread > 0)
+                    Positioned(
+                      top: -2,
+                      right: -2,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                        decoration: const BoxDecoration(color: AppColors.error, shape: BoxShape.circle),
+                        child: Text(unread > 9 ? '9+' : '$unread',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          if (!signedIn)
+            SizedBox(
+              height: 44,
+              child: FilledButton(
+                onPressed: onAvatar,
+                style: FilledButton.styleFrom(
+                  backgroundColor: brand.primary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+                ),
+                child: Text(tr('Sign in'), style: const TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            )
+          else
+            Semantics(
+              label: trf('Signed in as {0}', [firstName]),
+              child: AppAvatar(name: fullName.isEmpty ? firstName : fullName, url: avatarUrl, size: 44),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The coloured section row under the top: each section's drawing on its own soft
+/// tint, scrolling sideways, then a tile for all of them.
+class SectionRail extends StatelessWidget {
+  const SectionRail({super.key, required this.sections, required this.onOpen});
+  final List<Map<String, dynamic>> sections;
+  final ValueChanged<String> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final keys = [for (final s in sections) '${s['key']}'];
+    final items = [...keys, if (keys.length > 4) 'all'];
+    return SizedBox(
+      height: inTamil ? 112 : 106,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 4),
+        itemBuilder: (context, i) {
+          final key = items[i];
+          final all = key == 'all';
+          final label = all ? tr('All') : sectionTab(key);
+          final t = all ? (bg: const Color(0xFFEFE7D7), fg: context.brand.ink) : sectionTint(key);
+          return Semantics(
+            button: true,
+            identifier: 'section_$key',
+            label: label,
+            excludeSemantics: true,
+            child: InkWell(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                all ? SectionGrid.showAll(context, sections, onOpen) : onOpen(key);
+              },
+              borderRadius: BorderRadius.circular(18),
+              child: SizedBox(
+                width: 74,
+                child: Column(
+                  children: [
+                    Container(
+                      width: 64,
+                      height: 64,
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(color: t.bg, borderRadius: BorderRadius.circular(22)),
+                      child: all
+                          ? Icon(Icons.grid_view_rounded, size: 28, color: t.fg)
+                          : (sectionArtKeys.contains(key)
+                              ? SvgPicture.asset('assets/sections/$key.svg', fit: BoxFit.contain)
+                              : Icon(sectionIcon(key), size: 28, color: t.fg)),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(label,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: inTamil ? 10.5 : 12, height: 1.2, fontWeight: FontWeight.w600, color: context.brand.ink)),
                   ],
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            child: Row(
-              spacing: 8,
-              children: [
-              for (final c in quickChips)
-                InkWell(
-                  onTap: () => onChip(c.section),
-                  borderRadius: BorderRadius.circular(99),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 32),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(99)),
-                    child: Text(c.label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -300,7 +316,7 @@ class _HeroBannerState extends State<HeroBanner> {
     return Column(
       children: [
         SizedBox(
-          height: 232,
+          height: 200,
           child: PageView.builder(
             controller: _pages,
             itemCount: count,
@@ -441,7 +457,7 @@ class SectionGrid extends StatelessWidget {
     final more = sections.length > shown.length;
     final tiles = <Widget>[
       for (final s in shown) _tile(context, '${s['key']}', sectionTab('${s['key']}'), sectionIcon('${s['key']}'), () => onOpen('${s['key']}')),
-      if (more) _tile(context, 'all', trf('All {0} sections', [sections.length]), Icons.grid_view_rounded, () => _all(context)),
+      if (more) _tile(context, 'all', trf('All {0} sections', [sections.length]), Icons.grid_view_rounded, () => showAll(context, sections, onOpen)),
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -492,7 +508,8 @@ class SectionGrid extends StatelessWidget {
     );
   }
 
-  void _all(BuildContext context) {
+  /// Every section in a sheet.
+  static void showAll(BuildContext context, List<Map<String, dynamic>> sections, ValueChanged<String> onOpen) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -735,6 +752,101 @@ class FreeNowCard extends StatelessWidget {
                     style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A tall photo card in Popular near you: the photo with its rating over it, an offer
+/// ribbon on the corner, then the name and a line (distance and price).
+class PopularCard extends StatelessWidget {
+  const PopularCard({super.key, required this.name, required this.line, this.photo, required this.section, this.rating, this.reviews = 0, this.ribbon, required this.onTap});
+  final String name, line, section;
+  final String? photo;
+  final num? rating;
+  final int reviews;
+  /// The offer's badge ("20% OFF"), when the place runs one.
+  final String? ribbon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = sectionTint(section);
+    final fallback = Container(
+      color: t.bg,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(28),
+      child: sectionArtKeys.contains(section)
+          ? SvgPicture.asset('assets/sections/$section.svg', fit: BoxFit.contain)
+          : Icon(sectionIcon(section), size: 40, color: t.fg),
+    );
+    final rated = rating != null && rating! > 0;
+    return Semantics(
+      button: true,
+      label: [name, line, if (rated) trf('rated {0}', [rating]), ?ribbon].join(', '),
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: SizedBox(
+          width: 148,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: SizedBox(
+                  height: 190,
+                  width: 148,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      photo == null || photo!.isEmpty
+                          ? fallback
+                          : CachedNetworkImage(imageUrl: photo!, fit: BoxFit.cover, placeholder: (_, _) => fallback, errorWidget: (_, _, _) => fallback),
+                      if (rated)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(10, 18, 10, 8),
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x000E1A33), Color(0xD90E1A33)]),
+                            ),
+                            child: Text(reviews > 0 ? '★ $rating · $reviews' : '★ $rating',
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+                          ),
+                        ),
+                      if (ribbon != null && ribbon!.isNotEmpty)
+                        Positioned(
+                          top: 0,
+                          right: 0,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                            decoration: const BoxDecoration(
+                              color: AppColors.amber,
+                              borderRadius: BorderRadius.only(bottomLeft: Radius.circular(10)),
+                            ),
+                            child: Text(ribbon!, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 14, height: 1.25, fontWeight: FontWeight.w700, color: context.brand.ink)),
+              Text(line,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+            ],
           ),
         ),
       ),

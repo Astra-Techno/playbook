@@ -50,7 +50,7 @@ const router = createRouter({
             path: '/search',
             name: 'search',
             component: () => import('../views/SearchView.vue'),
-            meta: { lang: true, hideHeader: true, hideBottomNav: true }
+            meta: { lang: true, hideHeader: true }
         },
         {
             // A business that is not a sports venue (those open /courts/:id).

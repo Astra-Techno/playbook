@@ -1599,4 +1599,15 @@ const playerTamil = <String, String>{
   'Friday': 'வெள்ளி',
   'Saturday': 'சனி',
   'Sunday': 'ஞாயிறு',
+  // New home (slim top, section row, photo cards, Search tab)
+  'Good morning': 'காலை வணக்கம்',
+  'Good afternoon': 'மதிய வணக்கம்',
+  'Good evening': 'மாலை வணக்கம்',
+  'Good morning, {0}': 'காலை வணக்கம், {0}',
+  'Good afternoon, {0}': 'மதிய வணக்கம், {0}',
+  'Good evening, {0}': 'மாலை வணக்கம், {0}',
+  'Popular searches': 'பிரபலமான தேடல்கள்',
+  'Caterer': 'சமையல் சேவை',
+  '{0} km': '{0} கி.மீ',
+  'rated {0}': 'மதிப்பீடு {0}',
 };

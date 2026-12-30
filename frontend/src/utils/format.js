@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 // Matchday formats, same rules as kocourt_shared/lib/core/format.dart:
 // money without stray decimals (Indian grouping), friendly days, compact clocks.
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -60,4 +61,11 @@ export function timeAgo(value, now = new Date()) {
   if (mins < 1440) return `${Math.floor(mins / 60)}h`
   if (mins < 10080) return `${Math.floor(mins / 1440)}d`
   return friendlyDay(d, now)
+}
+
+/** "Good morning", "Good afternoon" or "Good evening", with the first name when there is one. */
+export function greetingFor(now = new Date(), firstName = '') {
+    const name = `${firstName || ''}`.trim()
+    const part = now.getHours() < 12 ? 'Good morning' : (now.getHours() < 17 ? 'Good afternoon' : 'Good evening')
+    return name ? t(`${part}, {0}`).replace('{0}', name) : t(part)
 }
