@@ -721,6 +721,17 @@ class BookingController {
             foreach ($records as &$record) $record += PlaceLook::of(Database::getConnection(), (int)$record['court_id']);
             unset($record);
         }
+        // My bookings: mark each place this person has already reviewed (one review per place), so
+        // the "How was it?" card stops asking after a review from any page or phone.
+        if (isset($_GET['user_id']) && $records) {
+            try {
+                $r = $booking->conn->prepare('SELECT DISTINCT court_id FROM reviews WHERE user_id = ?');
+                $r->execute([$authId]);
+                $done = array_flip(array_map('intval', $r->fetchAll(PDO::FETCH_COLUMN)));
+                foreach ($records as &$record) $record['reviewed'] = isset($done[(int)$record['court_id']]);
+                unset($record);
+            } catch (PDOException $e) { /* no reviews table yet: nothing is reviewed */ }
+        }
         if (!empty($publicSlots)) {
             require_once __DIR__ . '/../SlotPrivacy.php';
             $records = array_map([SlotPrivacy::class, 'publicRow'], $records);
