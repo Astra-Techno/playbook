@@ -120,4 +120,42 @@ void main() {
     expect(overdue.urgent, isTrue);
     expect(upcomingCard({...item, 'fee_state': 'due', 'due_on': '2026-12-25'}, now: now).top, 'Fee due today');
   });
+
+  test('gym plans, freezing and trials', () {
+    final b = {
+      'fee': 1200,
+      'plans': [
+        {'months': 3, 'fee': 3300, 'per_month': 1100},
+      ],
+      'trial': {'fee': 100},
+      'trial_days': ['2027-01-20', '2027-01-22'],
+    };
+    expect(plansOf(b).single['months'], 3);
+    expect(planLine(plansOf(b).single), '3 months ₹3,300 (₹1,100 a month)');
+    expect(planFeeLine(plansOf(b).single), 'Pay ₹3,300 at the class, for 3 months.');
+    expect(trialLine(b), 'Trial ₹100');
+    expect(trialLine({'trial': {'fee': 0}}), 'Free trial');
+    expect(trialLine({'trial': null}), '');
+    expect(trialDays(b), [DateTime(2027, 1, 20), DateTime(2027, 1, 22)]);
+    expect(trialBody(day: DateTime(2027, 1, 22), name: ' Mala  K ').body, {'date': '2027-01-22', 'name': 'Mala K'});
+    expect(trialBody(day: null, name: 'Mala').error, isNotNull);
+    expect(joinBody(student: 'Ravi', age: '', plan: 3).body!['plan_months'], 3);
+    expect(joinBody(student: 'Ravi', age: '').body!.containsKey('plan_months'), isFalse);
+    expect(payFee({'plan_months': 3, 'plan_fee': 3300, 'fee': 1200}), 3300);
+    expect(payFee({'plan_months': 1, 'plan_fee': 1200, 'fee': 1200}), 1200);
+    expect(frozenLine({'freeze': {'from': '2027-01-18', 'until': '2027-01-25', 'on': true}}), startsWith('Frozen until'));
+    expect(frozenLine({'freeze': {'until': null}}), '');
+    expect(freezeBody(from: DateTime(2027, 1, 20), days: 10, left: 15).body, {'from': '2027-01-20', 'days': 10});
+    expect(freezeBody(from: DateTime(2027, 1, 20), days: 16, left: 15).error, 'Freeze for 1 to 15 days');
+    final rows = classRows({
+      'active': [],
+      'past': [],
+      'trials': [
+        {'id': 5, 'name': 'Mala', 'batch': 'Morning', 'start': '2027-01-20 06:00:00', 'end': '2027-01-20 07:00:00', 'fee': 0},
+      ],
+    });
+    expect(rows.single['class']['trial'], true);
+    expect(rows.single['start_time'], '2027-01-20 06:00:00');
+    expect(isClassRow(rows.single), isTrue);
+  });
 }

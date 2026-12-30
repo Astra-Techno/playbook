@@ -54,7 +54,7 @@ A parent can join more than one child to the same batch, up to 3 students.
 | Fee day | The day of the month the student joined (the 29th, 30th and 31st count as the 28th). A batch that hasn't started yet counts from its start date |
 | When a month is paid | `paid_until` moves one month ahead. A fee is **due** on the fee day and **overdue** 7 days after |
 | Reminder | One push and notification the day before the fee day, if unpaid (the hourly reminders script, once a day) |
-| Trial class | Not yet. Many classes offer a free first class; that comes with the customer app's second round |
+| Trial class | A batch can offer one trial day, free or paid at the class (§6) |
 | Students per customer | Up to 3 in one batch, and up to 10 across all classes |
 | Leaving | The customer can leave at any time and the seat is freed. Nothing was paid online, so there is nothing to refund |
 | Removing | The business can remove a student with a reason, and the parent is told |
@@ -109,6 +109,18 @@ A parent can join more than one child to the same batch, up to 3 students.
 - **Upcoming:** the next class, or "Fee due today" / "Fee overdue" when a fee is owed.
 - Also fixed on every place page: the Call / WhatsApp / Directions labels stay on one line.
 
+## 6. Gym plans by months, freezing and trial days
+
+Gyms sell months, not batches: monthly, quarterly, half-yearly and yearly plans (longer is cheaper), freezing a membership, and paid trial passes. Every class kind can use these; they are optional on each batch.
+
+- **Plans:** besides the monthly fee, a batch can sell 3, 6 or 12 months for one price. The customer picks a plan when joining (`plan_months`), and the team can pick one for a member taken at the desk. Each time the team marks it paid, `paid_until` moves that many months on, and the fee reminder says the plan's price.
+- **Freezing:** a batch allows up to 0 to 90 freeze days each time a member pays (`freeze_days`). A paid member, or the team for them, freezes from today (or a later day before the paid-until day) for some days. `paid_until` moves on by those days. There is one freeze at a time, and the days start again at the next payment. The other side is told.
+- **Trial day:** a batch can offer one trial, free or for up to ₹2000 paid at the class (`trial: {fee}`). The customer picks a class day in the next two weeks and who is coming. There is one trial per customer per business, none for its members, and up to 5 trials a class. Trials show in Bookings and under their batch for the team, with Call. Either side can cancel before the class starts, and the other side is told.
+
+API: `POST /batches/:id/trial {date, name}`, `GET /places/:id/trials` (team), `POST /trials/:id/cancel`, `POST /students/:id/freeze {from, days}`; `GET /classes/mine` adds `trials`. The batch body takes `plans: [{months, fee}]`, `freeze_days` and `trial`.
+
+Built in `backend/src/ClassPlans.php` (migration 079). Tests: `tests/class_plans_test.php`, `tests/class_plans_mysql_test.php`.
+
 ## Later
 
-- Trial class, attendance, and paying the fee online (see Decisions).
+- Attendance, and paying the fee online (see Decisions).

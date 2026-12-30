@@ -8,6 +8,7 @@ require_once __DIR__ . '/StaffAccess.php';
 require_once __DIR__ . '/VenuePublicationPolicy.php';
 require_once __DIR__ . '/Notify.php';
 require_once __DIR__ . '/Push.php';
+require_once __DIR__ . '/ClassPlans.php';
 
 /**
  * Classes (docs/services/CLASSES.md): tuition, music, dance and the like teach a batch on the
@@ -111,7 +112,7 @@ final class ClassBatch
         $status = (string)$pick('status', 'open');
         if (!in_array($status, ['open', 'closed'], true)) throw new InvalidArgumentException('A batch is open or closed');
         return ['name' => $name, 'for_whom' => $for !== '' ? $for : null, 'weekdays' => $days, 'start_time' => $start, 'end_time' => $end,
-            'seats' => (int)$seats, 'fee' => (int)$fee, 'mode' => $mode, 'starts_on' => $startsOn, 'status' => $status];
+            'seats' => (int)$seats, 'fee' => (int)$fee, 'mode' => $mode, 'starts_on' => $startsOn, 'status' => $status] + ClassPlans::cleanBatch($b, $current);
     }
 
     public static function minutes(string $hhmm): int
@@ -240,12 +241,16 @@ final class ClassBatch
         $days = self::weekdays((string)$b['weekdays']);
         $start = substr((string)$b['start_time'], 0, 5);
         $end = substr((string)$b['end_time'], 0, 5);
+        $plans = ClassPlans::batchView($b);
         return [
             'id' => (int)$b['id'], 'place_id' => (int)$b['court_id'], 'name' => $b['name'], 'for_whom' => $b['for_whom'],
             'weekdays' => $days, 'start_time' => $start, 'end_time' => $end, 'when' => self::daysLine($days) . ', ' . self::timeLine($start, $end),
             'seats' => (int)$b['seats'], 'taken' => $taken, 'left' => max(0, (int)$b['seats'] - $taken), 'fee' => (int)$b['fee_paise'] / 100,
             'mode' => $b['mode'], 'starts_on' => $b['starts_on'], 'status' => $b['status'],
             'next' => self::nextClass($days, $start, $end, $b['starts_on'], $now),
+        ] + $plans + [
+            // The days a trial can be booked on, when the batch offers one.
+            'trial_days' => $plans['trial'] !== null ? ClassPlans::trialDays($days, $start, $b['starts_on'], $now) : [],
         ];
     }
 
@@ -270,17 +275,19 @@ final class ClassBatch
             if (!$row || (int)$row['court_id'] !== (int)$court['id']) throw new DomainException('Batch not found', 404);
             $current = ['name' => $row['name'], 'for_whom' => $row['for_whom'], 'weekdays' => $row['weekdays'], 'start_time' => $row['start_time'],
                 'end_time' => $row['end_time'], 'seats' => (int)$row['seats'], 'fee' => (int)$row['fee_paise'] / 100, 'mode' => $row['mode'],
-                'starts_on' => $row['starts_on'], 'status' => $row['status']];
+                'starts_on' => $row['starts_on'], 'status' => $row['status'], 'plans' => $row['plans'] ?? '', 'freeze_days' => (int)($row['freeze_days'] ?? 0),
+                'trial_fee_paise' => $row['trial_fee_paise'] ?? null];
             $taken = self::taken($db, $id);
         }
         $c = self::clean($b, $current, $taken, $today);
-        $args = [$c['name'], $c['for_whom'], implode(',', $c['weekdays']), $c['start_time'], $c['end_time'], $c['seats'], $c['fee'] * 100, $c['mode'], $c['starts_on'], $c['status']];
+        $args = [$c['name'], $c['for_whom'], implode(',', $c['weekdays']), $c['start_time'], $c['end_time'], $c['seats'], $c['fee'] * 100, $c['mode'], $c['starts_on'], $c['status'],
+            ClassPlans::store($c['plans']), $c['freeze_days'], $c['trial_fee_paise']];
         if ($id === null) {
-            $db->prepare('INSERT INTO class_batches (name, for_whom, weekdays, start_time, end_time, seats, fee_paise, mode, starts_on, status, court_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            $db->prepare('INSERT INTO class_batches (name, for_whom, weekdays, start_time, end_time, seats, fee_paise, mode, starts_on, status, plans, freeze_days, trial_fee_paise, court_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
                 ->execute([...$args, (int)$court['id']]);
             $id = (int)$db->lastInsertId();
         } else {
-            $db->prepare('UPDATE class_batches SET name = ?, for_whom = ?, weekdays = ?, start_time = ?, end_time = ?, seats = ?, fee_paise = ?, mode = ?, starts_on = ?, status = ? WHERE id = ?')
+            $db->prepare('UPDATE class_batches SET name = ?, for_whom = ?, weekdays = ?, start_time = ?, end_time = ?, seats = ?, fee_paise = ?, mode = ?, starts_on = ?, status = ?, plans = ?, freeze_days = ?, trial_fee_paise = ? WHERE id = ?')
                 ->execute([...$args, $id]);
             $changes = [];
             if (self::weekdays((string)$current['weekdays']) !== $c['weekdays'] || substr((string)$current['start_time'], 0, 5) !== $c['start_time'] || substr((string)$current['end_time'], 0, 5) !== $c['end_time']) {
@@ -342,6 +349,7 @@ final class ClassBatch
             if ($phone !== '' && strlen($phone) !== 10) throw new InvalidArgumentException('The mobile number has 10 digits');
             $paid = ($b['first_month_paid'] ?? false) === true;
         }
+        $plan = ClassPlans::cleanPlan($b['plan_months'] ?? null, ClassPlans::parse($batch['plans'] ?? ''));
         $courtId = (int)$court['id'];
         if (!SlotLock::hold($db, $courtId)) throw new DomainException('The class is busy. Try again.', 409);
         try {
@@ -355,22 +363,22 @@ final class ClassBatch
             }
             if (self::taken($db, $batchId) >= (int)$batch['seats']) throw new DomainException($asTeam ? 'This batch is full. Add seats first.' : 'This batch just filled up', 409);
             $first = self::firstDue($today, $batch['starts_on']);
-            $paidUntil = $paid ? self::monthAfter($first, self::feeDay($first)) : null;
-            $db->prepare('INSERT INTO class_students (batch_id, user_id, parent_name, phone, student_name, student_age, source, joined_on, paid_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-                ->execute([$batchId, $asTeam ? null : (int)$user['id'], $parent, $phone !== '' ? $phone : null, $student, $age, $asTeam ? 'team' : 'app', $today, $paidUntil]);
+            $paidUntil = $paid ? ClassPlans::monthsAfter($first, $plan) : null;
+            $db->prepare('INSERT INTO class_students (batch_id, user_id, parent_name, phone, student_name, student_age, source, joined_on, paid_until, plan_months) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+                ->execute([$batchId, $asTeam ? null : (int)$user['id'], $parent, $phone !== '' ? $phone : null, $student, $age, $asTeam ? 'team' : 'app', $today, $paidUntil, $plan]);
             $id = (int)$db->lastInsertId();
         } finally {
             SlotLock::release($db, $courtId);
         }
         if (!$asTeam) {
-            self::tell($db, (int)$court['owner_id'], "New student: {$batch['name']}", "$student" . ($age !== null ? " ($age)" : '') . ' joined, through ' . ($user['name'] ?? 'a customer') . '. The fee is paid at the class.', $courtId, $id);
+            self::tell($db, (int)$court['owner_id'], "New student: {$batch['name']}", "$student" . ($age !== null ? " ($age)" : '') . ' joined' . ($plan > 1 ? " on the $plan-month plan" : '') . ', through ' . ($user['name'] ?? 'a customer') . '. The fee is paid at the class.', $courtId, $id);
         }
         return self::view(self::student($db, $id), $asTeam ? 'team' : 'customer', $now);
     }
 
     public static function student(PDO $db, int $id): ?array
     {
-        $stmt = $db->prepare('SELECT s.*, b.court_id, b.name AS batch_name, b.for_whom, b.weekdays, b.start_time, b.end_time, b.fee_paise, b.mode, b.starts_on, b.status AS batch_status,
+        $stmt = $db->prepare('SELECT s.*, b.court_id, b.name AS batch_name, b.for_whom, b.weekdays, b.start_time, b.end_time, b.fee_paise, b.mode, b.starts_on, b.status AS batch_status, b.plans, b.freeze_days, b.trial_fee_paise,
                 c.name AS place, c.owner_id, c.category, c.location, c.contact_phone, c.lat, c.lng, u.name AS user_name, u.phone AS user_phone
             FROM class_students s JOIN class_batches b ON b.id = s.batch_id JOIN courts c ON c.id = b.court_id LEFT JOIN users u ON u.id = s.user_id WHERE s.id = ?');
         $stmt->execute([$id]);
@@ -405,6 +413,10 @@ final class ClassBatch
             'next' => $active ? self::nextClass($days, $start, $end, $s['starts_on'], $now) : null,
             'location' => $s['location'], 'lat' => $s['lat'] !== null ? (float)$s['lat'] : null, 'lng' => $s['lng'] !== null ? (float)$s['lng'] : null,
             'contact_phone' => $s['contact_phone'], 'can_leave' => $active,
+            // A plan of 3, 6 or 12 months is paid in one go; a paid member may freeze.
+            'plan_months' => (int)($s['plan_months'] ?? 1), 'plan_fee' => ClassPlans::feeFor($s) / 100,
+            'freeze' => ClassPlans::freezeOf($s, $today),
+            'can_freeze' => $active && ClassPlans::freezeRefusal($s, $today, 1, $today) === null,
         ] + PlaceLook::of(Database::getConnection(), (int)$s['court_id']);
         if ($role === 'team') {
             $byPhone = $s['source'] === 'team';
@@ -443,12 +455,13 @@ final class ClassBatch
         if ($s['state'] !== 'active') throw new DomainException('This student has left the batch', 409);
         $first = self::firstDue((string)$s['joined_on'], $s['starts_on']);
         $due = self::dueOn($s['paid_until'], $first);
-        $next = self::monthAfter($due, self::feeDay($first));
-        $upd = $db->prepare('UPDATE class_students SET paid_until = ? WHERE id = ? AND paid_until <=> ?');
+        $next = ClassPlans::monthsAfter($due, (int)($s['plan_months'] ?? 1));
+        // A new paid stretch: its freeze days start again.
+        $upd = $db->prepare('UPDATE class_students SET paid_until = ?, freeze_used = 0 WHERE id = ? AND paid_until <=> ?');
         $upd->execute([$next, $id, $s['paid_until']]);
         if ($upd->rowCount() !== 1) throw new DomainException('This student just changed. Reload.', 409);
         if ($s['source'] === 'app') {
-            self::tell($db, (int)$s['user_id'], "{$s['place']}: fee received", "{$s['student_name']}, {$s['batch_name']}: " . self::rupees((int)$s['fee_paise'] / 100) . ' paid. The next fee is due ' . self::dayLine($next) . '.', (int)$s['court_id'], $id);
+            self::tell($db, (int)$s['user_id'], "{$s['place']}: fee received", "{$s['student_name']}, {$s['batch_name']}: " . self::rupees(ClassPlans::feeFor($s) / 100) . ' paid. The next fee is due ' . self::dayLine($next) . '.', (int)$s['court_id'], $id);
         }
         return self::view(self::student($db, $id), 'team', DayBooking::now());
     }
@@ -505,7 +518,7 @@ final class ClassBatch
         foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) {
             $s = self::student($db, (int)$id);
             $sent = Notify::once($db, (int)$s['user_id'], 'class', "{$s['batch_name']}: fee due tomorrow",
-                "{$s['student_name']}, " . self::rupees((int)$s['fee_paise'] / 100) . " to pay at {$s['place']}.", (int)$s['court_id'], "class-fee:{$s['id']}:$tomorrow", ['student_id' => (string)$s['id']]);
+                "{$s['student_name']}, " . self::rupees(ClassPlans::feeFor($s) / 100) . " to pay at {$s['place']}.", (int)$s['court_id'], "class-fee:{$s['id']}:$tomorrow", ['student_id' => (string)$s['id']]);
             if ($sent) $n++;
         }
         return $n;
