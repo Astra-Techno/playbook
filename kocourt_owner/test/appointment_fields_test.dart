@@ -128,4 +128,22 @@ void main() {
     ]);
     expect(timeGroups(['18:00']).map((g) => g.$1), ['Evening']);
   });
+
+  test('a vehicle drop-off: marks, ready-by line and value', () {
+    final a = {'dropoff': true, 'status': 'confirmed', 'start': '2027-01-06 09:30:00', 'ready_by': '2027-01-06 12:30:00', 'ready_set': false};
+    final now = DateTime(2027, 1, 6, 9, 0);
+    expect(marksNow(a, now), ['arrived', 'ready', 'done']);
+    expect(marksNow({...a, 'attendance': 'arrived'}, now), ['ready', 'done']);
+    expect(marksNow({...a, 'attendance': 'ready'}, now), ['done']);
+    expect(marksNow({...a, 'attendance': 'arrived'}, DateTime(2027, 1, 6, 11)), ['ready', 'done']);
+    expect(attendanceWord('arrived', dropOff: true), 'Dropped off');
+    expect(attendanceWord('done', dropOff: true), 'Collected');
+    expect(attendanceWord('arrived'), 'Arrived');
+    expect(readyByLine(a), 'Ready by about 12:30 PM');
+    expect(readyByLine({...a, 'ready_by': '2027-01-06 17:30:00', 'ready_set': true}), 'Ready by 5:30 PM');
+    expect(readyByLine({...a, 'ready_by': '2027-01-07 11:00:00', 'ready_set': true}), 'Ready by Thu 7, 11 AM');
+    expect(readyByValue('2027-01-06 09:30:00', 17, 30), '2027-01-06 17:30');
+    expect(readyByValue('2027-01-06 09:30:00', 9, 0), '2027-01-07 09:00');
+    expect(readyByValue('bad', 9, 0), '');
+  });
 }

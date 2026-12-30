@@ -88,4 +88,14 @@ The **health** kinds (clinic, dentist, lab tests, Siddha and Ayurveda, physiothe
 
 - **A2, business app (done):** Business setup has a third group of kinds, "A salon, garage or similar, booked by time", with customers at once, opening hours and closed weekdays; no advance, balance or GST, since customers pay at the shop. The Menu screen lists each service with its time and price, can hide one, and offers common services for the kind. Appointments shows a day at a time: Call, Arrived, Done, No-show and Cancel (with a reason the customer is told), Add a booking for phone and walk-in customers (free times by morning, afternoon and evening), and Stop taking bookings on a date. The venue page opens with Appointments, Menu and Business setup. All in Tamil. Logic in `kocourt_owner/lib/screens/owner/appointment_fields.dart`, screens in `appointment_screens.dart`.
 - **A3, customer app (done):** the Beauty and Vehicles landings list businesses on KoCourt under "Book a time", each with "From ₹…" and today's hours ("Open now · till 9 PM", "Closed today · shut on Tuesdays"). The business page shows the hours, the menu to tick (up to 5), a two-week day strip with closed weekdays greyed out (and a calendar for later, up to 30 days), and the free times by morning, afternoon and evening. A last look shows what, when and the total to pay at the shop, with an optional note. The appointment page has directions, call, cancel, and Book again. Appointments show in Bookings and in Home's Upcoming, and the sports venue page sends these kinds to their own page. Logic in `kocourt_flutter/lib/screens/places/appointment_logic.dart`, screens in `appointment_view.dart`. The customer app's Tamil comes with the rest of that app's Tamil.
-- **Later:** paying online, picking a person, pickup and drop for vehicles. (The registration check for health is built: `LICENCES.md`.)
+- **Later:** paying online, picking a person. (The registration check for health is built: `LICENCES.md`.)
+
+## 7. Drop-off for vehicles (migration 074, schema v67)
+
+Bike, car, auto-rickshaw and car AC service (`Appointment::DROPOFF_KINDS`) are not a chair for 15 minutes: the vehicle is left for the day.
+
+- **Customer:** picks a **drop-off time**, every 30 minutes, and sees "ready by about…" (the drop-off plus the services' minutes). If the garage turned on "Pickup and drop" in its setup, they can ask for **pickup from an address** and for it to be **brought back**; any pickup charge is paid at the shop.
+- **Business:** the day list shows "Drop-off 9:30 AM", the ready-by and the pickup address with Directions. **Set ready-by** (a time; one before the drop-off means the next day, up to 7 days) tells the customer. Marks are **Dropped off**, **Ready** (the customer is told to collect it, or that it is coming back), **Collected** and No-show.
+- **Ticket:** Drop off, Ready by, and the pickup address.
+- **Server:** `bookings.ready_by`, `pickup_address`, `drop_back`; `POST /appointments/:id/ready-by {ready_by}`; mark `ready`; `slots` and `setup` say `dropoff`, and `setup` says `pickup`. Room is still counted by bays over the work's minutes.
+

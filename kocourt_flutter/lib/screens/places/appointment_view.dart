@@ -40,6 +40,8 @@ class _AppointmentViewState extends State<AppointmentView> {
   Map get _category => (widget.data['category'] as Map?) ?? const {};
   /// A home service: windows instead of times, and the address at booking.
   bool get _visit => widget.data['visit'] != null;
+  /// A garage: the vehicle is dropped off, and collected when ready.
+  bool get _dropOff => !_visit && isDropOff(widget.data['appointment'] as Map?);
   Map get _appointment => (widget.data['visit'] ?? widget.data['appointment']) as Map? ?? const {};
   List<Map<String, dynamic>> get _menu => menuOf(_appointment);
   final _menuKey = GlobalKey();
@@ -141,6 +143,8 @@ class _AppointmentViewState extends State<AppointmentView> {
         services: [for (final m in choice.items) '${m['name']}'].join(', '),
         minutes: choice.minutes,
         total: choice.total,
+        dropOff: _dropOff,
+        pickup: offersPickup(widget.data['appointment'] as Map?),
       ),
     );
     if (!mounted) return;
@@ -259,7 +263,7 @@ class _AppointmentViewState extends State<AppointmentView> {
                             const SizedBox(height: 8),
                             _dayStrip(),
                             const SizedBox(height: 20),
-                            PlaceHeading(_visit ? tr('When should they arrive?') : tr('Choose a time')),
+                            PlaceHeading(_visit ? tr('When should they arrive?') : _dropOff ? tr('When will you drop it off?') : tr('Choose a time')),
                             const SizedBox(height: 8),
                             _visit ? _windows() : _times(),
                           ],
@@ -523,7 +527,11 @@ class _AppointmentViewState extends State<AppointmentView> {
                   Text(
                     _time == null
                         ? (_visit ? tr('Now choose when they arrive') : tr('Now choose a time'))
-                        : (window != null ? '${trDay(_day)}, ${clockRange(window.from, window.to)}' : '${trDay(_day)}, ${clock(_time)}'),
+                        : (window != null
+                            ? '${trDay(_day)}, ${clockRange(window.from, window.to)}'
+                            : _dropOff
+                                ? '${trDay(_day)}, ${trf('drop off {0}', [clock(_time)])} · ${trf('ready by about {0}', [readyAbout(_time!, choice.minutes)])}'
+                                : '${trDay(_day)}, ${clock(_time)}'),
                     style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                   ),
                 ],
@@ -549,7 +557,11 @@ class _ConfirmSheet extends StatefulWidget {
     required this.services,
     required this.minutes,
     required this.total,
+    this.dropOff = false,
+    this.pickup = false,
   });
+  final bool dropOff;
+  final bool pickup;
   final int placeId;
   final String place;
   final DateTime day;
@@ -565,20 +577,35 @@ class _ConfirmSheet extends StatefulWidget {
 
 class _ConfirmSheetState extends State<_ConfirmSheet> {
   final _note = TextEditingController();
+  final _address = TextEditingController();
   bool _busy = false;
+  bool _pickMeUp = false;
+  bool _dropBack = true;
 
   @override
   void dispose() {
     _note.dispose();
+    _address.dispose();
     super.dispose();
   }
 
   Future<void> _send() async {
+    if (_pickMeUp && _address.text.trim().length < 10) {
+      context.toastError(tr('Enter the full pickup address'));
+      return;
+    }
     setState(() => _busy = true);
     try {
       final res = await Api().post(
         '/places/${widget.placeId}/appointments',
-        data: bookBody(day: widget.day, time: widget.time, serviceIds: widget.serviceIds, note: _note.text),
+        data: bookBody(
+          day: widget.day,
+          time: widget.time,
+          serviceIds: widget.serviceIds,
+          note: _note.text,
+          pickupAddress: _pickMeUp ? _address.text : null,
+          dropBack: _dropBack,
+        ),
       );
       if (!mounted) return;
       HapticFeedback.mediumImpact();
@@ -594,13 +621,35 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
   @override
   Widget build(BuildContext context) {
     return FormSheet(
-      title: tr('Book this time?'),
-      subtitle: '${widget.place}\n${trDay(widget.day)}, ${clock(widget.time)} · ${durationWord(widget.minutes)}',
-      submitLabel: _busy ? tr('Booking…') : tr('Book appointment'),
+      title: widget.dropOff ? tr('Book this drop-off?') : tr('Book this time?'),
+      subtitle: widget.dropOff
+          ? '${widget.place}\n${trDay(widget.day)}, ${trf('drop off {0}', [clock(widget.time)])} · ${trf('ready by about {0}', [readyAbout(widget.time, widget.minutes)])}'
+          : '${widget.place}\n${trDay(widget.day)}, ${clock(widget.time)} · ${durationWord(widget.minutes)}',
+      submitLabel: _busy ? tr('Booking…') : widget.dropOff ? tr('Book drop-off') : tr('Book appointment'),
       onSubmit: _busy ? null : _send,
       children: [
         Text(widget.services, style: const TextStyle(fontWeight: FontWeight.w700)),
         Text(trf('{0} to pay at the shop. Nothing to pay now.', [rupees(widget.total)]), style: const TextStyle(color: AppColors.textSecondary)),
+        if (widget.dropOff) Text(tr('The shop tells you when it will be ready, and again when it is.'), style: const TextStyle(color: AppColors.textSecondary)),
+        if (widget.pickup) ...[
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _pickMeUp,
+            onChanged: (v) => setState(() => _pickMeUp = v),
+            title: Text(tr('Pick it up from me'), style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(tr('Any pickup charge is paid at the shop.')),
+          ),
+          if (_pickMeUp) ...[
+            AppTextField(controller: _address, label: tr('Pickup address'), hint: tr('Door number, street, area'), maxLength: 300, maxLines: 2),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _dropBack,
+              onChanged: (v) => setState(() => _dropBack = v ?? false),
+              title: Text(tr('Bring it back when it is ready')),
+            ),
+          ],
+        ],
         AppTextField(controller: _note, label: tr('Note for them (optional)'), hint: tr('Vehicle number, the style you want…'), maxLength: 300, maxLines: 2),
         Text(tr('Plans change? Cancel from Bookings, so the time goes to someone else.'), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
       ],
@@ -689,7 +738,9 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
       dimmed: !live,
       facts: [
         if (start != null) TicketFact(ticketWeekday(start), ticketDate(start)),
-        if (start != null) TicketFact(tr('Time'), ticketTimeRange(start, end)),
+        if (start != null && a['dropoff'] == true) TicketFact(tr('Drop off'), clock(start)),
+        if (a['dropoff'] == true && readyLine(a).isNotEmpty) TicketFact(tr('Ready'), readyLine(a)),
+        if (start != null && a['dropoff'] != true) TicketFact(tr('Time'), ticketTimeRange(start, end)),
         TicketFact(tr('To pay'), rupees(a['total'])),
       ],
       qrPayload: live ? _pass.$1 : null,
@@ -761,6 +812,11 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                         const SizedBox(height: 10),
                         Text(trf('Your note: {0}', [a['note']]), style: const TextStyle(color: AppColors.textSecondary)),
                       ],
+                      if (a['pickup'] is Map) ...[
+                        const SizedBox(height: 10),
+                        Text(trf('Pickup from {0}', [(a['pickup'] as Map)['address']]), style: const TextStyle(color: AppColors.textSecondary)),
+                        if ((a['pickup'] as Map)['drop'] == true) Text(tr('Brought back when ready'), style: const TextStyle(color: AppColors.textSecondary)),
+                      ],
                       if ('${a['cancel_reason'] ?? ''}'.trim().isNotEmpty) ...[
                         const SizedBox(height: 10),
                         Text(trf('Reason: {0}', [a['cancel_reason']]), style: const TextStyle(color: AppColors.textSecondary)),
@@ -793,7 +849,7 @@ class _StateBadge extends StatelessWidget {
     bool isOneOf(List<String> english) => english.map(tr).contains(state);
     final color = isOneOf(['Cancelled', 'Missed'])
         ? AppColors.error
-        : isOneOf(['Booked', 'Checked in', 'Done'])
+        : isOneOf(['Booked', 'Checked in', 'Dropped off', 'Ready to collect', 'Done'])
             ? AppColors.secondary
             : AppColors.textSecondary;
     return Container(

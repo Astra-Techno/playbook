@@ -165,4 +165,21 @@ void main() {
     expect(openHour(slotHours({'times': [{'time': '10:00', 'free': false}, {'time': '11:00', 'free': true}]}), null), 1);
     expect(slotHours(null), isEmpty);
   });
+
+  test('a vehicle drop-off: ready by, pickup, its words', () {
+    expect(isDropOff({'dropoff': true}) && !isDropOff({}) && !isDropOff(null), isTrue);
+    expect(offersPickup({'dropoff': true, 'pickup': true}) && !offersPickup({'pickup': true}), isTrue);
+    expect(readyAbout('09:30', 180), '12:30 PM');
+    expect(readyAbout('16:00', 90), '5:30 PM');
+    final a = {'dropoff': true, 'start': '2027-01-06 09:30:00', 'end': '2027-01-06 12:30:00', 'ready_by': '2027-01-06 12:30:00', 'ready_set': false, 'status': 'confirmed'};
+    expect(readyLine(a), 'Ready by about 12:30 PM');
+    expect(readyLine({...a, 'ready_by': '2027-01-06 17:30:00', 'ready_set': true}), 'Ready by 5:30 PM');
+    expect(readyLine({...a, 'ready_by': '2027-01-07 11:00:00', 'ready_set': true}, now: DateTime(2027, 1, 6, 8)), 'Ready by Tomorrow, 11 AM');
+    expect(appointmentWhen(a, now: DateTime(2027, 1, 6, 8)), 'Today · drop off 9:30 AM');
+    final now = DateTime(2027, 1, 6, 8);
+    expect(appointmentState({...a, 'attendance': 'arrived'}, now: now), 'Dropped off');
+    expect(appointmentState({...a, 'attendance': 'ready'}, now: now), 'Ready to collect');
+    expect(bookBody(day: DateTime(2027, 1, 6), time: '09:30', serviceIds: [1], pickupAddress: ' 12, Gandhi Road ', dropBack: true)['pickup'], {'address': '12, Gandhi Road', 'drop': true});
+    expect(bookBody(day: DateTime(2027, 1, 6), time: '09:30', serviceIds: [1], pickupAddress: '  ').containsKey('pickup'), isFalse);
+  });
 }

@@ -5,6 +5,18 @@
 // First pass, written without a native reviewer: have a Tamil speaker check
 // it before release, especially money and refund wording.
 const ownerTamil = <String, String>{
+  'Dropped off': 'ஒப்படைக்கப்பட்டது',
+  'Ready by {0}': '{0}-க்குத் தயார்',
+  'Ready by about {0}': 'சுமார் {0}-க்குத் தயார்',
+  'Ready by': 'தயாராகும் நேரம்',
+  'Drop-off {0}': '{0}-க்கு ஒப்படைப்பு',
+  'Pick up from {0}': '{0}-இலிருந்து எடுத்து வரவும்',
+  'drop back when ready': 'தயாரானதும் திரும்பக் கொண்டு விடவும்',
+  'Set ready-by': 'தயாராகும் நேரத்தை அமை',
+  'Change ready-by': 'தயாராகும் நேரத்தை மாற்று',
+  'Directions': 'வழி',
+  'The customer is told.': 'வாடிக்கையாளருக்குத் தெரிவிக்கப்பட்டது.',
+  'The customer is told it is ready.': 'தயார் என்று வாடிக்கையாளருக்குத் தெரிவிக்கப்பட்டது.',
   'day before': 'முந்தைய நாள்',
   'Wedding (reception + muhurtham)': 'திருமணம் (வரவேற்பு + முகூர்த்தம்)',
   'Add a wedding package': 'திருமணத் தொகுப்பைச் சேர்க்கவும்',

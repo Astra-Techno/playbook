@@ -13,6 +13,7 @@ import { savedSpot } from '../../utils/where'
 import {
     maxServices, menuOf, closedDaysOf, bookingDays, firstOpenDay, picked, freeTimes, slotHours, openHour, noTimesReason,
     bookBody, windowsOf, noWindowsReason, reach, reachLine, addressError, visitBookBody, durationWord, ymd,
+    isDropOff, offersPickup, readyAbout,
 } from '../../utils/timeslots'
 import { weekday } from '../../utils/when'
 import { t } from '../../i18n'
@@ -39,6 +40,13 @@ const address = ref('')
 const spot = ref(null)
 const source = ref('')
 const locating = ref(false)
+// A garage: the vehicle is dropped off, maybe picked up from an address and brought back.
+const dropOff = computed(() => !props.visit && isDropOff(props.hours))
+const pickupOn = computed(() => !props.visit && offersPickup(props.hours))
+const pickMeUp = ref(false)
+const pickupAddress = ref('')
+const dropBack = ref(true)
+const readyWord = computed(() => (time.value ? t('ready by about {0}').replace('{0}', readyAbout(time.value, choice.value.minutes)) : ''))
 let request = 0
 
 const choice = computed(() => picked(menu.value, ids.value))
@@ -102,7 +110,10 @@ async function book() {
         if (!spot.value) { toast.error('Set your spot on the map so they can find you.'); return }
         if (!far.value.inArea) { toast.error(reachLine(far.value, props.hours.area_km)); return }
         body = visitBookBody({ day: day.value, window: time.value, serviceIds: ids.value, address: address.value, lat: spot.value.lat, lng: spot.value.lng, note: note.value })
-    } else body = bookBody({ day: day.value, time: time.value, serviceIds: ids.value, note: note.value })
+    } else {
+        if (pickMeUp.value && pickupAddress.value.trim().length < 10) { toast.error(t('Enter the full pickup address')); return }
+        body = bookBody({ day: day.value, time: time.value, serviceIds: ids.value, note: note.value, pickupAddress: pickMeUp.value ? pickupAddress.value : '', dropBack: dropBack.value })
+    }
     busy.value = true
     try {
         const res = await axios.post(`/places/${props.place.id}/${props.visit ? 'visits' : 'appointments'}`, body)
@@ -148,7 +159,7 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
                 </button>
             </div>
 
-            <h2 class="mb-2 mt-5 text-[17px] font-bold text-on-surface">{{ visit ? t('When should they come?') : t('Choose a time') }}</h2>
+            <h2 class="mb-2 mt-5 text-[17px] font-bold text-on-surface">{{ visit ? t('When should they come?') : dropOff ? t('When will you drop it off?') : t('Choose a time') }}</h2>
             <div v-if="loading" class="grid grid-cols-4 gap-2"><div v-for="i in 8" :key="i" class="h-10 animate-pulse rounded-xl bg-surface-container" /></div>
             <p v-else-if="reason" class="rounded-2xl bg-surface-container-low p-4 text-[14px] text-on-surface-variant">{{ t(reason) }}</p>
             <template v-else-if="visit">
@@ -188,7 +199,7 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
     <div v-if="ids.length" class="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-[430px] items-center gap-3 border-t border-surface-variant/40 bg-white/95 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
         <div class="min-w-0 flex-1">
             <p class="text-[15px] font-bold text-on-surface">{{ rupees(choice.total) }} · {{ durationWord(choice.minutes) }}</p>
-            <p class="text-[12px] text-on-surface-variant">{{ visit ? t('Pay after the work is done.') : t('Pay at the shop after the service.') }}</p>
+            <p class="text-[12px] text-on-surface-variant">{{ dropOff && time ? `${t('drop off {0}').replace('{0}', clock(time))} · ${readyWord}` : visit ? t('Pay after the work is done.') : t('Pay at the shop after the service.') }}</p>
         </div>
         <button type="button" class="btn-primary shrink-0" :disabled="!time" @click="next">{{ t('Continue') }}</button>
     </div>
@@ -204,9 +215,25 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
                 <p class="text-[13.5px] text-on-surface-variant">
                     {{ dayWord(day) }} {{ day.getDate() }} ·
                     <template v-if="visit && chosenWindow">{{ t('arrives') }} {{ clock(chosenWindow.from) }} – {{ clock(chosenWindow.to) }}</template>
+                    <template v-else-if="dropOff">{{ t('drop off {0}').replace('{0}', clock(time)) }} · {{ readyWord }}</template>
                     <template v-else>{{ clock(time) }}</template>
                 </p>
                 <p class="text-[13.5px] text-on-surface-variant">{{ choice.items.map(m => m.name).join(', ') }} · {{ rupees(choice.total) }}</p>
+                <p v-if="dropOff" class="mt-1 text-[12.5px] text-on-surface-variant">{{ t('The shop tells you when it will be ready, and again when it is.') }}</p>
+                <template v-if="pickupOn">
+                    <label class="mt-3 flex items-start gap-3 text-[14px] text-on-surface">
+                        <input v-model="pickMeUp" type="checkbox" class="mt-1 h-4 w-4 accent-primary" />
+                        <span><span class="font-semibold">{{ t('Pick it up from me') }}</span><br /><span class="text-[12.5px] text-on-surface-variant">{{ t('Any pickup charge is paid at the shop.') }}</span></span>
+                    </label>
+                    <template v-if="pickMeUp">
+                        <label class="tb-label">{{ t('Pickup address') }}
+                            <textarea v-model="pickupAddress" class="input-field mt-1 min-h-[64px]" maxlength="300" :placeholder="t('Door number, street, area')" />
+                        </label>
+                        <label class="mt-2 flex items-center gap-3 text-[14px] text-on-surface">
+                            <input v-model="dropBack" type="checkbox" class="h-4 w-4 accent-primary" />{{ t('Bring it back when it is ready') }}
+                        </label>
+                    </template>
+                </template>
 
                 <template v-if="visit">
                     <label class="tb-label">{{ t('Address') }}

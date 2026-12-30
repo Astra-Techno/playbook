@@ -331,12 +331,37 @@ String? noTimesReason(Object? reply) {
 }
 
 /// The body for POST /places/:id/appointments.
-Map<String, dynamic> bookBody({required DateTime day, required String time, required List<int> serviceIds, String note = ''}) => {
+Map<String, dynamic> bookBody({required DateTime day, required String time, required List<int> serviceIds, String note = '', String? pickupAddress, bool dropBack = false}) => {
   'date': '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}',
   'time': time,
   'service_ids': serviceIds,
   if (note.trim().isNotEmpty) 'note': note.trim(),
+  if ((pickupAddress ?? '').trim().isNotEmpty) 'pickup': {'address': pickupAddress!.trim(), 'drop': dropBack},
 };
+
+// ── Vehicles left for the day ──────────────────────────────────────────────
+
+/// A garage where the vehicle is dropped off and collected later (bike, car, auto, car AC).
+bool isDropOff(Map? appointment) => appointment?['dropoff'] == true;
+
+/// Whether the garage says it picks vehicles up and drops them back.
+bool offersPickup(Map? appointment) => isDropOff(appointment) && appointment?['pickup'] == true;
+
+/// The clock the work should be done by, from a drop-off time and its minutes: "12:30 PM".
+String readyAbout(String hhmm, int minutes) {
+  final p = hhmm.split(':');
+  final m = (int.tryParse(p.first) ?? 0) * 60 + (p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0) + minutes;
+  return clock('${(m ~/ 60) % 24}:${(m % 60).toString().padLeft(2, '0')}');
+}
+
+/// "Ready by 5:30 PM" once the garage has said, else "Ready by about 12:30 PM"; with the day when it is not the drop-off day.
+String readyLine(Map a, {DateTime? now}) {
+  final start = _at(a['start']), ready = _at(a['ready_by']);
+  if (ready == null) return '';
+  final sameDay = start != null && start.year == ready.year && start.month == ready.month && start.day == ready.day;
+  final when = sameDay ? clock(ready) : '${trDay(ready, now: now)}, ${clock(ready)}';
+  return trf(a['ready_set'] == true ? 'Ready by {0}' : 'Ready by about {0}', [when]);
+}
 
 DateTime? _at(Object? v) => DateTime.tryParse('${v ?? ''}'.replaceFirst(' ', 'T'));
 
@@ -347,7 +372,8 @@ String appointmentState(Map a, {DateTime? now}) {
   return switch ('${a['attendance']}') {
     'done' => tr('Done'),
     'no_show' => tr('Missed'),
-    'arrived' => tr('Checked in'),
+    'arrived' => a['dropoff'] == true ? tr('Dropped off') : tr('Checked in'),
+    'ready' => tr('Ready to collect'),
     _ => (_at(a['end'])?.isBefore(n) ?? false) ? tr('Past') : tr('Booked'),
   };
 }
@@ -356,6 +382,7 @@ String appointmentState(Map a, {DateTime? now}) {
 String appointmentWhen(Map a, {DateTime? now}) {
   final start = _at(a['start']), end = _at(a['end']);
   if (start == null) return '';
+  if (a['dropoff'] == true) return '${trDay(start, now: now)} · ${trf('drop off {0}', [clock(start)])}';
   return '${trDay(start, now: now)} · ${end == null ? clock(start) : clockRange(start, end)}';
 }
 

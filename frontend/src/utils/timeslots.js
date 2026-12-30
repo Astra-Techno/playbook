@@ -111,20 +111,44 @@ export function noTimesReason(reply) {
 }
 
 /** The body for POST /places/:id/appointments. */
-export const bookBody = ({ day, time, serviceIds, note = '' }) => ({
+export const bookBody = ({ day, time, serviceIds, note = '', pickupAddress = '', dropBack = false }) => ({
     date: ymd(day), time, service_ids: serviceIds, ...(note.trim() ? { note: note.trim() } : {}),
+    ...(String(pickupAddress || '').trim() ? { pickup: { address: pickupAddress.trim(), drop: !!dropBack } } : {}),
 })
+
+// ── Vehicles left for the day (bike, car, auto, car AC service) ─────────────
+
+/** A garage where the vehicle is dropped off and collected later. */
+export const isDropOff = (hours) => hours?.dropoff === true
+/** Whether the garage picks vehicles up and drops them back. */
+export const offersPickup = (hours) => isDropOff(hours) && hours?.pickup === true
+
+/** The clock the work should be done by, from a drop-off time and its minutes: "12:30 PM". */
+export function readyAbout(hhmm, minutes) {
+    const [h, m = '0'] = String(hhmm || '').split(':')
+    const total = (Number(h) || 0) * 60 + (Number(m) || 0) + (Number(minutes) || 0)
+    return clock(`${Math.floor(total / 60) % 24}:${String(total % 60).padStart(2, '0')}`)
+}
+
+/** "Ready by 5:30 PM" once the garage has said, else "Ready by about 12:30 PM"; words come back for t(). */
+export function readyLine(a, tr = (x) => x, now = new Date()) {
+    const start = at(a?.start), ready = at(a?.ready_by)
+    if (!ready) return ''
+    const when = start && start.toDateString() === ready.toDateString() ? clock(ready) : `${friendlyDay(ready, now)}, ${clock(ready)}`
+    return tr(a.ready_set === true ? 'Ready by {0}' : 'Ready by about {0}').replace('{0}', when)
+}
 
 /** Where an appointment stands, in a word. */
 export function appointmentState(a, now = new Date()) {
     if (a.status === 'cancelled') return 'Cancelled'
-    return { done: 'Done', no_show: 'Missed', arrived: 'Checked in' }[a.attendance] || (at(a.end) && at(a.end) < now ? 'Past' : 'Booked')
+    return { done: 'Done', no_show: 'Missed', arrived: a.dropoff === true ? 'Dropped off' : 'Checked in', ready: 'Ready to collect' }[a.attendance] || (at(a.end) && at(a.end) < now ? 'Past' : 'Booked')
 }
 
-/** "Wed 6 Jan · 10–10:45 AM". */
-export function appointmentWhen(a, now = new Date()) {
+/** "Wed 6 Jan · 10–10:45 AM", or for a vehicle "Wed 6 Jan · drop off 9:30 AM". */
+export function appointmentWhen(a, now = new Date(), tr = (x) => x) {
     const start = at(a.start), end = at(a.end)
     if (!start) return ''
+    if (a.dropoff === true) return `${friendlyDay(start, now)} · ${tr('drop off {0}').replace('{0}', clock(start))}`
     return `${friendlyDay(start, now)} · ${end ? clockRange(start, end) : clock(start)}`
 }
 
