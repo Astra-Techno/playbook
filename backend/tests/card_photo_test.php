@@ -30,5 +30,10 @@ $google = strpos($sql, 'photo_reference');
 check($cover !== false && $gallery !== false && $google !== false && $cover < $gallery && $gallery < $google, 'cover first, then the gallery, then Google Maps');
 check(!str_contains(Court::photoSql("c; DROP"), 'DROP'), 'the alias cannot carry SQL');
 
+// A Google Maps cover never hides the business's own gallery: it comes after it.
+check(str_contains($sql, "NOT LIKE 'places/%'") && strpos($sql, 'NULLIF(c.image_url') > $gallery, 'a Google Maps cover comes after the gallery');
+check(Court::isMapsPhoto('places/ChIJ1/photos/AU_2') && Court::isMapsPhoto('/api/place-photo?ref=places%2FX'), 'a Google Maps photo is known, stored or as its proxy link');
+check(!Court::isMapsPhoto('https://cdn.example.com/hall.jpg') && !Court::isMapsPhoto(''), 'an uploaded photo is not a Google Maps one');
+
 echo $failed ? "\n$failed failed\n" : "\nall passed\n";
 exit($failed ? 1 : 0);

@@ -15,6 +15,20 @@ export function setLang(value) {
 document.documentElement.lang = lang.value
 
 const TA = {
+    'Your shop or business name': 'உங்கள் கடை அல்லது வணிகத்தின் பெயர்',
+    'Your lowest price, shown on your listing. You set your full prices in the next step.': 'உங்கள் குறைந்த விலை, பட்டியலில் காட்டப்படும். முழு விலைகளை அடுத்த படியில் அமைக்கலாம்.',
+    'Business type': 'வணிக வகை',
+    'Sub category': 'உட்பிரிவு',
+    'Choose a category': 'பிரிவைத் தேர்ந்தெடுக்கவும்',
+    'Choose a sub category': 'உட்பிரிவைத் தேர்ந்தெடுக்கவும்',
+    'Choose a category.': 'பிரிவைத் தேர்ந்தெடுக்கவும்.',
+    'Choose a sub category.': 'உட்பிரிவைத் தேர்ந்தெடுக்கவும்.',
+    'Another business': 'வேறு வணிகம்',
+    'To change it, open Business setup.': 'இதை மாற்ற, வணிக அமைப்பைத் திறக்கவும்.',
+    'Photos': 'படங்கள்',
+    'More details': 'மேலும் விவரங்கள்',
+    'Facilities': 'வசதிகள்',
+    'Add a business': 'வணிகத்தைச் சேர்க்கவும்',
     'Edit business': 'வணிகத்தைத் திருத்து',
     'Name, location, starting price, photos': 'பெயர், இடம், தொடக்க விலை, படங்கள்',
     'Business name *': 'வணிகப் பெயர் *',

@@ -127,7 +127,7 @@ const router = createRouter({
             path: '/my-venues/new',
             name: 'add-venue',
             component: () => import('../views/EditServiceView.vue'),
-            meta: { requiresAuth: true, title: 'Add Venue' },
+            meta: { requiresAuth: true, title: 'Add a business' },
         },
         {
             path: '/my-venues/:id/plans',

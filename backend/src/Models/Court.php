@@ -60,8 +60,12 @@ class Court {
     public static function photoSql(string $alias): string
     {
         $a = preg_replace('/[^a-z_]/', '', $alias);
-        return "COALESCE(NULLIF($a.image_url, ''),
+        // The business's own photos first: its cover, then its gallery. A Google Maps photo
+        // (stored as "places/…", or its proxy link) only when the business has added none.
+        return "COALESCE(
+            CASE WHEN $a.image_url <> '' AND $a.image_url NOT LIKE 'places/%' AND $a.image_url NOT LIKE '%place-photo?ref=%' THEN $a.image_url END,
             (SELECT cp.url FROM court_photos cp WHERE cp.court_id = $a.id ORDER BY cp.sort_order, cp.id LIMIT 1),
+            NULLIF($a.image_url, ''),
             (SELECT pl.photo_reference FROM places pl WHERE pl.court_id = $a.id AND pl.photo_reference IS NOT NULL AND pl.photo_reference <> '' ORDER BY pl.id LIMIT 1))";
     }
 
@@ -71,6 +75,18 @@ class Court {
      * anything else stays as it is. Empty means no photo (null).
      */
     public static function photoUrl(?string $stored): ?string
+    {
+        return self::photoUrlOf($stored);
+    }
+
+    /** A Google Maps photo, stored ("places/…") or as the proxy link the apps were given. */
+    public static function isMapsPhoto(?string $stored): bool
+    {
+        $v = trim((string)$stored);
+        return str_starts_with($v, 'places/') || str_contains($v, 'place-photo?ref=');
+    }
+
+    private static function photoUrlOf(?string $stored): ?string
     {
         $v = trim((string)$stored);
         if ($v === '') return null;

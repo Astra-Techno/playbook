@@ -147,7 +147,7 @@ class CourtController {
         $own = $db->prepare('SELECT COUNT(*) FROM court_photos WHERE court_id = ?');
         $own->execute([(int)$row['id']]);
         $cover = trim((string)($row['image_url'] ?? ''));
-        $row['own_photos'] = (int)$own->fetchColumn() + ($cover !== '' && !str_starts_with($cover, 'places/') ? 1 : 0);
+        $row['own_photos'] = (int)$own->fetchColumn() + ($cover !== '' && !Court::isMapsPhoto($cover) ? 1 : 0);
         $row['image_url']    = Court::photoUrl($row['card_photo'] ?? $row['image_url']) ?? '';
         unset($row['card_photo']);
         $row['summary']      = PlaceSummary::of($db, (int)$row['id'], (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:i:s'));
@@ -728,7 +728,7 @@ class CourtController {
             // has no peak settings, and saving it must not reset peak hours or members-only.
             $data->name        ?? '', $data->type        ?? $old['type'],
             $data->description ?? $old['description'], $data->location ?? $old['location'],
-            $data->hourly_rate ?? 0,  $data->image_url   ?? $old['image_url'],
+            $data->hourly_rate ?? 0,  (isset($data->image_url) && !Court::isMapsPhoto($data->image_url) ? $data->image_url : $old['image_url']),
             isset($data->lat)  ? (float)$data->lat  : $old['lat'],
             isset($data->lng)  ? (float)$data->lng  : $old['lng'],
             $data->open_time          ?? $old['open_time'],
