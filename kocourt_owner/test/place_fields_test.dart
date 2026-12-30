@@ -9,6 +9,21 @@ import 'package:kocourt_owner/screens/owner/visit_fields.dart';
 import 'package:kocourt_owner/screens/owner/class_fields.dart';
 
 void main() {
+  test('site visit: what was asked, the times and the days before the work', () {
+    expect(siteVisit({'site_visit': null}), isNull);
+    final v = siteVisit({'site_visit': {'wanted_on': '2027-01-04', 'window': 'evening', 'at': null}})!;
+    expect((v.wanted, v.at, v.window), ('2027-01-04', null, 'evening'));
+    expect(siteVisit({'site_visit': {'at': '2027-01-04 10:30:00'}})!.at, DateTime(2027, 1, 4, 10, 30));
+    expect(visitTimes().first, '07:00');
+    expect(visitTimes().last, '21:00');
+    expect(visitTimes(), hasLength(29));
+    expect(visitStart('evening'), '16:00');
+    expect(visitStart(''), '09:00');
+    final days = visitDays({'sessions': [{'date': '2027-01-05', 'name': '9 AM'}]}, DateTime(2027, 1, 1, 18));
+    expect(days.first, DateTime(2027, 1, 1));
+    expect(days.last, DateTime(2027, 1, 5));
+  });
+
   test('a quote can hold for 7 or 14 days and ask a token', () {
     expect(quoteBody(price: '80000', note: '', hours: 336, token: '2000').body, {'price': 80000, 'note': '', 'valid_hours': 336, 'token': 2000});
     expect(quoteBody(price: '80000', note: '', hours: 168).body!.containsKey('token'), isFalse);

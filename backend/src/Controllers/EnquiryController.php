@@ -10,6 +10,7 @@ require_once __DIR__ . '/../Enquiry.php';
  *   GET  /enquiries/mine                  the player's enquiries and quotes
  *   GET  /enquiries/:id                   one enquiry (player or venue)
  *   POST /enquiries/:id/quote             venue {price, note, valid_hours: 24|48|72|168|336, token?}; holds the dates
+ *   POST /enquiries/:id/visit             venue {at: 'Y-m-d H:i'}; when it comes to see the site (home work)
  *   POST /enquiries/:id/decline           venue {reason}
  *   POST /enquiries/:id/withdraw          player
  */
@@ -63,6 +64,9 @@ class EnquiryController
             $body = $this->body();
             if ($action === 'quote') {
                 return ['message' => 'Quote sent. The dates are held for the customer until it runs out.', 'enquiry' => Enquiry::view($db, Enquiry::quote($db, $id, $user, $body), 'venue')];
+            }
+            if ($action === 'visit') {
+                return ['message' => 'Visit time sent. The customer is told.', 'enquiry' => Enquiry::view($db, Enquiry::visit($db, $id, $user, $body), 'venue')];
             }
             if ($action === 'decline' || $action === 'withdraw') {
                 $role = $action === 'decline' ? 'venue' : 'player';

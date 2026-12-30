@@ -7,7 +7,7 @@ import axios from 'axios'
 import { Inbox, Tag } from 'lucide-vue-next'
 import { useToastStore } from '../stores/toast'
 import { rupees, friendlyDay } from '../utils/format'
-import { myEnquiries, enquiryOpen, enquiryGroups, cheapestQuote, enquiryWordAmong, canPayQuote, enquiryLines, firstStart, bookedPaymentId, siblingsOpen } from '../utils/hall'
+import { myEnquiries, enquiryOpen, enquiryGroups, cheapestQuote, enquiryWordAmong, canPayQuote, enquiryLines, firstStart, bookedPaymentId, siblingsOpen, siteVisitLine } from '../utils/hall'
 import { pay } from '../utils/checkout'
 import { t } from '../i18n'
 
@@ -81,6 +81,7 @@ async function withdraw(e) {
                             <span class="shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-bold" :class="tone(e)">{{ t(enquiryWordAmong(e, rows)) }}</span>
                         </div>
                         <p v-for="l in enquiryLines(e)" :key="l" class="mt-1.5 text-[13.5px] text-on-surface">{{ l }}</p>
+                        <p v-if="siteVisitLine(e, t)" class="mt-1 text-[13.5px] font-bold text-primary">{{ siteVisitLine(e, t) }}</p>
                         <p v-if="e.venue" class="mt-0.5 text-[12.5px] text-on-surface-variant">{{ t('At') }} {{ e.venue }}</p>
 
                         <div v-if="e.status === 'quoted' && e.quote" class="mt-3 rounded-xl bg-surface-container-low p-3">

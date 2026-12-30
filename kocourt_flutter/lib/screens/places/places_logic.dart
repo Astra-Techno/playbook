@@ -496,20 +496,23 @@ List<({int placeId, String name, List<String> dates})> bookedHalls(List<Map<Stri
   required String message,
   int? venueCourtId,
   String venueText = '',
+  ({String date, String window})? siteVisit,
+  bool homeWork = false,
 }) {
   if (dates.isEmpty) return (body: null, error: tr('Choose at least one date'));
   if (dates.length > 7) return (body: null, error: tr('Choose up to 7 dates'));
   final event = eventType.trim();
-  if (event.length < 2) return (body: null, error: tr('Say what the event is'));
+  if (event.length < 2) return (body: null, error: tr(homeWork ? 'Say what work you need' : 'Say what the event is'));
   if (event.length > 60) return (body: null, error: tr('Keep the event under 60 characters'));
   final g = guests.trim();
   final n = g.isEmpty ? null : int.tryParse(g);
   if (g.isNotEmpty && (n == null || n <= 0 || n > 100000)) return (body: null, error: tr('Enter the number of guests'));
   final where = venueText.trim();
-  if (venueCourtId == null && where.length < 3) return (body: null, error: tr('Say where the event is: your hall, or an address'));
+  if (venueCourtId == null && where.length < 3) return (body: null, error: tr(homeWork ? 'Enter the address of the site' : 'Say where the event is: your hall, or an address'));
   if (where.length > 200) return (body: null, error: tr('Keep the address under 200 characters'));
   if (message.trim().length > 500) return (body: null, error: tr('Keep the message under 500 characters'));
   final sorted = [...dates]..sort((a, b) => a.date.compareTo(b.date));
+  if (siteVisit != null && siteVisit.date.compareTo(sorted.first.date) > 0) return (body: null, error: tr('The site visit must be before the work starts'));
   return (
     body: {
       'dates': [for (final d in sorted) d.toJson()],
@@ -517,9 +520,40 @@ List<({int placeId, String name, List<String> dates})> bookedHalls(List<Map<Stri
       'guests': ?n,
       if (venueCourtId != null) 'venue_court_id': venueCourtId else 'venue_text': where,
       if (message.trim().isNotEmpty) 'message': message.trim(),
+      if (siteVisit != null) 'site_visit': {'date': siteVisit.date, 'window': siteVisit.window},
     },
     error: null,
   );
+}
+
+// ── Site visit before the quote (painters, masons, CCTV, solar…) ─────────────
+
+/// The parts of the day a customer can ask for, with their hours (ServiceBooking::VISIT_WINDOWS).
+const visitWindows = [('morning', '9 AM – 12 PM'), ('afternoon', '12 – 4 PM'), ('evening', '4 – 7 PM')];
+
+/// "Morning" from "morning"; Tamil has no capitals and is left as it is.
+String capitalised(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+/// Days for the visit: today to 14 days ahead, on or before the first work date.
+List<DateTime> siteVisitDays(String firstWorkDate, DateTime now) {
+  final first = DateTime.parse(firstWorkDate);
+  final today = DateTime(now.year, now.month, now.day);
+  return [
+    for (var i = 0; i <= 14; i++)
+      if (!today.add(Duration(days: i)).isAfter(first)) today.add(Duration(days: i)),
+  ];
+}
+
+/// "Site visit: Sat 3 Jan, 10:30 AM", or what was asked while the business has not set a time.
+String? siteVisitLine(Map e) {
+  final v = e['site_visit'];
+  if (v is! Map) return null;
+  final at = DateTime.tryParse('${v['at'] ?? ''}'.replaceFirst(' ', 'T'));
+  if (at != null) return trf('Site visit: {0}, {1}', [trDay(at), clock(at)]);
+  final on = DateTime.tryParse('${v['wanted_on'] ?? ''}');
+  if (on == null) return null;
+  final label = visitWindows.where((w) => w.$1 == v['window']).map((w) => tr(w.$1)).firstOrNull ?? '';
+  return trf('Site visit asked for {0}, {1}. Waiting for a time.', [trDay(on), label]);
 }
 
 // ── One enquiry to several businesses ──────────────────────────────────────

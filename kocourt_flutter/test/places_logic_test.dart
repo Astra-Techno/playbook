@@ -4,6 +4,31 @@ import 'package:kocourt/screens/notifications/notification_groups.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 
 void main() {
+  test('home work: a site visit before the quote', () {
+    final dates = [ServiceDate('2027-01-10', from: '09:00', to: '18:00')];
+    final r = serviceEnquiryBody(
+      dates: dates,
+      eventType: 'Paint a 2BHK house',
+      guests: '',
+      message: '',
+      venueText: '12 Gandhi Road, Sivakasi',
+      homeWork: true,
+      siteVisit: (date: '2027-01-04', window: 'morning'),
+    );
+    expect(r.body!['site_visit'], {'date': '2027-01-04', 'window': 'morning'});
+    expect(r.body!['venue_text'], '12 Gandhi Road, Sivakasi');
+    final late = serviceEnquiryBody(dates: dates, eventType: 'Tiles', guests: '', message: '', venueText: 'Home, Sivakasi', siteVisit: (date: '2027-01-11', window: 'evening'));
+    expect(late.error, 'The site visit must be before the work starts');
+    expect(serviceEnquiryBody(dates: dates, eventType: 'Tiles', guests: '', message: '', homeWork: true).error, 'Enter the address of the site');
+    expect(serviceEnquiryBody(dates: dates, eventType: 'Tiles', guests: '', message: '', venueText: 'Home, Sivakasi').body!.containsKey('site_visit'), isFalse);
+    final days = siteVisitDays('2027-01-03', DateTime(2027, 1, 1, 20));
+    expect(days, [DateTime(2027, 1, 1), DateTime(2027, 1, 2), DateTime(2027, 1, 3)]);
+    expect(siteVisitDays('2027-03-01', DateTime(2027, 1, 1)), hasLength(15));
+    expect(siteVisitLine({'site_visit': null}), isNull);
+    expect(siteVisitLine({'site_visit': {'wanted_on': '2027-01-04', 'window': 'morning', 'at': null}}), contains('Waiting for a time'));
+    expect(siteVisitLine({'site_visit': {'wanted_on': '2027-01-04', 'window': 'morning', 'at': '2027-01-04 10:30:00'}}), startsWith('Site visit: '));
+  });
+
   test('card facts read like a sentence', () {
     expect(
       placeFacts({'capacity': 600, 'category': 'hall', 'details': {'ac': 'full', 'rooms': 8, 'veg_only': true}}),

@@ -140,6 +140,24 @@ class _PlaceEnquiriesScreenState extends State<PlaceEnquiriesScreen> {
             if (e['guests'] != null) Text(otf('{0} guests', [e['guests']]), style: const TextStyle(color: AppColors.textSecondary)),
             // A service goes to the family's event: where it is.
             if ('${e['venue'] ?? ''}'.trim().isNotEmpty) Text(otf('At {0}', [e['venue']]), style: const TextStyle(color: AppColors.textSecondary)),
+            if (siteVisit(e) case final v?)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  children: [
+                    Icon(Icons.home_work_outlined, size: 16, color: v.at != null ? AppColors.secondary : AppColors.accentDark),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        v.at != null
+                            ? otf('Site visit: {0}, {1}', [otDay(v.at!), clock(v.at!)])
+                            : otf('Asks for a site visit first: {0}, {1}', [otDay(DateTime.parse(v.wanted!)), ot(v.window)]),
+                        style: TextStyle(fontWeight: FontWeight.w700, color: v.at != null ? AppColors.secondary : AppColors.accentDark),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if ('${e['message'] ?? ''}'.trim().isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(
@@ -166,6 +184,12 @@ class _PlaceEnquiriesScreenState extends State<PlaceEnquiriesScreen> {
                     label: Text(ot('Call')),
                   ),
                 if (widget.canReply && enquiryOpen(e)) ...[
+                  if (e['can_set_visit'] == true)
+                    TextButton.icon(
+                      onPressed: () => _visit(e),
+                      icon: const Icon(Icons.event_available_outlined, size: 18),
+                      label: Text(siteVisit(e)?.at != null ? ot('Change visit') : ot('Set visit time')),
+                    ),
                   TextButton.icon(
                     onPressed: () => _quote(e),
                     icon: const Icon(Icons.request_quote_outlined, size: 18),
@@ -195,6 +219,14 @@ class _PlaceEnquiriesScreenState extends State<PlaceEnquiriesScreen> {
     final sent = await showAppSheet<bool>(
       context: context,
       builder: (_) => _QuoteSheet(enquiry: e),
+    );
+    if (sent == true) _load();
+  }
+
+  Future<void> _visit(Map<String, dynamic> e) async {
+    final sent = await showAppSheet<bool>(
+      context: context,
+      builder: (_) => _VisitSheet(enquiry: e),
     );
     if (sent == true) _load();
   }
@@ -286,6 +318,81 @@ class _QuoteSheetState extends State<_QuoteSheet> {
           helperText: ot('For peak muhurtham dates: the family pays this instead of the usual advance, and the rest is the balance. At least ₹500.'),
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        ),
+      ],
+    );
+  }
+}
+
+/// When the business comes to see the site, before it sends a price.
+class _VisitSheet extends StatefulWidget {
+  final Map<String, dynamic> enquiry;
+  const _VisitSheet({required this.enquiry});
+
+  @override
+  State<_VisitSheet> createState() => _VisitSheetState();
+}
+
+class _VisitSheetState extends State<_VisitSheet> {
+  late final List<DateTime> _days = visitDays(widget.enquiry, DateTime.now());
+  late DateTime? _day = _firstDay();
+  late String _time = _firstTime();
+  bool _busy = false;
+
+  DateTime? _firstDay() {
+    final v = siteVisit(widget.enquiry);
+    final want = v?.at ?? (v?.wanted != null ? DateTime.parse(v!.wanted!) : null);
+    return _days.where((d) => want != null && d.year == want.year && d.month == want.month && d.day == want.day).firstOrNull ?? _days.firstOrNull;
+  }
+
+  String _firstTime() {
+    final v = siteVisit(widget.enquiry);
+    if (v?.at != null) return '${v!.at!.hour.toString().padLeft(2, '0')}:${v.at!.minute.toString().padLeft(2, '0')}';
+    return visitStart(v?.window ?? '');
+  }
+
+  Future<void> _send() async {
+    final d = _day;
+    if (d == null) return;
+    setState(() => _busy = true);
+    try {
+      final at = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')} $_time';
+      await Api().post('/enquiries/${widget.enquiry['id']}/visit', data: {'at': at});
+      if (!mounted) return;
+      context.toastSuccess(ot('Visit time sent. The customer is told.'));
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        context.toastError(Api.failureMessage(e, fallback: ot('Could not set the visit.')));
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = siteVisit(widget.enquiry);
+    return FormSheet(
+      title: ot('Site visit'),
+      subtitle: v?.wanted != null
+          ? otf('They asked for {0}, {1}. Pick when you will come; send the price after the visit.', [otDay(DateTime.parse(v!.wanted!)), ot(v.window)])
+          : ot('Pick when you will come to see the site; send the price after the visit.'),
+      submitLabel: _busy ? ot('Sending…') : ot('Send visit time'),
+      cancelLabel: ot('Cancel'),
+      onSubmit: _busy || _day == null ? null : _send,
+      children: [
+        if (_days.isEmpty) Text(ot('The work starts too soon for a visit.'), style: const TextStyle(color: AppColors.error)),
+        Text(ot('Day'), style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [for (final d in _days) ChoiceChip(label: Text(otDay(d)), selected: _day == d, onSelected: (_) => setState(() => _day = d))],
+        ),
+        DropdownButtonFormField<String>(
+          initialValue: _time,
+          decoration: InputDecoration(labelText: ot('Time')),
+          items: [for (final t in visitTimes()) DropdownMenuItem(value: t, child: Text(clock(DateTime.parse('2000-01-01T$t'))))],
+          onChanged: (t) => setState(() => _time = t ?? _time),
         ),
       ],
     );

@@ -167,6 +167,11 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
           Text([e['event_type'], if (e['guests'] != null) trf('{0} guests', [e['guests']])].join(' · '), style: const TextStyle(color: AppColors.textSecondary)),
           const SizedBox(height: 6),
           for (final line in enquiryLines(e)) Text(line, style: const TextStyle(fontWeight: FontWeight.w600)),
+          if (siteVisitLine(e) case final visit?)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(visit, style: TextStyle(fontWeight: FontWeight.w700, color: context.brand.primary)),
+            ),
           // A service comes to the family's event: where.
           if ('${e['venue'] ?? ''}'.trim().isNotEmpty) Text(trf('At {0}', [e['venue']]), style: const TextStyle(color: AppColors.textSecondary)),
           if (quote != null && status != 'withdrawn' && status != 'declined') ...[

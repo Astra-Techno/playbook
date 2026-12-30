@@ -9,11 +9,11 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-vue-next'
 import { useAuthStore } from '../../stores/auth'
 import { useToastStore } from '../../stores/toast'
 import { friendlyDay } from '../../utils/format'
-import { monthWeeks, calendarDays, serviceDayState, serviceEnquiryBody, hoursLine, eventTypes, bookedHalls, myEnquiries, otherChoices, maxSeveral, ym, ymd } from '../../utils/hall'
+import { monthWeeks, calendarDays, serviceDayState, serviceEnquiryBody, hoursLine, eventTypes, bookedHalls, myEnquiries, otherChoices, maxSeveral, ym, ymd, visitWindows, siteVisitDays } from '../../utils/hall'
 import { savedSpot } from '../../utils/where'
 import { t, lang } from '../../i18n'
 
-const props = defineProps({ place: { type: Object, required: true }, kind: { type: String, default: '' } })
+const props = defineProps({ place: { type: Object, required: true }, kind: { type: String, default: '' }, siteVisit: { type: Boolean, default: false } })
 const auth = useAuthStore()
 const toast = useToastStore()
 const route = useRoute()
@@ -26,6 +26,10 @@ const dates = ref([]) // [{ date, from, to }]
 const sheet = ref(false)
 const busy = ref(false)
 const form = ref({ event: '', guests: '', where: '', message: '' })
+// Painters, masons, CCTV, solar…: the job is at the customer's site, which the business may want to see first.
+const homeWork = computed(() => props.siteVisit)
+const visit = ref({ on: false, date: '', window: 'morning' })
+const visitDays = computed(() => (dates.value.length ? siteVisitDays([...dates.value].map(d => d.date).sort()[0]) : []))
 const halls = ref([])
 const hall = ref(null)
 const others = ref([])
@@ -59,6 +63,8 @@ function toggle(d) {
 async function next() {
     if (!auth.isLoggedIn) { router.push({ path: '/login', query: { back: route.fullPath } }); return }
     sheet.value = true
+    visit.value = { on: false, date: visitDays.value[1] || visitDays.value[0] || '', window: 'morning' }
+    if (homeWork.value) return
     const wanted = new Set(dates.value.map(d => d.date))
     try {
         const res = await axios.get('/enquiries/mine')
@@ -79,7 +85,8 @@ function toggleAlso(id) {
 }
 
 async function send() {
-    const r = serviceEnquiryBody({ dates: dates.value, eventType: form.value.event, guests: form.value.guests, message: form.value.message, venueCourtId: hall.value, venueText: form.value.where })
+    const r = serviceEnquiryBody({ dates: dates.value, eventType: form.value.event, guests: form.value.guests, message: form.value.message, venueCourtId: homeWork.value ? null : hall.value, venueText: form.value.where,
+        homeWork: homeWork.value, siteVisit: homeWork.value && visit.value.on && visit.value.date ? { date: visit.value.date, window: visit.value.window } : null })
     if (r.error) { toast.error(r.error); return }
     busy.value = true
     try {
@@ -152,11 +159,29 @@ async function send() {
             <form role="dialog" aria-modal="true" aria-labelledby="sve-h" class="max-h-[92vh] w-full max-w-[430px] overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl"
                 @submit.prevent="send">
                 <div class="flex items-start justify-between">
-                    <h2 id="sve-h" class="text-[20px] font-bold text-on-surface">{{ t('Your event') }}</h2>
+                    <h2 id="sve-h" class="text-[20px] font-bold text-on-surface">{{ homeWork ? t('Your work') : t('Your event') }}</h2>
                     <button type="button" class="-mr-1 rounded-full p-1.5 hover:bg-surface-container" aria-label="Close" @click="sheet = false"><X :size="20" /></button>
                 </div>
                 <p v-for="d in dates" :key="d.date" class="mt-0.5 text-[13.5px] text-on-surface-variant">{{ friendlyDay(`${d.date} 00:00:00`) }} · {{ hoursLine(d.from, d.to) }}</p>
 
+                <template v-if="homeWork">
+                <label class="sv-label">{{ t('What work?') }}<input v-model="form.event" class="input-field mt-1" maxlength="60" :placeholder="t('Paint a 2BHK house, tile the kitchen…')" required /></label>
+                <label class="sv-label">{{ t('Address of the site') }}<input v-model="form.where" class="input-field mt-1" maxlength="200" :placeholder="t('House or shop address, town')" required /></label>
+                <label class="mt-4 flex items-start gap-3 rounded-2xl border border-surface-variant/70 p-3">
+                    <input v-model="visit.on" type="checkbox" class="mt-1 h-5 w-5 accent-[#16284C]" :disabled="!visitDays.length" />
+                    <span><span class="block text-[14.5px] font-bold text-on-surface">{{ t('Visit my place first') }}</span>
+                        <span class="block text-[13px] text-on-surface-variant">{{ t('They come to see the site, then send the price. Free, no booking yet.') }}</span></span>
+                </label>
+                <template v-if="visit.on">
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        <button v-for="d in visitDays" :key="d" type="button" class="sv-chip" :class="{ on: visit.date === d }" @click="visit.date = d">{{ friendlyDay(`${d} 00:00:00`) }}</button>
+                    </div>
+                    <div class="mt-2 flex flex-wrap gap-2">
+                        <button v-for="[key, hours] in visitWindows" :key="key" type="button" class="sv-chip" :class="{ on: visit.window === key }" @click="visit.window = key"><span class="capitalize">{{ t(key) }}</span> · {{ hours }}</button>
+                    </div>
+                </template>
+                </template>
+                <template v-else>
                 <div class="mt-4 flex flex-wrap gap-2">
                     <button v-for="e in eventTypes" :key="e" type="button" class="sv-chip" :class="{ on: form.event === e }" @click="form.event = e">{{ t(e) }}</button>
                 </div>
@@ -169,8 +194,9 @@ async function send() {
                     <button type="button" class="sv-chip" :class="{ on: hall === null }" @click="hall = null">{{ t('Another place') }}</button>
                 </div>
                 <input v-if="hall === null" v-model="form.where" class="input-field mt-2" maxlength="200" :placeholder="t('Hall name or house address, town')" :aria-label="t('Address of the event')" />
+                </template>
 
-                <label class="sv-label">{{ t('Message (optional)') }}<textarea v-model="form.message" class="input-field mt-1 min-h-[84px]" maxlength="500" :placeholder="t('Menu, style, anything they should know…')" /></label>
+                <label class="sv-label">{{ t('Message (optional)') }}<textarea v-model="form.message" class="input-field mt-1 min-h-[84px]" maxlength="500" :placeholder="homeWork ? t('Rooms, size, anything they should know…') : t('Menu, style, anything they should know…')" /></label>
 
                 <template v-if="others.length">
                     <p class="sv-label">{{ t('Ask others too') }}</p>

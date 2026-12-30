@@ -237,6 +237,7 @@ class PlaceController
             'service' => ServiceBooking::isService($c['category']) ? [
                 'price_from' => $c['price_from_paise'] !== null ? (int)$c['price_from_paise'] / 100 : null,
                 'area_km' => $c['service_area_km'] !== null ? (int)$c['service_area_km'] : null,
+                'site_visit' => ServiceBooking::asksSiteVisit($c['category']),
             ] : null,
             'appointment' => Appointment::isAppointment($c['category']) ? Appointment::setup($db, $c) : null,
             'visit' => Visit::isVisit($c['category']) ? Visit::setup($db, $c) : null,

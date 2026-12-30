@@ -5,6 +5,20 @@
 // First pass, written without a native reviewer: have a Tamil speaker check
 // it before release, especially money and refund wording.
 const ownerTamil = <String, String>{
+  'Change visit': 'வருகையை மாற்று',
+  'Set visit time': 'வருகை நேரம் அமை',
+  'Visit time sent. The customer is told.': 'வருகை நேரம் அனுப்பப்பட்டது. வாடிக்கையாளருக்குத் தெரிவிக்கப்பட்டது.',
+  'Could not set the visit.': 'வருகையை அமைக்க முடியவில்லை.',
+  'Site visit': 'இட ஆய்வு வருகை',
+  'Pick when you will come to see the site; send the price after the visit.': 'இடத்தைப் பார்க்க எப்போது வருவீர்கள் என்று தேர்வு செய்யுங்கள்; வருகைக்குப் பின் விலையை அனுப்புங்கள்.',
+  'They asked for {0}, {1}. Pick when you will come; send the price after the visit.': 'அவர்கள் {0}, {1} கேட்டுள்ளனர். எப்போது வருவீர்கள் என்று தேர்வு செய்யுங்கள்; வருகைக்குப் பின் விலையை அனுப்புங்கள்.',
+  'Send visit time': 'வருகை நேரம் அனுப்பு',
+  'The work starts too soon for a visit.': 'வேலை விரைவில் தொடங்குவதால் வருகைக்கு நேரமில்லை.',
+  'Site visit: {0}, {1}': 'இட ஆய்வு வருகை: {0}, {1}',
+  'Asks for a site visit first: {0}, {1}': 'முதலில் இட ஆய்வு வருகை கேட்கிறார்கள்: {0}, {1}',
+  'morning': 'காலை',
+  'afternoon': 'மதியம்',
+  'evening': 'மாலை',
   '7 or 14 days: for peak dates booked months ahead, while the family decides.': '7 அல்லது 14 நாட்கள்: மாதங்களுக்கு முன்பே பதிவாகும் முக்கிய தேதிகளுக்கு, குடும்பம் முடிவு செய்யும் வரை.',
   'Token to book the date (optional, ₹)': 'தேதியை உறுதிசெய்ய டோக்கன் தொகை (விருப்பம், ₹)',
   'For peak muhurtham dates: the family pays this instead of the usual advance, and the rest is the balance. At least ₹500.': 'முக்கிய முகூர்த்த தேதிகளுக்கு: வழக்கமான முன்பணத்திற்குப் பதிலாக குடும்பம் இதைச் செலுத்தும், மீதி நிலுவையாகும். குறைந்தது ₹500.',

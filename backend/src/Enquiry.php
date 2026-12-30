@@ -45,6 +45,7 @@ final class Enquiry
         'withdraw' => [self::NEW, self::QUOTED],
         'pay' => [self::QUOTED],
         'expire' => [self::NEW, self::QUOTED],
+        'visit' => [self::NEW, self::QUOTED],
     ];
 
     public static function can(string $status, string $action): bool
@@ -192,15 +193,40 @@ final class Enquiry
         $message = trim((string)($body['message'] ?? ''));
         if (mb_strlen($message) > 500) throw new InvalidArgumentException('Keep the message under 500 characters');
         $ranges = array_map(fn($s) => $service ? ['date' => $s['date'], 'from' => $s['from'], 'to' => $s['to']] : ['date' => $s['date'], 'session_id' => $s['session_id']], $picked['slots']);
-        $db->prepare('INSERT INTO hall_enquiries (court_id, user_id, sub_court_id, ranges, event_type, guests, message, status, venue_court_id, venue_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-            ->execute([$courtId, (int)$user['id'], $picked['space'], json_encode($ranges), $picked['event_type'], $picked['guests'], $message !== '' ? $message : null, self::NEW,
-                $venue['venue_court_id'], $venue['venue_text']]);
-        $id = (int)$db->lastInsertId();
         $first = $picked['slots'][0];
+        $firstDay = min(array_map(fn($s) => substr($s['start_time'], 0, 10), $picked['slots']));
+        // Home work: the customer can ask the business to see the site before it prices the job.
+        $visit = $service ? ServiceBooking::cleanVisitWish($body, $court['category'] ?? null, substr($now, 0, 10), $firstDay) : null;
+        $db->prepare('INSERT INTO hall_enquiries (court_id, user_id, sub_court_id, ranges, event_type, guests, message, status, venue_court_id, venue_text, visit_on, visit_window) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$courtId, (int)$user['id'], $picked['space'], json_encode($ranges), $picked['event_type'], $picked['guests'], $message !== '' ? $message : null, self::NEW,
+                $venue['venue_court_id'], $venue['venue_text'], $visit['visit_on'] ?? null, $visit['visit_window'] ?? null]);
+        $id = (int)$db->lastInsertId();
         self::tell($db, (int)$court['owner_id'], 'enquiry', 'New enquiry: ' . $picked['event_type'],
             ($user['name'] ?? 'A customer') . ' asked about ' . date('D j M', strtotime($first['start_time']))
-                . (count($ranges) > 1 ? ' (' . count($ranges) . ($service ? ' dates)' : ' sessions)') : ($service ? '' : ', ' . $first['name'])) . ($service ? '' : ' at ' . $court['name']),
+                . (count($ranges) > 1 ? ' (' . count($ranges) . ($service ? ' dates)' : ' sessions)') : ($service ? '' : ', ' . $first['name'])) . ($service ? '' : ' at ' . $court['name'])
+                . ($visit ? '. They ask for a site visit first: ' . date('D j M', strtotime($visit['visit_on'])) . ', ' . ServiceBooking::windowLabel($visit['visit_window']) . '.' : ''),
             $courtId, ['enquiry_id' => $id]);
+        return self::find($db, $id);
+    }
+
+    /**
+     * POST /enquiries/:id/visit {at: 'Y-m-d H:i'}: the business sets when it comes to see the site,
+     * before the work starts. The customer is told; the price follows as a quote.
+     */
+    public static function visit(PDO $db, int $id, array $user, array $body): array
+    {
+        $enquiry = self::find($db, $id);
+        if (!$enquiry || self::role($db, $enquiry, $user, 'booking_changes') !== 'venue') throw new DomainException('Enquiry not found', 404);
+        if (!ServiceBooking::asksSiteVisit($enquiry['category'] ?? null)) throw new InvalidArgumentException('This business does not do site visits');
+        if (!self::can($enquiry['status'], 'visit')) throw new DomainException('This enquiry is ' . $enquiry['status'], 409);
+        $starts = [];
+        foreach (json_decode((string)$enquiry['ranges'], true) ?: [] as $r) $starts[] = ServiceBooking::window($r['date'], $r['from'] ?? null, $r['to'] ?? null)[0];
+        $at = ServiceBooking::cleanVisitAt($body['at'] ?? '', DayBooking::now(), $starts ? min($starts) : '9999-12-31 00:00:00');
+        $db->prepare('UPDATE hall_enquiries SET visit_at = ? WHERE id = ?')->execute([$at, $id]);
+        $where = ServiceBooking::venueLine($db, $enquiry);
+        self::tell($db, (int)$enquiry['user_id'], 'enquiry', 'Site visit: ' . date('D j M, g:i A', strtotime($at)),
+            $enquiry['place'] . ' will come to see the site' . ($where ? " at $where" : '') . ' on ' . date('D j M, g:i A', strtotime($at)) . '. Then they will send a price.',
+            (int)$enquiry['court_id'], ['enquiry_id' => $id]);
         return self::find($db, $id);
     }
 
@@ -411,6 +437,12 @@ final class Enquiry
             'venue' => ServiceBooking::venueLine($db, $e),
             'venue_court_id' => isset($e['venue_court_id']) && $e['venue_court_id'] !== null ? (int)$e['venue_court_id'] : null,
             'category' => $e['category'] ?? null,
+            // Home work: the visit the customer asked for, and the time the business set.
+            'site_visit' => !empty($e['visit_on']) || !empty($e['visit_at']) ? [
+                'wanted_on' => $e['visit_on'] ?? null, 'window' => $e['visit_window'] ?? null, 'window_label' => ServiceBooking::windowLabel($e['visit_window'] ?? null),
+                'at' => $e['visit_at'] ?? null,
+            ] : null,
+            'can_set_visit' => ServiceBooking::asksSiteVisit($e['category'] ?? null),
             'created_at' => $e['created_at'], 'updated_at' => $e['updated_at'],
         ];
         // Only the family sees which other businesses got the same enquiry.

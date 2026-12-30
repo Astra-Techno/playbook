@@ -441,6 +441,39 @@ List<(String, List<String>)> enquiryDates(Map e) {
 }
 
 /// The body for POST /enquiries/:id/quote, or why it can't be sent yet.
+/// Home work: the site visit the customer asked for, or the time set. Null when there is none.
+({String? wanted, DateTime? at, String window})? siteVisit(Map e) {
+  final v = e['site_visit'];
+  if (v is! Map) return null;
+  return (
+    wanted: v['wanted_on'] == null ? null : '${v['wanted_on']}',
+    at: DateTime.tryParse('${v['at'] ?? ''}'.replaceFirst(' ', 'T')),
+    window: '${v['window'] ?? ''}',
+  );
+}
+
+/// Visit times every half hour from 7 AM to 9 PM, as "HH:MM".
+List<String> visitTimes() => [
+  for (var m = 7 * 60; m <= 21 * 60; m += 30) '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}',
+];
+
+/// The first time to offer for a part of the day the customer asked for.
+String visitStart(String window) => switch (window) {
+  'afternoon' => '12:00',
+  'evening' => '16:00',
+  _ => '09:00',
+};
+
+/// Days the business can visit: today up to 14 days, before the first job date.
+List<DateTime> visitDays(Map e, DateTime today) {
+  final first = enquiryDates(e).map((d) => DateTime.parse(d.$1)).fold<DateTime?>(null, (a, b) => a == null || b.isBefore(a) ? b : a);
+  final day = DateTime(today.year, today.month, today.day);
+  return [
+    for (var i = 0; i <= 14; i++)
+      if (first == null || !day.add(Duration(days: i)).isAfter(first)) day.add(Duration(days: i)),
+  ];
+}
+
 /// How long a quote holds the dates: 24, 48 or 72 hours, or 7 or 14 days for peak dates.
 const quoteHours = [24, 48, 72, 168, 336];
 

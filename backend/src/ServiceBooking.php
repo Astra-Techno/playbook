@@ -96,6 +96,59 @@ final class ServiceBooking
         return $out + $current;
     }
 
+    /** Home and building work: the business usually sees the site before it prices the job. */
+    public const SITE_VISIT_KINDS = ['painter', 'mason', 'waterproofing', 'welding', 'cctv', 'solar', 'borewell_drilling', 'packers_movers', 'interior_designer'];
+    /** The part of the day a customer can ask for: [from, to]. */
+    public const VISIT_WINDOWS = ['morning' => ['09:00', '12:00'], 'afternoon' => ['12:00', '16:00'], 'evening' => ['16:00', '19:00']];
+    public const VISIT_DAYS = 14;
+
+    public static function asksSiteVisit(?string $category): bool
+    {
+        return in_array((string)$category, self::SITE_VISIT_KINDS, true);
+    }
+
+    /** "9 AM – 12 PM" for a window name. */
+    public static function windowLabel(?string $window): ?string
+    {
+        $w = self::VISIT_WINDOWS[(string)$window] ?? null;
+        return $w ? date('g A', strtotime("2000-01-01 {$w[0]}")) . ' – ' . date('g A', strtotime("2000-01-01 {$w[1]}")) : null;
+    }
+
+    /**
+     * The visit a customer asks for with the enquiry: {site_visit: {date, window}}, or none.
+     * Only kinds that visit the site; today to VISIT_DAYS ahead, and on or before the first job date.
+     */
+    public static function cleanVisitWish(array $b, ?string $category, string $today, string $firstJob): ?array
+    {
+        $v = $b['site_visit'] ?? null;
+        if ($v === null || $v === false || $v === []) return null;
+        if (!self::asksSiteVisit($category)) throw new InvalidArgumentException('This business does not do site visits');
+        if (!is_array($v)) throw new InvalidArgumentException('Choose a day and a time for the site visit');
+        $date = (string)($v['date'] ?? '');
+        $window = (string)($v['window'] ?? '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !strtotime($date)) throw new InvalidArgumentException('Choose a day for the site visit');
+        if (!isset(self::VISIT_WINDOWS[$window])) throw new InvalidArgumentException('Choose morning, afternoon or evening for the site visit');
+        if ($date < $today || $date > date('Y-m-d', strtotime($today . ' +' . self::VISIT_DAYS . ' days'))) {
+            throw new InvalidArgumentException('A site visit can be from today to ' . self::VISIT_DAYS . ' days ahead');
+        }
+        if ($date > $firstJob) throw new InvalidArgumentException('The site visit must be before the work starts');
+        return ['visit_on' => $date, 'visit_window' => $window];
+    }
+
+    /** The time the business sets for the visit: 'Y-m-d H:i', from now to 30 days, between 7 AM and 9 PM, before the work. */
+    public static function cleanVisitAt($at, string $now, string $firstJobStart): string
+    {
+        $at = trim((string)$at);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}[ T]([01]\d|2[0-3]):[0-5]\d$/', $at) || ($t = strtotime($at)) === false) throw new InvalidArgumentException('Choose a day and time for the visit');
+        $at = date('Y-m-d H:i:s', $t);
+        if ($at <= $now) throw new InvalidArgumentException('Choose a visit time in the future');
+        if ($t > strtotime($now . ' +30 days')) throw new InvalidArgumentException('A visit can be up to 30 days ahead');
+        $hm = date('H:i', $t);
+        if ($hm < '07:00' || $hm > '21:00') throw new InvalidArgumentException('Choose a visit time between 7 AM and 9 PM');
+        if ($at >= $firstJobStart) throw new InvalidArgumentException('The visit must be before the work starts');
+        return $at;
+    }
+
     /** Where the event is: a place in the app, or an address. Exactly one is needed. */
     public static function cleanVenue(array $b): array
     {
