@@ -15,6 +15,7 @@ export function setLang(value) {
 document.documentElement.lang = lang.value
 
 const TA = {
+    'View': 'பார்க்க',
     'Booked most this week': 'இந்த வாரம் அதிகம் முன்பதிவானவை',
     'GST change waiting for KoCourt approval': 'GST மாற்றம் KoCourt ஒப்புதலுக்காகக் காத்திருக்கிறது',
     'Once listed, GST changes are checked by the KoCourt team.': 'பட்டியலிடப்பட்ட பிறகு, GST மாற்றங்களை KoCourt குழு சரிபார்க்கும்.',

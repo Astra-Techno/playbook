@@ -3,7 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
-import 'for_you.dart' show ForYouHeading, FreeNowCard, PopularRow;
+import 'package:flutter_svg/flutter_svg.dart';
+import 'for_you.dart' show ForYouHeading, PopularRow, sectionTint;
+import 'section_art.dart' show sectionArtKeys;
+import 'widgets/free_now_stack.dart';
 import 'sections_logic.dart';
 import '../../core/lang.dart';
 
@@ -56,6 +59,25 @@ class _SectionHighlightsState extends State<SectionHighlights> {
 
   void _open(Map<String, dynamic> item) => context.push('/places/${item['id']}');
 
+  /// Sports' big card, in this section's colours: the kind of business, rating, distance and price.
+  FreeCardLook _look() {
+    final t = sectionTint(widget.section);
+    final section = widget.section;
+    return FreeCardLook(
+      tint: (_) => SportTint(t.bg, t.fg),
+      tag: (p) => nearKind(p).toUpperCase(),
+      pill: freeWhenLine,
+      meta: (p) => [
+        if (ratingLine(p).isNotEmpty) ratingLine(p),
+        if (nearPriceLine(p).isNotEmpty) nearPriceLine(p),
+        if (p['distance_km'] != null) '${p['distance_km']} km' else if ('${p['location'] ?? ''}'.isNotEmpty) '${p['location']}',
+      ].join(' · '),
+      photo: (p) => photoLink(p['image_url']),
+      button: (_) => tr('View'),
+      art: sectionArtKeys.contains(section) ? SvgPicture.asset('assets/sections/$section.svg', fit: BoxFit.contain) : null,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
@@ -64,7 +86,7 @@ class _SectionHighlightsState extends State<SectionHighlights> {
       children: [
         if (sectionHasFreeRow(widget.section)) ...[
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
             child: Text(sectionFreeTitle(_day), style: AppFonts.display(fontSize: 20)),
           ),
           SingleChildScrollView(
@@ -77,11 +99,15 @@ class _SectionHighlightsState extends State<SectionHighlights> {
                     padding: const EdgeInsets.only(right: 8),
                     child: Semantics(
                       identifier: 'section_day_$day',
+                      // The same chips as Sports' "Now · Tonight · Tomorrow 7 AM".
                       child: ChoiceChip(
                         label: Text(sectionDayChip(day)),
                         selected: _day == day,
                         selectedColor: brand.primary,
-                        labelStyle: TextStyle(fontWeight: FontWeight.w700, color: _day == day ? Colors.white : brand.ink),
+                        backgroundColor: Colors.white,
+                        side: BorderSide(color: _day == day ? brand.primary : AppColors.playerBorder),
+                        shape: const StadiumBorder(),
+                        labelStyle: AppFonts.body(fontSize: 14, fontWeight: FontWeight.w700, color: _day == day ? Colors.white : AppColors.playerInk),
                         showCheckmark: false,
                         onSelected: (_) {
                           if (_day == day) return;
@@ -105,24 +131,9 @@ class _SectionHighlightsState extends State<SectionHighlights> {
               ),
             )
           else
-            SizedBox(
-              height: 128,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                itemCount: _free.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 10),
-                itemBuilder: (_, i) {
-                  final p = _free[i];
-                  return FreeNowCard(
-                    when: freeWhenLine(p),
-                    kind: nearKind(p),
-                    name: '${p['name'] ?? ''}',
-                    line: nearPriceLine(p).isNotEmpty ? nearPriceLine(p) : '${p['location'] ?? ''}',
-                    onTap: () => _open(p),
-                  );
-                },
-              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: FreeNowStack(key: ValueKey('free_${widget.section}_$_day'), venues: _free.take(5).toList(), look: _look(), onOpen: _open),
             ),
         ],
         const SectionEntryTile(),
