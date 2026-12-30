@@ -204,15 +204,20 @@ class PaymentService {
       );
       if (reviewed == null) return PaymentResult(success: false, error: 'Payment cancelled');
       final quote = reviewed.quote;
-      final orderRes = await _createOrder({
-        'amount': quote['amount'],
-        'type': type,
-        'payload': reviewed.payload,
-        'quote_hash': quote['quote_hash'],
-        'idempotency_key': newIdempotencyKey(),
-      });
-
-      return await _checkout(Map<String, dynamic>.from(orderRes.data as Map));
+      // Something on screen at once: making the order and opening the payment page take a few seconds.
+      final busy = context.mounted ? _Busy.show(context, _t('Opening secure payment…')) : null;
+      try {
+        final orderRes = await _createOrder({
+          'amount': quote['amount'],
+          'type': type,
+          'payload': reviewed.payload,
+          'quote_hash': quote['quote_hash'],
+          'idempotency_key': newIdempotencyKey(),
+        });
+        return await _checkout(Map<String, dynamic>.from(orderRes.data as Map), busy: busy);
+      } finally {
+        busy?.hide();
+      }
     } on DioException catch (e) {
       final msg = _extractDioError(e);
       return PaymentResult(success: false, error: msg);
@@ -235,11 +240,12 @@ class PaymentService {
   }
 
   /// Opens Cashfree for a created order (demo orders skip it), then verifies the payment.
-  static Future<PaymentResult> _checkout(Map<String, dynamic> orderData) async {
+  static Future<PaymentResult> _checkout(Map<String, dynamic> orderData, {_Busy? busy}) async {
     final orderId = orderData['order_id']?.toString() ?? '';
     final isDemo = orderData['demo'] == true;
 
     if (isDemo) {
+      busy?.say(_t('Confirming your payment…'));
       return await _verifyPayment(orderId);
     }
 
@@ -259,12 +265,15 @@ class PaymentService {
         .setSession(cfSession)
         .build();
 
+    // Cashfree's page covers the screen from here; the note comes back while the payment is confirmed.
+    busy?.hide();
     final gatewayResult = await _openCashfreeCheckout(cfPayment);
 
     if (!gatewayResult) {
       return PaymentResult(success: false, orderId: orderId, error: 'Payment cancelled or failed');
     }
 
+    busy?.again(_t('Confirming your payment…'));
     return await _verifyPayment(orderId);
   }
 
@@ -748,5 +757,61 @@ class _ReviewSheetState extends State<_ReviewSheet> {
         ),
       ),
     );
+  }
+}
+
+
+/// A note over the whole screen while the order is made and the payment page opens, so a tap
+/// on Pay never looks like nothing happened. It also stops a second tap.
+class _Busy {
+  _Busy._(this._overlay, String text) : _text = ValueNotifier(text);
+
+  final OverlayState _overlay;
+  final ValueNotifier<String> _text;
+  OverlayEntry? _entry;
+
+  static _Busy? show(BuildContext context, String text) {
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) return null;
+    return _Busy._(overlay, text)..again(text);
+  }
+
+  void say(String text) => _text.value = text;
+
+  void again(String text) {
+    _text.value = text;
+    if (_entry != null || !_overlay.mounted) return;
+    _entry = OverlayEntry(
+      builder: (_) => Material(
+        color: Colors.black.withValues(alpha: 0.35),
+        child: Center(
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.6)),
+                const SizedBox(width: 14),
+                Flexible(
+                  child: ValueListenableBuilder<String>(
+                    valueListenable: _text,
+                    builder: (_, t, _) => Text(t,
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    _overlay.insert(_entry!);
+  }
+
+  void hide() {
+    _entry?.remove();
+    _entry = null;
   }
 }

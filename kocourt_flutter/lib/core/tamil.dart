@@ -273,6 +273,8 @@ const playerTamil = <String, String>{
   'Block {0}?': '{0}-ஐத் தடுக்கவா?',
   'Book': 'முன்பதிவு செய்',
   'View': 'பார்க்க',
+  'Opening secure payment…': 'பாதுகாப்பான கட்டணப் பக்கம் திறக்கிறது…',
+  'Confirming your payment…': 'உங்கள் கட்டணம் உறுதிசெய்யப்படுகிறது…',
   'On Google Maps': 'கூகுள் மேப்ஸில்',
   'Not on KoCourt yet. Call them, or ask them to join so you can book here.': 'இன்னும் KoCourt-இல் இல்லை. அழைக்கவும், அல்லது இங்கே முன்பதிவு செய்ய அவர்களைச் சேரச் சொல்லுங்கள்.',
   'Book a court to get started': 'தொடங்க ஒரு கோர்ட்டை முன்பதிவு செய்யுங்கள்',
