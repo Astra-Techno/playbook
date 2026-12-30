@@ -87,6 +87,32 @@ final class PaymentHold
             ->execute([$now, $holdKey]);
     }
 
+    /**
+     * Starting to pay again for a time the customer left unpaid (closed the payment page, cancelled)
+     * must not be refused by their own hold. Their unfinished holds on these slots are released;
+     * a quote's hold (an enquiry) and paid payments are left alone.
+     *
+     * @param list<array{start:string,end:string,sub_court_id:?int}> $slots
+     */
+    public static function releaseOwnUnpaid(PDO $db, int $userId, int $courtId, array $slots, string $now): int
+    {
+        $released = 0;
+        $stmt = $db->prepare(
+            "UPDATE booking_holds h
+             LEFT JOIN payments p ON p.id = h.payment_id
+             SET h.released_at = ?
+             WHERE h.user_id = ? AND h.court_id = ? AND h.released_at IS NULL AND h.expires_at > ?
+               AND h.start_time < ? AND h.end_time > ?
+               AND (p.id IS NULL OR p.status IN ('created', 'demo'))
+               AND NOT EXISTS (SELECT 1 FROM hall_enquiries e WHERE e.hold_key = h.hold_key)"
+        );
+        foreach ($slots as $slot) {
+            $stmt->execute([$now, $userId, $courtId, $now, $slot['end'], $slot['start']]);
+            $released += $stmt->rowCount();
+        }
+        return $released;
+    }
+
     public static function releasePayment(PDO $db, int $paymentId, string $now): void
     {
         $db->prepare("UPDATE booking_holds SET released_at = ? WHERE payment_id = ? AND released_at IS NULL")
