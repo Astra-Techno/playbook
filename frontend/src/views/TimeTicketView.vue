@@ -11,7 +11,7 @@ import TicketActions from '../components/ticket/TicketActions.vue'
 import TicketHello from '../components/ticket/TicketHello.vue'
 import { ticketTime, ticketWeekday, ticketDate, ticketTimeRange, ticketBadge, seeYouWhen, calendarLink, loadPass, fill } from '../utils/ticket'
 import { rupees, clock } from '../utils/format'
-import { appointmentState, visitState, durationWord, readyLine, tokenQueueLine } from '../utils/timeslots'
+import { appointmentState, visitState, durationWord, readyLine, tokenQueueLine, prepNotes } from '../utils/timeslots'
 import { t } from '../i18n'
 import { useToastStore } from '../stores/toast'
 
@@ -100,6 +100,10 @@ async function cancel() {
                 <span>{{ item.token.session ? `${t(item.token.session)} · ` : '' }}{{ tokenQueueLine(item.token, t) }}</span>
                 <button type="button" class="shrink-0 rounded-full border border-surface-variant/60 px-3 py-1 text-[12.5px]" @click="load">{{ t('Refresh') }}</button>
             </p>
+            <div v-if="!visit && item.status === 'confirmed' && prepNotes(item.items).length" class="mt-3 rounded-xl bg-amber-brand/15 p-3 text-[14px] text-on-surface">
+                <p class="font-bold">{{ t('How to get ready') }}</p>
+                <p v-for="n in prepNotes(item.items)" :key="n">{{ n }}</p>
+            </div>
             <TicketActions :actions="actions" />
             <span class="mt-4 inline-block rounded-full px-2.5 py-1 text-[11.5px] font-bold uppercase tracking-wide" :class="stampClass">{{ t(state) }}</span>
             <p v-if="state === 'On the way'" class="mt-2 flex items-center gap-2 rounded-xl bg-amber-50 p-2.5 text-[13.5px] font-semibold text-amber-800"><Truck :size="16" />{{ t('They are on the way to you.') }}</p>

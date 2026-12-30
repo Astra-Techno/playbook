@@ -160,6 +160,7 @@ class _AppointmentViewState extends State<AppointmentView> {
         personId: _person,
         withWhom: _people.isEmpty ? null : withWhom(_people, _person),
         session: session,
+        prep: prepNotes(choice.items),
       ),
     );
     if (!mounted) return;
@@ -305,6 +306,7 @@ class _AppointmentViewState extends State<AppointmentView> {
                             _dayStrip(),
                             const SizedBox(height: 20),
                             PlaceHeading(_visit ? tr('When should they arrive?') : _dropOff ? tr('When will you drop it off?') : _tokens ? tr('Choose a session') : tr('Choose a time')),
+                            if (!_visit && !_tokens && bookByLine(_slots) != null) Padding(padding: const EdgeInsets.only(top: 4), child: _PrepLine(bookByLine(_slots)!, icon: Icons.schedule_rounded)),
                             const SizedBox(height: 8),
                             _visit ? _windows() : _tokens ? _tokenSessions() : _times(),
                           ],
@@ -375,6 +377,7 @@ class _AppointmentViewState extends State<AppointmentView> {
                       children: [
                         Text('${m['name']}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                         Text(durationWord(m['minutes']), style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                        if ('${m['prep'] ?? ''}'.isNotEmpty) _PrepLine('${m['prep']}'),
                       ],
                     ),
                   ),
@@ -667,7 +670,10 @@ class _ConfirmSheet extends StatefulWidget {
     this.session,
     this.personId,
     this.withWhom,
+    this.prep = const [],
   });
+  /// How to get ready for the services picked.
+  final List<String> prep;
   /// The person asked for (null: anyone free), and "with Ravi" for the sheet.
   final int? personId;
   final String? withWhom;
@@ -746,6 +752,7 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
         onSubmit: _busy ? null : _send,
         children: [
           if (widget.services.isNotEmpty) Text(widget.services, style: const TextStyle(fontWeight: FontWeight.w700)),
+          if (widget.prep.isNotEmpty) _PrepBox(widget.prep),
           Text(widget.total > 0 ? trf('{0} to pay at the clinic. Nothing to pay now.', [rupees(widget.total)]) : tr('Pay the fee at the clinic. Nothing to pay now.'),
               style: const TextStyle(color: AppColors.textSecondary)),
           Text(tr('Come a little before your time. If the doctor runs late, your ticket shows the new time.'), style: const TextStyle(color: AppColors.textSecondary)),
@@ -763,6 +770,7 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
       children: [
         Text(widget.services, style: const TextStyle(fontWeight: FontWeight.w700)),
         Text(trf('{0} to pay at the shop. Nothing to pay now.', [rupees(widget.total)]), style: const TextStyle(color: AppColors.textSecondary)),
+        if (widget.prep.isNotEmpty) _PrepBox(widget.prep),
         if (widget.dropOff) Text(tr('The shop tells you when it will be ready, and again when it is.'), style: const TextStyle(color: AppColors.textSecondary)),
         if (widget.pickup) ...[
           SwitchListTile(
@@ -905,6 +913,10 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
               padding: const EdgeInsets.all(20),
               children: [
                 _ticket(a),
+                if (a['status'] == 'confirmed' && prepNotes(a['items'] is List ? a['items'] as List : const []).isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  _PrepBox(prepNotes(a['items'] as List)),
+                ],
                 const SizedBox(height: 16),
                 TicketActions(actions: [
                   if (live && start != null)
@@ -1180,3 +1192,45 @@ class _Key extends StatelessWidget {
         ),
       );
 }
+
+/// A short "how to get ready" line under a service, or "book by" above the times.
+class _PrepLine extends StatelessWidget {
+  const _PrepLine(this.text, {this.icon = Icons.info_outline_rounded});
+  final String text;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 2),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(padding: const EdgeInsets.only(top: 2), child: Icon(icon, size: 14, color: AppColors.textSecondary)),
+        const SizedBox(width: 4),
+        Expanded(child: Text(text, style: const TextStyle(fontSize: 13, color: AppColors.textPrimary))),
+      ],
+    ),
+  );
+}
+
+/// "How to get ready" on the confirm sheet and the ticket.
+class _PrepBox extends StatelessWidget {
+  const _PrepBox(this.notes);
+  final List<String> notes;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: AppColors.amber.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(tr('How to get ready'), style: const TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        for (final n in notes) Text(n),
+      ],
+    ),
+  );
+}
+

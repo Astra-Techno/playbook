@@ -110,3 +110,14 @@ For salons, beauty parlours, spas and barbers.
 - **Gap between customers.** 0, 5, 10 or 15 minutes (`booking_profiles.gap_minutes`) kept free after every appointment, for cleaning or setting up. A new booking needs its own time and the gap after it free, but the gap may run past closing time. It also applies to businesses with no people listed.
 - **Not shown** for token clinics (see TOKENS.md) or home visits.
 - The logic is in `AppointmentPeople::freeAt`; tests are in `tests/appointment_people_test.php` and `tests/appointment_people_mysql_test.php`.
+
+## 9. How to get ready, and early times (migration 077, schema v70)
+
+For lab tests and clinics, such as a fasting blood test.
+
+- **How to get ready.** Each service can have a note of up to 200 letters, such as "12 hours fasting. Water is fine." (`appointment_services.prep`). Customers see it under the service, on the confirm sheet and on the ticket. The booking keeps it as it was when sold, in `bookings.items`.
+- **Latest start.** A service can say how late it can start, such as 10:30 for a fasting test (`appointment_services.latest_start`). With such a service picked, customers are only offered times up to the earliest of these, and "These services start by 10:30 AM." shows above the times. The business itself can still book any time.
+- **Early opening.** Opening hours can start at any quarter hour, such as 6:30 AM, for labs that take samples early.
+- **Reminder the evening before.** From 6 PM the day before (or straight away if booked later), the customer gets one alert: "Tomorrow 7:00 AM: how to get ready", with the notes. This is `Reminders::prep`, run by the hourly reminders script. It is not sent for appointments starting within two hours, or for walk-ins booked by the business.
+- An older app that saves a service without these fields keeps them as they were.
+- Not shown for home visits. Tests are in `tests/service_prep_mysql_test.php`.

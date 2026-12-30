@@ -11,14 +11,22 @@ const at = (t) => new Date(String(t ?? '').replace(' ', 'T'))
 // ── Menu ──────────────────────────────────────────────────────────────────────
 
 /** The body for adding or changing a service on the menu, or what is wrong. */
-export function menuItemBody({ name, minutes, price, active = true }) {
+export function menuItemBody({ name, minutes, price, active = true, prep = null, latestStart = null }) {
     const n = String(name || '').trim().replace(/\s+/g, ' ')
     if (n.length < 2 || n.length > 60) return { body: null, error: 'Name the service' }
     const m = int(minutes)
     if (m == null || m < 5 || m > 480 || m % 5 !== 0) return { body: null, error: 'Say how long it takes: 5 minutes to 8 hours, in steps of 5' }
     const p = num(price)
     if (p == null || p < 0 || p > 100000) return { body: null, error: 'Enter the price in rupees (0 for free)' }
-    return { body: { name: n, minutes: m, price: p, active: !!active }, error: null }
+    const body = { name: n, minutes: m, price: p, active: !!active }
+    // Only appointment services have these ("12 hours fasting", a fasting test by 10:30); a home visit's job leaves them out.
+    if (prep != null) {
+        const note = String(prep).trim().replace(/\s+/g, ' ')
+        if (note.length > 200) return { body: null, error: 'Keep the preparation note under 200 letters' }
+        body.prep = note
+        body.latest_start = latestStart || ''
+    }
+    return { body, error: null }
 }
 
 // ── Bookings taken by phone or at the door ────────────────────────────────────

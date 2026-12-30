@@ -467,3 +467,21 @@ String withWhom(List<Map<String, dynamic>> people, int? personId) {
   return p == null ? tr('with anyone free') : trf('with {0}', ['${p['name']}']);
 }
 
+// ── Getting ready (lab tests, clinics) ─────────────────────────────────────
+
+/// How to get ready for the services, once each ("12 hours fasting. Water is fine.").
+List<String> prepNotes(Iterable items) => [
+  ...{
+    for (final m in items)
+      if (m is Map && '${m['prep'] ?? ''}'.trim().isNotEmpty) '${m['prep']}'.trim(),
+  },
+];
+
+/// "Book by 10:30 AM" for a fasting test, from the slots' latest start; null when any time is fine.
+String? bookByLine(Object? slots) {
+  final t = slots is Map ? slots['latest_start'] : null;
+  if (t is! String || !t.contains(':')) return null;
+  final p = t.split(':');
+  return trf('These services start by {0}.', [clock(DateTime(2000, 1, 1, int.parse(p[0]), int.parse(p[1])))]);
+}
+

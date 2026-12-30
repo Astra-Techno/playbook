@@ -257,3 +257,16 @@ export function withWhom(people, personId, tr = (x) => x) {
     return p ? tr('with {0}').replace('{0}', p.name) : tr('with anyone free')
 }
 
+// ── Getting ready (lab tests, clinics) ───────────────────────────────────────
+
+/** How to get ready for the services, once each ("12 hours fasting. Water is fine."). */
+export const prepNotes = (items) => [...new Set((items || []).map(m => String(m?.prep || '').trim()).filter(Boolean))]
+
+/** "These services start by 10:30 AM." for a fasting test; '' when any time is fine. */
+export function bookByLine(reply, tr = (x) => x) {
+    const v = reply?.latest_start
+    if (typeof v !== 'string' || !v.includes(':')) return ''
+    const [h, m] = v.split(':').map(Number)
+    return tr('These services start by {0}.').replace('{0}', `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`)
+}
+

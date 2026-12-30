@@ -212,4 +212,11 @@ void main() {
     expect(bookBody(day: DateTime(2027, 1, 6), time: '10:00', serviceIds: [1], personId: 3)['person_id'], 3);
     expect(bookBody(day: DateTime(2027, 1, 6), time: '10:00', serviceIds: [1]).containsKey('person_id'), isFalse);
   });
+
+  test('how to get ready, and how late a fasting test can start', () {
+    expect(prepNotes([{'prep': '12 hours fasting.'}, {'name': 'Thyroid'}, {'prep': '12 hours fasting.'}, {'prep': ' '}]), ['12 hours fasting.']);
+    expect(bookByLine({'latest_start': '10:30'}), 'These services start by 10:30 AM.');
+    expect(bookByLine({'latest_start': null}), isNull);
+    expect(bookByLine(null), isNull);
+  });
 }

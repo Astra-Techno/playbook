@@ -169,7 +169,17 @@ final class Appointment
         $price = $b['price'] ?? null;
         if (!is_numeric($price) || (float)$price < 0 || (float)$price > self::MAX_PRICE) throw new InvalidArgumentException('Enter the price in rupees (0 for free)');
         if (array_key_exists('active', $b) && !is_bool($b['active'])) throw new InvalidArgumentException('Shown: yes or no');
-        return ['name' => $name, 'minutes' => (int)$minutes, 'price_paise' => (int)round((float)$price * 100), 'active' => array_key_exists('active', $b) ? $b['active'] : true];
+        $out = ['name' => $name, 'minutes' => (int)$minutes, 'price_paise' => (int)round((float)$price * 100), 'active' => array_key_exists('active', $b) ? $b['active'] : true];
+        // How to get ready ("12 hours fasting, water is fine"), and the latest start (a fasting test by 10:30).
+        if (array_key_exists('prep', $b)) {
+            $prep = trim(preg_replace('/\s+/u', ' ', (string)($b['prep'] ?? '')));
+            if (mb_strlen($prep) > 200) throw new InvalidArgumentException('Keep the preparation note under 200 letters');
+            $out['prep'] = $prep !== '' ? $prep : null;
+        }
+        if (array_key_exists('latest_start', $b)) {
+            $out['latest_start'] = ($b['latest_start'] ?? '') === '' || $b['latest_start'] === null ? null : self::hhmm((string)$b['latest_start'], '');
+        }
+        return $out;
     }
 
     /**
@@ -189,9 +199,13 @@ final class Appointment
             if (isset($seen[(int)$id])) throw new InvalidArgumentException('Each service once');
             $seen[(int)$id] = true;
             $m = $byId[(int)$id];
-            $items[] = ['id' => (int)$m['id'], 'name' => $m['name'], 'minutes' => (int)$m['minutes'], 'price' => (int)$m['price_paise'] / 100];
+            $items[] = ['id' => (int)$m['id'], 'name' => $m['name'], 'minutes' => (int)$m['minutes'], 'price' => (int)$m['price_paise'] / 100]
+                + (($m['prep'] ?? null) !== null ? ['prep' => $m['prep']] : []);
         }
-        return ['items' => $items, 'minutes' => array_sum(array_column($items, 'minutes')), 'paise' => (int)round(array_sum(array_column($items, 'price')) * 100)];
+        // The visit starts by the earliest "book before" time of the services picked.
+        $latest = array_filter(array_map(fn($m) => $byId[$m['id']]['latest_start'] ?? null, $items));
+        return ['items' => $items, 'minutes' => array_sum(array_column($items, 'minutes')), 'paise' => (int)round(array_sum(array_column($items, 'price')) * 100),
+            'latest_start' => $latest ? min($latest) : null];
     }
 
     /**
@@ -245,10 +259,11 @@ final class Appointment
     /** The menu, in order; only the shown services unless $all. */
     public static function menu(PDO $db, int $courtId, bool $all = false): array
     {
-        $stmt = $db->prepare('SELECT id, name, minutes, price_paise, active, sort_order FROM appointment_services WHERE court_id = ?' . ($all ? '' : ' AND active = 1') . ' ORDER BY sort_order, id');
+        $stmt = $db->prepare('SELECT id, name, minutes, price_paise, active, sort_order, prep, latest_start FROM appointment_services WHERE court_id = ?' . ($all ? '' : ' AND active = 1') . ' ORDER BY sort_order, id');
         $stmt->execute([$courtId]);
         return array_map(fn($m) => ['id' => (int)$m['id'], 'name' => $m['name'], 'minutes' => (int)$m['minutes'], 'price_paise' => (int)$m['price_paise'],
-            'price' => (int)$m['price_paise'] / 100, 'active' => (bool)$m['active'], 'sort_order' => (int)$m['sort_order']], $stmt->fetchAll(PDO::FETCH_ASSOC));
+            'price' => (int)$m['price_paise'] / 100, 'active' => (bool)$m['active'], 'sort_order' => (int)$m['sort_order'],
+            'prep' => $m['prep'] ?? null, 'latest_start' => $m['latest_start'] !== null ? substr($m['latest_start'], 0, 5) : null], $stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
     public static function saveMenuItem(PDO $db, array $court, array $b, ?int $itemId): array
@@ -260,14 +275,19 @@ final class Appointment
             $stmt->execute([$id]);
             [$count, $last] = $stmt->fetch(PDO::FETCH_NUM);
             if ((int)$count >= self::MAX_MENU) throw new InvalidArgumentException('Up to ' . self::MAX_MENU . ' services on the menu');
-            $db->prepare('INSERT INTO appointment_services (court_id, name, minutes, price_paise, active, sort_order) VALUES (?, ?, ?, ?, ?, ?)')
-                ->execute([$id, $item['name'], $item['minutes'], $item['price_paise'], (int)$item['active'], (int)$last + 1]);
+            $db->prepare('INSERT INTO appointment_services (court_id, name, minutes, price_paise, active, sort_order, prep, latest_start) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+                ->execute([$id, $item['name'], $item['minutes'], $item['price_paise'], (int)$item['active'], (int)$last + 1, $item['prep'] ?? null,
+                    isset($item['latest_start']) ? $item['latest_start'] . ':00' : null]);
         } else {
             $sort = array_key_exists('sort_order', $b) && is_numeric($b['sort_order']) ? (int)$b['sort_order'] : null;
             $upd = $db->prepare('UPDATE appointment_services SET name = ?, minutes = ?, price_paise = ?, active = ?' . ($sort !== null ? ', sort_order = ?' : '') . ' WHERE id = ? AND court_id = ?');
             $args = [$item['name'], $item['minutes'], $item['price_paise'], (int)$item['active']];
             if ($sort !== null) $args[] = $sort;
             $upd->execute(array_merge($args, [$itemId, $id]));
+            // Left out by an older app: kept as they were.
+            if (array_key_exists('prep', $item)) $db->prepare('UPDATE appointment_services SET prep = ? WHERE id = ? AND court_id = ?')->execute([$item['prep'], $itemId, $id]);
+            if (array_key_exists('latest_start', $item)) $db->prepare('UPDATE appointment_services SET latest_start = ? WHERE id = ? AND court_id = ?')
+                ->execute([$item['latest_start'] !== null ? $item['latest_start'] . ':00' : null, $itemId, $id]);
             self::itemOf($db, $id, $itemId);
         }
         return self::menu($db, $id, true);
@@ -364,12 +384,14 @@ final class Appointment
             fn($start, $end) => AppointmentPeople::freeAt($rows, $start, $end, $gap, $people, $personId, (int)($space['capacity'] ?? 1)),
             $now, $team ? -self::STEP_MINUTES : self::LEAD_MINUTES);
         if (!$people) $times = array_map(fn($t) => ['time' => $t['time'], 'free' => $t['free']], $times);
+        // A fasting test and the like: customers start by the service's "book before" time.
+        if (!$team && $picked['latest_start'] !== null) $times = array_values(array_filter($times, fn($t) => $t['time'] <= $picked['latest_start']));
         // A vehicle is dropped off on the hour or half hour; the shop's team can take one any time.
         if (!$team && self::isDropOff($court['category'] ?? null)) $times = array_values(array_filter($times, fn($t) => self::minutesOf($t['time']) % self::DROPOFF_STEP === 0));
         if (!$why && !$times) $why = substr($now, 0, 10) === $date ? 'too_late' : 'too_long';
         return ['date' => $date, 'dropoff' => self::isDropOff($court['category'] ?? null), 'minutes' => $picked['minutes'], 'total' => $picked['paise'] / 100, 'items' => $picked['items'],
             'open_time' => $open, 'close_time' => $close, 'times' => $times, 'closed' => $why,
-            'people' => $people, 'person' => $personId, 'gap_minutes' => $gap];
+            'people' => $people, 'person' => $personId, 'gap_minutes' => $gap, 'latest_start' => $picked['latest_start']];
     }
 
     /** The person a customer asked for: their id, or null for anyone free. */
@@ -426,6 +448,9 @@ final class Appointment
             if ($pickup && !self::offersPickup($court['category'], $court['details'] ?? null)) throw new InvalidArgumentException('This business does not offer pickup');
         }
         $startMin = self::minutesOf($time);
+        if (!$asTeam && $picked['latest_start'] !== null && $time > $picked['latest_start']) {
+            throw new InvalidArgumentException('Book this by ' . date('g:i A', strtotime($picked['latest_start'])) . '. Choose an earlier time.');
+        }
         if (!$asTeam && $startMin % ($dropOff ? self::DROPOFF_STEP : self::STEP_MINUTES) !== 0) throw new InvalidArgumentException('Choose one of the times shown');
         [$start, $end] = self::window($date, $startMin, $picked['minutes']);
         $open = self::minutesOf(self::hhmm($court['open_time'] ?? null, self::OPEN));

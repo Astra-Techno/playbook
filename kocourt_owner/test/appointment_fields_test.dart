@@ -179,4 +179,16 @@ void main() {
     expect(withPerson({'person': {'id': 3, 'name': 'Ravi'}}), 'with Ravi');
     expect(withPerson({}), isNull);
   });
+
+  test('a service can say how to get ready, and how late it can start', () {
+    final r = menuItemBody(name: 'Fasting sugar', minutes: '15', price: '100', prep: ' 12 hours  fasting ', latestStart: '10:30');
+    expect(r.body!['prep'], '12 hours fasting');
+    expect(r.body!['latest_start'], '10:30');
+    final any = menuItemBody(name: 'Thyroid', minutes: '15', price: '300', prep: '');
+    expect(any.body!['latest_start'], '');
+    final job = menuItemBody(name: 'AC service', minutes: '60', price: '500');
+    expect(job.body!.containsKey('prep'), isFalse);
+    expect(job.body!.containsKey('latest_start'), isFalse);
+    expect(menuItemBody(name: 'X ray', minutes: '15', price: '1', prep: 'a' * 201).error, 'Keep the preparation note under 200 letters');
+  });
 }

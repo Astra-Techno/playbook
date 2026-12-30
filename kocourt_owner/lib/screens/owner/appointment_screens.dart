@@ -145,20 +145,30 @@ class _ServiceSheetState extends State<_ServiceSheet> {
   late final _minutes = TextEditingController(text: '${widget.item?['minutes'] ?? widget.suggestion?.$2 ?? 30}');
   late final _price = TextEditingController(text: _plain(widget.item?['price'] ?? widget.suggestion?.$3));
   late bool _active = widget.item?['active'] != false;
+  // How to get ready ("12 hours fasting"), and the latest start customers can book (null: any time).
+  late final _prep = TextEditingController(text: '${widget.item?['prep'] ?? ''}');
+  late String? _latest = widget.item?['latest_start'] as String?;
   bool _busy = false;
 
   static String _plain(Object? v) => v == null ? '' : (v is num && v % 1 == 0 ? '${v.toInt()}' : '$v');
 
   @override
   void dispose() {
-    for (final c in [_name, _minutes, _price]) {
+    for (final c in [_name, _minutes, _price, _prep]) {
       c.dispose();
     }
     super.dispose();
   }
 
   Future<void> _save() async {
-    final r = menuItemBody(name: _name.text, minutes: _minutes.text, price: _price.text, active: _active);
+    final r = menuItemBody(
+      name: _name.text,
+      minutes: _minutes.text,
+      price: _price.text,
+      active: _active,
+      prep: widget.visit ? null : _prep.text,
+      latestStart: _latest,
+    );
     if (r.error != null) {
       context.toastError(ot(r.error!));
       return;
@@ -178,6 +188,13 @@ class _ServiceSheetState extends State<_ServiceSheet> {
         setState(() => _busy = false);
       }
     }
+  }
+
+  Future<void> _pickLatest() async {
+    final parts = (_latest ?? '10:30').split(':');
+    final picked = await showTimePicker(context: context, initialTime: TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1])));
+    if (picked == null || !mounted) return;
+    setState(() => _latest = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}');
   }
 
   Future<void> _remove() async {
@@ -225,6 +242,32 @@ class _ServiceSheetState extends State<_ServiceSheet> {
           ],
         ),
         AppTextField(controller: _price, label: ot('Price (₹)'), keyboardType: TextInputType.number, inputFormatters: digits),
+        if (!widget.visit) ...[
+          AppTextField(
+            controller: _prep,
+            label: ot('How to get ready (optional)'),
+            hint: ot('12 hours fasting. Water is fine.'),
+            helperText: ot('Shown when booking, on the ticket, and the evening before.'),
+            maxLength: 200,
+            maxLines: 2,
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _pickLatest,
+                  icon: const Icon(Icons.schedule_rounded, size: 18),
+                  label: Text(_latest == null ? ot('Book any time of day') : otf('Book by {0}', [clock(DateTime(2000, 1, 1, int.parse(_latest!.split(':')[0]), int.parse(_latest!.split(':')[1])))])),
+                ),
+              ),
+              if (_latest != null) IconButton(tooltip: ot('Any time'), onPressed: () => setState(() => _latest = null), icon: const Icon(Icons.close_rounded)),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(ot('For a fasting test, customers can only book early.'), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+          ),
+        ],
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(ot('Shown to customers')),

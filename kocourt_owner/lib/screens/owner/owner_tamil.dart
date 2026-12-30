@@ -5,6 +5,14 @@
 // First pass, written without a native reviewer: have a Tamil speaker check
 // it before release, especially money and refund wording.
 const ownerTamil = <String, String>{
+  'How to get ready (optional)': 'எப்படித் தயாராக வேண்டும் (விருப்பம்)',
+  '12 hours fasting. Water is fine.': '12 மணி நேரம் உண்ணாவிரதம். தண்ணீர் குடிக்கலாம்.',
+  'Shown when booking, on the ticket, and the evening before.': 'முன்பதிவின்போதும், டிக்கெட்டிலும், முந்தைய மாலையிலும் காட்டப்படும்.',
+  'Book any time of day': 'நாளின் எந்த நேரத்திலும் முன்பதிவு',
+  'Book by {0}': '{0}க்குள் முன்பதிவு',
+  'Any time': 'எந்த நேரமும்',
+  'For a fasting test, customers can only book early.': 'உண்ணாவிரதப் பரிசோதனைக்கு வாடிக்கையாளர்கள் காலையில் மட்டுமே முன்பதிவு செய்ய முடியும்.',
+  'Keep the preparation note under 200 letters': 'தயாரிப்புக் குறிப்பை 200 எழுத்துகளுக்குள் வையுங்கள்',
   'Who takes bookings?': 'யார் முன்பதிவு எடுக்கிறார்கள்?',
   'Optional. Add the people who serve customers, and customers can pick one or anyone free.': 'விருப்பம். வாடிக்கையாளர்களுக்குச் சேவை செய்பவர்களைச் சேர்த்தால், அவர்களில் ஒருவரையோ காலியாக உள்ள யாரையோ தேர்வு செய்யலாம்.',
   'Each person serves one customer at a time, so this sets how many can book at once.': 'ஒவ்வொருவரும் ஒரு நேரத்தில் ஒரு வாடிக்கையாளருக்குச் சேவை செய்வார்கள்; ஒரே நேரத்தில் எத்தனை பேர் முன்பதிவு செய்யலாம் என்பதை இது முடிவு செய்யும்.',
