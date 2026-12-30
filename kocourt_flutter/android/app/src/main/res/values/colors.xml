@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#16284C</color>
+    <color name="push_accent">#16284C</color>
 </resources>

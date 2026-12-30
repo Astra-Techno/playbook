@@ -61,8 +61,13 @@ class AuthProvider extends ChangeNotifier {
   /// Signs out here and, unless [revoke] is false, ends the session on the server so the
   /// old token stops working. Pass revoke: false when the server already dropped it (a 401,
   /// a deleted account).
+  /// This phone's push token (set by AppPush), sent with sign-out so only this phone stops
+  /// getting the account's pushes.
+  static String? pushToken;
+
   Future<void> logout({bool revoke = true}) async {
     final oldToken = _token;
+    final oldPushToken = pushToken;
     _user = null;
     _token = null;
     Api().setToken(null);
@@ -80,7 +85,7 @@ class AuthProvider extends ChangeNotifier {
         receiveTimeout: const Duration(seconds: 5),
       ));
       try {
-        await dio.post('/auth/logout', options: Options(headers: {
+        await dio.post('/auth/logout', data: oldPushToken != null ? {'push_token': oldPushToken} : null, options: Options(headers: {
           'Authorization': 'Bearer $oldToken',
           'X-Authorization': 'Bearer $oldToken',
           'X-Auth-Token': oldToken,

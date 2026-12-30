@@ -7,6 +7,9 @@
         android:label="KoCourt Partner"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Push notifications: KoCourt's own status bar icon and navy accent. -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_kocourt" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/push_accent" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

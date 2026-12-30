@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import axios from 'axios'
+import { savedPushToken, forgetWebPush } from '../utils/webPush'
 
 const safeParseUser = () => {
     try {
@@ -51,7 +52,7 @@ export const useAuthStore = defineStore('auth', () => {
                 window.onSaaS_FCMToken = async (fcmToken) => {
                     window.onSaaS_FCMToken = null
                     if (fcmToken) {
-                        try { await axios.post('/auth/fcm-token', { token: fcmToken }) } catch {}
+                        try { await axios.post('/auth/fcm-token', { token: fcmToken, app: 'web', platform: 'android' }) } catch {}
                     }
                 }
                 window.SaaS.requestFCMToken()
@@ -64,6 +65,12 @@ export const useAuthStore = defineStore('auth', () => {
         if (window.SaaS) {
             try { window.SaaS.clearUserIdentity() } catch { /* not in Android WebView — ignore */ }
         }
+        // This browser stops getting the account's pushes (the request goes out with the old sign-in).
+        const pushToken = savedPushToken()
+        if (pushToken && token.value) {
+            axios.post('/auth/logout', { push_token: pushToken }).catch(() => { /* signed out here either way */ })
+        }
+        forgetWebPush()
 
         user.value = null
         token.value = null

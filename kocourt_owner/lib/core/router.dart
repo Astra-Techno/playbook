@@ -20,6 +20,7 @@ import '../screens/owner/block_slots_screen.dart';
 import '../screens/chat/chat_screen.dart';
 import '../screens/chat/chat_threads_screen.dart';
 import '../screens/notifications/notifications_screen.dart';
+import '../screens/owner/customer_help_screen.dart';
 import '../screens/owner/scan_check_in_screen.dart';
 import '../screens/admin/admin_screen.dart';
 import '../screens/admin/ledger_screen.dart';
@@ -187,6 +188,11 @@ GoRouter createOwnerRouter(AuthProvider auth) {
 
       // Notifications
       GoRoute(path: '/notifications', builder: (context, state) => const NotificationsScreen()),
+      // A customer's help chat, opened from its push.
+      GoRoute(
+        path: '/help/:id',
+        builder: (context, state) => CustomerHelpChatScreen(chatId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0),
+      ),
       GoRoute(path: '/scan', pageBuilder: (_, state) => _slideFadePage(const ScanCheckInScreen(), state)),
 
       // Admin

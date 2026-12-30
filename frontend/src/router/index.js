@@ -1,5 +1,6 @@
 import { useAuthStore } from '../stores/auth'
 import { createRouter, createWebHistory } from 'vue-router'
+import { noticeRoute } from '../utils/noticeRoute'
 import ForYouView from '../views/ForYouView.vue'
 
 const router = createRouter({
@@ -426,6 +427,14 @@ const router = createRouter({
             name: 'notifications',
             component: () => import('../views/NotificationsView.vue'),
             meta: { requiresAuth: true, title: 'Notifications' },
+            // A push tapped while the site was closed comes here first, then goes to its page.
+            beforeEnter: (to) => {
+                if (!to.query.push) return true
+                let data
+                try { data = JSON.parse(String(to.query.push)) } catch { return { path: '/notifications' } }
+                const target = noticeRoute(data)
+                return target && target !== '/notifications' ? target : { path: '/notifications' }
+            },
         },
         {
             path: '/find-courts',

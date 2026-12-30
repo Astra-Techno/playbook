@@ -855,6 +855,9 @@ final class TournamentController
             echo json_encode(['message' => 'The announcement could not be sent.']);
             return;
         }
+        foreach (array_keys($recipients) as $captainId) {
+            Push::sendToUser((int)$captainId, $noticeTitle, $note['body'], ['type' => 'tournament', 'app' => 'customer', 'tournament_id' => (string)$id, 'court_id' => $courtId]);
+        }
         http_response_code(201);
         echo json_encode([
             'id' => $announcementId,

@@ -17,6 +17,11 @@ document.documentElement.lang = lang.value
 const TA = {
     'View': 'பார்க்க',
     'Opening secure payment…': 'பாதுகாப்பான கட்டணப் பக்கம் திறக்கிறது…',
+    'Get alerts on this browser': 'இந்த உலாவியில் அறிவிப்புகள் பெறுங்கள்',
+    'Bookings, messages and replies, even when KoCourt is closed.': 'முன்பதிவுகள், செய்திகள், பதில்கள் — KoCourt மூடியிருந்தாலும் வரும்.',
+    'Alerts are blocked in this browser. Allow them in the site settings.': 'இந்த உலாவியில் அறிவிப்புகள் தடுக்கப்பட்டுள்ளன. தள அமைப்புகளில் அனுமதியுங்கள்.',
+    'Turn on': 'இயக்கு',
+    'Alerts are on for this browser': 'இந்த உலாவியில் அறிவிப்புகள் இயங்குகின்றன',
     'Confirming your payment…': 'உங்கள் கட்டணம் உறுதிசெய்யப்படுகிறது…',
     'On Google Maps': 'கூகுள் மேப்ஸில்',
     'Not on KoCourt yet. Call them, or ask them to join so you can book here.': 'இன்னும் KoCourt-இல் இல்லை. அழைக்கவும், அல்லது இங்கே முன்பதிவு செய்ய அவர்களைச் சேரச் சொல்லுங்கள்.',

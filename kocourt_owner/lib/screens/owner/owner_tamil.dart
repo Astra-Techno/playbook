@@ -5,6 +5,7 @@
 // First pass, written without a native reviewer: have a Tamil speaker check
 // it before release, especially money and refund wording.
 const ownerTamil = <String, String>{
+  'View': 'பார்க்க',
   'Business type': 'வணிக வகை',
   'Photos': 'படங்கள்',
   'More details': 'மேலும் விவரங்கள்',

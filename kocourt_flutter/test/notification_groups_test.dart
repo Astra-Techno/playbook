@@ -32,6 +32,10 @@ void main() {
 
   test('tapping a notification opens what it is about', () {
     expect(notificationRoute({'type': 'booking', 'court_id': 3}), '/bookings');
+    expect(notificationRoute({'type': 'booking', 'booking_id': '51'}), '/booking-confirmation/51', reason: 'a booking push opens its ticket');
+    expect(notificationRoute({'type': 'refund', 'payment_id': '8'}), '/payment-history');
+    expect(notificationRoute({'type': 'tournament', 'tournament_id': '4'}), '/events/4');
+    expect(notificationRoute({'type': 'tournament'}), '/events');
     expect(notificationRoute({'type': 'match_join'}), '/games');
     expect(notificationRoute({'type': 'membership', 'court_id': 3}), '/subscriptions');
     expect(notificationRoute({'type': 'venue_live', 'court_id': '7'}), '/courts/7');

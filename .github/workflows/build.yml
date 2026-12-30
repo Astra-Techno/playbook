@@ -29,8 +29,15 @@ jobs:
         working-directory: frontend
       - run: npm run lint
         working-directory: frontend
+      # Browser push: a Firebase web app in the same project plus its VAPID key. Unset, the site builds with push off.
       - run: npm run build
         working-directory: frontend
+        env:
+          VITE_FIREBASE_API_KEY: ${{ secrets.WEB_FIREBASE_API_KEY || secrets.PLAYER_FIREBASE_API_KEY }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.WEB_FIREBASE_APP_ID }}
+          VITE_FIREBASE_SENDER_ID: ${{ secrets.WEB_FIREBASE_SENDER_ID || secrets.PLAYER_FIREBASE_SENDER_ID }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.WEB_FIREBASE_PROJECT_ID || secrets.PLAYER_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_VAPID_KEY: ${{ secrets.WEB_FIREBASE_VAPID_KEY }}
       - uses: actions/upload-artifact@v4
         with:
           name: frontend-dist
@@ -63,10 +70,15 @@ jobs:
       - run: flutter test
         working-directory: ${{ matrix.app }}
       # The visit map pin needs the GOOGLE_MAPS_API_KEY secret; without it the app keeps "Use my current location".
-      - run: flutter build apk --release --dart-define=MAPS_ON=${{ secrets.GOOGLE_MAPS_API_KEY != '' }}
+      # Push needs the Firebase secrets (see android.yml); without them the APK builds with push off.
+      - run: flutter build apk --release --dart-define=MAPS_ON=${{ secrets.GOOGLE_MAPS_API_KEY != '' }} --dart-define="FIREBASE_API_KEY=$FIREBASE_API_KEY" --dart-define="FIREBASE_APP_ID=$FIREBASE_APP_ID" --dart-define="FIREBASE_SENDER_ID=$FIREBASE_SENDER_ID" --dart-define="FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID"
         working-directory: ${{ matrix.app }}
         env:
           GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          FIREBASE_API_KEY: ${{ matrix.app == 'kocourt_owner' && secrets.OWNER_FIREBASE_API_KEY || secrets.PLAYER_FIREBASE_API_KEY }}
+          FIREBASE_APP_ID: ${{ matrix.app == 'kocourt_owner' && secrets.OWNER_FIREBASE_APP_ID || matrix.app == 'kocourt_flutter' && secrets.PLAYER_FIREBASE_APP_ID || '' }}
+          FIREBASE_SENDER_ID: ${{ matrix.app == 'kocourt_owner' && secrets.OWNER_FIREBASE_SENDER_ID || secrets.PLAYER_FIREBASE_SENDER_ID }}
+          FIREBASE_PROJECT_ID: ${{ matrix.app == 'kocourt_owner' && secrets.OWNER_FIREBASE_PROJECT_ID || secrets.PLAYER_FIREBASE_PROJECT_ID }}
       - name: Rename APK
         run: |
           src="${{ matrix.app }}/build/app/outputs/flutter-apk/app-release.apk"

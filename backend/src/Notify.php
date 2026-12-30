@@ -18,6 +18,14 @@ final class Notify
         return true;
     }
 
+    /** In-app row and a push about the same thing. A failed push never undoes the change. */
+    public static function send(PDO $db, int $userId, string $type, string $title, string $body, ?int $courtId, array $data = []): void
+    {
+        if ($userId <= 0) return;
+        self::row($db, $userId, $type, $title, $body, $courtId, $data);
+        Push::sendToUser($userId, $title, $body, ['type' => $type, 'court_id' => $courtId] + $data);
+    }
+
     /**
      * In-app row that remembers what it is about (booking_id, group_id) in data_json,
      * so tapping it in the list opens that booking or chat, like the push does.
