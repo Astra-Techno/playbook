@@ -83,6 +83,10 @@ const sportOptions = [
 
 const pageTitle = computed(() => isCreate ? 'Add Venue' : 'Edit Venue')
 const saveLabel = computed(() => isCreate ? 'Add Venue' : 'Save Changes')
+// A hall, service, salon, home service or class: no sport, hours or amenities here;
+// those are set in Business setup.
+const placeModel = ref(null)
+const isBusiness = computed(() => !!placeModel.value && placeModel.value !== 'slot')
 
 onMounted(async () => {
     if (!auth.isLoggedIn) { router.replace('/login'); return }
@@ -94,6 +98,7 @@ onMounted(async () => {
         ])
         galleryPhotos.value = photosRes.data.photos || []
         const court = courtRes.data.court || null
+        if (court) axios.get(`/places/${court.id}`).then(r => { placeModel.value = r.data?.category?.model || null }).catch(() => {})
         if (!court) { router.replace('/my-venues'); return }
         Object.assign(form.value, {
             name:               court.name,
@@ -244,26 +249,26 @@ const save = async () => {
             <div class="bg-white rounded-2xl ring-1 ring-slate-100 shadow-sm divide-y divide-slate-50">
                 <div class="px-4 py-3">
                     <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-2.5">{{ t('Basic Info') }}</p>
-                    <label class="block text-xs font-semibold text-on-surface-variant mb-1">{{ t('Venue Name *') }}</label>
-                    <input v-model="form.name" type="text" :placeholder="t('e.g. GS Sports Arena')"
+                    <label class="block text-xs font-semibold text-on-surface-variant mb-1">{{ isBusiness ? t('Business name *') : t('Venue Name *') }}</label>
+                    <input v-model="form.name" type="text" :placeholder="isBusiness ? t('e.g. Lakshmi Mahal') : t('e.g. GS Sports Arena')"
                         class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:border border-gray-200 bg-white" />
                 </div>
                 <div class="px-4 py-3">
                     <label class="block text-xs font-semibold text-on-surface-variant mb-1">{{ t('Description') }}</label>
-                    <textarea v-model="form.description" rows="3" :placeholder="t('Describe your venue, facilities, etc.')"
+                    <textarea v-model="form.description" rows="3" :placeholder="isBusiness ? t('What you offer, and anything customers should know') : t('Describe your venue, facilities, etc.')"
                         class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm resize-none focus:outline-none focus:ring-2 focus:border border-gray-200 bg-white">
                     </textarea>
                 </div>
                 <div class="px-4 py-3">
-                    <label class="block text-xs font-semibold text-on-surface-variant mb-1">{{ t('Base Rate per Hour (₹) *') }}</label>
-                    <p class="text-[11px] text-outline mt-1.5">{{ t('You can set per-court rates from the Services section') }}</p>
+                    <label class="block text-xs font-semibold text-on-surface-variant mb-1">{{ isBusiness ? t('Starting price (₹) *') : t('Base Rate per Hour (₹) *') }}</label>
+                    <p class="text-[11px] text-outline mt-1.5">{{ isBusiness ? t('Your lowest price, shown on your listing. Change your full prices in Business setup.') : t('You can set per-court rates from the Services section') }}</p>
                     <input v-model="form.hourly_rate" type="number" placeholder="500"
                         class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:border border-gray-200 bg-white" />
                 </div>
             </div>
 
             <!-- ── Sport Type ── -->
-            <div class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm">
+            <div v-if="!isBusiness" class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm">
                 <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-3">{{ t('Primary Sport') }}</p>
                 <div class="grid grid-cols-3 gap-2">
                     <button v-for="sport in sportOptions" :key="sport.id"
@@ -296,7 +301,7 @@ const save = async () => {
             </div>
 
             <!-- ── Operating Hours ── -->
-            <div class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm">
+            <div v-if="!isBusiness" class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm">
                 <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-3">{{ t('Operating Hours') }}</p>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
@@ -381,7 +386,7 @@ const save = async () => {
             </div>
 
             <!-- ── Amenities ── -->
-            <div class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm">
+            <div v-if="!isBusiness" class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm">
                 <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-3">{{ t('Amenities') }}</p>
                 <div class="flex flex-wrap gap-2">
                     <button v-for="tag in AMENITIES_LIST" :key="tag"

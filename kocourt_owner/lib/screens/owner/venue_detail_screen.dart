@@ -399,11 +399,11 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                   ],
                   _sectionLabel(ot('Venue settings')),
                   if (canManage)
-                    _menuItem(AppIcons.pencil, ot('Edit Venue'), ot('Update name, location, rate, photos'), () {
+                    _menuItem(AppIcons.pencil, sports ? ot('Edit Venue') : ot('Edit business'), sports ? ot('Update name, location, rate, photos') : ot('Name, location, phone, starting price, photos'), () {
                       Navigator.push(context, MaterialPageRoute(builder: (_) => EditVenueScreen(courtId: widget.courtId))).then((_) => _load());
                     }),
                   if (!service && !byTime && !classes)
-                    _menuItem(AppIcons.layoutGrid, ot('Spaces'), canManage ? ot('Manage courts, lanes, rooms') : ot('View courts, lanes, rooms'), () {
+                    _menuItem(AppIcons.layoutGrid, ot('Spaces'), sports ? (canManage ? ot('Manage courts, lanes, rooms') : ot('View courts, lanes, rooms')) : (canManage ? ot('Manage halls and rooms') : ot('View halls and rooms')), () {
                       Navigator.push(context, MaterialPageRoute(builder: (_) => SpacesScreen(courtId: widget.courtId))).then((_) => _load());
                     }),
                   if (canManage && sports)

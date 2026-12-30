@@ -5,6 +5,12 @@
 // First pass, written without a native reviewer: have a Tamil speaker check
 // it before release, especially money and refund wording.
 const ownerTamil = <String, String>{
+  'Edit business': 'வணிகத்தைத் திருத்து',
+  'Name, location, phone, starting price, photos': 'பெயர், இடம், தொலைபேசி, தொடக்க விலை, படங்கள்',
+  'Manage halls and rooms': 'மண்டபங்கள், அறைகளை நிர்வகிக்கவும்',
+  'View halls and rooms': 'மண்டபங்கள், அறைகளைப் பார்க்கவும்',
+  'What you offer, and anything customers should know': 'நீங்கள் வழங்குவது, வாடிக்கையாளர்கள் தெரிந்துகொள்ள வேண்டியவை',
+  'Your lowest price, shown on your listing. Change your full prices in Business setup.': 'உங்கள் குறைந்த விலை, பட்டியலில் காட்டப்படும். முழு விலைகளை வணிக அமைப்பில் மாற்றலாம்.',
   // Customer help (step 6)
   'All': 'அனைத்தும்',
   'Answer the customer': 'வாடிக்கையாளருக்குப் பதில் சொல்லுங்கள்',

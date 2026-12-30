@@ -15,6 +15,13 @@ export function setLang(value) {
 document.documentElement.lang = lang.value
 
 const TA = {
+    'Edit business': 'வணிகத்தைத் திருத்து',
+    'Name, location, starting price, photos': 'பெயர், இடம், தொடக்க விலை, படங்கள்',
+    'Business name *': 'வணிகப் பெயர் *',
+    'e.g. Lakshmi Mahal': 'எ.கா. லட்சுமி மஹால்',
+    'What you offer, and anything customers should know': 'நீங்கள் வழங்குவது, வாடிக்கையாளர்கள் தெரிந்துகொள்ள வேண்டியவை',
+    'Starting price (₹) *': 'தொடக்க விலை (₹) *',
+    'Your lowest price, shown on your listing. Change your full prices in Business setup.': 'உங்கள் குறைந்த விலை, பட்டியலில் காட்டப்படும். முழு விலைகளை வணிக அமைப்பில் மாற்றலாம்.',
     // Trust and help (step 6)
     "A refund goes back to how you paid. Banks take 5 to 7 working days after KoCourt sends it. Pick the booking above, then \"My refund has not come\" to see where it is.": "நீங்கள் பணம் செலுத்திய வழியிலேயே பணம் திரும்ப வரும். KoCourt அனுப்பிய பிறகு வங்கிகளுக்கு 5 முதல் 7 வேலை நாட்கள் ஆகும். அது எங்கே உள்ளது என்று பார்க்க, மேலே முன்பதிவைத் தேர்ந்தெடுத்து \"என் பணம் இன்னும் திரும்ப வரவில்லை\" என்பதைத் தொடுங்கள்.",
     "After that": "அதன் பிறகு",
