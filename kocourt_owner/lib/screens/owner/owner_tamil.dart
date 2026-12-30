@@ -5,6 +5,12 @@
 // First pass, written without a native reviewer: have a Tamil speaker check
 // it before release, especially money and refund wording.
 const ownerTamil = <String, String>{
+  'day before': 'முந்தைய நாள்',
+  'Wedding (reception + muhurtham)': 'திருமணம் (வரவேற்பு + முகூர்த்தம்)',
+  'Add a wedding package': 'திருமணத் தொகுப்பைச் சேர்க்கவும்',
+  'Starts the day before': 'முந்தைய நாளே தொடங்கும்',
+  'For a wedding: the reception the evening before, the muhurtham on the date booked.': 'திருமணத்திற்கு: முந்தைய நாள் மாலை வரவேற்பு, பதிவு செய்த தேதியில் முகூர்த்தம்.',
+  'Starts at {0} the day before and ends at {1} on the date booked. Prices for that date apply.': 'முந்தைய நாள் {0}-க்குத் தொடங்கி, பதிவு செய்த தேதியில் {1}-க்கு முடியும். அந்தத் தேதியின் விலையே பொருந்தும்.',
   'View': 'பார்க்க',
   'Business type': 'வணிக வகை',
   'Photos': 'படங்கள்',

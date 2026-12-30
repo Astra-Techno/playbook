@@ -356,7 +356,7 @@ final class Enquiry
         $ranges = json_decode((string)$e['ranges'], true) ?: [];
         $names = [];
         if ($ranges) {
-            $stmt = $db->prepare('SELECT id, name, start_time, end_time, ends_next_day FROM hall_sessions WHERE court_id = ?');
+            $stmt = $db->prepare('SELECT id, name, start_time, end_time, ends_next_day, starts_day_before FROM hall_sessions WHERE court_id = ?');
             $stmt->execute([(int)$e['court_id']]);
             foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $s) $names[(int)$s['id']] = $s;
         }

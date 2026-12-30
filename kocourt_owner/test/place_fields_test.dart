@@ -135,6 +135,10 @@ void main() {
     expect(endsNextDay('06:00', '15:00'), isFalse);
     expect(sessionHours({'start_time': '16:00', 'end_time': '01:00', 'ends_next_day': true}), '4 PM – 1 AM (next day)');
     expect(sessionHours({'start_time': '06:30', 'end_time': '15:00', 'ends_next_day': false}), '6:30 AM – 3 PM');
+    expect(sessionHours(weddingPackage()), '3 PM (day before) – 2 PM');
+    expect(startsDayBefore(weddingPackage()), isTrue);
+    expect(weddingHallKinds.contains('hall') && !weddingHallKinds.contains('studio'), isTrue);
+    expect(hour12('16:30:00'), '4:30 PM');
   });
 
   test('rupees use Indian grouping', () {

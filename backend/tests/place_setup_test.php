@@ -23,6 +23,9 @@ check($n['ends_next_day'] === 1 && $n['end_time'] === '01:00:00', 'an evening en
 check(PlaceSetup::cleanSession(['name' => 'Overnight', 'start_time' => '12:00', 'end_time' => '12:00', 'ends_next_day' => true, 'price' => 1])['ends_next_day'] === 1, 'exactly 24 hours is allowed');
 check(refused(fn() => PlaceSetup::cleanSession(['name' => 'Evening', 'start_time' => '16:00', 'end_time' => '01:00', 'price' => 1]), 'ends next day'), 'ending before it starts asks for "ends next day"');
 check(refused(fn() => PlaceSetup::cleanSession(['name' => 'Long', 'start_time' => '10:00', 'end_time' => '11:00', 'ends_next_day' => true, 'price' => 1]), '24 hours'), 'more than 24 hours is refused');
+$w = PlaceSetup::cleanSession(['name' => 'Wedding', 'start_time' => '15:00', 'end_time' => '14:00', 'starts_day_before' => true, 'ends_next_day' => true, 'price' => 90000]);
+check($w['starts_day_before'] === 1 && $w['ends_next_day'] === 0, 'a wedding package starts the day before and does not also end the next day');
+check(refused(fn() => PlaceSetup::cleanSession(['name' => 'Too long', 'start_time' => '10:00', 'end_time' => '11:00', 'starts_day_before' => true, 'price' => 1])), 'a package longer than 24 hours is refused');
 check(refused(fn() => PlaceSetup::cleanSession(['name' => 'X', 'start_time' => '06:00', 'end_time' => '15:00', 'price' => 1])), 'a one-letter name is refused');
 check(refused(fn() => PlaceSetup::cleanSession(['name' => 'Day', 'start_time' => '6 AM', 'end_time' => '15:00', 'price' => 1]), 'such as 06:00'), 'times must be HH:MM');
 check(refused(fn() => PlaceSetup::cleanSession(['name' => 'Day', 'start_time' => '06:00', 'end_time' => '15:00', 'price' => 0]), 'price'), 'a session needs a price');

@@ -2,6 +2,9 @@
 // Generated; a test checks that every key in the screens has a row here.
 
 const playerTamil = <String, String>{
+  'the day before': 'முந்தைய நாள்',
+  'Check-in': 'வருகை நேரம்',
+  'Check-out': 'வெளியேறும் நேரம்',
   '{0} free': '{0} காலி',
   // Trust and help (step 6)
   '{0} days': '{0} நாட்கள்',

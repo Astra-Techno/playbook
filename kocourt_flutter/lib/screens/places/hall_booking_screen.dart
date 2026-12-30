@@ -75,8 +75,14 @@ class _HallBookingScreenState extends State<HallBookingScreen> {
       badge: live ? ticketBadge('confirmed', start, end, now) : (o['status'] == 'confirmed' ? null : tr('Cancelled')),
       dimmed: !live,
       facts: [
-        if (start != null) TicketFact(ticketWeekday(start), ticketDate(start)),
-        if (start != null) TicketFact(tr('Time'), ticketTimeRange(start, end)),
+        // A booking over two days (a wedding package, an overnight session) says when it starts and ends.
+        if (start != null && end != null && !sameDay(start, end)) ...[
+          TicketFact(tr('Check-in'), '${ticketWeekday(start)} ${ticketDate(start)}, ${clock(start)}'),
+          TicketFact(tr('Check-out'), '${ticketWeekday(end)} ${ticketDate(end)}, ${clock(end)}'),
+        ] else ...[
+          if (start != null) TicketFact(ticketWeekday(start), ticketDate(start)),
+          if (start != null) TicketFact(tr('Time'), ticketTimeRange(start, end)),
+        ],
         if (o['guests'] != null) TicketFact(tr('Guests'), '${o['guests']}') else if (count > 1) TicketFact(tr('Sessions'), '$count'),
       ],
       qrPayload: live && !service ? _pass.$1 : null,
@@ -419,3 +425,6 @@ class HallBookingCard extends StatelessWidget {
     );
   }
 }
+
+/// Whether two times fall on the same calendar day.
+bool sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;

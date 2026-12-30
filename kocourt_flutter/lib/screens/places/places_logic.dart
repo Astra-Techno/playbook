@@ -169,7 +169,7 @@ num listedTotal(List<Map> sessions) => sessions.fold<num>(0, (sum, s) => sum + (
     body: {
       'sub_court_id': ?spaceId,
       'sessions': [
-        for (final s in sessions) {'date': '${s['start']}'.substring(0, 10), 'session_id': s['session_id']},
+        for (final s in sessions) {'date': sessionDate(s), 'session_id': s['session_id']},
       ],
       'event_type': event,
       'guests': ?n,
@@ -222,6 +222,24 @@ DateTime? firstStart(Map e) {
     if (d != null && (best == null || d.isBefore(best))) best = d;
   }
   return best;
+}
+
+/// The date a calendar session is booked on. A wedding package starts the day before it.
+String sessionDate(Map s) {
+  final d = '${s['date'] ?? ''}';
+  return d.length == 10 ? d : '${s['start'] ?? ''}'.padRight(10).substring(0, 10).trim();
+}
+
+/// A session's hours on its date: "6 AM – 3 PM", "4 PM – 1 AM (next day)",
+/// or for a wedding package "3 PM the day before – 2 PM".
+String sessionTimes(Map s) {
+  final a = DateTime.tryParse('${s['start']}'.replaceFirst(' ', 'T'));
+  final b = DateTime.tryParse('${s['end']}'.replaceFirst(' ', 'T'));
+  if (a == null || b == null) return '';
+  final date = sessionDate(s);
+  final from = '${s['start']}'.substring(0, 10), to = '${s['end']}'.substring(0, 10);
+  if (from.compareTo(date) < 0) return '${clock(a)} ${tr('the day before')} – ${clock(b)}';
+  return '${clockRange(a, b)}${to.compareTo(date) > 0 ? ' ${tr('(next day)')}' : ''}';
 }
 
 /// Dates and sessions of an enquiry, one line per date: "Sat 20 Mar 2027 · Morning, Evening".

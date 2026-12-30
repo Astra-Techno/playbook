@@ -21,10 +21,14 @@ final class DayBooking
     public const BLOCKED = 'blocked';
     public const PAST = 'past';
 
-    /** The session's window on a date: [start, end] as 'Y-m-d H:i:s'. */
+    /**
+     * The session's window on a date: [start, end] as 'Y-m-d H:i:s'. A session that starts the
+     * day before (a wedding package) begins on the eve of its date; an overnight one ends the next day.
+     */
     public static function window(array $session, string $date): array
     {
-        $start = $date . ' ' . self::time((string)$session['start_time']);
+        $startDate = !empty($session['starts_day_before']) ? date('Y-m-d', strtotime($date . ' -1 day')) : $date;
+        $start = $startDate . ' ' . self::time((string)$session['start_time']);
         $endDate = !empty($session['ends_next_day']) ? date('Y-m-d', strtotime($date . ' +1 day')) : $date;
         return [$start, $endDate . ' ' . self::time((string)$session['end_time'])];
     }
@@ -98,6 +102,7 @@ final class DayBooking
                 [$start, $end] = self::window($s, $d);
                 $price = self::price($s, $d, $data['rates']);
                 $sessions[] = [
+                    'date' => $d, // the date it is booked and priced on; a wedding package starts the day before
                     'session_id' => (int)$s['id'],
                     'name' => (string)$s['name'],
                     'start' => $start,
@@ -123,7 +128,7 @@ final class DayBooking
     public static function load(PDO $db, int $courtId, ?int $subCourtId, string $from, string $to, string $now): array
     {
         $space = $subCourtId === null ? '' : ' AND (sub_court_id IS NULL OR sub_court_id = ' . (int)$subCourtId . ')';
-        $rangeStart = $from . ' 00:00:00';
+        $rangeStart = date('Y-m-d', strtotime($from . ' -1 day')) . ' 00:00:00'; // sessions can start the day before
         $rangeEnd = date('Y-m-d', strtotime($to . ' +2 day')) . ' 00:00:00'; // sessions can end the next day
 
         $stmt = $db->prepare("SELECT * FROM hall_sessions WHERE court_id = ? AND active = 1$space ORDER BY sort_order, start_time, id");

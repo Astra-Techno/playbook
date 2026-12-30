@@ -7,8 +7,8 @@ import axios from 'axios'
 import { ChevronLeft, ChevronRight, X } from 'lucide-vue-next'
 import { useAuthStore } from '../../stores/auth'
 import { useToastStore } from '../../stores/toast'
-import { rupees, friendlyDay, clockRange } from '../../utils/format'
-import { monthWeeks, calendarDays, dayState, dayLabel, sessionWord, listedTotal, enquiryBody, eventTypes, ym, ymd } from '../../utils/hall'
+import { rupees, friendlyDay } from '../../utils/format'
+import { monthWeeks, calendarDays, dayState, dayLabel, sessionWord, listedTotal, enquiryBody, eventTypes, ym, ymd, sessionDate, sessionTimes } from '../../utils/hall'
 import { pay } from '../../utils/checkout'
 import { t, lang } from '../../i18n'
 
@@ -37,7 +37,7 @@ const total = computed(() => listedTotal(chosen.value))
 const daySessions = computed(() => (date.value ? days.value[date.value]?.sessions || [] : []))
 const lines = computed(() => {
     const byDate = new Map()
-    for (const s of chosen.value) { const d = String(s.start).slice(0, 10); byDate.set(d, [...(byDate.get(d) || []), s.name]) }
+    for (const s of chosen.value) { const d = sessionDate(s); byDate.set(d, [...(byDate.get(d) || []), s.name]) }
     return [...byDate].map(([d, names]) => `${friendlyDay(`${d} 00:00:00`)} · ${names.join(', ')}`)
 })
 
@@ -54,7 +54,7 @@ watch(spaceId, () => { picked.value = {}; date.value = null })
 
 const shift = (n) => { month.value = new Date(month.value.getFullYear(), month.value.getMonth() + n, 1) }
 const state = (d) => (d ? dayState(days.value[ymd(d)]) : 'none')
-const pickedOn = (d) => chosen.value.some(s => String(s.start).startsWith(ymd(d)))
+const pickedOn = (d) => chosen.value.some(s => sessionDate(s) === ymd(d))
 function openDay(d) {
     const s = state(d)
     if (s === 'none' || s === 'past') return
@@ -76,10 +76,7 @@ function toggle(s) {
     else next[s.start] = s
     picked.value = next
 }
-const sessionTime = (s) => {
-    const a = new Date(String(s.start).replace(' ', 'T')), b = new Date(String(s.end).replace(' ', 'T'))
-    return clockRange(a, b) + (a.getDate() !== b.getDate() ? ' (next day)' : '')
-}
+const sessionTime = (s) => sessionTimes(s, t)
 
 function next() {
     if (!auth.isLoggedIn) { router.push({ path: '/login', query: { back: route.fullPath } }); return }

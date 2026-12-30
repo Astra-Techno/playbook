@@ -206,7 +206,7 @@ class PlaceController
         $stmt = $db->prepare('SELECT id, name, description, capacity, image_url FROM sub_courts WHERE court_id = ? ORDER BY sort_order, id');
         $stmt->execute([(int)$c['id']]);
         $spaces = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        $stmt = $db->prepare('SELECT id, sub_court_id, name, start_time, end_time, ends_next_day, price FROM hall_sessions WHERE court_id = ? AND active = 1 ORDER BY sort_order, start_time, id');
+        $stmt = $db->prepare('SELECT id, sub_court_id, name, start_time, end_time, ends_next_day, starts_day_before, price FROM hall_sessions WHERE court_id = ? AND active = 1 ORDER BY sort_order, start_time, id');
         $stmt->execute([(int)$c['id']]);
         $sessions = $stmt->fetchAll(PDO::FETCH_ASSOC);
         $stmt = $db->prepare('SELECT url FROM court_photos WHERE court_id = ? AND pending = 0 ORDER BY sort_order, id');
@@ -245,7 +245,7 @@ class PlaceController
             'sessions' => array_map(fn($s) => [
                 'id' => (int)$s['id'], 'sub_court_id' => $s['sub_court_id'] !== null ? (int)$s['sub_court_id'] : null,
                 'name' => $s['name'], 'start_time' => $s['start_time'], 'end_time' => $s['end_time'],
-                'ends_next_day' => (bool)$s['ends_next_day'], 'price' => (float)$s['price'],
+                'ends_next_day' => (bool)$s['ends_next_day'], 'starts_day_before' => (bool)$s['starts_day_before'], 'price' => (float)$s['price'],
             ], $sessions),
         ];
     }

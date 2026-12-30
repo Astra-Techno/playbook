@@ -162,16 +162,30 @@ String? cleanClock(String text) {
 /// A session that ends at or before it starts runs past midnight.
 bool endsNextDay(String start, String end) => end.compareTo(start) <= 0;
 
-/// "6 AM – 3 PM" or "4 PM – 1 AM (next day)".
-String sessionHours(Map session, {String nextDay = 'next day'}) {
-  String c(Object? t) {
-    final parts = '${t ?? ''}'.split(':');
-    final h = int.tryParse(parts.first) ?? 0;
-    final m = parts.length > 1 ? parts[1] : '00';
-    final h12 = h % 12 == 0 ? 12 : h % 12;
-    return '$h12${m == '00' ? '' : ':$m'} ${h < 12 ? 'AM' : 'PM'}';
-  }
+/// "6 AM", "4:30 PM" from "06:00" or "16:30:00".
+String hour12(Object? t) {
+  final parts = '${t ?? ''}'.split(':');
+  final h = int.tryParse(parts.first) ?? 0;
+  final m = parts.length > 1 ? parts[1] : '00';
+  final h12 = h % 12 == 0 ? 12 : h % 12;
+  return '$h12${m == '00' ? '' : ':$m'} ${h < 12 ? 'AM' : 'PM'}';
+}
 
+/// Kinds whose families book a wedding from the afternoon before to the wedding afternoon.
+const weddingHallKinds = {'hall', 'temple_hall', 'community_hall'};
+
+/// A ready-made wedding package: reception from 3 PM the day before, muhurtham, out by 2 PM.
+Map<String, dynamic> weddingPackage({String name = 'Wedding (reception + muhurtham)'}) =>
+    {'name': name, 'start_time': '15:00', 'end_time': '14:00', 'starts_day_before': true};
+
+/// Whether a session starts on the evening before its date (a wedding package).
+bool startsDayBefore(Map session) => session['starts_day_before'] == true || session['starts_day_before'] == 1;
+
+/// "6 AM – 3 PM", "4 PM – 1 AM (next day)" or "3 PM (day before) – 2 PM".
+String sessionHours(Map session, {String nextDay = 'next day', String dayBefore = 'day before'}) {
+  const c = hour12;
+
+  if (startsDayBefore(session)) return '${c(session['start_time'])} ($dayBefore) – ${c(session['end_time'])}';
   final next = session['ends_next_day'] == true || session['ends_next_day'] == 1;
   return '${c(session['start_time'])} – ${c(session['end_time'])}${next ? ' ($nextDay)' : ''}';
 }
