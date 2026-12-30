@@ -1,6 +1,9 @@
 <script setup>
 import SkeletonBlock from '../components/ui/SkeletonBlock.vue'
-import { t } from '../i18n'
+import IconSelect from '../components/ui/IconSelect.vue'
+import { sectionIcon, sectionTint } from '../utils/sections'
+import { kindIcon } from '../utils/near'
+import { t, label } from '../i18n'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
@@ -57,7 +60,7 @@ const deleteGalleryPhoto = async (photo) => {
 }
 
 const form = ref({
-    name: '', location: '', type: 'shuttle', hourly_rate: '',
+    name: '', location: '', type: isCreate ? '' : 'shuttle', hourly_rate: '',
     description: '', image_url: '',
     lat: null, lng: null,
     open_time: '06:00', close_time: '22:00',
@@ -81,15 +84,38 @@ const sportOptions = [
     { id: 'other',    label: 'Other',      icon: Layers3 },
 ]
 
-const pageTitle = computed(() => isCreate ? 'Add Venue' : 'Edit Venue')
-const saveLabel = computed(() => isCreate ? 'Add Venue' : 'Save Changes')
+const pageTitle = computed(() => isCreate ? t('Add a business') : isBusiness.value ? t('Edit business') : t('Edit Venue'))
+const saveLabel = computed(() => isCreate ? t('Save') : t('Save Changes'))
 // A hall, service, salon, home service or class: no sport, hours or amenities here;
 // those are set in Business setup.
 const placeModel = ref(null)
-const isBusiness = computed(() => !!placeModel.value && placeModel.value !== 'slot')
+const savedCategory = ref('')
+// Adding: the category (sports, halls, beauty...) and then its sub category.
+const kinds = ref([])
+const sector = ref('')
+const kindKey = ref('')
+const tab = ref(0)
+const isBusiness = computed(() => isCreate ? (!!sector.value && sector.value !== 'sports') : (!!placeModel.value && placeModel.value !== 'slot'))
+const sectors = computed(() => {
+    const out = [{ key: 'sports', label: t('Sports venue') }]
+    for (const k of kinds.value) if (!out.some(s => s.key === k.sector)) out.push({ key: k.sector, label: label(k, 'sector_label') })
+    if (!kinds.value.length) out.push({ key: 'other', label: t('Another business') })
+    return out
+})
+const subKinds = computed(() => kinds.value.filter(k => k.sector === sector.value))
+// Rows for the coloured dropdowns: each category's icon and tint, as on the customer Home.
+const look = (section, icon) => ({ icon: icon || sectionIcon(section), ...sectionTint(section) })
+const sectorOptions = computed(() => sectors.value.map(s => ({ value: s.key, label: s.label, ...look(s.key) })))
+const sportRows = computed(() => sportOptions.map(o => ({ value: o.id, label: t(o.label), ...look('sports', o.icon) })))
+const kindRows = computed(() => subKinds.value.map(k => ({ value: k.key, label: label(k), ...look(k.sector, kindIcon(k.icon, k.sector)) })))
+const savedKind = computed(() => kinds.value.find(k => k.key === savedCategory.value) || null)
+const tabs = computed(() => ['Photos', 'More details', ...(isBusiness.value ? [] : ['Facilities'])])
 
 onMounted(async () => {
     if (!auth.isLoggedIn) { router.replace('/login'); return }
+    axios.get('/places/categories').then(r => {
+        kinds.value = (r.data?.categories || []).filter(c => c.model !== 'slot' && c.key !== 'sports' && c.sector)
+    }).catch(() => {})
     if (isCreate) return
     try {
         const [courtRes, photosRes] = await Promise.all([
@@ -98,7 +124,7 @@ onMounted(async () => {
         ])
         galleryPhotos.value = photosRes.data.photos || []
         const court = courtRes.data.court || null
-        if (court) axios.get(`/places/${court.id}`).then(r => { placeModel.value = r.data?.category?.model || null }).catch(() => {})
+        if (court) axios.get(`/places/${court.id}`).then(r => { placeModel.value = r.data?.category?.model || null; savedCategory.value = r.data?.category?.key || '' }).catch(() => {})
         if (!court) { router.replace('/my-venues'); return }
         Object.assign(form.value, {
             name:               court.name,
@@ -171,14 +197,24 @@ const detectLocation = () => {
 }
 
 const save = async () => {
+    if (isCreate && !sector.value) { toast.error(t('Choose a category.')); return }
+    if (isCreate && ((sector.value === 'sports' && !form.value.type) || (isBusiness.value && subKinds.value.length && !kindKey.value))) {
+        toast.error(t('Choose a sub category.')); return
+    }
     if (!form.value.name.trim() || !form.value.hourly_rate) {
         toast.error('Name and rate are required'); return
     }
     saving.value = true
     try {
         if (isCreate) {
-            await axios.post('/courts', { ...form.value, owner_id: auth.user?.id })
-            toast.success('Venue added!')
+            const body = isBusiness.value ? { ...form.value, type: 'other', amenities: [] } : form.value
+            const res = await axios.post('/courts', { ...body, owner_id: auth.user?.id })
+            toast.success(t('Saved'))
+            // A business goes straight on to its setup, with the sub category already chosen.
+            if (isBusiness.value && res.data?.id) {
+                router.replace({ path: `/my-venues/${res.data.id}/setup`, query: kindKey.value ? { category: kindKey.value } : {} })
+                return
+            }
         } else {
             await axios.put(`/courts/${courtId}`, { ...form.value, owner_id: auth.user?.id })
             toast.success('Service updated!')
@@ -213,6 +249,62 @@ const save = async () => {
 
         <div v-else class="px-4 py-5 space-y-4 pb-8">
 
+            <!-- ── Business type: category, then sub category ── -->
+            <div class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm space-y-3">
+                <p class="text-[15px] font-extrabold text-on-surface">{{ t('Business type') }}</p>
+                <template v-if="isCreate">
+                    <IconSelect v-model="sector" @change="kindKey = ''; form.type = ''" :options="sectorOptions" :label="t('Category')" :placeholder="t('Choose a category')" />
+                    <IconSelect v-if="sector === 'sports'" :key="'sub-sports'" v-model="form.type" :options="sportRows" :label="t('Sub category')" :placeholder="t('Choose a sub category')" />
+                    <IconSelect v-else-if="kindRows.length" :key="'sub-' + sector" v-model="kindKey" :options="kindRows" :label="t('Sub category')" :placeholder="t('Choose a sub category')" />
+                </template>
+                <template v-else-if="!isBusiness">
+                    <IconSelect :model-value="'sports'" :options="sectorOptions.filter(o => o.value === 'sports')" :label="t('Category')" />
+                    <IconSelect v-model="form.type" :options="sportRows" :label="t('Sub category')" />
+                </template>
+                <template v-else>
+                    <IconSelect model-value="saved" :options="[{ value: 'saved', label: savedKind ? label(savedKind, 'sector_label') : t('Another business'), ...look(savedKind?.sector) }]" :label="t('Category')" />
+                    <IconSelect model-value="saved" :options="[{ value: 'saved', label: savedKind ? label(savedKind) : savedCategory, ...look(savedKind?.sector, savedKind && kindIcon(savedKind.icon, savedKind.sector)) }]" :label="t('Sub category')" />
+                    <p class="text-[12px] text-outline">{{ t('To change it, open Business setup.') }}</p>
+                </template>
+            </div>
+            <template v-if="!isCreate || sector">
+            <!-- ── Basic Info ── -->
+            <div class="bg-white rounded-2xl ring-1 ring-slate-100 shadow-sm divide-y divide-slate-50">
+                <div class="px-4 py-3">
+                                        <label class="block text-xs font-semibold text-on-surface-variant mb-1">{{ isBusiness ? t('Business name *') : t('Venue Name *') }}</label>
+                    <input v-model="form.name" type="text" :placeholder="!isBusiness ? t('e.g. GS Sports Arena') : (isCreate ? sector : savedKind?.sector) === 'venues' ? t('e.g. Lakshmi Mahal') : t('Your shop or business name')"
+                        class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:border border-gray-200 bg-white" />
+                </div>
+                <div class="px-4 py-3">
+                    <label class="block text-xs font-semibold text-on-surface-variant mb-1">{{ isBusiness ? t('Starting price (₹) *') : t('Base Rate per Hour (₹) *') }}</label>
+                    <p class="text-[11px] text-outline mt-1.5">{{ isBusiness ? (isCreate ? t('Your lowest price, shown on your listing. You set your full prices in the next step.') : t('Your lowest price, shown on your listing. Change your full prices in Business setup.')) : t('You can set per-court rates from the Services section') }}</p>
+                    <input v-model="form.hourly_rate" type="number" placeholder="500"
+                        class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:border border-gray-200 bg-white" />
+                </div>
+            </div>
+            <!-- ── Location ── -->
+            <div class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm">
+                <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-3">{{ t('Location') }}</p>
+                <div class="flex gap-2">
+                    <input v-model="form.location" type="text" :placeholder="t('City or area name')"
+                        class="flex-1 rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:border border-gray-200 bg-white" />
+                    <button @click="detectLocation" :disabled="geoLoading"
+                        class="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center shrink-0 active:scale-95 transition-transform disabled:opacity-50">
+                        <Loader2 v-if="geoLoading" :size="18" class="animate-spin text-on-surface" />
+                        <LocateFixed v-else :size="18" class="text-on-surface" />
+                    </button>
+                </div>
+                <p v-if="form.lat && form.lng" class="text-[11px] text-free font-semibold mt-2">
+                    📍 GPS: {{ Number(form.lat).toFixed(4) }}, {{ Number(form.lng).toFixed(4) }}
+                </p>
+            </div>
+            <!-- ── Tabs: the rest, grouped ── -->
+            <div class="flex gap-1 rounded-2xl bg-gray-100 p-1" role="tablist">
+                <button v-for="(name, i) in tabs" :key="name" type="button" role="tab" :aria-selected="tab === i" @click="tab = i"
+                    class="flex-1 rounded-xl py-2.5 text-[13.5px] font-bold transition-colors"
+                    :class="tab === i ? 'bg-primary text-white' : 'text-on-surface-variant'">{{ t(name) }}</button>
+            </div>
+            <template v-if="tab === 0">
             <!-- ── Photo ── -->
             <div class="bg-white rounded-2xl overflow-hidden ring-1 ring-slate-100 shadow-sm">
                 <div class="px-4 pt-4 pb-2">
@@ -244,64 +336,47 @@ const save = async () => {
                     </div>
                 </div>
             </div>
-
-            <!-- ── Basic Info ── -->
-            <div class="bg-white rounded-2xl ring-1 ring-slate-100 shadow-sm divide-y divide-slate-50">
-                <div class="px-4 py-3">
-                    <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-2.5">{{ t('Basic Info') }}</p>
-                    <label class="block text-xs font-semibold text-on-surface-variant mb-1">{{ isBusiness ? t('Business name *') : t('Venue Name *') }}</label>
-                    <input v-model="form.name" type="text" :placeholder="isBusiness ? t('e.g. Lakshmi Mahal') : t('e.g. GS Sports Arena')"
-                        class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:border border-gray-200 bg-white" />
+            <!-- ── Gallery Photos (edit only) ── -->
+            <div v-if="!isCreate" class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm">
+                <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-3">{{ t('Gallery Photos') }}</p>
+                <div class="grid grid-cols-3 gap-2">
+                    <!-- Existing photos -->
+                    <div v-for="photo in galleryPhotos" :key="photo.id"
+                        class="relative aspect-square rounded-xl overflow-hidden bg-gray-100">
+                        <img :src="photo.url" class="w-full h-full object-cover" />
+                        <button @click="deleteGalleryPhoto(photo)" :disabled="deletingPhotoId === photo.id"
+                            class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 flex items-center justify-center active:scale-90 transition-transform">
+                            <Loader2 v-if="deletingPhotoId === photo.id" :size="11" class="animate-spin text-white" />
+                            <Trash2 v-else :size="11" class="text-white" />
+                        </button>
+                    </div>
+                    <!-- Upload button -->
+                    <label class="aspect-square rounded-xl border-2 border-dashed border-gray-200 flex flex-col items-center justify-center gap-1 cursor-pointer hover:border-black transition-colors"
+                        :class="galleryUploading ? 'pointer-events-none opacity-60' : ''">
+                        <Loader2 v-if="galleryUploading" :size="20" class="animate-spin text-outline" />
+                        <template v-else>
+                            <Plus :size="18" class="text-outline" />
+                            <span class="text-[10px] font-semibold text-outline">{{ t('Add') }}</span>
+                        </template>
+                        <input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" @change="uploadGalleryPhoto" />
+                    </label>
                 </div>
+                <p class="text-[11px] text-outline mt-2">{{ t('These appear in the court\'s photo gallery for players.') }}</p>
+            </div>
+            </template>
+            <template v-if="tab === 1">
+            <div class="bg-white rounded-2xl ring-1 ring-slate-100 shadow-sm">
                 <div class="px-4 py-3">
                     <label class="block text-xs font-semibold text-on-surface-variant mb-1">{{ t('Description') }}</label>
                     <textarea v-model="form.description" rows="3" :placeholder="isBusiness ? t('What you offer, and anything customers should know') : t('Describe your venue, facilities, etc.')"
                         class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm resize-none focus:outline-none focus:ring-2 focus:border border-gray-200 bg-white">
                     </textarea>
                 </div>
-                <div class="px-4 py-3">
-                    <label class="block text-xs font-semibold text-on-surface-variant mb-1">{{ isBusiness ? t('Starting price (₹) *') : t('Base Rate per Hour (₹) *') }}</label>
-                    <p class="text-[11px] text-outline mt-1.5">{{ isBusiness ? t('Your lowest price, shown on your listing. Change your full prices in Business setup.') : t('You can set per-court rates from the Services section') }}</p>
-                    <input v-model="form.hourly_rate" type="number" placeholder="500"
-                        class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:border border-gray-200 bg-white" />
-                </div>
             </div>
-
-            <!-- ── Sport Type ── -->
-            <div v-if="!isBusiness" class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm">
-                <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-3">{{ t('Primary Sport') }}</p>
-                <div class="grid grid-cols-3 gap-2">
-                    <button v-for="sport in sportOptions" :key="sport.id"
-                        @click="form.type = sport.id"
-                        class="flex flex-col items-center gap-1.5 py-3 rounded-xl border-2 transition-all text-xs font-semibold"
-                        :class="form.type === sport.id
-                            ? 'border-black bg-gray-100 text-on-surface'
-                            : 'border-gray-100 bg-white text-on-surface-variant'">
-                        <component :is="sport.icon" :size="20" />
-                        {{ t(sport.label) }}
-                    </button>
-                </div>
-            </div>
-
-            <!-- ── Location ── -->
-            <div class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm">
-                <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-3">{{ t('Location') }}</p>
-                <div class="flex gap-2">
-                    <input v-model="form.location" type="text" :placeholder="t('City or area name')"
-                        class="flex-1 rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:border border-gray-200 bg-white" />
-                    <button @click="detectLocation" :disabled="geoLoading"
-                        class="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center shrink-0 active:scale-95 transition-transform disabled:opacity-50">
-                        <Loader2 v-if="geoLoading" :size="18" class="animate-spin text-on-surface" />
-                        <LocateFixed v-else :size="18" class="text-on-surface" />
-                    </button>
-                </div>
-                <p v-if="form.lat && form.lng" class="text-[11px] text-free font-semibold mt-2">
-                    📍 GPS: {{ Number(form.lat).toFixed(4) }}, {{ Number(form.lng).toFixed(4) }}
-                </p>
-            </div>
-
+            </template>
+            <template v-if="tab === 2 && !isBusiness">
             <!-- ── Operating Hours ── -->
-            <div v-if="!isBusiness" class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm">
+            <div class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm">
                 <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-3">{{ t('Operating Hours') }}</p>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
@@ -384,9 +459,8 @@ const save = async () => {
                 </div>
                 </div>
             </div>
-
             <!-- ── Amenities ── -->
-            <div v-if="!isBusiness" class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm">
+            <div class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm">
                 <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-3">{{ t('Amenities') }}</p>
                 <div class="flex flex-wrap gap-2">
                     <button v-for="tag in AMENITIES_LIST" :key="tag"
@@ -400,34 +474,8 @@ const save = async () => {
                     </button>
                 </div>
             </div>
-
-            <!-- ── Gallery Photos (edit only) ── -->
-            <div v-if="!isCreate" class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm">
-                <p class="text-[10px] font-black text-outline uppercase tracking-widest mb-3">{{ t('Gallery Photos') }}</p>
-                <div class="grid grid-cols-3 gap-2">
-                    <!-- Existing photos -->
-                    <div v-for="photo in galleryPhotos" :key="photo.id"
-                        class="relative aspect-square rounded-xl overflow-hidden bg-gray-100">
-                        <img :src="photo.url" class="w-full h-full object-cover" />
-                        <button @click="deleteGalleryPhoto(photo)" :disabled="deletingPhotoId === photo.id"
-                            class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 flex items-center justify-center active:scale-90 transition-transform">
-                            <Loader2 v-if="deletingPhotoId === photo.id" :size="11" class="animate-spin text-white" />
-                            <Trash2 v-else :size="11" class="text-white" />
-                        </button>
-                    </div>
-                    <!-- Upload button -->
-                    <label class="aspect-square rounded-xl border-2 border-dashed border-gray-200 flex flex-col items-center justify-center gap-1 cursor-pointer hover:border-black transition-colors"
-                        :class="galleryUploading ? 'pointer-events-none opacity-60' : ''">
-                        <Loader2 v-if="galleryUploading" :size="20" class="animate-spin text-outline" />
-                        <template v-else>
-                            <Plus :size="18" class="text-outline" />
-                            <span class="text-[10px] font-semibold text-outline">{{ t('Add') }}</span>
-                        </template>
-                        <input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" @change="uploadGalleryPhoto" />
-                    </label>
-                </div>
-                <p class="text-[11px] text-outline mt-2">{{ t('These appear in the court\'s photo gallery for players.') }}</p>
-            </div>
+            </template>
+            </template>
 
             <!-- ── Save button ── -->
             <button @click="save" :disabled="saving || uploadLoading"

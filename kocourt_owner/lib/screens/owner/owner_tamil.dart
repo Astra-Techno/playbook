@@ -5,6 +5,20 @@
 // First pass, written without a native reviewer: have a Tamil speaker check
 // it before release, especially money and refund wording.
 const ownerTamil = <String, String>{
+  'Business type': 'வணிக வகை',
+  'Photos': 'படங்கள்',
+  'More details': 'மேலும் விவரங்கள்',
+  'Your shop or business name': 'உங்கள் கடை அல்லது வணிகத்தின் பெயர்',
+  'Location and contact': 'இடம் மற்றும் தொடர்பு',
+  'Facilities': 'வசதிகள்',
+  'Category': 'பிரிவு',
+  'Sub category': 'உட்பிரிவு',
+  'Choose a category': 'பிரிவைத் தேர்ந்தெடுக்கவும்',
+  'Choose a sub category': 'உட்பிரிவைத் தேர்ந்தெடுக்கவும்',
+  'Choose a category.': 'பிரிவைத் தேர்ந்தெடுக்கவும்.',
+  'Choose a sub category.': 'உட்பிரிவைத் தேர்ந்தெடுக்கவும்.',
+  'Sports venue': 'விளையாட்டு மைதானம்',
+  'To change it, open Business setup.': 'இதை மாற்ற, வணிக அமைப்பைத் திறக்கவும்.',
   'Edit business': 'வணிகத்தைத் திருத்து',
   'Name, location, phone, starting price, photos': 'பெயர், இடம், தொலைபேசி, தொடக்க விலை, படங்கள்',
   'Manage halls and rooms': 'மண்டபங்கள், அறைகளை நிர்வகிக்கவும்',

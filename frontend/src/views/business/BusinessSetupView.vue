@@ -40,7 +40,8 @@ const hasSessions = computed(() => savedModel.value === 'session')
 
 function fill(d) {
     setup.value = d
-    f.category = d.category || ''
+    // Just added: the sub category chosen on the add page.
+    f.category = (d.category && d.category !== 'sports' ? d.category : route.query.category) || d.category || ''
     const p = d.profile || {}
     f.capacity = p.capacity ?? ''
     f.details = { ...(p.details || {}) }
