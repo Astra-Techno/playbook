@@ -10,6 +10,7 @@ import { Plus, Pencil, Trash2, X, Eye, EyeOff } from 'lucide-vue-next'
 import { useToastStore } from '../../stores/toast'
 import { menuItemBody } from '../../utils/businessDay'
 import { durationWord } from '../../utils/timeslots'
+import { hhmm } from '../../utils/when'
 import { rupees } from '../../utils/format'
 
 const route = useRoute()
@@ -19,10 +20,16 @@ const menu = ref(null)
 const failed = ref('')
 const busy = ref(false)
 const placeName = ref('')
+// A home-visit business's jobs have no preparation note or start limit.
+const visit = ref(false)
 
 async function load() {
     failed.value = ''
-    try { menu.value = (await axios.get(`/places/${id.value}/menu`)).data?.menu || [] }
+    try {
+        const d = (await axios.get(`/places/${id.value}/menu`)).data
+        menu.value = d?.menu || []
+        visit.value = d?.visit === true
+    }
     catch (e) {
         const s = e.response?.status
         failed.value = s === 404 || s === 403 ? 'Only the owner can change the menu.'
@@ -37,13 +44,14 @@ onMounted(() => {
 const fail = (e, fallback) => toast.error(e.response?.data?.message || e.response?.data?.error || fallback)
 
 const form = ref(null)
-const f = reactive({ name: '', minutes: '30', price: '' })
+const f = reactive({ name: '', minutes: '30', price: '', prep: '', latestStart: '' })
 function openForm(m = null) {
     form.value = m || {}
-    Object.assign(f, m ? { name: m.name, minutes: String(m.minutes), price: String(m.price) } : { name: '', minutes: '30', price: '' })
+    Object.assign(f, m ? { name: m.name, minutes: String(m.minutes), price: String(m.price), prep: m.prep || '', latestStart: m.latest_start || '' }
+        : { name: '', minutes: '30', price: '', prep: '', latestStart: '' })
 }
 async function save() {
-    const r = menuItemBody({ ...f, active: form.value.active !== false })
+    const r = menuItemBody({ ...f, prep: visit.value ? null : f.prep, active: form.value.active !== false })
     if (r.error) { toast.error(r.error); return }
     busy.value = true
     try {
@@ -90,6 +98,7 @@ function remove(m) {
                 <div class="min-w-0 flex-1">
                     <p class="text-[15px] font-semibold text-on-surface">{{ m.name }}</p>
                     <p class="text-[12.5px] text-on-surface-variant">{{ t(durationWord(m.minutes)) }} · {{ m.price ? rupees(m.price) : t('Free') }}<template v-if="!m.active"> {{ t('· Hidden') }}</template></p>
+                    <p v-if="m.prep || m.latest_start" class="text-[12.5px] text-on-surface">{{ [m.latest_start ? t('Book by {0}').replace('{0}', hhmm(m.latest_start)) : '', m.prep || ''].filter(Boolean).join(' · ') }}</p>
                 </div>
                 <button type="button" class="bmn-icon" :aria-label="m.active ? `Hide ${m.name}` : `Show ${m.name}`" :disabled="busy" @click="toggle(m)"><EyeOff v-if="m.active" :size="16" /><Eye v-else :size="16" /></button>
                 <button type="button" class="bmn-icon" :aria-label="`Change ${m.name}`" @click="openForm(m)"><Pencil :size="15" /></button>
@@ -110,6 +119,15 @@ function remove(m) {
                         <label class="bmn-l">{{ t('Price ₹') }}<input v-model="f.price" class="input-field mt-1" inputmode="numeric" :placeholder="t('0 for free')" /></label>
                     </div>
                     <p v-if="Number(f.minutes) >= 5" class="mt-1.5 text-[12.5px] text-on-surface-variant">{{ t(durationWord(Number(f.minutes))) }}</p>
+                    <template v-if="!visit">
+                        <label class="bmn-l mt-3 block">{{ t('How to get ready (optional)') }}<textarea v-model="f.prep" class="input-field mt-1 min-h-[64px]" maxlength="200" rows="2" :placeholder="t('12 hours fasting. Water is fine.')" /></label>
+                        <p class="mt-1 text-[12px] text-on-surface-variant">{{ t('Shown when booking, on the ticket, and the evening before.') }}</p>
+                        <label class="bmn-l mt-3 block">{{ t('Latest start (optional)') }}
+                            <span class="mt-1 flex items-center gap-2"><input v-model="f.latestStart" type="time" step="900" class="input-field flex-1" />
+                                <button v-if="f.latestStart" type="button" class="rounded-full p-2 hover:bg-surface-container" :aria-label="t('Any time')" @click="f.latestStart = ''"><X :size="16" /></button></span>
+                        </label>
+                        <p class="mt-1 text-[12px] text-on-surface-variant">{{ t('For a fasting test, customers can only book early.') }}</p>
+                    </template>
                     <button type="submit" class="btn-primary mt-5 w-full" :disabled="busy">{{ t('Save service') }}</button>
                 </form>
             </div>

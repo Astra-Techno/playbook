@@ -71,6 +71,35 @@ final class Reminders
     }
 
     /**
+     * How to get ready for an appointment ("12 hours fasting"): told once, from 6 PM the evening
+     * before, or straight away when booked later than that. Not for an appointment starting
+     * within two hours, or one the customer booked with no such service.
+     * @return int reminders sent
+     */
+    public static function prep(PDO $db, string $now): int
+    {
+        $from = date('Y-m-d H:i:s', strtotime($now) + 120 * 60);
+        $until = date('Y-m-d 23:59:59', strtotime($now) + 86400);
+        $s = $db->prepare("SELECT b.id, b.user_id, b.court_id, b.start_time, b.items, c.name AS venue
+            FROM bookings b JOIN courts c ON c.id = b.court_id
+            WHERE b.type = 'appointment' AND b.status = 'confirmed' AND b.guest_name IS NULL AND b.start_time > ? AND b.start_time <= ? AND b.items LIKE '%\"prep\"%'");
+        $s->execute([$from, $until]);
+        $sent = 0;
+        foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $b) {
+            $tomorrow = substr($b['start_time'], 0, 10) !== substr($now, 0, 10);
+            // For tomorrow: from 6 PM today.
+            if ($tomorrow && (int)substr($now, 11, 2) < 18) continue;
+            $notes = array_values(array_unique(array_filter(array_map(fn($i) => $i['prep'] ?? null, json_decode((string)$b['items'], true) ?: []))));
+            if (!$notes) continue;
+            $at = date('g:i A', strtotime($b['start_time']));
+            $title = ($tomorrow ? 'Tomorrow ' : 'Today ') . "$at: how to get ready";
+            if (Notify::once($db, (int)$b['user_id'], 'appointment_prep', $title, $b['venue'] . '. ' . implode(' ', $notes), (int)$b['court_id'],
+                'prep:' . $b['id'], ['appointment_id' => (string)$b['id']])) $sent++;
+        }
+        return $sent;
+    }
+
+    /**
      * A place started an offer: tells customers who saved it, once each, unless it needs a
      * code or they turned these off.
      * @return int customers told

@@ -1675,4 +1675,6 @@ const playerTamil = <String, String>{
   'with anyone free': 'காலியாக உள்ள யாருடனும்',
   'with {0}': '{0} உடன்',
   'With': 'யாருடன்',
+  'How to get ready': 'எப்படித் தயாராக வேண்டும்',
+  'These services start by {0}.': 'இந்தச் சேவைகள் {0}க்குள் தொடங்க வேண்டும்.',
 };

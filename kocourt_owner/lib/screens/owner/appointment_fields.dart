@@ -47,14 +47,27 @@ Map<String, dynamic> appointmentSetupFields({required String atOnce, required St
 };
 
 /// The body for adding or changing a service on the menu, or the first thing wrong with it.
-({Map<String, dynamic>? body, String? error}) menuItemBody({required String name, required String minutes, required String price, bool active = true}) {
+({Map<String, dynamic>? body, String? error}) menuItemBody({required String name, required String minutes, required String price, bool active = true, String? prep, String? latestStart}) {
   final n = name.trim().replaceAll(RegExp(r'\s+'), ' ');
   if (n.length < 2 || n.length > 60) return (body: null, error: 'Name the service');
   final m = _int(minutes);
   if (m == null || m < 5 || m > 480 || m % 5 != 0) return (body: null, error: 'Say how long it takes: 5 minutes to 8 hours, in steps of 5');
   final p = num.tryParse(price.replaceAll(',', '').trim());
   if (p == null || p < 0 || p > 100000) return (body: null, error: 'Enter the price in rupees (0 for free)');
-  return (body: {'name': n, 'minutes': m, 'price': p, 'active': active}, error: null);
+  final note = prep?.trim().replaceAll(RegExp(r'\s+'), ' ');
+  if (note != null && note.length > 200) return (body: null, error: 'Keep the preparation note under 200 letters');
+  return (
+    body: {
+      'name': n,
+      'minutes': m,
+      'price': p,
+      'active': active,
+      // Only appointment services have these; a home visit's job leaves them out.
+      'prep': ?note,
+      if (prep != null) 'latest_start': latestStart ?? '',
+    },
+    error: null,
+  );
 }
 
 /// Common services for a kind, to start a menu with one tap: name, minutes, price.

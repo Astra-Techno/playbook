@@ -112,6 +112,7 @@ $counts['visit'] = Visit::reminders($db, $now);
 $counts['class_fee'] = ClassBatch::reminders($db, $now);
 $counts['licence'] = LicenceCheck::reminders($db, substr($now, 0, 10));
 $counts['booking'] = Reminders::bookings($db, $now);
+$counts['prep'] = Reminders::prep($db, $now);
 // Watches whose day has passed are over.
 SlotWatch::expire($db, $now);
 

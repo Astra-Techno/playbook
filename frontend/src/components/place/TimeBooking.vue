@@ -5,7 +5,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
-import { Check, X, LocateFixed } from 'lucide-vue-next'
+import { Check, X, LocateFixed, Info, Clock } from 'lucide-vue-next'
 import { useAuthStore } from '../../stores/auth'
 import { useToastStore } from '../../stores/toast'
 import { rupees, clock, clockRange } from '../../utils/format'
@@ -13,7 +13,7 @@ import { savedSpot } from '../../utils/where'
 import {
     maxServices, menuOf, closedDaysOf, bookingDays, firstOpenDay, picked, freeTimes, slotHours, openHour, noTimesReason,
     bookBody, windowsOf, noWindowsReason, reach, reachLine, addressError, visitBookBody, durationWord, ymd,
-    isDropOff, offersPickup, readyAbout, isTokenClinic, tokenDaysAhead, tokenSessions, tokenSessionLine, tokenBody, peopleOf, withWhom,
+    isDropOff, offersPickup, readyAbout, isTokenClinic, tokenDaysAhead, tokenSessions, tokenSessionLine, tokenBody, peopleOf, withWhom, prepNotes, bookByLine,
 } from '../../utils/timeslots'
 import { weekday } from '../../utils/when'
 import { t } from '../../i18n'
@@ -60,6 +60,9 @@ const readyWord = computed(() => (time.value ? t('ready by about {0}').replace('
 let request = 0
 
 const choice = computed(() => picked(menu.value, ids.value))
+// How to get ready for the services picked, and how late they can start.
+const prep = computed(() => prepNotes(choice.value.items))
+const bookBy = computed(() => (props.visit || tokens.value ? '' : bookByLine(reply.value, t)))
 const times = computed(() => (props.visit ? windowsOf(reply.value).filter(w => w.free).map(w => w.from) : freeTimes(reply.value)))
 const hours = computed(() => (props.visit ? [] : slotHours(reply.value)))
 const hourPick = ref(null) // index of the hour shown; null opens one with free times
@@ -160,6 +163,7 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
                     <span class="min-w-0 flex-1">
                         <span class="block text-[15px] font-semibold text-on-surface">{{ m.name }}</span>
                         <span v-if="m.minutes" class="block text-[12.5px] text-on-surface-variant">{{ durationWord(m.minutes) }}</span>
+                        <span v-if="m.prep" class="mt-0.5 flex items-start gap-1 text-[12.5px] text-on-surface"><Info :size="13" class="mt-0.5 shrink-0 text-on-surface-variant" />{{ m.prep }}</span>
                     </span>
                     <span class="text-[15px] font-bold text-on-surface">{{ rupees(m.price) }}</span>
                 </button>
@@ -189,6 +193,7 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
             </div>
 
             <h2 class="mb-2 mt-5 text-[17px] font-bold text-on-surface">{{ visit ? t('When should they come?') : dropOff ? t('When will you drop it off?') : tokens ? t('Choose a session') : t('Choose a time') }}</h2>
+            <p v-if="bookBy" class="-mt-1 mb-2 flex items-center gap-1 text-[13px] text-on-surface"><Clock :size="13" class="text-on-surface-variant" />{{ bookBy }}</p>
             <template v-if="tokens">
                 <div v-if="loading && !reply" class="h-20 animate-pulse rounded-2xl bg-surface-container" />
                 <p v-else-if="!sessions.length" class="rounded-2xl bg-surface-container-low p-4 text-[14px] text-on-surface-variant">{{ t('No sessions on this day.') }}</p>
@@ -274,6 +279,10 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
                 <p v-if="!tokens || ids.length" class="text-[13.5px] text-on-surface-variant">{{ choice.items.map(m => m.name).join(', ') }} · {{ rupees(choice.total) }}</p>
                 <p v-if="tokens" class="mt-1 text-[12.5px] text-on-surface-variant">{{ t('Come a little before your time. If the doctor runs late, your ticket shows the new time.') }}</p>
                 <p v-if="dropOff" class="mt-1 text-[12.5px] text-on-surface-variant">{{ t('The shop tells you when it will be ready, and again when it is.') }}</p>
+                <div v-if="prep.length" class="mt-3 rounded-xl bg-amber-brand/15 p-3 text-[13.5px] text-on-surface">
+                    <p class="font-bold">{{ t('How to get ready') }}</p>
+                    <p v-for="n in prep" :key="n">{{ n }}</p>
+                </div>
                 <template v-if="pickupOn">
                     <label class="mt-3 flex items-start gap-3 text-[14px] text-on-surface">
                         <input v-model="pickMeUp" type="checkbox" class="mt-1 h-4 w-4 accent-primary" />

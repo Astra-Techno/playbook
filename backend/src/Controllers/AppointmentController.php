@@ -84,7 +84,7 @@ class AppointmentController
                 // The same menu serves appointments and visits.
                 if (!Appointment::isAppointment($court['category'] ?? null) && !Visit::isVisit($court['category'] ?? null)) throw new InvalidArgumentException('Choose a salon, garage, home service or similar kind first');
                 $ref = $seg[3] ?? null;
-                if ($ref === null && $method === 'GET') return ['menu' => Appointment::menu($db, $placeId, true)];
+                if ($ref === null && $method === 'GET') return ['menu' => Appointment::menu($db, $placeId, true), 'visit' => Visit::isVisit($court['category'] ?? null)];
                 if ($ref === null && $method === 'POST') { http_response_code(201); return ['message' => 'Service added.', 'menu' => Appointment::saveMenuItem($db, $court, $this->body(), null)]; }
                 if ($ref !== null && ctype_digit((string)$ref) && $method === 'PUT') return ['message' => 'Saved.', 'menu' => Appointment::saveMenuItem($db, $court, $this->body(), (int)$ref)];
                 if ($ref !== null && ctype_digit((string)$ref) && $method === 'DELETE') return ['message' => 'Service removed. Bookings already made keep it.', 'menu' => Appointment::removeMenuItem($db, $court, (int)$ref)];
