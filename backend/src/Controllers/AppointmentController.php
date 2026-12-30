@@ -18,7 +18,8 @@ require_once __DIR__ . '/../Visit.php';
  *   DELETE /places/:id/menu/:mid                 remove it
  *   GET    /appointments/mine                    the customer's appointments
  *   POST   /appointments/:id/cancel              the customer, or the business {reason}
- *   POST   /appointments/:id/mark                the business {as: arrived|done|no_show}
+ *   POST   /appointments/:id/mark                the business {as: arrived|ready|done|no_show} (ready: vehicles)
+ *   POST   /appointments/:id/ready-by            the business, for a vehicle {ready_by: "17:30" or "2027-01-05 11:00"}
  */
 class AppointmentController
 {
@@ -84,8 +85,9 @@ class AppointmentController
             if ($action === 'mark') {
                 $as = (string)($body['as'] ?? '');
                 $a = Appointment::mark($db, $id, $user, $as);
-                return ['message' => ['arrived' => 'Marked arrived.', 'done' => 'Marked done.', 'no_show' => 'Marked as a no-show.'][$as] ?? 'Saved.', 'appointment' => $a];
+                return ['message' => ['arrived' => 'Marked arrived.', 'ready' => 'The customer is told it is ready.', 'done' => 'Marked done.', 'no_show' => 'Marked as a no-show.'][$as] ?? 'Saved.', 'appointment' => $a];
             }
+            if ($action === 'ready-by') return ['message' => 'The customer is told.', 'appointment' => Appointment::setReadyBy($db, $id, $user, $body['ready_by'] ?? null)];
             throw new DomainException('Not found', 404);
         });
     }

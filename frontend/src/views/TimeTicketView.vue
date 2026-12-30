@@ -10,8 +10,8 @@ import KoTicket from '../components/ticket/KoTicket.vue'
 import TicketActions from '../components/ticket/TicketActions.vue'
 import TicketHello from '../components/ticket/TicketHello.vue'
 import { ticketTime, ticketWeekday, ticketDate, ticketTimeRange, ticketBadge, seeYouWhen, calendarLink, loadPass, fill } from '../utils/ticket'
-import { rupees } from '../utils/format'
-import { appointmentState, visitState, durationWord } from '../utils/timeslots'
+import { rupees, clock } from '../utils/format'
+import { appointmentState, visitState, durationWord, readyLine } from '../utils/timeslots'
 import { t } from '../i18n'
 import { useToastStore } from '../stores/toast'
 
@@ -40,7 +40,11 @@ const state = computed(() => (item.value ? (visit.value ? visitState(item.value)
 const start = computed(() => ticketTime(item.value?.start))
 const end = computed(() => ticketTime(item.value?.end))
 const facts = computed(() => [
-    ...(start.value ? [{ label: ticketWeekday(start.value), value: ticketDate(start.value) }, { label: visit.value ? t('Arrives') : t('Time'), value: ticketTimeRange(start.value, end.value) }] : []),
+    ...(start.value ? [{ label: ticketWeekday(start.value), value: ticketDate(start.value) }] : []),
+    // A vehicle: when it is dropped off and when it will be ready, as the app's ticket.
+    ...(start.value && item.value?.dropoff === true
+        ? [{ label: t('Drop off'), value: clock(start.value) }, ...(readyLine(item.value, t) ? [{ label: t('Ready'), value: readyLine(item.value, t) }] : [])]
+        : start.value ? [{ label: visit.value ? t('Arrives') : t('Time'), value: ticketTimeRange(start.value, end.value) }] : []),
     { label: t('To pay'), value: rupees(item.value?.total) },
 ])
 const actions = computed(() => {
@@ -110,6 +114,7 @@ async function cancel() {
                 <p class="rounded-2xl bg-surface-container-low p-4 text-[14px] text-on-surface">{{ item.address }}</p>
             </template>
             <p v-if="item.note" class="mt-3 text-[13.5px] text-on-surface-variant">{{ t('Your note') }}: {{ item.note }}</p>
+            <p v-if="item.pickup" class="mt-2 text-[13.5px] text-on-surface-variant">{{ t('Pickup from {0}').replace('{0}', item.pickup.address) }}<template v-if="item.pickup.drop"> · {{ t('Brought back when ready') }}</template></p>
 
             <template v-if="canCancel">
                 <p class="mt-6 text-[12.5px] text-on-surface-variant">{{ t('To change the time, cancel and book again.') }}</p>

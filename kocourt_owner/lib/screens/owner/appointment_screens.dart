@@ -325,6 +325,21 @@ class _AppointmentDayScreenState extends State<AppointmentDayScreen> {
     if (mounted) context.toastSuccess(ot('${res.data['message'] ?? 'Saved.'}'));
   }, ot('Could not save.'));
 
+  /// A vehicle: the business says when it will be ready; the customer is told.
+  Future<void> _readyBy(Map a) async {
+    final current = DateTime.tryParse('${a['ready_by'] ?? ''}'.replaceFirst(' ', 'T'));
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: current != null ? TimeOfDay.fromDateTime(current) : const TimeOfDay(hour: 17, minute: 0),
+      helpText: ot('Ready by'),
+    );
+    if (picked == null || !mounted) return;
+    await _act(a['id'] as int, () async {
+      final res = await Api().post('/appointments/${a['id']}/ready-by', data: {'ready_by': readyByValue(a['start'], picked.hour, picked.minute)});
+      if (mounted) context.toastSuccess(ot('${res.data['message'] ?? 'Saved.'}'));
+    }, ot('Could not save.'));
+  }
+
   Future<void> _cancel(Map a) async {
     final reason = TextEditingController();
     final ok = await showDialog<bool>(
@@ -476,7 +491,9 @@ class _AppointmentDayScreenState extends State<AppointmentDayScreen> {
     final cancelled = a['status'] == 'cancelled';
     final customer = a['customer'] is Map ? a['customer'] as Map : const {};
     final phone = '${customer['phone'] ?? ''}';
-    final mark = attendanceWord(a['attendance']);
+    final dropOff = isDropOffBooking(a);
+    final mark = attendanceWord(a['attendance'], dropOff: dropOff);
+    final pickup = a['pickup'] is Map ? a['pickup'] as Map : null;
     final busy = _busy == a['id'];
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -488,7 +505,7 @@ class _AppointmentDayScreenState extends State<AppointmentDayScreen> {
             Row(
               children: [
                 Text(
-                  start == null ? '' : (end == null ? clock(start) : clockRange(start, end)),
+                  start == null ? '' : dropOff ? otf('Drop-off {0}', [clock(start)]) : (end == null ? clock(start) : clockRange(start, end)),
                   style: TextStyle(fontWeight: FontWeight.w800, decoration: cancelled ? TextDecoration.lineThrough : null),
                 ),
                 const Spacer(),
@@ -515,9 +532,23 @@ class _AppointmentDayScreenState extends State<AppointmentDayScreen> {
                 '“${a['note']}”',
                 style: const TextStyle(fontStyle: FontStyle.italic, color: AppColors.textSecondary),
               ),
+            if (dropOff && !cancelled) Text(readyByLine(a, t: ot), style: const TextStyle(fontWeight: FontWeight.w600)),
+            if (pickup != null)
+              Text(
+                [otf('Pick up from {0}', [pickup['address']]), if (pickup['drop'] == true) ot('drop back when ready')].join(' · '),
+                style: const TextStyle(color: AppColors.textSecondary),
+              ),
             Wrap(
               spacing: 4,
               children: [
+                if (pickup != null)
+                  TextButton.icon(
+                    onPressed: () => launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent('${pickup['address']}')}'), mode: LaunchMode.externalApplication),
+                    icon: const Icon(Icons.near_me_outlined, size: 18),
+                    label: Text(ot('Directions')),
+                  ),
+                if (widget.canAdd && dropOff && !cancelled && a['attendance'] != 'done')
+                  TextButton(onPressed: busy ? null : () => _readyBy(a), child: Text(ot(a['ready_set'] == true ? 'Change ready-by' : 'Set ready-by'))),
                 if (phone.isNotEmpty)
                   TextButton.icon(
                     onPressed: () => launchUrl(Uri.parse('tel:$phone')),
@@ -525,7 +556,7 @@ class _AppointmentDayScreenState extends State<AppointmentDayScreen> {
                     label: Text(ot('Call')),
                   ),
                 if (widget.canAdd)
-                  for (final m in marksNow(a, now)) TextButton(onPressed: busy ? null : () => _mark(a, m), child: Text(ot(attendanceWord(m)))),
+                  for (final m in marksNow(a, now)) TextButton(onPressed: busy ? null : () => _mark(a, m), child: Text(ot(attendanceWord(m, dropOff: dropOff)))),
                 if (widget.canAdd && a['can_cancel'] == true)
                   TextButton(
                     onPressed: busy ? null : () => _cancel(a),

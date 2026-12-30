@@ -34,7 +34,10 @@ final class Appointment
     public const MAX_PRICE = 100000;
     public const OPEN = '09:00';
     public const CLOSE = '20:00';
-    public const MARKS = ['arrived', 'done', 'no_show'];
+    public const MARKS = ['arrived', 'ready', 'done', 'no_show'];
+    /** Vehicles left for the day: a drop-off time, a ready-by time, maybe pickup and drop. */
+    public const DROPOFF_KINDS = ['bike_service', 'car_service', 'auto_service', 'car_ac'];
+    public const DROPOFF_STEP = 30;
 
     public static function isAppointment(?string $category): bool
     {
@@ -42,6 +45,43 @@ final class Appointment
     }
 
     /** Appointment kinds customers can book. A clinic or dentist is also hidden until its registration is checked (LicenceCheck). */
+    public static function isDropOff(?string $category): bool
+    {
+        return in_array((string)$category, self::DROPOFF_KINDS, true);
+    }
+
+    /** Whether the business says it offers pickup and drop (a detail in its setup). */
+    public static function offersPickup(?string $category, ?string $details): bool
+    {
+        $d = json_decode((string)$details, true);
+        return self::isDropOff($category) && is_array($d) && !empty($d['pickup']);
+    }
+
+    /** A pickup address, or null for none; an address under 10 characters is refused. */
+    public static function cleanPickup(mixed $p): ?array
+    {
+        if (!is_array($p) || trim((string)($p['address'] ?? '')) === '') return null;
+        $address = trim(preg_replace('/\s+/', ' ', (string)$p['address']));
+        if (mb_strlen($address) < 10) throw new InvalidArgumentException('Enter the full pickup address');
+        if (mb_strlen($address) > 300) throw new InvalidArgumentException('Keep the address under 300 characters');
+        return ['address' => $address, 'drop' => !empty($p['drop'])];
+    }
+
+    /**
+     * A ready-by time the business sets: "17:30" on the drop-off day, or a date and time up to
+     * 7 days later. It must be after the drop-off.
+     */
+    public static function cleanReadyBy(mixed $v, string $start): string
+    {
+        $v = trim((string)$v);
+        if (preg_match('/^\d{1,2}:\d{2}$/', $v)) $v = substr($start, 0, 10) . ' ' . self::hhmm($v, '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/', $v) || strtotime($v) === false) throw new InvalidArgumentException('Choose when it will be ready');
+        $at = date('Y-m-d H:i:00', strtotime($v));
+        if ($at <= $start) throw new InvalidArgumentException('Ready-by must be after the drop-off');
+        if (strtotime($at) > strtotime($start) + 7 * 86400) throw new InvalidArgumentException('Ready-by can be up to 7 days after the drop-off');
+        return $at;
+    }
+
     public static function bookable(?string $category): bool
     {
         return self::isAppointment($category) && BusinessCategory::bookable((string)$category);
@@ -230,15 +270,19 @@ final class Appointment
     /** What a place page and the setup show: customers at once, hours, closed weekdays, the menu. */
     public static function setup(PDO $db, array $court, bool $all = false): array
     {
-        $stmt = $db->prepare('SELECT closed_days FROM booking_profiles WHERE court_id = ?');
+        $stmt = $db->prepare('SELECT closed_days, details FROM booking_profiles WHERE court_id = ?');
         $stmt->execute([(int)$court['id']]);
+        $profile = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
         $team = ServiceBooking::team($db, (int)$court['id']);
         return [
             'at_once' => $team ? (int)$team['capacity'] : null,
             'open_time' => self::hhmm($court['open_time'] ?? null, self::OPEN),
             'close_time' => self::hhmm($court['close_time'] ?? null, self::CLOSE),
             // '0' is Sunday: not empty.
-            'closed_days' => self::closedList(($stored = $stmt->fetchColumn()) === false ? null : $stored),
+            'closed_days' => self::closedList($profile['closed_days'] ?? null),
+            // Vehicles: customers pick when they drop off, every half hour, and may ask for pickup.
+            'dropoff' => self::isDropOff($court['category'] ?? null),
+            'pickup' => self::offersPickup($court['category'] ?? null, $profile['details'] ?? null),
             'menu' => array_map(fn($m) => array_diff_key($m, ['price_paise' => 1]), self::menu($db, (int)$court['id'], $all)),
         ];
     }
@@ -262,7 +306,7 @@ final class Appointment
     /** A business customers can book appointments with, with its hours; null when not. */
     public static function place(PDO $db, int $courtId): ?array
     {
-        $stmt = $db->prepare('SELECT c.*, p.closed_days FROM courts c JOIN booking_profiles p ON p.court_id = c.id WHERE c.id = ?');
+        $stmt = $db->prepare('SELECT c.*, p.closed_days, p.details FROM courts c JOIN booking_profiles p ON p.court_id = c.id WHERE c.id = ?');
         $stmt->execute([$courtId]);
         $court = $stmt->fetch(PDO::FETCH_ASSOC);
         return $court && self::isAppointment($court['category']) ? $court : null;
@@ -285,8 +329,10 @@ final class Appointment
         // The business can fit a walk-in in now; a customer books from LEAD_MINUTES ahead.
         $times = $why ? [] : self::startTimes($date, $open, $close, $picked['minutes'], $closed, self::intervals($db, (int)$court['id'], $dayStart, $dayEnd),
             (int)($space['capacity'] ?? 1), $now, $team ? -self::STEP_MINUTES : self::LEAD_MINUTES);
+        // A vehicle is dropped off on the hour or half hour; the shop's team can take one any time.
+        if (!$team && self::isDropOff($court['category'] ?? null)) $times = array_values(array_filter($times, fn($t) => self::minutesOf($t['time']) % self::DROPOFF_STEP === 0));
         if (!$why && !$times) $why = substr($now, 0, 10) === $date ? 'too_late' : 'too_long';
-        return ['date' => $date, 'minutes' => $picked['minutes'], 'total' => $picked['paise'] / 100, 'items' => $picked['items'],
+        return ['date' => $date, 'dropoff' => self::isDropOff($court['category'] ?? null), 'minutes' => $picked['minutes'], 'total' => $picked['paise'] / 100, 'items' => $picked['items'],
             'open_time' => $open, 'close_time' => $close, 'times' => $times, 'closed' => $why];
     }
 
@@ -328,8 +374,14 @@ final class Appointment
             $phone = preg_replace('/\D/', '', (string)($b['customer_phone'] ?? ''));
             if ($phone !== '' && strlen($phone) !== 10) throw new InvalidArgumentException('The mobile number has 10 digits');
         }
+        $dropOff = self::isDropOff($court['category'] ?? null);
+        $pickup = null;
+        if ($dropOff && isset($b['pickup'])) {
+            $pickup = self::cleanPickup($b['pickup']);
+            if ($pickup && !self::offersPickup($court['category'], $court['details'] ?? null)) throw new InvalidArgumentException('This business does not offer pickup');
+        }
         $startMin = self::minutesOf($time);
-        if (!$asTeam && $startMin % self::STEP_MINUTES !== 0) throw new InvalidArgumentException('Choose one of the times shown');
+        if (!$asTeam && $startMin % ($dropOff ? self::DROPOFF_STEP : self::STEP_MINUTES) !== 0) throw new InvalidArgumentException('Choose one of the times shown');
         [$start, $end] = self::window($date, $startMin, $picked['minutes']);
         $open = self::minutesOf(self::hhmm($court['open_time'] ?? null, self::OPEN));
         $close = self::minutesOf(self::hhmm($court['close_time'] ?? null, self::CLOSE), true);
@@ -356,16 +408,17 @@ final class Appointment
                 throw new DomainException($asTeam ? 'Every chair is taken at that time' : 'That time was just taken. Choose another.', 409);
             }
             $db->prepare("INSERT INTO bookings (user_id, court_id, sub_court_id, start_time, end_time, type, total_price, status, payment_status, collection_method,
-                    guest_name, guest_phone, notes, event_type, items) VALUES (?, ?, ?, ?, ?, 'appointment', ?, 'confirmed', 'pending', 'pay_at_venue', ?, ?, ?, ?, ?)")
+                    guest_name, guest_phone, notes, event_type, items, pickup_address, drop_back) VALUES (?, ?, ?, ?, ?, 'appointment', ?, 'confirmed', 'pending', 'pay_at_venue', ?, ?, ?, ?, ?, ?, ?)")
                 ->execute([(int)$user['id'], $courtId, (int)$team['id'], $start, $end, $picked['paise'] / 100, $name, $phone !== '' ? $phone : null,
-                    $note !== '' ? $note : null, mb_substr(self::itemsLine($picked['items']), 0, 120), json_encode($picked['items'])]);
+                    $note !== '' ? $note : null, mb_substr(self::itemsLine($picked['items']), 0, 120), json_encode($picked['items']),
+                    $pickup['address'] ?? null, !empty($pickup['drop']) ? 1 : 0]);
             $id = (int)$db->lastInsertId();
         } finally {
             SlotLock::release($db, $courtId);
         }
         if (!$asTeam) {
-            self::tell($db, (int)$court['owner_id'], 'New appointment: ' . self::itemsLine($picked['items']),
-                ($user['name'] ?? 'A customer') . ', ' . date('D j M, g:i A', strtotime($start)), $courtId, $id);
+            self::tell($db, (int)$court['owner_id'], ($dropOff ? 'New drop-off: ' : 'New appointment: ') . self::itemsLine($picked['items']),
+                ($user['name'] ?? 'A customer') . ', ' . date('D j M, g:i A', strtotime($start)) . ($pickup ? '. Pickup from ' . $pickup['address'] : ''), $courtId, $id);
         }
         return self::view($db, self::find($db, $id), $asTeam ? 'team' : 'customer');
     }
@@ -414,11 +467,32 @@ final class Appointment
         $a = self::find($db, $id);
         if (!$a || self::role($db, $a, $user) !== 'team') throw new DomainException('Appointment not found', 404);
         if (!in_array($as, self::MARKS, true)) throw new InvalidArgumentException('Mark it arrived, done or no-show');
+        if ($as === 'ready' && !self::isDropOff($a['category'])) throw new InvalidArgumentException('Mark it arrived, done or no-show');
         if ($a['status'] !== 'confirmed') throw new DomainException('This appointment is cancelled', 409);
         $now = DayBooking::now();
         if ($as === 'no_show' && $a['start_time'] > $now) throw new DomainException('Mark a no-show once the time has started', 409);
         if ($as !== 'no_show' && strtotime($a['start_time']) - 3600 > strtotime($now)) throw new DomainException('Mark it on the day, from an hour before', 409);
         $db->prepare('UPDATE bookings SET attendance = ?, collected_at = ? WHERE id = ?')->execute([$as, $as === 'done' ? $now : null, $id]);
+        if ($as === 'ready' && ($a['guest_name'] ?? null) === null) {
+            self::tell($db, (int)$a['user_id'], $a['place'] . ': your vehicle is ready',
+                (int)$a['drop_back'] === 1 ? "{$a['event_type']} is done. It will be brought back to you." : "{$a['event_type']} is done. Collect it and pay at the shop.", (int)$a['court_id'], $id);
+        }
+        return self::view($db, self::find($db, $id), 'team');
+    }
+
+    /** POST /appointments/:id/ready-by {ready_by}: the business says when a vehicle will be ready; the customer is told. */
+    public static function setReadyBy(PDO $db, int $id, array $user, mixed $readyBy): array
+    {
+        $a = self::find($db, $id);
+        if (!$a || self::role($db, $a, $user) !== 'team') throw new DomainException('Appointment not found', 404);
+        if (!self::isDropOff($a['category'])) throw new InvalidArgumentException('Only vehicle drop-offs have a ready-by time');
+        if ($a['status'] !== 'confirmed') throw new DomainException('This appointment is cancelled', 409);
+        $at = self::cleanReadyBy($readyBy, $a['start_time']);
+        $db->prepare('UPDATE bookings SET ready_by = ? WHERE id = ?')->execute([$at, $id]);
+        if (($a['guest_name'] ?? null) === null) {
+            $day = substr($at, 0, 10) === substr($a['start_time'], 0, 10) ? date('g:i A', strtotime($at)) : date('D j M, g:i A', strtotime($at));
+            self::tell($db, (int)$a['user_id'], $a['place'] . ": ready by $day", "{$a['event_type']}. We will tell you when it is ready.", (int)$a['court_id'], $id);
+        }
         return self::view($db, self::find($db, $id), 'team');
     }
 
@@ -477,6 +551,13 @@ final class Appointment
             'location' => $a['location'], 'lat' => $a['lat'], 'lng' => $a['lng'], 'contact_phone' => $a['contact_phone'],
             'created_at' => $a['created_at'],
         ] + PlaceLook::of($db, (int)$a['court_id']);
+        if (self::isDropOff($a['category'])) {
+            // The business's own time once set, else the end of the work as an estimate.
+            $out['dropoff'] = true;
+            $out['ready_by'] = ($a['ready_by'] ?? null) ?: $a['end_time'];
+            $out['ready_set'] = ($a['ready_by'] ?? null) !== null;
+            $out['pickup'] = ($a['pickup_address'] ?? null) !== null ? ['address' => $a['pickup_address'], 'drop' => (int)($a['drop_back'] ?? 0) === 1] : null;
+        }
         if ($role === 'team') {
             $walkIn = ($a['guest_name'] ?? null) !== null;
             $out['source'] = $walkIn ? 'business' : 'app';

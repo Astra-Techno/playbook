@@ -395,7 +395,7 @@ final class BusinessCategory
         ],
         'car_ac' => [
             'label' => 'Car AC service', 'sector' => 'vehicles', 'model' => self::APPOINTMENT, 'where' => ['place'], 'price' => 'fixed', 'regions' => ['all'], 'icon' => 'snowflake',
-            'capacity_label' => null, 'details' => [],
+            'capacity_label' => null, 'details' => ['pickup' => ['label' => 'Pickup and drop', 'type' => 'bool', 'filter' => true]],
         ],
         'puc_test' => [
             'label' => 'Pollution (PUC) test', 'sector' => 'vehicles', 'model' => self::APPOINTMENT, 'where' => ['place'], 'price' => 'fixed', 'regions' => ['IN'], 'icon' => 'gauge',
@@ -403,7 +403,7 @@ final class BusinessCategory
         ],
         'auto_service' => [
             'label' => 'Auto-rickshaw service', 'sector' => 'vehicles', 'model' => self::APPOINTMENT, 'where' => ['place'], 'price' => 'fixed', 'regions' => ['IN'], 'icon' => 'wrench',
-            'capacity_label' => null, 'details' => [],
+            'capacity_label' => null, 'details' => ['pickup' => ['label' => 'Pickup and drop', 'type' => 'bool', 'filter' => true]],
         ],
         // Beauty
         'spa' => [

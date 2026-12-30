@@ -56,7 +56,26 @@ export function phoneVisitBody({ date, window, serviceIds, address, name, phone,
 
 // ── Marks ─────────────────────────────────────────────────────────────────────
 
-export const attendanceWord = (a) => ({ arrived: 'Arrived', done: 'Done', no_show: 'No-show' }[a] || '')
+/** A mark in words. A vehicle is dropped off, made ready, then collected. */
+export const attendanceWord = (a, dropOff = false) => ({ arrived: dropOff ? 'Dropped off' : 'Arrived', ready: 'Ready', done: dropOff ? 'Collected' : 'Done', no_show: 'No-show' }[a] || '')
+
+/**
+ * The ready-by to send for a clock the business typed ("17:30" or "5:30 PM"): on the drop-off day,
+ * or the next day when it is not after the drop-off; '' when it is not a time. Same as the business app.
+ */
+export function readyByValue(start, typed) {
+    const m = String(typed || '').trim().toLowerCase().match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/)
+    const s = at(start)
+    if (!m || Number.isNaN(s.getTime())) return ''
+    let h = Number(m[1]); const min = Number(m[2] || 0)
+    if (m[3] === 'pm' && h < 12) h += 12
+    if (m[3] === 'am' && h === 12) h = 0
+    if (h > 23 || min > 59) return ''
+    const d = new Date(s.getFullYear(), s.getMonth(), s.getDate(), h, min)
+    if (d <= s) d.setDate(d.getDate() + 1)
+    const two = (n) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`
+}
 export const visitMarkWord = (a) => ({ on_the_way: 'On the way', done: 'Done', no_access: 'No one home' }[a] || '')
 
 /** Marks an appointment can get now: arrived and done from an hour before, no-show once started. */
@@ -66,6 +85,14 @@ export function marksNow(a, now = new Date()) {
     if (Number.isNaN(start.getTime())) return []
     const cur = String(a.attendance ?? '')
     const near = start.getTime() - 3600000 <= now.getTime()
+    if (a.dropoff === true) {
+        return [
+            near && !['arrived', 'ready', 'done'].includes(cur) && 'arrived',
+            near && !['ready', 'done'].includes(cur) && 'ready',
+            near && cur !== 'done' && 'done',
+            start <= now && !['no_show', 'done', 'arrived', 'ready'].includes(cur) && 'no_show',
+        ].filter(Boolean)
+    }
     return [
         near && cur !== 'arrived' && cur !== 'done' && 'arrived',
         near && cur !== 'done' && 'done',
