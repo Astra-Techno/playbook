@@ -17,6 +17,7 @@ import {
     cleanClock, optionWord, WEEKDAYS, untilWords,
 } from '../../utils/business'
 import { rupees } from '../../utils/format'
+import { tokenKinds, tokenSetupFields } from '../../utils/businessDay'
 
 const route = useRoute()
 const router = useRouter()
@@ -74,6 +75,10 @@ function fill(d) {
     if (h) {
         Object.assign(f.hours, { openTime: h.open_time || '09:00', closeTime: h.close_time || '19:00', closedDays: [...(h.closed_days || [])] })
         if (d.appointment) f.hours.atOnce = String(d.appointment.at_once ?? 1)
+        const tk = d.appointment?.tokens
+        tokens.on = !!tk
+        tokens.minutes = String(tk?.minutes ?? 10)
+        tokens.sessions = tk?.sessions?.length ? tk.sessions.map(x => ({ ...x, limit: String(x.limit) })) : defaultSessions()
         if (d.visit) Object.assign(f.hours, { perWindow: String(d.visit.per_window ?? 1), areaKm: String(d.visit.area_km ?? '') })
     }
 }
@@ -87,6 +92,11 @@ onMounted(load)
 
 const fail = (e, fallback) => toast.error(e.response?.data?.message || e.response?.data?.error || fallback)
 
+// A clinic can give tokens by session instead of exact times.
+const defaultSessions = () => [{ name: 'Morning', start: '09:00', end: '13:00', limit: '30' }, { name: 'Evening', start: '17:00', end: '21:00', limit: '30' }]
+const tokens = reactive({ on: false, minutes: '10', sessions: defaultSessions() })
+const canTokens = computed(() => model.value === 'appointment' && tokenKinds.includes(f.category))
+
 async function save() {
     if (!f.category) { toast.error('Choose what kind of business this is'); return }
     if (model.value === 'appointment' || model.value === 'visit') {
@@ -98,6 +108,11 @@ async function save() {
     busy.value = true
     try {
         const body = model.value === 'slot' ? { category: f.category } : setupBody({ ...f, model: model.value, fields: fields.value })
+        if (canTokens.value) {
+            const tk = tokenSetupFields({ on: tokens.on, minutes: tokens.minutes, sessions: tokens.sessions.map(x => ({ ...x, start: cleanClock(x.start) || x.start, end: cleanClock(x.end) || x.end })) })
+            if (tk.error) { toast.error(t(tk.error)); return }
+            body.tokens = tk.body
+        }
         const res = await axios.put(`/places/${id.value}/setup`, body)
         toast.success(res.data?.message || 'Saved.')
         await load()
@@ -246,6 +261,23 @@ const rateDates = (r) => (r.date_from === r.date_to ? untilWords(r.date_from) : 
                                 class="h-9 rounded-full border px-3 text-[13px] font-semibold" :class="f.hours.closedDays.includes(i) ? 'border-on-surface bg-on-surface text-white' : 'border-surface-variant/70 text-on-surface'" @click="toggleDay(i)">{{ w }}</button>
                         </div>
                         <label v-if="model === 'visit'" class="bs-l mt-3 block w-1/3">{{ t('Travel up to km') }}<input v-model="f.hours.areaKm" class="input-field mt-1" inputmode="numeric" /></label>
+                        <template v-if="canTokens">
+                            <label class="mt-4 flex items-start gap-3 text-[14px] text-on-surface">
+                                <input v-model="tokens.on" type="checkbox" class="mt-1 h-4 w-4 accent-primary" />
+                                <span><span class="font-semibold">{{ t('Give tokens instead of times') }}</span><br /><span class="text-[12.5px] text-on-surface-variant">{{ t('Patients take a token number for a session and see an estimated time. You call them in order.') }}</span></span>
+                            </label>
+                            <template v-if="tokens.on">
+                                <label class="bs-l mt-3 block w-1/2">{{ t('Minutes per patient') }}<input v-model="tokens.minutes" class="input-field mt-1" inputmode="numeric" /></label>
+                                <div v-for="(x, i) in tokens.sessions" :key="i" class="mt-2 grid grid-cols-[1.3fr_1fr_1fr_0.75fr_auto] items-end gap-1.5">
+                                    <label class="bs-l">{{ t('Session') }}<input v-model="x.name" class="input-field mt-1 !px-2" /></label>
+                                    <label class="bs-l">{{ t('Starts') }}<input v-model="x.start" class="input-field mt-1 !px-1 text-center" placeholder="9:00" /></label>
+                                    <label class="bs-l">{{ t('Ends') }}<input v-model="x.end" class="input-field mt-1 !px-1 text-center" placeholder="13:00" /></label>
+                                    <label class="bs-l">{{ t('Tokens') }}<input v-model="x.limit" class="input-field mt-1 !px-1 text-center" inputmode="numeric" /></label>
+                                    <button type="button" class="mb-1 rounded-full p-2 hover:bg-surface-container disabled:opacity-30" :disabled="tokens.sessions.length < 2" :aria-label="t('Remove')" @click="tokens.sessions.splice(i, 1)"><Trash2 :size="16" /></button>
+                                </div>
+                                <button v-if="tokens.sessions.length < 3" type="button" class="mt-2 inline-flex items-center gap-1 text-[13.5px] font-bold text-primary" @click="tokens.sessions.push({ name: '', start: '14:00', end: '16:00', limit: '20' })"><Plus :size="15" />{{ t('Add a session') }}</button>
+                            </template>
+                        </template>
                     </section>
 
                     <section v-if="model === 'session' || model === 'quote'">

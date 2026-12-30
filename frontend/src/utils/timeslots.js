@@ -148,6 +148,7 @@ export function appointmentState(a, now = new Date()) {
 export function appointmentWhen(a, now = new Date(), tr = (x) => x) {
     const start = at(a.start), end = at(a.end)
     if (!start) return ''
+    if (a.token) return `${friendlyDay(start, now)} · ${tr('Token {0}').replace('{0}', a.token.no)} · ${tr('about {0}').replace('{0}', clock(start))}`
     if (a.dropoff === true) return `${friendlyDay(start, now)} · ${tr('drop off {0}').replace('{0}', clock(start))}`
     return `${friendlyDay(start, now)} · ${end ? clockRange(start, end) : clock(start)}`
 }
@@ -210,3 +211,37 @@ export const visitLine = (v) => [
 
 /** "Haircut, Shave · ₹210 · pay at the shop". */
 export const appointmentLine = (a) => [a.services, a.total != null && rupees(a.total), a.status === 'confirmed' && 'pay at the shop'].filter(Boolean).join(' · ')
+
+// ── Clinics that give tokens ─────────────────────────────────────────────────
+
+/** Tokens open this many days ahead (ClinicToken::AHEAD_DAYS on the server). */
+export const tokenDaysAhead = 7
+
+/** A clinic that sees patients by token number in sessions, not at exact times. */
+export const isTokenClinic = (hours) => !!hours && typeof hours.tokens === 'object' && hours.tokens !== null
+
+/** The sessions of GET /places/:id/tokens. */
+export const tokenSessions = (reply) => (Array.isArray(reply?.sessions) ? reply.sessions.filter(s => s && typeof s === 'object') : [])
+
+/** Under a session: "Next: token 13 · about 11 AM · 17 left", or why none can be taken. */
+export function tokenSessionLine(s, tr = (x) => x) {
+    const why = { full: 'All tokens taken', over: 'Over for today', closed: 'Closed on this day', not_taking: 'Not taking bookings on this date' }[s?.state]
+    if (why) return tr(why)
+    return tr('Next: token {0} · about {1} · {2} left').replace('{0}', s.next_token).replace('{1}', at(s.next_time) ? clock(at(s.next_time)) : '').replace('{2}', s.left)
+}
+
+/** The body for POST /places/:id/tokens. */
+export const tokenBody = ({ day, session, serviceIds = [], note = '' }) => ({
+    date: ymd(day), session, ...(serviceIds.length ? { service_ids: serviceIds } : {}), ...(note.trim() ? { note: note.trim() } : {}),
+})
+
+/** On a token's ticket: who is in now. */
+export function tokenQueueLine(token, tr = (x) => x) {
+    const no = Number(token?.no) || 0, serving = Number(token?.serving) || 0, ahead = Number(token?.ahead) || 0
+    if (serving <= 0) return tr('Not started yet')
+    if (serving === no) return tr('Your turn now')
+    const now = tr('Now serving token {0}').replace('{0}', serving)
+    if (serving > no) return now
+    return `${now} · ${ahead === 0 ? tr('you are next') : tr('{0} ahead of you').replace('{0}', ahead)}`
+}
+

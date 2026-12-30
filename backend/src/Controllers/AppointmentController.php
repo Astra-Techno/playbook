@@ -16,6 +16,10 @@ require_once __DIR__ . '/../Visit.php';
  *   POST   /places/:id/menu                      add a service {name, minutes, price, active}
  *   PUT    /places/:id/menu/:mid                 change it {name, minutes, price, active, sort_order}
  *   DELETE /places/:id/menu/:mid                 remove it
+ *   GET    /places/:id/tokens?date               a token clinic's sessions: next token, estimate, left (anyone)
+ *   POST   /places/:id/tokens                    a patient takes a token {date, session, service_ids?, note};
+ *                                                the team gives a walk-in one with customer_name, customer_phone
+ *   POST   /places/:id/tokens/next               the team calls the next patient {date, session}
  *   GET    /appointments/mine                    the customer's appointments
  *   POST   /appointments/:id/cancel              the customer, or the business {reason}
  *   POST   /appointments/:id/mark                the business {as: arrived|ready|done|no_show} (ready: vehicles)
@@ -38,7 +42,31 @@ class AppointmentController
             }, false);
             return;
         }
+        if ($section === 'tokens' && $method === 'GET') {
+            $this->run(function (PDO $db) use ($placeId) {
+                $court = Appointment::place($db, $placeId);
+                $user = Auth::user();
+                $team = $court && $user && StaffAccess::canAtVenue($db, $placeId, $user, 'bookings');
+                if (!$court || (!$team && (!VenuePublicationPolicy::visible($court) || !Appointment::bookable($court['category'])))) throw new DomainException('Place not found', 404);
+                return ClinicToken::day($db, $court, (string)($_GET['date'] ?? substr(DayBooking::now(), 0, 10)), DayBooking::now(), $team);
+            }, false);
+            return;
+        }
         $this->run(function (PDO $db, array $user) use ($placeId, $seg, $section, $method) {
+            if ($section === 'tokens' && $method === 'POST') {
+                $team = StaffAccess::canAtVenue($db, $placeId, $user, 'booking_changes');
+                $court = Appointment::place($db, $placeId);
+                if (!$court) throw new DomainException('Place not found', 404);
+                $body = $this->body();
+                if (($seg[3] ?? null) === 'next') {
+                    if (!$team) throw new DomainException('Place not found', 404);
+                    $r = ClinicToken::callNext($db, $court, (string)($body['date'] ?? substr(DayBooking::now(), 0, 10)), $body['session'] ?? null);
+                    return ['message' => "Token {$r['serving']} called.", 'serving' => $r['serving'], 'queues' => $r['day']['sessions']];
+                }
+                $a = ClinicToken::book($db, $court, $user, $body, $team);
+                http_response_code(201);
+                return ['message' => $team ? 'Token given.' : "Token {$a['token']['no']}. Pay at the clinic.", 'appointment' => $a];
+            }
             if ($section === 'appointments') {
                 $team = StaffAccess::canAtVenue($db, $placeId, $user, $method === 'POST' ? 'booking_changes' : 'bookings');
                 $court = Appointment::place($db, $placeId);

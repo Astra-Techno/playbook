@@ -304,7 +304,9 @@ final class PlaceSetup
             $terms['instant_booking'] = 1;
             $team = ServiceBooking::team($db, $id);
             $appointment = Appointment::cleanSetup($b, ['at_once' => $team ? (int)$team['capacity'] : null,
-                'open_time' => $court['open_time'] ?? null, 'close_time' => $court['close_time'] ?? null, 'closed_days' => $current['closed_days'] ?? '']);
+                'open_time' => $court['open_time'] ?? null, 'close_time' => $court['close_time'] ?? null, 'closed_days' => $current['closed_days'] ?? '',
+                'token_setup' => $was === $category ? ($current['token_setup'] ?? null) : null]);
+            if (!empty($appointment['tokens']) && !ClinicToken::isTokenKind($category)) throw new InvalidArgumentException('Tokens are for clinics');
         }
         if ($model === BusinessCategory::QUOTE) {
             // A job is priced by quote: never booked straight away.

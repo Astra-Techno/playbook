@@ -182,4 +182,24 @@ void main() {
     expect(bookBody(day: DateTime(2027, 1, 6), time: '09:30', serviceIds: [1], pickupAddress: ' 12, Gandhi Road ', dropBack: true)['pickup'], {'address': '12, Gandhi Road', 'drop': true});
     expect(bookBody(day: DateTime(2027, 1, 6), time: '09:30', serviceIds: [1], pickupAddress: '  ').containsKey('pickup'), isFalse);
   });
+
+  test('a clinic that gives tokens: sessions, the body and the queue', () {
+    expect(isTokenClinic({'tokens': {'minutes': 10}}) && !isTokenClinic({'tokens': null}) && !isTokenClinic(null), isTrue);
+    final reply = {'sessions': [
+      {'no': 0, 'name': 'Morning', 'state': 'open', 'next_token': 13, 'next_time': '2027-01-06 11:00:00', 'left': 17},
+      {'no': 1, 'name': 'Evening', 'state': 'full'},
+    ]};
+    final s = tokenSessions(reply);
+    expect(s.length, 2);
+    expect(tokenSessionLine(s[0]), 'Next: token 13 · about 11 AM · 17 left');
+    expect(tokenSessionLine(s[1]), 'All tokens taken');
+    expect(tokenSessionLine({'state': 'over'}), 'Over for today');
+    expect(tokenBody(day: DateTime(2027, 1, 6), session: 1, note: ' Fever '), {'date': '2027-01-06', 'session': 1, 'note': 'Fever'});
+    expect(tokenBody(day: DateTime(2027, 1, 6), session: 0, serviceIds: [4])['service_ids'], [4]);
+    expect(tokenQueueLine({'no': 13, 'serving': 0}), 'Not started yet');
+    expect(tokenQueueLine({'no': 13, 'serving': 7, 'ahead': 5}), 'Now serving token 7 · 5 ahead of you');
+    expect(tokenQueueLine({'no': 13, 'serving': 12, 'ahead': 0}), 'Now serving token 12 · you are next');
+    expect(tokenQueueLine({'no': 13, 'serving': 13}), 'Your turn now');
+    expect(appointmentWhen({'start': '2027-01-06 11:00:00', 'token': {'no': 13}}, now: DateTime(2027, 1, 6, 8)), 'Today · Token 13 · about 11 AM');
+  });
 }

@@ -382,6 +382,7 @@ String appointmentState(Map a, {DateTime? now}) {
 String appointmentWhen(Map a, {DateTime? now}) {
   final start = _at(a['start']), end = _at(a['end']);
   if (start == null) return '';
+  if (a['token'] is Map) return '${trDay(start, now: now)} · ${trf('Token {0}', ['${(a['token'] as Map)['no']}'])} · ${trf('about {0}', [clock(start)])}';
   if (a['dropoff'] == true) return '${trDay(start, now: now)} · ${trf('drop off {0}', [clock(start)])}';
   return '${trDay(start, now: now)} · ${end == null ? clock(start) : clockRange(start, end)}';
 }
@@ -406,3 +407,46 @@ Map<String, dynamic> appointmentFromBooking(Map b) => {
 };
 
 bool isAppointmentRow(Map b) => b['type'] == 'appointment';
+
+// ── Clinics that give tokens ───────────────────────────────────────────────
+
+/// Tokens open this many days ahead (ClinicToken::AHEAD_DAYS on the server).
+const tokenDaysAhead = 7;
+
+/// A clinic that sees patients by token number in sessions, not at exact times.
+bool isTokenClinic(Map? appointment) => appointment?['tokens'] is Map;
+
+/// The sessions of GET /places/:id/tokens.
+List<Map<String, dynamic>> tokenSessions(Object? reply) => [
+  if (reply is Map && reply['sessions'] is List)
+    for (final s in reply['sessions'] as List)
+      if (s is Map) Map<String, dynamic>.from(s),
+];
+
+/// Under a session: "Next: token 13 · about 11 AM · 17 left", or why none can be taken.
+String tokenSessionLine(Map s) => switch ('${s['state']}') {
+  'full' => tr('All tokens taken'),
+  'over' => tr('Over for today'),
+  'closed' => tr('Closed on this day'),
+  'not_taking' => tr('Not taking bookings on this date'),
+  _ => trf('Next: token {0} · about {1} · {2} left', ['${s['next_token']}', _at(s['next_time']) == null ? '' : clock(_at(s['next_time'])!), '${s['left']}']),
+};
+
+/// The body for POST /places/:id/tokens.
+Map<String, dynamic> tokenBody({required DateTime day, required int session, List<int> serviceIds = const [], String note = ''}) => {
+  'date': '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}',
+  'session': session,
+  if (serviceIds.isNotEmpty) 'service_ids': serviceIds,
+  if (note.trim().isNotEmpty) 'note': note.trim(),
+};
+
+/// On a token's ticket: who is in now. "Not started yet", "Now serving token 7 · 5 ahead of you", "Your turn".
+String tokenQueueLine(Map token) {
+  final no = (token['no'] as num?)?.toInt() ?? 0;
+  final serving = (token['serving'] as num?)?.toInt() ?? 0;
+  if (serving <= 0) return tr('Not started yet');
+  if (serving == no) return tr('Your turn now');
+  if (serving > no) return trf('Now serving token {0}', ['$serving']);
+  final ahead = (token['ahead'] as num?)?.toInt() ?? 0;
+  return '${trf('Now serving token {0}', ['$serving'])} · ${ahead == 0 ? tr('you are next') : trf('{0} ahead of you', ['$ahead'])}';
+}

@@ -184,7 +184,7 @@ if (($seg[0] ?? '') === 'places' && isset($seg[1]) && ctype_digit((string)$seg[1
     (new EnquiryController())->forPlace((int)$seg[1]); exit();
 }
 // Appointments (salons, garages…): start times, booking, the business's day and menu
-if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && in_array($seg[2], ['slots', 'appointments', 'menu'], true)) {
+if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && in_array($seg[2], ['slots', 'appointments', 'menu', 'tokens'], true)) {
     require_once __DIR__ . '/src/Controllers/AppointmentController.php';
     (new AppointmentController())->forPlace((int)$seg[1], $seg); exit();
 }

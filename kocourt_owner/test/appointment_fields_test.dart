@@ -146,4 +146,25 @@ void main() {
     expect(readyByValue('2027-01-06 09:30:00', 9, 0), '2027-01-07 09:00');
     expect(readyByValue('bad', 9, 0), '');
   });
+
+  test('a clinic gives tokens: sessions checked, sorted, or turned off', () {
+    expect(tokenKinds.contains('dentist') && !tokenKinds.contains('salon'), isTrue);
+    expect(tokenSessionInputs(null), defaultTokenSessions);
+    expect(tokenSessionInputs({'sessions': [{'name': 'Evening', 'start': '17:00', 'end': '21:00', 'limit': 40}]}).single.limit, '40');
+    final ok = tokenSetupFields(on: true, minutes: '12', sessions: [
+      (name: ' Evening ', start: '17:00', end: '21:00', limit: '40'),
+      (name: 'Morning', start: '09:30', end: '13:00', limit: '30'),
+    ]);
+    expect(ok.error, isNull);
+    expect(ok.body, {'minutes': 12, 'sessions': [
+      {'name': 'Morning', 'start': '09:30', 'end': '13:00', 'limit': 30},
+      {'name': 'Evening', 'start': '17:00', 'end': '21:00', 'limit': 40},
+    ]});
+    expect(tokenSetupFields(on: false, minutes: '', sessions: const []), (body: null, error: null));
+    expect(tokenSetupFields(on: true, minutes: '2', sessions: defaultTokenSessions).error, 'Minutes per patient: 3 to 60');
+    expect(tokenSetupFields(on: true, minutes: '10', sessions: [(name: 'Quick', start: '09:00', end: '09:15', limit: '5')]).error, 'Quick must be at least 30 minutes long');
+    expect(tokenSetupFields(on: true, minutes: '10', sessions: [(name: 'A1', start: '09:00', end: '13:00', limit: '5'), (name: 'B1', start: '12:00', end: '15:00', limit: '5')]).error, 'Sessions must not overlap');
+    expect(queueLine({'serving': 0, 'taken': 12, 'next_token': 13}), 'Not started · 12 tokens');
+    expect(queueLine({'serving': 7, 'taken': 12, 'next_token': 14}), 'Now serving 7 · 13 given');
+  });
 }
