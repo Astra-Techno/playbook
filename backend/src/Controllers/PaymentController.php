@@ -83,6 +83,10 @@ class PaymentController {
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER     => $headers,
             CURLOPT_SSL_VERIFYPEER => true,
+            // Fail fast on a stuck connection, and use IPv4: on some hosts an IPv6 attempt stalls
+            // for seconds before falling back, which the customer sees as a slow Pay button.
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
             CURLOPT_TIMEOUT        => 15,
         ]);
 

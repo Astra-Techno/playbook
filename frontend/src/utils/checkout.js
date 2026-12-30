@@ -5,16 +5,20 @@ import { reactive } from 'vue'
 import axios from 'axios'
 import { dayTermLines } from './hall'
 
+// A note over the page while the order is made and the payment page opens (PayReview shows it).
+export const payNote = reactive({ text: '' })
 export const review = reactive({ open: false, quote: null, type: '', payload: null, summary: [], terms: [], place: null, start: null, end: null, resolve: null })
 
-const loadCashfree = () => new Promise((resolve) => {
+// Loaded once; a failed load is tried again next time.
+let sdkLoad = null
+const loadCashfree = () => sdkLoad || (sdkLoad = new Promise((resolve) => {
     if (window.Cashfree) { resolve(true); return }
     const s = document.createElement('script')
     s.src = 'https://sdk.cashfree.com/js/v3/cashfree.js'
     s.onload = () => resolve(true)
-    s.onerror = () => resolve(false)
+    s.onerror = () => { sdkLoad = null; resolve(false) }
     document.head.appendChild(s)
-})
+}))
 
 const failure = (e, fallback) => e?.response?.data?.message || e?.response?.data?.error || fallback
 
@@ -95,23 +99,32 @@ async function payOnce({ type, payload, summary = [], eventStart = null, place =
         quote = (await axios.post('/payments/quote', { type, payload })).data
     } catch (e) { return { ok: false, error: failure(e, 'The price could not be worked out. Try again.') } }
 
+    // Cashfree's script downloads while the customer reads the price, not after they tap Pay.
+    const sdk = loadCashfree()
     const accepted = await ask(quote, type, summary, eventStart, { place, start, end, payload })
     if (!accepted) return { ok: false, cancelled: true }
     quote = accepted.quote
 
-    let order
+    payNote.text = 'Opening secure payment…'
     try {
-        order = await createOrder({ amount: quote.amount, type, payload: accepted.payload, quote_hash: quote.quote_hash, idempotency_key: idempotencyKey() })
-    } catch (e) { return { ok: false, error: failure(e, 'The payment could not be started. Nothing was charged.') } }
+        let order
+        try {
+            order = await createOrder({ amount: quote.amount, type, payload: accepted.payload, quote_hash: quote.quote_hash, idempotency_key: idempotencyKey() })
+        } catch (e) { return { ok: false, error: failure(e, 'The payment could not be started. Nothing was charged.') } }
 
-    if (!order.demo) {
-        if (!(await loadCashfree())) return { ok: false, error: 'The payment page could not open. Check your internet.' }
-        const result = await window.Cashfree({ mode: order.env }).checkout({ paymentSessionId: order.payment_session_id, redirectTarget: '_modal' })
-            .catch(() => ({ error: { message: 'Payment window closed' } }))
-        if (result?.error) return { ok: false, cancelled: true, error: result.error.message }
+        if (!order.demo) {
+            if (!(await sdk)) return { ok: false, error: 'The payment page could not open. Check your internet.' }
+            payNote.text = '' // Cashfree's window covers the page from here
+            const result = await window.Cashfree({ mode: order.env }).checkout({ paymentSessionId: order.payment_session_id, redirectTarget: '_modal' })
+                .catch(() => ({ error: { message: 'Payment window closed' } }))
+            if (result?.error) return { ok: false, cancelled: true, error: result.error.message }
+        }
+        payNote.text = 'Confirming your payment…'
+        try {
+            const verified = (await axios.post('/payments/verify', { order_id: order.order_id })).data
+            return { ok: true, verified, demo: !!order.demo }
+        } catch (e) { return { ok: false, error: failure(e, 'The payment is being checked. If money left your account, it is booked or refunded.') } }
+    } finally {
+        payNote.text = ''
     }
-    try {
-        const verified = (await axios.post('/payments/verify', { order_id: order.order_id })).data
-        return { ok: true, verified, demo: !!order.demo }
-    } catch (e) { return { ok: false, error: failure(e, 'The payment is being checked. If money left your account, it is booked or refunded.') } }
 }
