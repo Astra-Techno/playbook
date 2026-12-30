@@ -11,7 +11,7 @@ import { useToastStore } from '../../stores/toast'
 import { rupees, clock } from '../../utils/format'
 import { savedSpot } from '../../utils/where'
 import {
-    maxServices, menuOf, closedDaysOf, bookingDays, firstOpenDay, picked, freeTimes, timeGroups, noTimesReason,
+    maxServices, menuOf, closedDaysOf, bookingDays, firstOpenDay, picked, freeTimes, slotHours, openHour, noTimesReason,
     bookBody, windowsOf, noWindowsReason, reach, reachLine, addressError, visitBookBody, durationWord, ymd,
 } from '../../utils/timeslots'
 import { weekday } from '../../utils/when'
@@ -43,7 +43,11 @@ let request = 0
 
 const choice = computed(() => picked(menu.value, ids.value))
 const times = computed(() => (props.visit ? windowsOf(reply.value).filter(w => w.free).map(w => w.from) : freeTimes(reply.value)))
-const groups = computed(() => (props.visit ? [] : timeGroups(times.value)))
+const hours = computed(() => (props.visit ? [] : slotHours(reply.value)))
+const hourPick = ref(null) // index of the hour shown; null opens one with free times
+const shownHour = computed(() => Math.min(Math.max(hourPick.value ?? openHour(hours.value, time.value), 0), Math.max(hours.value.length - 1, 0)))
+const quarters = computed(() => hours.value[shownHour.value]?.times || [])
+const freeWord = (n) => (n ? `${n} ${t('free')}` : t('Full'))
 const windows = computed(() => windowsOf(reply.value))
 const reason = computed(() => (props.visit ? noWindowsReason(reply.value) : noTimesReason(reply.value)))
 const chosenWindow = computed(() => windows.value.find(w => w.from === time.value))
@@ -65,6 +69,7 @@ async function loadTimes() {
         const res = await axios.get(`/places/${props.place.id}/${props.visit ? 'windows' : 'slots'}`, { params: { date: ymd(day.value), services: ids.value.join(',') } })
         if (mine !== request) return
         reply.value = res.data
+        hourPick.value = null
         if (!times.value.includes(time.value)) time.value = null
     } catch { if (mine === request) reply.value = null } finally { if (mine === request) loading.value = false }
 }
@@ -154,12 +159,27 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
                 </div>
             </template>
             <template v-else>
-                <div v-for="[part, list] in groups" :key="part" class="mb-3">
-                    <p class="mb-1.5 text-[12.5px] font-semibold text-on-surface-variant">{{ t(part) }}</p>
-                    <div class="grid grid-cols-4 gap-2">
-                        <button v-for="x in list" :key="x" type="button" :aria-pressed="time === x" class="h-10 rounded-xl border text-[13.5px] font-semibold"
-                            :class="time === x ? 'border-primary bg-primary text-white' : 'border-surface-variant/60 text-on-surface'" @click="time = x">{{ clock(x) }}</button>
-                    </div>
+                <!-- Row 1: the hours, swiped sideways. Row 2: that hour's 15-minute times. -->
+                <div class="scrollbar-hide -mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
+                    <button v-for="(h, i) in hours" :key="h.hour" type="button" :aria-pressed="i === shownHour"
+                        :aria-label="`${clock(`${h.hour}:00`)}, ${freeWord(h.free)}`"
+                        class="flex h-[58px] w-[74px] shrink-0 flex-col items-center justify-center rounded-xl border transition-colors"
+                        :class="i === shownHour ? 'border-primary bg-primary text-white' : h.free ? 'border-[#E3DCCD] bg-white text-on-surface' : 'border-[#F1F1F4] bg-[#F1F1F4] text-on-surface-variant'"
+                        @click="hourPick = i">
+                        <span class="text-[14px] font-bold">{{ clock(`${h.hour}:00`) }}</span>
+                        <span class="text-[11px] font-semibold" :class="i === shownHour ? 'text-white/85' : h.free ? 'text-free' : 'text-on-surface-variant'">{{ freeWord(h.free) }}</span>
+                    </button>
+                </div>
+                <div class="mt-2.5 grid grid-cols-4 gap-2">
+                    <button v-for="q in quarters" :key="q.time" type="button" :disabled="!q.free" :aria-pressed="time === q.time"
+                        :aria-label="q.free ? clock(q.time) : `${clock(q.time)}, ${t('Taken')}`"
+                        class="h-10 rounded-[10px] border text-[13.5px] font-semibold tabular-nums transition-colors"
+                        :class="time === q.time ? 'border-primary bg-primary text-white' : q.free ? 'border-[#E3DCCD] bg-white text-on-surface' : 'cursor-not-allowed border-[#F1F1F4] bg-[#F1F1F4] text-on-surface-variant line-through'"
+                        @click="time = q.time">{{ clock(q.time) }}</button>
+                </div>
+                <div class="mt-2.5 flex items-center gap-4 text-[12px] text-on-surface-variant">
+                    <span class="flex items-center gap-1.5"><i class="inline-block h-3.5 w-3.5 rounded border border-[#E3DCCD] bg-white" />{{ t('Free') }}</span>
+                    <span class="flex items-center gap-1.5"><i class="inline-block h-3.5 w-3.5 rounded bg-[#F1F1F4]" />{{ t('Taken') }}</span>
                 </div>
             </template>
         </template>

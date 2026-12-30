@@ -2,6 +2,7 @@
 // Generated; a test checks that every key in the screens has a row here.
 
 const playerTamil = <String, String>{
+  '{0} free': '{0} காலி',
   // Trust and help (step 6)
   '{0} days': '{0} நாட்கள்',
   'My refund has not come': 'என் பணம் இன்னும் திரும்ப வரவில்லை',

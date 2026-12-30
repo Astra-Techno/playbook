@@ -33,6 +33,7 @@ class _AppointmentViewState extends State<AppointmentView> {
   bool _loadingTimes = false;
   String? _timesError;
   String? _time;
+  int? _hour; // index of the hour shown; null opens one with free times
   int _request = 0;
 
   Map get _place => (widget.data['place'] as Map?) ?? const {};
@@ -74,6 +75,7 @@ class _AppointmentViewState extends State<AppointmentView> {
       if (!mounted || request != _request) return;
       setState(() {
         _slots = res.data;
+        _hour = null;
         final free = _visit ? [for (final w in windowsOf(_slots)) if (w.free) w.from] : freeTimes(_slots);
         if (!free.contains(_time)) _time = null;
         _loadingTimes = false;
@@ -411,33 +413,65 @@ class _AppointmentViewState extends State<AppointmentView> {
     if (_timesError != null) return LoadError(message: _timesError!, onRetry: _loadTimes);
     final reason = noTimesReason(_slots);
     if (reason != null) return Text(reason, style: note);
+    final hours = slotHours(_slots);
+    if (hours.isEmpty) return const SizedBox.shrink();
+    final shown = (_hour ?? openHour(hours, _time)).clamp(0, hours.length - 1);
+    final quarters = hours[shown].times;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final (part, list) in timeGroups(freeTimes(_slots))) ...[
-          Padding(
-            padding: const EdgeInsets.only(top: 4, bottom: 6),
-            child: Text(
-              part,
-              style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+        // Row 1: the hours, swiped sideways. Row 2: that hour's 15-minute times.
+        SizedBox(
+          height: 58,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            itemCount: hours.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (_, i) => _HourTab(
+              label: clock('${hours[i].hour}:00'),
+              free: hours[i].free,
+              selected: i == shown,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() => _hour = i);
+              },
             ),
           ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final t in list)
-                ChoiceChip(
-                  label: Text(clock(t)),
-                  selected: _time == t,
-                  onSelected: (_) {
-                    HapticFeedback.selectionClick();
-                    setState(() => _time = t);
-                  },
-                ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            for (var i = 0; i < 4; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(
+                child: i < quarters.length
+                    ? _TimeCell(
+                        label: clock(quarters[i].time),
+                        free: quarters[i].free,
+                        selected: _time == quarters[i].time,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _time = quarters[i].time);
+                        },
+                      )
+                    : const SizedBox(height: 40),
+              ),
             ],
-          ),
-        ],
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            const _Key(color: Colors.white, border: true),
+            const SizedBox(width: 6),
+            Text(tr('Free'), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+            const SizedBox(width: 16),
+            const _Key(color: Color(0xFFF1F1F4)),
+            const SizedBox(width: 6),
+            Text(tr('Taken'), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+          ],
+        ),
       ],
     );
   }
@@ -819,4 +853,130 @@ class AppointmentCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One hour, with how many of its times are still free; a full hour is greyed.
+class _HourTab extends StatelessWidget {
+  const _HourTab({required this.label, required this.free, required this.selected, required this.onTap});
+  final String label;
+  final int free;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final full = free == 0;
+    final fill = selected ? AppColors.primary : (full ? const Color(0xFFF1F1F4) : Colors.white);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$label, ${full ? tr('Full') : trf('{0} free', [free])}',
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            width: 74,
+            decoration: BoxDecoration(
+              color: fill,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: selected ? AppColors.primary : (full ? const Color(0xFFF1F1F4) : const Color(0xFFE3DCCD))),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? Colors.white : (full ? AppColors.textMuted : AppColors.textPrimary),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  full ? tr('Full') : trf('{0} free', [free]),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? Colors.white.withValues(alpha: 0.85) : (full ? AppColors.textMuted : AppColors.secondary),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One start time: free (tap to choose), chosen (navy), or taken (grey, crossed out).
+class _TimeCell extends StatelessWidget {
+  const _TimeCell({required this.label, required this.free, required this.selected, required this.onTap});
+  final String label;
+  final bool free;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = selected ? AppColors.primary : (free ? Colors.white : const Color(0xFFF1F1F4));
+    final ink = selected ? Colors.white : (free ? AppColors.textPrimary : AppColors.textMuted);
+    return Semantics(
+      button: free,
+      selected: selected,
+      enabled: free,
+      label: free ? label : '$label, ${tr('Taken')}',
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          onTap: free ? onTap : null,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: fill,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: selected ? AppColors.primary : (free ? const Color(0xFFE3DCCD) : const Color(0xFFF1F1F4))),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: ink,
+                    decoration: free ? null : TextDecoration.lineThrough,
+                    decorationColor: AppColors.textMuted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Key extends StatelessWidget {
+  const _Key({required this.color, this.border = false});
+  final Color color;
+  final bool border;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 14,
+        height: 14,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(4),
+          border: border ? Border.all(color: const Color(0xFFE3DCCD)) : null,
+        ),
+      );
 }

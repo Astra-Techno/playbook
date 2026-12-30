@@ -141,4 +141,28 @@ void main() {
     expect(card.line, '10–11 AM · Hair colour · ₹500 at the shop');
     expect(card.route, '/appointments/126');
   });
+
+  test('times come by hour, taken ones kept so they show greyed', () {
+    final reply = {
+      'times': [
+        {'time': '09:00', 'free': false},
+        {'time': '09:15', 'free': true},
+        {'time': '09:30', 'free': false},
+        {'time': '09:45', 'free': true},
+        {'time': '10:00', 'free': false},
+        {'time': '10:15', 'free': false},
+        {'time': '14:30', 'free': true},
+      ],
+    };
+    final hours = slotHours(reply);
+    expect([for (final h in hours) h.hour], [9, 10, 14]);
+    expect(hours[0].times.length, 4, reason: 'every quarter-hour stays');
+    expect(hours[0].free, 2);
+    expect(hours[1].free, 0, reason: 'a full hour still shows, greyed');
+    expect(slotTimes(reply).where((t) => !t.free).length, 4);
+    expect(openHour(hours, null), 0, reason: 'opens the first hour with a free time');
+    expect(openHour(hours, '14:30'), 2, reason: 'opens the hour of the chosen time');
+    expect(openHour(slotHours({'times': [{'time': '10:00', 'free': false}, {'time': '11:00', 'free': true}]}), null), 1);
+    expect(slotHours(null), isEmpty);
+  });
 }
