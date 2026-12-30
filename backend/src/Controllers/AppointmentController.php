@@ -38,7 +38,7 @@ class AppointmentController
                 $team = $court && $user && StaffAccess::canAtVenue($db, $placeId, $user, 'bookings');
                 if (!$court || (!$team && (!VenuePublicationPolicy::visible($court) || !Appointment::bookable($court['category'])))) throw new DomainException('Place not found', 404);
                 $ids = array_filter(explode(',', (string)($_GET['services'] ?? '')), 'strlen');
-                return Appointment::slots($db, $court, (string)($_GET['date'] ?? ''), array_values($ids), DayBooking::now(), $team);
+                return Appointment::slots($db, $court, (string)($_GET['date'] ?? ''), array_values($ids), DayBooking::now(), $team, $_GET['person'] ?? null);
             }, false);
             return;
         }

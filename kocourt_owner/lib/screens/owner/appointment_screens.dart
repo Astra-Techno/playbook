@@ -618,6 +618,7 @@ class _AppointmentDayScreenState extends State<AppointmentDayScreen> {
                 '“${a['note']}”',
                 style: const TextStyle(fontStyle: FontStyle.italic, color: AppColors.textSecondary),
               ),
+            if (withPerson(a, t: ot) != null) Text(withPerson(a, t: ot)!, style: const TextStyle(fontWeight: FontWeight.w600)),
             if (dropOff && !cancelled) Text(readyByLine(a, t: ot), style: const TextStyle(fontWeight: FontWeight.w600)),
             if (pickup != null)
               Text(

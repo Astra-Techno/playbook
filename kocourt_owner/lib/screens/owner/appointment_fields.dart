@@ -284,3 +284,37 @@ String queueLine(Map q, {String Function(String) t = _same}) {
   if (serving <= 0) return t('Not started · {0} tokens').replaceAll('{0}', '$taken');
   return t('Now serving {0} · {1} given').replaceAll('{0}', '$serving').replaceAll('{1}', '$top');
 }
+
+// ── People customers can pick, and a gap between customers ─────────────────
+
+/// Minutes a business can keep free after each customer (AppointmentPeople::GAPS).
+const gapChoices = [0, 5, 10, 15];
+
+/// The people stored for a business, as {id, name}.
+List<({int? id, String name})> peopleInputs(Object? people) => [
+  if (people is List)
+    for (final p in people)
+      if (p is Map) (id: (p['id'] as num?)?.toInt(), name: '${p['name'] ?? ''}'),
+];
+
+/// The people part of PUT /places/:id/setup, or the first thing wrong with it.
+({List<Map<String, dynamic>>? body, String? error}) peopleFields(List<({int? id, String name})> people) {
+  final out = <Map<String, dynamic>>[];
+  final seen = <String>{};
+  for (final p in people) {
+    final name = p.name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (name.isEmpty) continue;
+    if (name.length < 2 || name.length > 40) return (body: null, error: 'Give each person a name (2 to 40 letters)');
+    if (!seen.add(name.toLowerCase())) return (body: null, error: '$name is listed twice');
+    out.add({if (p.id != null) 'id': p.id, 'name': name});
+  }
+  if (out.length > 10) return (body: null, error: 'Up to 10 people');
+  return (body: out, error: null);
+}
+
+/// On the day's list: "with Ravi".
+String? withPerson(Map a, {String Function(String) t = _same}) {
+  final p = a['person'];
+  return p is Map ? t('with {0}').replaceAll('{0}', '${p['name']}') : null;
+}
+

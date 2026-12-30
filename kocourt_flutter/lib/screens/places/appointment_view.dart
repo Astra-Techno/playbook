@@ -45,6 +45,9 @@ class _AppointmentViewState extends State<AppointmentView> {
   /// A clinic that gives tokens: pick a session; services are optional.
   bool get _tokens => !_visit && isTokenClinic(widget.data['appointment'] as Map?);
   int? _session;
+  /// The person the customer wants, or null for anyone free.
+  int? _person;
+  List<Map<String, dynamic>> get _people => _visit || _tokens ? const [] : peopleOf(widget.data['appointment'] as Map?);
   Map get _appointment => (widget.data['visit'] ?? widget.data['appointment']) as Map? ?? const {};
   List<Map<String, dynamic>> get _menu => menuOf(_appointment);
   final _menuKey = GlobalKey();
@@ -76,6 +79,7 @@ class _AppointmentViewState extends State<AppointmentView> {
         params: {
           'date': bookBody(day: _day, time: '', serviceIds: const [])['date'],
           'services': _picked.join(','),
+          if (_person != null) 'person': _person,
         },
       );
       if (!mounted || request != _request) return;
@@ -153,6 +157,8 @@ class _AppointmentViewState extends State<AppointmentView> {
         total: choice.total,
         dropOff: _dropOff,
         pickup: offersPickup(widget.data['appointment'] as Map?),
+        personId: _person,
+        withWhom: _people.isEmpty ? null : withWhom(_people, _person),
         session: session,
       ),
     );
@@ -269,6 +275,29 @@ class _AppointmentViewState extends State<AppointmentView> {
                               PlaceHeading(_visit ? tr('Choose jobs') : _tokens ? tr('Services (optional)') : tr('Choose services')),
                               const SizedBox(height: 8),
                               for (final m in menu) _serviceRow(m),
+                              const SizedBox(height: 20),
+                            ],
+                            if (_people.isNotEmpty) ...[
+                              PlaceHeading(tr('Who would you like?')),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  for (final p in [null, ..._people])
+                                    ChoiceChip(
+                                      label: Text(p == null ? tr('Anyone free') : '${p['name']}'),
+                                      selected: _person == (p?['id'] as num?)?.toInt(),
+                                      onSelected: (_) {
+                                        setState(() {
+                                          _person = (p?['id'] as num?)?.toInt();
+                                          _time = null;
+                                        });
+                                        _loadTimes();
+                                      },
+                                    ),
+                                ],
+                              ),
                               const SizedBox(height: 20),
                             ],
                             PlaceHeading(tr('Choose a day')),
@@ -636,7 +665,12 @@ class _ConfirmSheet extends StatefulWidget {
     this.dropOff = false,
     this.pickup = false,
     this.session,
+    this.personId,
+    this.withWhom,
   });
+  /// The person asked for (null: anyone free), and "with Ravi" for the sheet.
+  final int? personId;
+  final String? withWhom;
   /// A token clinic's session, when taking a token.
   final Map<String, dynamic>? session;
   final bool dropOff;
@@ -687,6 +721,7 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
           note: _note.text,
           pickupAddress: _pickMeUp ? _address.text : null,
           dropBack: _dropBack,
+          personId: widget.personId,
         ),
       );
       if (!mounted) return;
@@ -722,7 +757,7 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
       title: widget.dropOff ? tr('Book this drop-off?') : tr('Book this time?'),
       subtitle: widget.dropOff
           ? '${widget.place}\n${trDay(widget.day)}, ${trf('drop off {0}', [clock(widget.time)])} · ${trf('ready by about {0}', [readyAbout(widget.time, widget.minutes)])}'
-          : '${widget.place}\n${trDay(widget.day)}, ${clock(widget.time)} · ${durationWord(widget.minutes)}',
+          : '${widget.place}\n${trDay(widget.day)}, ${clock(widget.time)} · ${durationWord(widget.minutes)}${widget.withWhom == null ? '' : ' · ${widget.withWhom}'}',
       submitLabel: _busy ? tr('Booking…') : widget.dropOff ? tr('Book drop-off') : tr('Book appointment'),
       onSubmit: _busy ? null : _send,
       children: [
@@ -843,6 +878,7 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
         if (start != null && a['dropoff'] == true) TicketFact(tr('Drop off'), clock(start)),
         if (a['dropoff'] == true && readyLine(a).isNotEmpty) TicketFact(tr('Ready'), readyLine(a)),
         if (start != null && a['dropoff'] != true && a['token'] == null) TicketFact(tr('Time'), ticketTimeRange(start, end)),
+        if (a['person'] is Map) TicketFact(tr('With'), '${(a['person'] as Map)['name']}'),
         TicketFact(tr('To pay'), a['token'] is Map && (num.tryParse('${a['total']}') ?? 0) == 0 ? tr('At the clinic') : rupees(a['total'])),
       ],
       qrPayload: live ? _pass.$1 : null,

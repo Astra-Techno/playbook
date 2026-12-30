@@ -99,3 +99,14 @@ Bike, car, auto-rickshaw and car AC service (`Appointment::DROPOFF_KINDS`) are n
 - **Ticket:** Drop off, Ready by, and the pickup address.
 - **Server:** `bookings.ready_by`, `pickup_address`, `drop_back`; `POST /appointments/:id/ready-by {ready_by}`; mark `ready`; `slots` and `setup` say `dropoff`, and `setup` says `pickup`. Room is still counted by bays over the work's minutes.
 
+
+## 8. Picking a person, and a gap between customers (migration 076, schema v69)
+
+For salons, beauty parlours, spas and barbers.
+
+- **People.** In Business setup the business can list up to 10 people who take bookings (names of 2 to 40 letters, no repeats). They are kept in `appointment_people`. A person left out of the list is hidden, not deleted, so old bookings keep the name. Once people are listed, each one serves one customer at a time, so the number of people sets how many can be booked at once and the "at once" field is hidden.
+- **Customers pick** "Anyone free" or a name, after choosing services. `GET /places/:id/slots?person=ID` shows the times that person is free. The booking body takes `person_id`. "Anyone free" goes to the free person with the fewest appointments that day. The booking stores `bookings.person_id`, and the ticket, the business's day list and the business's alert say "with Ravi".
+- **Old bookings with no person** (from before people were listed) still take a chair: a time is free only if enough people are left over for them.
+- **Gap between customers.** 0, 5, 10 or 15 minutes (`booking_profiles.gap_minutes`) kept free after every appointment, for cleaning or setting up. A new booking needs its own time and the gap after it free, but the gap may run past closing time. It also applies to businesses with no people listed.
+- **Not shown** for token clinics (see TOKENS.md) or home visits.
+- The logic is in `AppointmentPeople::freeAt`; tests are in `tests/appointment_people_test.php` and `tests/appointment_people_mysql_test.php`.

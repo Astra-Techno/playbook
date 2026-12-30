@@ -331,12 +331,13 @@ String? noTimesReason(Object? reply) {
 }
 
 /// The body for POST /places/:id/appointments.
-Map<String, dynamic> bookBody({required DateTime day, required String time, required List<int> serviceIds, String note = '', String? pickupAddress, bool dropBack = false}) => {
+Map<String, dynamic> bookBody({required DateTime day, required String time, required List<int> serviceIds, String note = '', String? pickupAddress, bool dropBack = false, int? personId}) => {
   'date': '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}',
   'time': time,
   'service_ids': serviceIds,
   if (note.trim().isNotEmpty) 'note': note.trim(),
   if ((pickupAddress ?? '').trim().isNotEmpty) 'pickup': {'address': pickupAddress!.trim(), 'drop': dropBack},
+  'person_id': ?personId,
 };
 
 // ── Vehicles left for the day ──────────────────────────────────────────────
@@ -450,3 +451,19 @@ String tokenQueueLine(Map token) {
   final ahead = (token['ahead'] as num?)?.toInt() ?? 0;
   return '${trf('Now serving token {0}', ['$serving'])} · ${ahead == 0 ? tr('you are next') : trf('{0} ahead of you', ['$ahead'])}';
 }
+
+// ── Picking a person ───────────────────────────────────────────────────────
+
+/// The people a business lists for customers to pick: [{id, name}].
+List<Map<String, dynamic>> peopleOf(Map? appointment) => [
+  if (appointment?['people'] is List)
+    for (final p in appointment!['people'] as List)
+      if (p is Map && p['id'] is num) Map<String, dynamic>.from(p),
+];
+
+/// "with Ravi", or "with anyone free" when the customer did not mind.
+String withWhom(List<Map<String, dynamic>> people, int? personId) {
+  final p = people.where((x) => x['id'] == personId).firstOrNull;
+  return p == null ? tr('with anyone free') : trf('with {0}', ['${p['name']}']);
+}
+

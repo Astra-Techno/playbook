@@ -167,4 +167,16 @@ void main() {
     expect(queueLine({'serving': 0, 'taken': 12, 'next_token': 13}), 'Not started · 12 tokens');
     expect(queueLine({'serving': 7, 'taken': 12, 'next_token': 14}), 'Now serving 7 · 13 given');
   });
+
+  test('the people customers can pick, and a gap between customers', () {
+    expect(gapChoices, [0, 5, 10, 15]);
+    expect(peopleInputs([{'id': 3, 'name': 'Ravi'}]).single, (id: 3, name: 'Ravi'));
+    final ok = peopleFields([(id: 3, name: ' Ravi '), (id: null, name: 'Selvi  K'), (id: null, name: '')]);
+    expect(ok.error, isNull);
+    expect(ok.body, [{'id': 3, 'name': 'Ravi'}, {'name': 'Selvi K'}]);
+    expect(peopleFields([(id: null, name: 'Ravi'), (id: null, name: 'ravi')]).error, 'ravi is listed twice');
+    expect(peopleFields([(id: null, name: 'R')]).error, 'Give each person a name (2 to 40 letters)');
+    expect(withPerson({'person': {'id': 3, 'name': 'Ravi'}}), 'with Ravi');
+    expect(withPerson({}), isNull);
+  });
 }
