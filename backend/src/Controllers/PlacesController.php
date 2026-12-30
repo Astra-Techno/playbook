@@ -11,7 +11,13 @@ class PlacesController
     // Free tier: $200/month credit. Each Nearby Search = $0.032 (Basic fields are FREE with New API)
     // We make 2 calls per location. Hard stop at 6,000 calls/month to stay within free $200 credit.
     private const QUOTA_LIMIT = 6000;
-    private const QUOTA_ALERT = 5500; // send alert email at 5,500 calls
+
+    /** Google calls allowed a month: GOOGLE_PLACES_MONTHLY_LIMIT in .env, else 6,000. */
+    private static function monthlyLimit(): int
+    {
+        $v = (int)(getenv('GOOGLE_PLACES_MONTHLY_LIMIT') ?: 0);
+        return $v > 0 ? $v : self::QUOTA_LIMIT;
+    }
 
     /**
      * Google searches for each section of Home other than sports, one per kind of business
@@ -186,22 +192,10 @@ class PlacesController
             return;
         }
 
-        if ($section === 'sports') {
-            $places = self::inSection($this->getFromCache($lat, $lng), 'sports');
-            // Re-fetch only when cache is empty (getFromCache already excludes entries older than 60 days)
-            if (count($places) === 0 && $this->hasApiKey() && !$this->isQuotaExceeded()) {
-                $raw = $this->fetchFromGoogle($lat, $lng);
-                if (!empty($raw)) {
-                    $this->storePlaces($raw);
-                    $places = self::inSection($this->getFromCache($lat, $lng), 'sports');
-                }
-            }
-        } else {
-            if ($this->hasApiKey() && !$this->isQuotaExceeded() && !$this->searchedRecently($lat, $lng, $section)) {
-                $this->storePlaces($this->fetchSection($lat, $lng, $section), true);
-                $this->markSearched($lat, $lng, $section);
-            }
-            $places = self::inSection($this->getFromCache($lat, $lng), $section);
+        // Only what the one-time Tamil Nadu fetch stored (GET /admin/prefetch-tamilnadu): Google is
+        // never searched again from a customer's visit.
+        $places = self::inSection($this->getFromCache($lat, $lng), $section);
+        if ($section !== 'sports') {
             foreach ($places as &$p) $p['kind_label'] = BusinessCategory::label((string)$p['type']);
             unset($p);
         }
@@ -220,6 +214,36 @@ class PlacesController
         unset($p);
 
         echo json_encode(['places' => array_values($places)]);
+    }
+
+    /**
+     * Search's "On Google Maps, not on KoCourt yet": stored Google places near the customer that
+     * match the words, nearest first (at most 10). Read from what the one-time Tamil Nadu fetch
+     * stored: a search never calls Google.
+     */
+    public function forSearch(string $q, ?string $section, float $lat, float $lng): array
+    {
+        require_once __DIR__ . '/../Discovery.php';
+        if ($q === '' && $section === null) return [];
+        $places = $this->getFromCache($lat, $lng);
+        if ($section !== null) $places = self::inSection($places, $section);
+        $out = [];
+        foreach ($places as $p) {
+            $type = (string)($p['type'] ?? '');
+            $known = isset(BusinessCategory::ALL[$type]);
+            // A sports place matches by its sport ("badminton"); any other by its kind or its everyday words.
+            $card = ['name' => (string)$p['name'], 'kind' => $known ? BusinessCategory::label($type) : $type,
+                'kind_ta' => $known ? BusinessCategory::label($type, 'ta') : '', 'category' => $type,
+                'section' => $known ? (string)(BusinessCategory::ALL[$type]['sector'] ?? 'sports') : 'sports', 'location' => (string)($p['address'] ?? '')];
+            if ($q !== '' && !Discovery::matches($card, $q, ['type' => $type])) continue;
+            $p['kind_label'] = $known ? BusinessCategory::label($type) : '';
+            $p['distance_km'] = round($this->haversine($lat, $lng, (float)$p['lat'], (float)$p['lng']), 1);
+            $p['image_url'] = !empty($p['photo_reference']) ? '/api/place-photo?ref=' . urlencode($p['photo_reference']) : self::fallbackImage($type);
+            unset($p['photo_reference']);
+            $out[] = $p;
+        }
+        usort($out, fn($a, $b) => $a['distance_km'] <=> $b['distance_km']);
+        return array_slice($out, 0, 10);
     }
 
     // ── POST /service-requests ───────────────────────────────────────────────
@@ -320,16 +344,7 @@ class PlacesController
      * Streams a plain-text progress log as it seeds each city.
      * Set PREFETCH_SECRET env var to override the default key.
      */
-    public function prefetchTamilnadu(): void
-    {
-        $secret = getenv('PREFETCH_SECRET') ?: 'kocourt_prefetch';
-        if (($_GET['key'] ?? '') !== $secret) {
-            http_response_code(403);
-            echo json_encode(['error' => 'Forbidden']);
-            return;
-        }
-
-        $cities = [
+    public const TN_TOWNS = [
             ['Chennai',13.0827,80.2707],['Coimbatore',11.0168,76.9558],['Madurai',9.9252,78.1198],
             ['Trichy',10.7905,78.7047],['Salem',11.6643,78.1460],['Tirunelveli',8.7139,77.7567],
             ['Vellore',12.9165,79.1325],['Erode',11.3410,77.7172],['Tiruppur',11.1085,77.3411],
@@ -358,50 +373,66 @@ class PlacesController
             ['Vaniyambadi',12.6840,78.6230],['Jolarpettai',12.5600,78.5767],['Harur',12.0516,78.4794],
             ['Bargur',12.1992,78.2339],['Arani',12.6701,79.2814],['Cheyyar',12.6543,79.5460],
             ['Gingee',12.2531,79.4167],['Tindivanam',12.2432,79.6569],['Ulundurpet',11.6725,79.3227],
-        ];
+    ];
 
+    /** GET /admin/prefetch-tamilnadu: the one-time fetch, as text that streams while it runs. */
+    public function prefetchTamilnadu(): void
+    {
+        $secret = getenv('PREFETCH_SECRET') ?: 'kocourt_prefetch';
+        if (($_GET['key'] ?? '') !== $secret) {
+            http_response_code(403);
+            echo json_encode(['error' => 'Forbidden']);
+            return;
+        }
+        // Long: keep going when the page is closed. Stopped early, the next run carries on.
+        @set_time_limit(0);
+        ignore_user_abort(true);
         header('Content-Type: text/plain; charset=utf-8');
         header('X-Accel-Buffering: no'); // disable nginx buffering so lines stream live
         ob_implicit_flush(true);
         @ob_end_flush();
-
-        $total = 0; $skipped = 0;
-        echo "KoCourt — Tamil Nadu prefetch (" . count($cities) . " cities)\n";
-        echo str_repeat('-', 50) . "\n";
-
-        foreach ($cities as [$name, $lat, $lng]) {
-            $count = $this->prefetchCity((float)$lat, (float)$lng);
-            if ($count === 0) {
-                echo "  SKIP  $name (no API key or quota exceeded)\n";
-                $skipped++;
-            } else {
-                echo "  OK    $name → $count places\n";
-                $total += $count;
-            }
-            flush();
-            sleep(1);
-        }
-
-        echo str_repeat('-', 50) . "\n";
-        echo "Done. $total new places stored, $skipped skipped.\n";
+        $this->fetchTamilNadu(function (string $line) { echo $line; flush(); });
     }
 
     /**
-     * Pre-seed the cache for a specific lat/lng (used by CLI/HTTP prefetch).
-     * Always fetches from Google — no cache skip so new queries pick up
-     * venues missed on previous runs. storePlaces uses ON DUPLICATE KEY UPDATE
-     * so re-inserting the same google_place_id is safe (no duplicates).
-     * Returns number of places fetched (0 if no API key or quota exceeded).
+     * The one-time fetch of Google places for Tamil Nadu: every kind of business (Sports and each
+     * section) for every town in TN_TOWNS, stored for good. A town and section already fetched is
+     * never fetched again, so a run stopped by the monthly limit carries on next time, and a run
+     * after it is complete makes no Google call.
      */
-    public function prefetchCity(float $lat, float $lng): int
+    public function fetchTamilNadu(callable $say): void
     {
-        if (!$this->hasApiKey() || $this->isQuotaExceeded()) return 0;
+        // One time: every kind of business (Sports and each section) for every town, stored for
+        // good. A town and section already fetched is never fetched again, so this can be run again
+        // to carry on after the monthly limit stopped it, and costs nothing once it is complete.
+        $sections = array_merge(['sports'], array_keys(self::SECTION_SEARCHES));
+        $perTown = 5 + array_sum(array_map('count', self::SECTION_SEARCHES));
+        $total = 0; $done = 0; $left = 0;
+        $say("KoCourt — Tamil Nadu one-time fetch: " . count(self::TN_TOWNS) . " towns x " . count($sections) . " sections (about $perTown Google calls a town)\n");
+        if (!$this->hasApiKey()) { $say("No Google Places key on the server. Nothing fetched.\n"); return; }
+        $say(str_repeat('-', 50) . "\n");
 
-        $raw = $this->fetchFromGoogle($lat, $lng);
-        if (!empty($raw)) {
-            $this->storePlaces($raw);
+        foreach (self::TN_TOWNS as [$name, $lat, $lng]) {
+            $found = 0;
+            foreach ($sections as $sec) {
+                if ($this->searchedEver((float)$lat, (float)$lng, $sec)) { $done++; continue; }
+                if ($this->isQuotaExceeded()) { $left++; continue; }
+                $rows = $sec === 'sports' ? $this->fetchFromGoogle((float)$lat, (float)$lng) : $this->fetchSection((float)$lat, (float)$lng, $sec);
+                if ($rows) $this->storePlaces($rows, $sec !== 'sports');
+                // Cut short by the limit: not marked, so the next run fetches it whole.
+                if ($this->isQuotaExceeded()) { $left++; } else { $this->markSearched((float)$lat, (float)$lng, $sec); }
+                $found += count($rows);
+            }
+            $say("  " . str_pad($name, 20) . " $found places\n");
+            $total += $found;
+            flush();
         }
-        return count($raw);
+
+        $say(str_repeat('-', 50) . "\n");
+        $say("Stored $total places. $done town sections were already fetched.\n");
+        $say($left > 0
+            ? "$left town sections are left: this month's Google limit was reached. Run this again next month to finish.\n"
+            : "Tamil Nadu is complete. Google will not be searched again.\n");
     }
 
     // ── Google Places API (New) ───────────────────────────────────────────────
@@ -590,7 +621,7 @@ class PlacesController
         $month = date('Y-m');
         $stmt  = $this->db->prepare("SELECT call_count FROM api_quota WHERE service = 'google_places' AND month = ?");
         $stmt->execute([$month]);
-        return (int)$stmt->fetchColumn() >= self::QUOTA_LIMIT;
+        return (int)$stmt->fetchColumn() >= self::monthlyLimit();
     }
 
     private function incrementQuota(): void
@@ -608,7 +639,7 @@ class PlacesController
         $stmt->execute([$month]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        if ($row && (int)$row['call_count'] >= self::QUOTA_ALERT && !(int)$row['alerted']) {
+        if ($row && (int)$row["call_count"] >= (int)(self::monthlyLimit() * 0.92) && !(int)$row['alerted']) {
             $this->sendQuotaAlert((int)$row['call_count']);
             $this->db->prepare(
                 "UPDATE api_quota SET alerted = 1 WHERE service = 'google_places' AND month = ?"
@@ -620,19 +651,19 @@ class PlacesController
     {
         if (!$this->alertEmail) return;
 
-        $remaining = self::QUOTA_LIMIT - $callCount;
+        $remaining = self::monthlyLimit() - $callCount;
         $month     = date('F Y');
-        $subject   = "KoCourt Alert: Google Places API quota at {$callCount}/" . self::QUOTA_LIMIT;
+        $subject   = "KoCourt Alert: Google Places API quota at {$callCount}/" . self::monthlyLimit();
         $message   = implode("\n", [
             "Google Places API Quota Alert",
             "==============================",
             "",
             "Month    : {$month}",
             "Used     : {$callCount} calls",
-            "Limit    : " . self::QUOTA_LIMIT . " calls (free tier)",
+            "Limit    : " . self::monthlyLimit() . " calls a month",
             "Remaining: {$remaining} calls",
             "",
-            "The API will automatically stop at " . self::QUOTA_LIMIT . " calls to prevent any charges.",
+            "The API will automatically stop at " . self::monthlyLimit() . " calls to prevent any charges.",
             "After that, demo venue data will be shown until next month.",
             "",
             "-- KoCourt System",
@@ -672,7 +703,7 @@ class PlacesController
         $delta = 0.15;
         try {
             $stmt = $db->prepare("SELECT type, COUNT(*) FROM places WHERE status IN ('unregistered','contacted') AND court_id IS NULL
-                AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ? AND cached_at > DATE_SUB(NOW(), INTERVAL " . self::FETCH_DAYS . " DAY) GROUP BY type");
+                AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ? GROUP BY type");
             $stmt->execute([$lat - $delta, $lat + $delta, $lng - $delta, $lng + $delta]);
             $rows = $stmt->fetchAll(PDO::FETCH_NUM);
         } catch (PDOException $e) {
@@ -693,9 +724,10 @@ class PlacesController
         return sprintf('%.1f,%.1f', $lat, $lng);
     }
 
-    private function searchedRecently(float $lat, float $lng, string $section): bool
+    /** Whether this area and section was ever fetched (the one-time fetch never repeats it). */
+    private function searchedEver(float $lat, float $lng, string $section): bool
     {
-        $stmt = $this->db->prepare('SELECT 1 FROM place_searches WHERE cell = ? AND section = ? AND searched_at > DATE_SUB(NOW(), INTERVAL ' . self::FETCH_DAYS . ' DAY)');
+        $stmt = $this->db->prepare('SELECT 1 FROM place_searches WHERE cell = ? AND section = ?');
         $stmt->execute([self::cell($lat, $lng), $section]);
         return (bool)$stmt->fetchColumn();
     }
@@ -823,7 +855,6 @@ class PlacesController
                AND court_id IS NULL
                AND lat BETWEEN ? AND ?
                AND lng BETWEEN ? AND ?
-               AND cached_at > DATE_SUB(NOW(), INTERVAL 60 DAY)
              ORDER BY request_count DESC"
         );
         $stmt->execute([$lat - $delta, $lat + $delta, $lng - $delta, $lng + $delta]);

@@ -82,6 +82,24 @@ final class Discovery
         'vet_clinic' => 'dog doctor pet doctor animal hospital கால்நடை மருத்துவர்',
     ];
 
+    /**
+     * The kinds of business a search means: "haircut" → salon and barber, "wedding hall" → hall.
+     * Every word must be in the kind's name (English or Tamil) or its everyday words.
+     * @return list<string> keys of BusinessCategory::ALL
+     */
+    public static function kindsFor(string $q): array
+    {
+        if (trim($q) === '') return [];
+        $out = [];
+        foreach (BusinessCategory::ALL as $key => $kind) {
+            if ($key === 'sports') continue;
+            $card = ['name' => '', 'kind' => BusinessCategory::label($key), 'kind_ta' => BusinessCategory::label($key, 'ta'),
+                'category' => $key, 'section' => (string)($kind['sector'] ?? ''), 'location' => ''];
+            if (self::matches($card, $q, [])) $out[] = $key;
+        }
+        return $out;
+    }
+
     /** Whether every word the customer typed is in the place's name, kind, sport, area or the services it lists. */
     public static function matches(array $card, string $q, array $extra): bool
     {

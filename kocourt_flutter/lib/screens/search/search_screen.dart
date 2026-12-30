@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/lang.dart';
 import '../home/for_you.dart';
 import '../home/home_sections.dart';
+import '../home/widgets/ghost_card.dart' show GhostRow;
 import '../home/section_art.dart';
 import '../home/sections_logic.dart';
 import 'search_logic.dart';
@@ -50,6 +51,8 @@ class _SearchScreenState extends State<SearchScreen> {
   SearchFilters _filters = const SearchFilters();
   List<Map<String, dynamic>>? _results;
   int _total = 0;
+  // Places on Google Maps that match but are not on KoCourt yet, shown below the results.
+  List<Map<String, dynamic>> _google = const [];
   bool _failed = false;
   int _asked = 0;
 
@@ -180,6 +183,8 @@ class _SearchScreenState extends State<SearchScreen> {
       final rows = data['results'];
       setState(() {
         _results = rows is List ? [for (final r in rows) if (r is Map) Map<String, dynamic>.from(r)] : [];
+        final google = data['google'];
+        _google = google is List ? [for (final r in google) if (r is Map) Map<String, dynamic>.from(r)] : const [];
         _total = data['total'] is num ? (data['total'] as num).toInt() : _results!.length;
       });
     } catch (_) {
@@ -536,7 +541,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 )
               : results == null
                   ? const Center(child: CircularProgressIndicator())
-                  : results.isEmpty
+                  : results.isEmpty && _google.isEmpty
                       ? _Message(
                           text: _filters.count > 0 ? tr('Nothing matches these filters.') : tr('Nothing found near you. Try another word.'),
                           action: _filters.count > 0 ? tr('Clear filters') : null,
@@ -544,17 +549,30 @@ class _SearchScreenState extends State<SearchScreen> {
                         )
                       : RefreshIndicator(
                           onRefresh: _load,
-                          child: ListView.separated(
+                          child: ListView(
                             padding: EdgeInsets.fromLTRB(20, 4, 20, widget.asTab ? 110 : 32),
-                            itemCount: results.length + (_total > results.length ? 1 : 0),
-                            separatorBuilder: (_, _) => const SizedBox(height: 10),
-                            itemBuilder: (_, i) => i == results.length
-                                ? Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 8),
-                                    child: Text(trf('Showing {0} of {1}. Add a filter to see fewer.', [results.length, _total]),
-                                        textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-                                  )
-                                : SearchResultCard(item: results[i], onTap: () => _open(results[i])),
+                            children: [
+                              for (final r in results) ...[SearchResultCard(item: r, onTap: () => _open(r)), const SizedBox(height: 10)],
+                              if (_total > results.length)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 8),
+                                  child: Text(trf('Showing {0} of {1}. Add a filter to see fewer.', [results.length, _total]),
+                                      textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                                ),
+                              // Not bookable here yet: call them, get directions, or ask them to join.
+                              if (_google.isNotEmpty && _filters.count == 0) ...[
+                                Padding(
+                                  padding: EdgeInsets.only(top: results.isEmpty ? 4 : 14, bottom: 2),
+                                  child: Text(tr('On Google Maps'), style: AppFonts.display(fontSize: 18)),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: Text(tr('Not on KoCourt yet. Call them, or ask them to join so you can book here.'),
+                                      style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                                ),
+                                for (final p in _google) ...[GhostRow(place: p), const SizedBox(height: 10)],
+                              ],
+                            ],
                           ),
                         ),
         ),

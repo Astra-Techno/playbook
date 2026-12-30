@@ -16,6 +16,8 @@ document.documentElement.lang = lang.value
 
 const TA = {
     'View': 'பார்க்க',
+    'On Google Maps': 'கூகுள் மேப்ஸில்',
+    'Not on KoCourt yet. Call them, or ask them to join so you can book here.': 'இன்னும் KoCourt-இல் இல்லை. அழைக்கவும், அல்லது இங்கே முன்பதிவு செய்ய அவர்களைச் சேரச் சொல்லுங்கள்.',
     'Booked most this week': 'இந்த வாரம் அதிகம் முன்பதிவானவை',
     'GST change waiting for KoCourt approval': 'GST மாற்றம் KoCourt ஒப்புதலுக்காகக் காத்திருக்கிறது',
     'Once listed, GST changes are checked by the KoCourt team.': 'பட்டியலிடப்பட்ட பிறகு, GST மாற்றங்களை KoCourt குழு சரிபார்க்கும்.',
