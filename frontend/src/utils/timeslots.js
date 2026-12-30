@@ -194,10 +194,29 @@ export function addressError(address) {
 }
 
 /** The body for POST /places/:id/visits. */
-export const visitBookBody = ({ day, window, serviceIds, address, lat, lng, note = '' }) => ({
-    date: ymd(day), window, service_ids: serviceIds, address: String(address).trim().replace(/\s+/g, ' '), lat, lng,
+export const visitBookBody = ({ day, window, serviceIds, address, lat, lng, note = '', urgent = false, repeatMonths = null }) => ({
+    date: ymd(day), ...(urgent ? { urgent: true } : { window }), service_ids: serviceIds, address: String(address).trim().replace(/\s+/g, ' '), lat, lng,
     ...(note.trim() ? { note: note.trim() } : {}),
+    ...(repeatMonths ? { repeat_months: repeatMonths } : {}),
 })
+
+// ── Urgent visits today, and repeat visits ───────────────────────────────────
+
+/** Today's urgent visit from the windows reply: {start, end, minutes, fee, free}, or null. */
+export const urgentOf = (reply) => (reply?.urgent && typeof reply.urgent === 'object' ? reply.urgent : null)
+
+/** The repeats the business offers: [3, 6]. */
+export const repeatsOffered = (reply) => (Array.isArray(reply?.repeat_months) ? reply.repeat_months.map(Number) : [])
+
+/** "As soon as possible, within 1 h 30 min". */
+export function urgentLine(u, tr = (x) => x) {
+    const m = Number(u?.minutes) || 90
+    const within = [Math.floor(m / 60) ? `${Math.floor(m / 60)} h` : '', m % 60 ? `${m % 60} min` : ''].filter(Boolean).join(' ')
+    return tr('As soon as possible, within {0}').replace('{0}', within)
+}
+
+/** "Just once", "Every 3 months". */
+export const repeatWord = (months, tr = (x) => x) => (months ? tr('Every {0} months').replace('{0}', months) : tr('Just once'))
 
 /** Where a visit stands, in a word. */
 export function visitState(v, now = new Date()) {

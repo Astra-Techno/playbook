@@ -5,7 +5,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
-import { Check, X, LocateFixed, Info, Clock } from 'lucide-vue-next'
+import { Check, X, LocateFixed, Info, Clock, Zap } from 'lucide-vue-next'
 import { useAuthStore } from '../../stores/auth'
 import { useToastStore } from '../../stores/toast'
 import { rupees, clock, clockRange } from '../../utils/format'
@@ -13,7 +13,7 @@ import { savedSpot } from '../../utils/where'
 import {
     maxServices, menuOf, closedDaysOf, bookingDays, firstOpenDay, picked, freeTimes, slotHours, openHour, noTimesReason,
     bookBody, windowsOf, noWindowsReason, reach, reachLine, addressError, visitBookBody, durationWord, ymd,
-    isDropOff, offersPickup, readyAbout, isTokenClinic, tokenDaysAhead, tokenSessions, tokenSessionLine, tokenBody, peopleOf, withWhom, prepNotes, bookByLine,
+    isDropOff, offersPickup, readyAbout, isTokenClinic, tokenDaysAhead, tokenSessions, tokenSessionLine, tokenBody, peopleOf, withWhom, prepNotes, bookByLine, urgentOf, repeatsOffered, urgentLine, repeatWord,
 } from '../../utils/timeslots'
 import { weekday } from '../../utils/when'
 import { t } from '../../i18n'
@@ -72,6 +72,12 @@ const freeWord = (n) => (n ? `${n} ${t('free')}` : t('Full'))
 const windows = computed(() => windowsOf(reply.value))
 const reason = computed(() => (props.visit ? noWindowsReason(reply.value) : noTimesReason(reply.value)))
 const chosenWindow = computed(() => windows.value.find(w => w.from === time.value))
+// Today, as soon as possible; and how often, for an RO or pest-control visit.
+const urgent = computed(() => (props.visit ? urgentOf(reply.value) : null))
+const urgentOn = computed(() => props.visit && time.value === 'urgent' && !!urgent.value)
+const urgentFee = computed(() => (urgentOn.value ? Number(urgent.value.fee) || 0 : 0))
+const repeats = computed(() => (props.visit ? repeatsOffered(reply.value) : []))
+const repeat = ref(null)
 const far = computed(() => reach({ fromLat: props.place.lat, fromLng: props.place.lng, lat: spot.value?.lat, lng: spot.value?.lng, areaKm: props.hours.area_km }))
 const dayWord = (d) => (ymd(d) === ymd(new Date()) ? t('Today') : weekday(d.getDay()))
 
@@ -127,7 +133,8 @@ async function book() {
         if (err) { toast.error(err); return }
         if (!spot.value) { toast.error('Set your spot on the map so they can find you.'); return }
         if (!far.value.inArea) { toast.error(reachLine(far.value, props.hours.area_km)); return }
-        body = visitBookBody({ day: day.value, window: time.value, serviceIds: ids.value, address: address.value, lat: spot.value.lat, lng: spot.value.lng, note: note.value })
+        body = visitBookBody({ day: day.value, window: time.value, serviceIds: ids.value, address: address.value, lat: spot.value.lat, lng: spot.value.lng, note: note.value,
+            urgent: urgentOn.value, repeatMonths: repeat.value })
     } else if (tokens.value) {
         if (!chosenSession.value) return
         body = tokenBody({ day: day.value, session: chosenSession.value.no, serviceIds: ids.value, note: note.value })
@@ -211,6 +218,25 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
                 </template>
             </template>
             <div v-else-if="loading" class="grid grid-cols-4 gap-2"><div v-for="i in 8" :key="i" class="h-10 animate-pulse rounded-xl bg-surface-container" /></div>
+            <template v-else-if="visit && urgent">
+                <button type="button" class="mb-3 flex w-full items-center gap-3 rounded-2xl border p-3.5 text-left disabled:opacity-50" :disabled="!urgent.free" :aria-pressed="urgentOn"
+                    :class="urgentOn ? 'border-2 border-amber-brand bg-amber-brand/15' : 'border-surface-variant/60 bg-white'" @click="time = 'urgent'">
+                    <Zap :size="20" class="shrink-0 text-on-surface" />
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-[15px] font-bold text-on-surface">{{ t('Urgent') }}</span>
+                        <span class="block text-[13px] text-on-surface">{{ urgent.free ? urgentLine(urgent, t) : t('Everyone is busy right now. Choose a window.') }}</span>
+                        <span v-if="urgent.free && Number(urgent.fee)" class="block text-[13px] text-on-surface-variant">{{ t('+ {0} urgent charge').replace('{0}', rupees(urgent.fee)) }}</span>
+                    </span>
+                    <Check v-if="urgentOn" :size="18" />
+                </button>
+                <p v-if="!windows.length" class="rounded-2xl bg-surface-container-low p-4 text-[14px] text-on-surface-variant">{{ t('No window left today. Try tomorrow.') }}</p>
+                <p v-else-if="reason" class="rounded-2xl bg-surface-container-low p-4 text-[14px] text-on-surface-variant">{{ t(reason) }}</p>
+                <div v-else class="grid grid-cols-2 gap-2">
+                    <button v-for="w in windows" :key="w.from" type="button" :disabled="!w.free" :aria-pressed="time === w.from"
+                        class="h-12 rounded-xl border text-[14px] font-semibold disabled:line-through disabled:opacity-40"
+                        :class="time === w.from ? 'border-primary bg-primary text-white' : 'border-surface-variant/60 text-on-surface'" @click="time = w.from">{{ clock(w.from) }} – {{ clock(w.to) }}</button>
+                </div>
+            </template>
             <p v-else-if="reason" class="rounded-2xl bg-surface-container-low p-4 text-[14px] text-on-surface-variant">{{ t(reason) }}</p>
             <template v-else-if="visit">
                 <div class="grid grid-cols-2 gap-2">
@@ -255,7 +281,7 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
     </div>
     <div v-else-if="ids.length && !tokens" class="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-[430px] items-center gap-3 border-t border-surface-variant/40 bg-white/95 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
         <div class="min-w-0 flex-1">
-            <p class="text-[15px] font-bold text-on-surface">{{ rupees(choice.total) }} · {{ durationWord(choice.minutes) }}</p>
+            <p class="text-[15px] font-bold text-on-surface">{{ rupees(choice.total + urgentFee) }} · {{ durationWord(choice.minutes) }}</p>
             <p class="text-[12px] text-on-surface-variant">{{ dropOff && time ? `${t('drop off {0}').replace('{0}', clock(time))} · ${readyWord}` : visit ? t('Pay after the work is done.') : t('Pay at the shop after the service.') }}</p>
         </div>
         <button type="button" class="btn-primary shrink-0" :disabled="!time" @click="next">{{ t('Continue') }}</button>
@@ -271,12 +297,22 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
                 <p class="mt-1 text-[14px] font-semibold text-on-surface">{{ place.name }}</p>
                 <p class="text-[13.5px] text-on-surface-variant">
                     {{ dayWord(day) }} {{ day.getDate() }} ·
-                    <template v-if="visit && chosenWindow">{{ t('arrives') }} {{ clock(chosenWindow.from) }} – {{ clock(chosenWindow.to) }}</template>
+                    <template v-if="urgentOn">{{ urgentLine(urgent, t) }}</template>
+                    <template v-else-if="visit && chosenWindow">{{ t('arrives') }} {{ clock(chosenWindow.from) }} – {{ clock(chosenWindow.to) }}</template>
                     <template v-else-if="tokens && chosenSession">{{ t(chosenSession.name) }} · {{ t('Token {0}').replace('{0}', chosenSession.next_token) }}, {{ sessionAbout }}</template>
                     <template v-else-if="dropOff">{{ t('drop off {0}').replace('{0}', clock(time)) }} · {{ readyWord }}</template>
                     <template v-else>{{ clock(time) }}<template v-if="whom"> · {{ whom }}</template></template>
                 </p>
-                <p v-if="!tokens || ids.length" class="text-[13.5px] text-on-surface-variant">{{ choice.items.map(m => m.name).join(', ') }} · {{ rupees(choice.total) }}</p>
+                <p v-if="!tokens || ids.length" class="text-[13.5px] text-on-surface-variant">{{ choice.items.map(m => m.name).join(', ') }} · {{ rupees(choice.total + urgentFee) }}<template v-if="urgentFee"> · {{ t('includes {0} urgent charge').replace('{0}', rupees(urgentFee)) }}</template></p>
+                <template v-if="repeats.length">
+                    <p class="mt-3 text-[14px] font-bold text-on-surface">{{ t('How often?') }}</p>
+                    <div class="mt-1 flex flex-wrap gap-2">
+                        <button v-for="m in [null, ...repeats]" :key="m ?? 'once'" type="button" :aria-pressed="repeat === m"
+                            class="h-9 rounded-full border px-3.5 text-[13.5px] font-semibold" :class="repeat === m ? 'border-primary bg-primary text-white' : 'border-surface-variant/60 text-on-surface'"
+                            @click="repeat = m">{{ repeatWord(m, t) }}</button>
+                    </div>
+                    <p v-if="repeat" class="mt-1 text-[12px] text-on-surface-variant">{{ t('We remind you a week before the next visit is due.') }}</p>
+                </template>
                 <p v-if="tokens" class="mt-1 text-[12.5px] text-on-surface-variant">{{ t('Come a little before your time. If the doctor runs late, your ticket shows the new time.') }}</p>
                 <p v-if="dropOff" class="mt-1 text-[12.5px] text-on-surface-variant">{{ t('The shop tells you when it will be ready, and again when it is.') }}</p>
                 <div v-if="prep.length" class="mt-3 rounded-xl bg-amber-brand/15 p-3 text-[13.5px] text-on-surface">

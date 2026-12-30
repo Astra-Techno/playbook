@@ -128,4 +128,15 @@ void main() {
     expect(visitMapLink({'lat': 9.4545, 'lng': 77.8031, 'address': 'x'}).toString(), 'https://www.google.com/maps/search/?api=1&query=9.4545%2C77.8031');
     expect(visitMapLink({'lat': null, 'address': '4, Market Road'}).queryParameters['query'], '4, Market Road');
   });
+
+  test('urgent jobs today and repeat visits', () {
+    final on = visitCareFields(urgentOn: true, minutes: 90, fee: '200', repeatMonths: {6, 3});
+    expect(on.body, {'urgent': {'minutes': 90, 'fee': 200}, 'repeat_months': [3, 6]});
+    final off = visitCareFields(urgentOn: false, minutes: 90, fee: 'x', repeatMonths: {});
+    expect(off.body, {'urgent': null, 'repeat_months': <int>[]});
+    expect(visitCareFields(urgentOn: true, minutes: 60, fee: '', repeatMonths: {}).body!['urgent'], {'minutes': 60, 'fee': 0});
+    expect(visitCareFields(urgentOn: true, minutes: 60, fee: '5000', repeatMonths: {}).error, 'The urgent charge is ₹0 to ₹2000');
+    expect(visitTags({'urgent': true, 'repeat_months': 3}), ['Urgent', 'Every 3 months']);
+    expect(visitTags({'urgent': false}), isEmpty);
+  });
 }

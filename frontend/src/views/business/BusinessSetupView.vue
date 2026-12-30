@@ -81,7 +81,10 @@ function fill(d) {
         tokens.on = !!tk
         tokens.minutes = String(tk?.minutes ?? 10)
         tokens.sessions = tk?.sessions?.length ? tk.sessions.map(x => ({ ...x, limit: String(x.limit) })) : defaultSessions()
-        if (d.visit) Object.assign(f.hours, { perWindow: String(d.visit.per_window ?? 1), areaKm: String(d.visit.area_km ?? '') })
+        if (d.visit) {
+            Object.assign(f.hours, { perWindow: String(d.visit.per_window ?? 1), areaKm: String(d.visit.area_km ?? '') })
+            Object.assign(care, { urgentOn: !!d.visit.urgent, minutes: d.visit.urgent?.minutes ?? 90, fee: d.visit.urgent ? String(d.visit.urgent.fee ?? 0) : '', repeat: [...(d.visit.repeat_months || [])] })
+        }
     }
 }
 
@@ -102,6 +105,9 @@ const canTokens = computed(() => model.value === 'appointment' && tokenKinds.inc
 const team = reactive({ people: [], gap: 0 })
 const canPeople = computed(() => model.value === 'appointment' && !(canTokens.value && tokens.on))
 const GAPS = [0, 5, 10, 15]
+// A home service: urgent jobs today (how soon, an extra charge), and repeat visits it offers.
+const care = reactive({ urgentOn: false, minutes: 90, fee: '', repeat: [] })
+function toggleRepeat(m) { care.repeat = care.repeat.includes(m) ? care.repeat.filter(x => x !== m) : [...care.repeat, m].sort() }
 function peopleBody() {
     const out = [], seen = new Set()
     for (const p of team.people) {
@@ -130,6 +136,12 @@ async function save() {
             const tk = tokenSetupFields({ on: tokens.on, minutes: tokens.minutes, sessions: tokens.sessions.map(x => ({ ...x, start: cleanClock(x.start) || x.start, end: cleanClock(x.end) || x.end })) })
             if (tk.error) { toast.error(t(tk.error)); return }
             body.tokens = tk.body
+        }
+        if (model.value === 'visit') {
+            const fee = care.fee === '' ? 0 : Number(care.fee)
+            if (care.urgentOn && (!Number.isFinite(fee) || fee < 0 || fee > 2000)) { toast.error(t('The urgent charge is ₹0 to ₹2000')); return }
+            body.urgent = care.urgentOn ? { minutes: care.minutes, fee } : null
+            body.repeat_months = care.repeat
         }
         if (canPeople.value) {
             const pb = peopleBody()
@@ -285,6 +297,29 @@ const rateDates = (r) => (r.date_from === r.date_to ? untilWords(r.date_from) : 
                                 class="h-9 rounded-full border px-3 text-[13px] font-semibold" :class="f.hours.closedDays.includes(i) ? 'border-on-surface bg-on-surface text-white' : 'border-surface-variant/70 text-on-surface'" @click="toggleDay(i)">{{ w }}</button>
                         </div>
                         <label v-if="model === 'visit'" class="bs-l mt-3 block w-1/3">{{ t('Travel up to km') }}<input v-model="f.hours.areaKm" class="input-field mt-1" inputmode="numeric" /></label>
+                        <template v-if="model === 'visit'">
+                            <label class="mt-4 flex items-start gap-3 text-[14px] text-on-surface">
+                                <input v-model="care.urgentOn" type="checkbox" class="mt-1 h-4 w-4 accent-primary" />
+                                <span><span class="font-semibold">{{ t('Take urgent jobs today') }}</span><br /><span class="text-[12.5px] text-on-surface-variant">{{ t('Customers can ask for a visit as soon as possible, while you are open.') }}</span></span>
+                            </label>
+                            <template v-if="care.urgentOn">
+                                <p class="bs-l mt-2">{{ t('You arrive within') }}</p>
+                                <div class="mt-1 flex flex-wrap gap-1.5">
+                                    <button v-for="m in [60, 90, 120]" :key="m" type="button" :aria-pressed="care.minutes === m"
+                                        class="h-9 rounded-full border px-3 text-[13px] font-semibold" :class="care.minutes === m ? 'border-on-surface bg-on-surface text-white' : 'border-surface-variant/70 text-on-surface'"
+                                        @click="care.minutes = m">{{ t(durationWord(m)) }}</button>
+                                </div>
+                                <label class="bs-l mt-2 block w-1/2">{{ t('Urgent charge (₹)') }}<input v-model="care.fee" class="input-field mt-1" inputmode="numeric" placeholder="0" /></label>
+                                <p class="mt-1 text-[12px] text-on-surface-variant">{{ t('Added to the bill. 0 for none, up to ₹2000.') }}</p>
+                            </template>
+                            <p class="bs-l mt-4">{{ t('Repeat visits') }}</p>
+                            <div class="mt-1 flex flex-wrap gap-1.5">
+                                <button v-for="m in [3, 6]" :key="m" type="button" :aria-pressed="care.repeat.includes(m)"
+                                    class="h-9 rounded-full border px-3 text-[13px] font-semibold" :class="care.repeat.includes(m) ? 'border-on-surface bg-on-surface text-white' : 'border-surface-variant/70 text-on-surface'"
+                                    @click="toggleRepeat(m)">{{ t('Every {0} months').replace('{0}', m) }}</button>
+                            </div>
+                            <p class="mt-1 text-[12px] text-on-surface-variant">{{ t('For RO or pest control: customers are reminded a week before the next visit is due.') }}</p>
+                        </template>
                         <template v-if="canPeople">
                             <p class="mt-4 text-[14px] font-semibold text-on-surface">{{ t('Who takes bookings?') }}</p>
                             <p class="text-[12.5px] text-on-surface-variant">{{ team.people.length ? t('Each person serves one customer at a time, so this sets how many can book at once.') : t('Optional. Add the people who serve customers, and customers can pick one or anyone free.') }}</p>

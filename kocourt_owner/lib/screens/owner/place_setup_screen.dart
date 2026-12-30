@@ -39,6 +39,11 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
   final _eventsAtOnce = TextEditingController();
   final _priceFrom = TextEditingController();
   final _areaKm = TextEditingController();
+  // A home service: urgent jobs today (how soon, the extra charge), and repeat visits it offers.
+  bool _urgentOn = false;
+  int _urgentMinutes = 90;
+  final _urgentFee = TextEditingController();
+  final Set<int> _repeat = {};
   final _atOnce = TextEditingController();
   String _open = '09:00';
   String _close = '20:00';
@@ -65,7 +70,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
 
   @override
   void dispose() {
-    for (final c in [_capacity, _advance, _dueDays, _gstin, _eventsAtOnce, _priceFrom, _areaKm, _atOnce, _tokenMinutes, ..._numbers.values]) {
+    for (final c in [_capacity, _advance, _dueDays, _gstin, _eventsAtOnce, _priceFrom, _areaKm, _urgentFee, _atOnce, _tokenMinutes, ..._numbers.values]) {
       c.dispose();
     }
     for (final r in _tokenRows) {
@@ -159,6 +164,13 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
         ..clear()
         ..addAll([for (final d in (visit['closed_days'] as List? ?? const [])) if (d is num) d.toInt()]);
       _areaKm.text = text(visit['area_km'] ?? 10);
+      final urgent = visit['urgent'];
+      _urgentOn = urgent is Map;
+      _urgentMinutes = urgent is Map ? (urgent['minutes'] as num?)?.toInt() ?? 90 : 90;
+      _urgentFee.text = urgent is Map ? text(urgent['fee']) : '';
+      _repeat
+        ..clear()
+        ..addAll([for (final m in (visit['repeat_months'] as List? ?? const [])) if (m is num) m.toInt()]);
       _menuCount = (visit['menu'] as List? ?? const []).where((m) => m is Map && m['active'] == true).length;
     }
     // A new home service starts at the usual travel distance, as picking its chip does.
@@ -202,6 +214,11 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
       return;
     }
     final people = peopleFields([for (final p in _people) (id: p.id, name: p.name.text)]);
+    final care = visitCareFields(urgentOn: _urgentOn, minutes: _urgentMinutes, fee: _urgentFee.text, repeatMonths: _repeat);
+    if (_visit && care.error != null) {
+      context.toastError(ot(care.error!));
+      return;
+    }
     if (_appointment && people.error != null) {
       context.toastError(ot(people.error!));
       return;
@@ -234,7 +251,10 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
                 }
               : null,
           visit: _visit
-              ? visitSetupFields(perWindow: _atOnce.text, openTime: _open, closeTime: _close, closedDays: _closedDays, areaKm: _areaKm.text)
+              ? {
+                  ...visitSetupFields(perWindow: _atOnce.text, openTime: _open, closeTime: _close, closedDays: _closedDays, areaKm: _areaKm.text),
+                  ...?care.body,
+                }
               : null,
         ),
       );
@@ -605,6 +625,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           ),
+          ..._visitCareForm(),
         ],
         const SizedBox(height: 12),
         Text(_visit ? ot('Working hours') : ot('Opening hours'), style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
@@ -702,6 +723,53 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
           label: Text(ot('Add a session')),
         ),
     ],
+  ];
+
+  /// Urgent jobs today, and repeat visits every 3 or 6 months.
+  List<Widget> _visitCareForm() => [
+    const SizedBox(height: 8),
+    SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(ot('Take urgent jobs today')),
+      subtitle: Text(ot('Customers can ask for a visit as soon as possible, while you are open.')),
+      value: _urgentOn,
+      onChanged: (v) => setState(() => _urgentOn = v),
+    ),
+    if (_urgentOn) ...[
+      Text(ot('You arrive within'), style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+      const SizedBox(height: 6),
+      Wrap(
+        spacing: 6,
+        children: [
+          for (final m in urgentMinuteChoices)
+            ChoiceChip(label: Text(durationWord(m)), selected: _urgentMinutes == m, onSelected: (_) => setState(() => _urgentMinutes = m)),
+        ],
+      ),
+      const SizedBox(height: 8),
+      AppTextField(
+        controller: _urgentFee,
+        label: ot('Urgent charge (₹)'),
+        helperText: ot('Added to the bill. 0 for none, up to ₹2000.'),
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      ),
+    ],
+    const SizedBox(height: 8),
+    Text(ot('Repeat visits'), style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+    const SizedBox(height: 6),
+    Wrap(
+      spacing: 6,
+      children: [
+        for (final m in repeatChoices)
+          FilterChip(
+            label: Text(otf('Every {0} months', ['$m'])),
+            selected: _repeat.contains(m),
+            onSelected: (on) => setState(() => on ? _repeat.add(m) : _repeat.remove(m)),
+          ),
+      ],
+    ),
+    const SizedBox(height: 4),
+    Text(ot('For RO or pest control: customers are reminded a week before the next visit is due.'), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
   ];
 
   /// Who takes bookings (customers pick one, or anyone free), and a gap after each customer.

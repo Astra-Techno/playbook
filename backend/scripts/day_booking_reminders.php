@@ -109,6 +109,7 @@ foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $b) {
 
 $counts['appointment'] = Appointment::reminders($db, $now);
 $counts['visit'] = Visit::reminders($db, $now);
+$counts['visit_repeat'] = VisitCare::reminders($db, $now);
 $counts['class_fee'] = ClassBatch::reminders($db, $now);
 $counts['licence'] = LicenceCheck::reminders($db, substr($now, 0, 10));
 $counts['booking'] = Reminders::bookings($db, $now);

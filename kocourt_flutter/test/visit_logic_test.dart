@@ -141,4 +141,24 @@ void main() {
   test('maps are off unless the build has a Maps key', () {
     expect(mapsOn, isFalse);
   });
+
+  test('urgent visits today, and repeat visits', () {
+    final reply = {'urgent': {'start': '2027-01-06 14:07:00', 'minutes': 90, 'fee': 200, 'free': true}, 'repeat_months': [3, 6]};
+    expect(urgentOf(reply)!['minutes'], 90);
+    expect(urgentOf({'urgent': null}), isNull);
+    expect(repeatsOffered(reply), [3, 6]);
+    expect(urgentLine({'minutes': 90}), 'As soon as possible, within 1 h 30 min');
+    expect(urgentLine({'minutes': 60}), 'As soon as possible, within 1 h');
+    expect(urgentFeeLine({'fee': 200}), '+ ₹200 urgent charge');
+    expect(urgentFeeLine({'fee': 0}), '');
+    expect(repeatWord(null), 'Just once');
+    expect(repeatWord(6), 'Every 6 months');
+    final body = visitBookBody(day: DateTime(2027, 1, 6), window: '', serviceIds: [1], address: '12 Car Street', lat: 9.4, lng: 77.8, urgent: true, repeatMonths: 3);
+    expect(body['urgent'], true);
+    expect(body.containsKey('window'), isFalse);
+    expect(body['repeat_months'], 3);
+    final plain = visitBookBody(day: DateTime(2027, 1, 6), window: '10:00', serviceIds: [1], address: '12 Car Street', lat: 9.4, lng: 77.8);
+    expect(plain['window'], '10:00');
+    expect(plain.containsKey('urgent') || plain.containsKey('repeat_months'), isFalse);
+  });
 }
