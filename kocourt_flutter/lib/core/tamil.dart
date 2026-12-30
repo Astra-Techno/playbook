@@ -1717,4 +1717,13 @@ const playerTamil = <String, String>{
   'Up to {0} days. Your paid-until day moves on by the days you freeze.': 'அதிகபட்சம் {0} நாட்கள். நீங்கள் இடைநிறுத்தும் நாட்கள் அளவு கட்டணம் செலுத்திய நாள் தள்ளிப்போகும்.',
   'Freeze {0} days': '{0} நாட்கள் இடைநிறுத்து',
   'From': 'எப்போதிலிருந்து',
+  'Pay {0} at the class, once, for {1} classes.': '{1} வகுப்புகளுக்கு {0} ஒருமுறை வகுப்பில் செலுத்துங்கள்.',
+  '{0} classes, free': '{0} வகுப்புகள், இலவசம்',
+  '{0} for {1} classes': '{1} வகுப்புகளுக்கு {0}',
+  'Finished: all {0} classes': 'முடிந்தது: அனைத்து {0} வகுப்புகளும்',
+  '{0} of {1} classes done · {2} left': '{1} இல் {0} வகுப்புகள் முடிந்தன · {2} மீதம்',
+  'Course finished': 'பாடநெறி முடிந்தது',
+  'Classes done': 'முடிந்த வகுப்புகள்',
+  'for the course': 'பாடநெறிக்கு',
+  'Once for the course, to the teacher': 'பாடநெறிக்கு ஒருமுறை, ஆசிரியரிடம்',
 };

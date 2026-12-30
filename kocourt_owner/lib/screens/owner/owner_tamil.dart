@@ -5,6 +5,23 @@
 // First pass, written without a native reviewer: have a Tamil speaker check
 // it before release, especially money and refund wording.
 const ownerTamil = <String, String>{
+  '{0} for the course': 'பாடநெறிக்கு {0}',
+  '{0} classes': '{0} வகுப்புகள்',
+  'Finished: all {0} classes': 'முடிந்தது: அனைத்து {0} வகுப்புகளும்',
+  '{0} of {1} classes done': '{1} இல் {0} வகுப்புகள் முடிந்தன',
+  'A course has 1 to 100 classes': 'ஒரு பாடநெறியில் 1 முதல் 100 வகுப்புகள்',
+  'Keep "what it includes" under 120 characters': '"இதில் அடங்குவது" 120 எழுத்துகளுக்குள் இருக்கட்டும்',
+  'Course fee (₹)': 'பாடநெறிக் கட்டணம் (₹)',
+  'A course of set classes': 'குறிப்பிட்ட வகுப்புகள் கொண்ட பாடநெறி',
+  'Like 15 driving classes for one price, paid once. You mark each class done.': '15 ஓட்டுநர் வகுப்புகள் ஒரே விலைக்கு, ஒருமுறை செலுத்துவது போல. ஒவ்வொரு வகுப்பையும் நீங்கள் முடிந்ததாகக் குறிப்பீர்கள்.',
+  'Number of classes': 'வகுப்புகளின் எண்ணிக்கை',
+  'What it includes (optional)': 'இதில் அடங்குவது (விருப்பம்)',
+  'LLR included, study material…': 'LLR உட்பட, படிப்புப் பொருட்கள்…',
+  'Taken back.': 'திரும்பப் பெறப்பட்டது.',
+  'Class marked done.': 'வகுப்பு முடிந்ததாகக் குறிக்கப்பட்டது.',
+  'Class done': 'வகுப்பு முடிந்தது',
+  'Undo last class': 'கடைசி வகுப்பைத் திரும்பப் பெறு',
+  'Course fee paid ({0})': 'பாடநெறிக் கட்டணம் செலுத்தப்பட்டது ({0})',
   '{0} months': '{0} மாதங்கள்',
   'Trial {0}': 'சோதனை {0}',
   'Free trial': 'இலவச சோதனை',

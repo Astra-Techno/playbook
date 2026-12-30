@@ -9,6 +9,8 @@ import { useAuthStore } from '../../stores/auth'
 import { useToastStore } from '../../stores/toast'
 import { friendlyDay } from '../../utils/format'
 import { joinFeeLine, joinBody, nextClassLine, plansOf, trialWords, trialBody } from '../../utils/classes'
+// A course's price, in the reader's words: "₹4,500 for 15 classes".
+const courseFee = (b) => (Number(b.fee) > 0 ? t('{0} for {1} classes').replace('{0}', rupees(b.fee)) : t('{1} classes, free')).replace('{1}', b.course.sessions)
 import { t } from '../../i18n'
 import { rupees } from '../../utils/format'
 
@@ -105,8 +107,9 @@ async function save() {
                         <p class="text-[15px] font-bold text-on-surface">{{ b.name }}</p>
                         <p v-if="b.for_whom" class="text-[13px] text-on-surface-variant">{{ b.for_whom }}</p>
                     </div>
-                    <p class="shrink-0 text-right text-[15px] font-bold text-on-surface">{{ feeWord(b.fee) }}</p>
+                    <p class="shrink-0 text-right text-[15px] font-bold text-on-surface">{{ b.course ? courseFee(b) : feeWord(b.fee) }}</p>
                 </div>
+                <p v-if="b.course?.note" class="text-[13px] font-semibold text-on-surface">{{ b.course.note }}</p>
                 <p v-for="p in plansOf(b)" :key="p.months" class="text-[13px] font-semibold text-on-surface">{{ t('{0} months').replace('{0}', p.months) }} {{ rupees(p.fee) }} <span class="font-normal text-on-surface-variant">({{ rupees(p.per_month) }} {{ t('a month') }})</span></p>
                 <p class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-on-surface-variant">
                     <span class="inline-flex items-center gap-1"><CalendarDays :size="13" />{{ b.when }}</span>
@@ -148,7 +151,7 @@ async function save() {
                             :class="plan === p.months ? 'border-primary bg-primary text-white' : 'border-surface-variant/60 text-on-surface'" @click="plan = p.months">{{ t('{0} months').replace('{0}', p.months) }} · {{ rupees(p.fee) }}</button>
                     </div>
                 </template>
-                <p class="mt-4 rounded-2xl bg-surface-container-low p-3.5 text-[13.5px] text-on-surface">{{ chosenPlan ? t('Pay {0} at the class, for {1} months.').replace('{0}', rupees(chosenPlan.fee)).replace('{1}', chosenPlan.months) : joinFeeLine(joining) }}</p>
+                <p class="mt-4 rounded-2xl bg-surface-container-low p-3.5 text-[13.5px] text-on-surface">{{ chosenPlan ? t('Pay {0} at the class, for {1} months.').replace('{0}', rupees(chosenPlan.fee)).replace('{1}', chosenPlan.months) : joining.course && Number(joining.fee) > 0 ? t('Pay {0} at the class, once, for {1} classes.').replace('{0}', rupees(joining.fee)).replace('{1}', joining.course.sessions) : t(joinFeeLine(joining)) }}</p>
                 <button type="submit" class="btn-primary mt-5 w-full" :disabled="busy">{{ busy ? t('Please wait…') : t('Join') }}</button>
             </form>
         </div>

@@ -55,6 +55,8 @@ class ClassPlaceView extends StatelessWidget {
     final place = _place;
     final details = detailLines((data['profile'] as Map?)?['details'], fields);
     final batches = openBatches(data);
+    // Only courses (like 15 driving classes): their fee is paid once, not each month.
+    final onlyCourses = batches.isNotEmpty && batches.every((b) => b['course'] is Map);
     final accepting = place['accepting_bookings'] != false;
     final summary = data['summary'] as Map?;
     final fees = batches.map((b) => num.tryParse('${b['fee']}') ?? 0).where((f) => f > 0).toList()..sort();
@@ -105,7 +107,7 @@ class ClassPlaceView extends StatelessWidget {
                       if (summaryRating(summary) != null) ...[const SizedBox(height: 20), PlaceReviews(summary: summary)],
                       const SizedBox(height: 20),
                       PlaceThingsToKnow(rows: [
-                        (Icons.payments_outlined, tr('Pay the fee at the class'), tr('Each month, to the teacher')),
+                        (Icons.payments_outlined, tr('Pay the fee at the class'), onlyCourses ? tr('Once for the course, to the teacher') : tr('Each month, to the teacher')),
                       ]),
                       const SizedBox(height: 20),
                       PlaceWhere(place: place),
@@ -123,7 +125,7 @@ class ClassPlaceView extends StatelessWidget {
           : Builder(
               builder: (context) => PlaceBookBar(
                 price: fees.isEmpty ? null : rupees(fees.first),
-                unit: tr('a month'),
+                unit: onlyCourses ? tr('for the course') : tr('a month'),
                 note: tr('Pay at the class'),
                 label: tr('See batches'),
                 onTap: () {
@@ -171,9 +173,10 @@ class _BatchCard extends StatelessWidget {
                 if (next.isNotEmpty) Text(trf('Next class {0}', [next]), style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                 const SizedBox(height: 4),
                 Text(
-                  monthlyFee(b['fee']),
+                  batchFee(b),
                   style: TextStyle(fontWeight: FontWeight.w800, color: brand.primary),
                 ),
+                if (courseNote(b).isNotEmpty) Text(courseNote(b), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                 for (final p in plansOf(b)) Text(planLine(p), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
               ],
             ),
@@ -387,12 +390,14 @@ class _ClassScreenState extends State<ClassScreen> {
       photo: '${s['photo'] ?? ''}',
       kind: '${s['kind'] ?? ''}',
       area: s['mode'] == 'online' ? tr('Online') : '${s['location'] ?? ''}',
-      badge: active ? ticketBadge('confirmed', start, end, DateTime.now()) : tr('Left the batch'),
+      badge: active ? ticketBadge('confirmed', start, end, DateTime.now()) : (s['state'] == 'finished' ? tr('Course finished') : tr('Left the batch')),
       dimmed: !active,
       facts: [
         if (start != null) TicketFact(trf('Next · {0}', [ticketWeekday(start)]), ticketDate(start)),
         if (start != null) TicketFact(tr('Time'), ticketTimeRange(start, end)),
-        if ((s['plan_months'] as num? ?? 1) > 1)
+        if (s['course'] is Map)
+          TicketFact(tr('Classes done'), '${(s['course'] as Map)['done']} / ${(s['course'] as Map)['sessions']}')
+        else if ((s['plan_months'] as num? ?? 1) > 1)
           TicketFact(tr('Plan'), trf('{0} months', ['${s['plan_months']}']))
         else
           TicketFact(tr('Fee'), monthlyFee(s['fee'])),
@@ -445,6 +450,11 @@ class _ClassScreenState extends State<ClassScreen> {
                         const SizedBox(height: 6),
                         Text([s['when'], s['mode'] == 'online' ? tr('Online') : tr('At the class')].join(' · '), style: const TextStyle(fontWeight: FontWeight.w700)),
                         if (nextClassLine(s).isNotEmpty) Text(trf('Next class {0}', [nextClassLine(s)]), style: const TextStyle(color: AppColors.textSecondary)),
+                        if (courseProgress(s).isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(courseProgress(s), style: const TextStyle(fontWeight: FontWeight.w800)),
+                          if (courseNote(s).isNotEmpty) Text(courseNote(s), style: const TextStyle(color: AppColors.textSecondary)),
+                        ],
                         const SizedBox(height: 10),
                         // Once the student has left, there is no fee to show.
                         if (s['state'] == 'active')
@@ -456,7 +466,7 @@ class _ClassScreenState extends State<ClassScreen> {
                                   style: TextStyle(fontWeight: FontWeight.w800, color: s['fee_state'] == 'overdue' ? AppColors.error : AppColors.playerInk),
                                 ),
                               ),
-                              Text((s['plan_months'] as num? ?? 1) > 1 ? rupees(payFee(s)) : monthlyFee(s['fee']), style: const TextStyle(fontWeight: FontWeight.w800)),
+                              Text(s['course'] is Map ? batchFee(s) : (s['plan_months'] as num? ?? 1) > 1 ? rupees(payFee(s)) : monthlyFee(s['fee']), style: const TextStyle(fontWeight: FontWeight.w800)),
                             ],
                           ),
                         if (s['state'] == 'active')

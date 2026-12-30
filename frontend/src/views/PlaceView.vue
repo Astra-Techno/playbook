@@ -42,6 +42,8 @@ const hours = computed(() => data.value?.appointment || data.value?.visit || nul
 const menu = computed(() => (hours.value?.menu || []).filter(m => m.active !== false))
 const sessions = computed(() => data.value?.sessions || [])
 const batches = computed(() => data.value?.class?.batches || [])
+// Only courses (like 15 driving classes): their fee is paid once, not each month.
+const onlyCourses = computed(() => batches.value.length > 0 && batches.value.every(b => b.course))
 
 async function load() {
     data.value = null
@@ -101,7 +103,7 @@ const bar = computed(() => ({
     quote: { unit: '', note: t('Free to enquire'), label: t('Check dates') },
     appointment: hours.value?.tokens ? { unit: '', note: t('Pay at the clinic'), label: t('Take a token') } : { unit: '', note: t('Pay at the shop'), label: t('Book a time') },
     visit: { unit: '', note: t('Pay after the work'), label: t('Book a visit') },
-    class: { unit: t('a month'), note: t('Pay at the class'), label: t('See batches') },
+    class: { unit: onlyCourses.value ? t('for the course') : t('a month'), note: t('Pay at the class'), label: t('See batches') },
 }[model.value] || null))
 const know = computed(() => {
     const rows = []
@@ -119,7 +121,7 @@ const know = computed(() => {
             ? { icon: Wallet, title: t('Pay after the work'), sub: t('Pick a day and when they should arrive') }
             : hours.value?.tokens ? { icon: Wallet, title: t('Pay at the clinic'), sub: t('Take a token in the app') } : { icon: Wallet, title: t('Pay at the shop'), sub: t('Book a time in the app') })
     }
-    if (model.value === 'class') rows.push({ icon: Wallet, title: t('Pay the fee at the class'), sub: t('Each month, to the teacher') })
+    if (model.value === 'class') rows.push({ icon: Wallet, title: t('Pay the fee at the class'), sub: onlyCourses.value ? t('Once for the course, to the teacher') : t('Each month, to the teacher') })
     return rows
 })
 const bookAt = ref(null)

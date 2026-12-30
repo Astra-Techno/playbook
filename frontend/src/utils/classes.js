@@ -30,6 +30,7 @@ const ordinal = (n) => (n >= 11 && n <= 13 ? `${n}th` : `${n}${{ 1: 'st', 2: 'nd
 export function joinFeeLine(b, today = new Date()) {
     const fee = Number(b?.fee) || 0
     if (fee <= 0) return 'There is no fee for this batch.'
+    if (b?.course) return `Pay ${rupees(fee)} at the class, once, for ${b.course.sessions} classes.`
     const t = day(today)
     const first = firstFeeDay(b, t)
     const when = first.getTime() === t.getTime() ? 'today' : `on ${friendlyDay(first, t)}`
@@ -73,6 +74,7 @@ export function feeLine(s, now = new Date()) {
 export function classState(s) {
     if (s?.state === 'left') return 'Left'
     if (s?.state === 'removed') return 'Removed'
+    if (s?.state === 'finished') return 'Finished'
     return { due: 'Fee due', overdue: 'Fee overdue' }[s?.fee_state] || 'In the batch'
 }
 
@@ -121,5 +123,22 @@ export function freezeBody({ from, days, left }) {
     const d = Number(days)
     if (!Number.isInteger(d) || d < 1 || d > left) return { body: null, error: `Freeze for 1 to ${left} days` }
     return { body: { from, days: d }, error: null }
+}
+
+// ── Courses of a set number of classes ──────────────────────────────────────
+
+/** A batch's price: "₹4,500 for 15 classes" for a course, else "₹1,300 a month" (English; the page translates). */
+export function batchFee(b) {
+    const fee = Number(b?.fee) || 0
+    if (!b?.course) return fee > 0 ? `${rupees(fee)} a month` : 'Free'
+    return fee > 0 ? `${rupees(fee)} for ${b.course.sessions} classes` : `${b.course.sessions} classes, free`
+}
+
+/** A student's course: "4 of 15 classes done · 11 left", "Finished: all 15 classes", or ''. */
+export function courseProgress(s) {
+    const c = s?.course
+    if (!c) return ''
+    if (s.state === 'finished') return `Finished: all ${c.sessions} classes`
+    return `${c.done} of ${c.sessions} classes done · ${c.left} left`
 }
 
