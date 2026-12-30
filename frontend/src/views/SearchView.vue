@@ -3,6 +3,7 @@
 // Empty: recent searches (kept in this browser), trending near you, browse by section.
 // Typing: kinds and places as you type. Submitted: results with quick chips, a sort and a filters sheet.
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import GhostList from '../components/home/GhostList.vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import { ArrowLeft, ChevronDown, History, MapPin, Search, SlidersHorizontal, TrendingUp, X } from 'lucide-vue-next'
@@ -51,6 +52,8 @@ const section = ref(null)
 const filters = ref(noFilters())
 const results = ref(null)
 const total = ref(0)
+// Places on Google Maps that match but are not on KoCourt yet, below the results.
+const google = ref([])
 const failed = ref(false)
 let asked = 0
 
@@ -100,6 +103,7 @@ const load = async () => {
         const res = await axios.get('/search', { params: params(filters.value) })
         if (ask !== asked) return
         results.value = res.data?.results || []
+        google.value = res.data?.google || []
         total.value = Number(res.data?.total) || results.value.length
     } catch {
         if (ask === asked) failed.value = true
@@ -314,7 +318,7 @@ watch(lang, () => { if (query.value != null) load() })
                 <div v-else-if="results == null" class="space-y-2.5">
                     <div v-for="i in 4" :key="i" class="h-[110px] animate-pulse rounded-[18px] bg-white/70"></div>
                 </div>
-                <div v-else-if="!results.length" class="py-16 text-center">
+                <div v-else-if="!results.length && !google.length" class="py-16 text-center">
                     <p class="text-[15px] text-on-surface-variant">{{ filterCount(filters) ? t('Nothing matches these filters.') : t('Nothing found near you. Try another word.') }}</p>
                     <button v-if="filterCount(filters)" type="button" class="btn-secondary mt-3" @click="setFilters({ ...noFilters(), sort: filters.sort })">{{ t('Clear filters') }}</button>
                 </div>
@@ -323,6 +327,9 @@ watch(lang, () => { if (query.value != null) load() })
                     <p v-if="total > results.length" class="py-2 text-center text-[13px] text-on-surface-variant">
                         {{ t('Showing {0} of {1}. Add a filter to see fewer.').replace('{0}', results.length).replace('{1}', total) }}
                     </p>
+                    <!-- Not bookable here yet: call them, get directions, or ask them to join -->
+                    <GhostList v-if="google.length && !filterCount(filters)" class="!mt-4 !px-0" :list="google"
+                        :title="t('On Google Maps')" :line="t('Not on KoCourt yet. Call them, or ask them to join so you can book here.')" />
                 </div>
             </div>
         </div>

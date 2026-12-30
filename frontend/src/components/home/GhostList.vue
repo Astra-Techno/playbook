@@ -9,7 +9,11 @@ import { useAuthStore } from '../../stores/auth'
 import { kmBetween } from '../../utils/where'
 import { t } from '../../i18n'
 
-const props = defineProps({ section: { type: String, required: true }, spot: { type: Object, default: null } })
+// list: places already found (Search's Google matches), shown instead of loading a section's.
+const props = defineProps({
+    section: { type: String, default: '' }, spot: { type: Object, default: null },
+    list: { type: Array, default: null }, title: { type: String, default: '' }, line: { type: String, default: '' },
+})
 const auth = useAuthStore()
 const router = useRouter()
 const places = ref(null)
@@ -18,6 +22,7 @@ const asking = ref(null)
 
 async function load() {
     places.value = null
+    if (props.list) { places.value = props.list.map(p => ({ ...p, km: p.distance_km ?? null })); return }
     kind.value = null
     if (!props.spot) { places.value = []; return }
     try {
@@ -28,7 +33,7 @@ async function load() {
             .sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9))
     } catch { places.value = [] }
 }
-watch(() => [props.section, props.spot?.lat, props.spot?.lng], load, { immediate: true })
+watch(() => [props.section, props.spot?.lat, props.spot?.lng, props.list], load, { immediate: true })
 
 const kinds = computed(() => {
     const seen = new Map()
@@ -54,8 +59,8 @@ async function ask(p) {
 
 <template>
     <section class="mt-6 px-5" aria-labelledby="ghost-h">
-        <h2 id="ghost-h" class="text-[17px] font-bold text-on-surface">{{ t('Not on KoCourt yet') }}</h2>
-        <p class="mt-0.5 text-[13px] text-on-surface-variant">{{ t('Found on Google Maps. Call them, or ask them to join KoCourt.') }}</p>
+        <h2 id="ghost-h" class="text-[17px] font-bold text-on-surface">{{ title || t('Not on KoCourt yet') }}</h2>
+        <p class="mt-0.5 text-[13px] text-on-surface-variant">{{ line || t('Found on Google Maps. Call them, or ask them to join KoCourt.') }}</p>
 
         <div v-if="kinds.length > 1" class="mt-3 flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
             <button type="button" class="ghost-chip" :class="{ on: !kind }" @click="kind = null">{{ t('All') }}</button>
