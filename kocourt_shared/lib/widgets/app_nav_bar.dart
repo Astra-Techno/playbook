@@ -1,3 +1,4 @@
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/theme.dart';
@@ -34,19 +35,31 @@ class AppNavBar extends StatelessWidget {
     final height = scale <= 1 ? 68.0 : 68 + (scale - 1) * 16;
     return Container(
       margin: EdgeInsets.fromLTRB(12, 0, 12, bottom + 10),
-      height: height,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(28),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 24, offset: const Offset(0, 8))],
       ),
-      child: Row(
-        children: [
-          for (var i = 0; i < items.length; i++)
-            Expanded(child: _Tab(item: items[i], selected: i == currentIndex, pill: pill, onTap: () => _tap(i))),
-        ],
+      // Frosted: the page shows softly through it.
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(28),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+          child: Container(
+            height: height,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.86),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              children: [
+                for (var i = 0; i < items.length; i++)
+                  Expanded(child: _Tab(item: items[i], selected: i == currentIndex, pill: pill, onTap: () => _tap(i))),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -79,7 +92,16 @@ class _Tab extends StatelessWidget {
         child: GestureDetector(
           onTap: onTap,
           behavior: HitTestBehavior.opaque,
-          child: Column(
+          // Customer app: the chosen tab, icon and name, sits on a soft cream pill.
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 1),
+            decoration: BoxDecoration(
+              color: selected && !pill ? AppColors.creamDeep : Colors.transparent,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               AnimatedContainer(
@@ -107,6 +129,7 @@ class _Tab extends StatelessWidget {
                 ),
               ),
             ],
+          ),
           ),
         ),
       ),

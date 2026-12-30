@@ -73,7 +73,9 @@ class ForYouHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final brand = context.brand;
     final top = MediaQuery.paddingOf(context).top;
-    return Padding(
+    // White, like the page under it: colour is kept for the icons and highlights.
+    return Container(
+      color: Colors.white,
       padding: EdgeInsets.fromLTRB(20, top + 10, 16, 4),
       child: Row(
         children: [
@@ -191,7 +193,11 @@ class SectionRail extends StatelessWidget {
   Widget build(BuildContext context) {
     final keys = [for (final s in sections) '${s['key']}'];
     final items = [...keys, if (keys.length > 4) 'all'];
-    return SizedBox(
+    // White, the same as the header above it and the page under it.
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SizedBox(
       height: inTamil ? 112 : 106,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
@@ -218,11 +224,10 @@ class SectionRail extends StatelessWidget {
                 width: 74,
                 child: Column(
                   children: [
-                    Container(
-                      width: 64,
-                      height: 64,
-                      padding: const EdgeInsets.all(9),
-                      decoration: BoxDecoration(color: t.bg, borderRadius: BorderRadius.circular(22)),
+                    // The drawing alone, no box behind it.
+                    SizedBox(
+                      width: 60,
+                      height: 60,
                       child: all
                           ? Icon(Icons.grid_view_rounded, size: 28, color: t.fg)
                           : (sectionArtKeys.contains(key)
@@ -241,6 +246,7 @@ class SectionRail extends StatelessWidget {
             ),
           );
         },
+      ),
       ),
     );
   }

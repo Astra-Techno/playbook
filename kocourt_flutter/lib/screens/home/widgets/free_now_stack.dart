@@ -233,24 +233,37 @@ class _VenueCard extends StatelessWidget {
                           ),
                         ),
                       ),
+                      // The free pill and the kind tag share one row, so a long one never runs into the other.
                       Positioned(
                         left: 12,
+                        right: 12,
                         top: 12,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.92), borderRadius: BorderRadius.circular(13)),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const CircleAvatar(radius: 3.5, backgroundColor: Color(0xFF10B981)),
-                              const SizedBox(width: 6),
-                              Text(pill.isEmpty ? position : '$pill · $position',
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF047857))),
-                            ],
-                          ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Flexible(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.92), borderRadius: BorderRadius.circular(13)),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const CircleAvatar(radius: 3.5, backgroundColor: Color(0xFF10B981)),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(pill.isEmpty ? position : '$pill · $position',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF047857))),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            if (tag.isNotEmpty) ...[const SizedBox(width: 8), StatusTag(tag, tint: tint)],
+                          ],
                         ),
                       ),
-                      Positioned(right: 12, top: 12, child: (tag.isEmpty ? const SizedBox.shrink() : StatusTag(tag, tint: tint))),
                     ],
                   ),
                 ),

@@ -13,7 +13,7 @@ export default {
                 score:   ['"Barlow Condensed"', '"Arial Narrow"', 'system-ui', 'sans-serif'],
             },
             colors: {
-                // Navy, cream and amber palette, the same as the apps (BrandTokens.player in kocourt_shared/lib/core/theme.dart)
+                // Navy, cream and amber palette, the same as the apps: white page, cream for soft fills (BrandTokens.player in kocourt_shared/lib/core/theme.dart)
                 primary:                    '#16284C',
                 'primary-dark':             '#0E1A33',
                 'on-primary':               '#ffffff',
@@ -32,9 +32,9 @@ export default {
                 'secondary-container':      '#E7F8F0',
                 'on-secondary-container':   '#047857',
                 tertiary:                   '#5B6475',
-                surface:                    '#F8F3E9',
+                surface:                    '#ffffff',
                 'surface-dim':              '#E6E8F0',
-                'surface-bright':           '#F8F3E9',
+                'surface-bright':           '#ffffff',
                 'surface-container-lowest': '#ffffff',
                 'surface-container-low':    '#F8F3E9',
                 'surface-container':        '#F0F1F5',

@@ -25,13 +25,13 @@ const notNow = () => { localStorage.setItem(AGAIN_HIDDEN_KEY, againKey(again.val
 </script>
 
 <template>
-    <div v-if="again" data-book-again class="mx-5 mt-3.5 rounded-[20px] bg-primary px-4 py-3.5">
-        <p class="flex items-center gap-1.5 text-[11.5px] font-extrabold uppercase tracking-[1px] text-amber-brand"><RotateCcw :size="16" />{{ t('Book again') }}</p>
-        <p class="mt-1.5 text-[18px] font-extrabold leading-[1.25] text-white">{{ againTitle(again) }}</p>
-        <p class="mt-1 text-[13.5px] leading-[1.35] text-white/80">{{ againLine(again) }}</p>
+    <div v-if="again" data-book-again class="mx-5 mt-3.5 rounded-[20px] bg-cream px-4 py-3.5">
+        <p class="flex items-center gap-1.5 text-[11.5px] font-extrabold uppercase tracking-[1px] text-amber-700"><RotateCcw :size="16" />{{ t('Book again') }}</p>
+        <p class="mt-1.5 text-[18px] font-extrabold leading-[1.25] text-on-surface">{{ againTitle(again) }}</p>
+        <p class="mt-1 text-[13.5px] leading-[1.35] text-on-surface-variant">{{ againLine(again) }}</p>
         <div class="mt-3 flex flex-wrap items-center gap-2">
             <button type="button" class="h-11 rounded-[14px] bg-amber-brand px-5 text-[15px] font-extrabold text-primary" @click="router.push(againLink(again))">{{ againButton(again) }}</button>
-            <button type="button" class="h-11 px-3 text-[14.5px] font-bold text-white" @click="notNow">{{ t('Not now') }}</button>
+            <button type="button" class="h-11 px-3 text-[14.5px] font-bold text-primary" @click="notNow">{{ t('Not now') }}</button>
         </div>
     </div>
 </template>

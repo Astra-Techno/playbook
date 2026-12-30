@@ -3,7 +3,7 @@
 // Home; the others open their section page.
 import { computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { sections, loadSections, sectionIcon, SECTION_TABS } from '../../utils/sections'
+import { sections, loadSections, sectionIcon, sectionArt, SECTION_TABS } from '../../utils/sections'
 import { findSpot } from '../../utils/where'
 import { t, lang } from '../../i18n'
 import { Sparkle } from 'lucide-vue-next'
@@ -21,14 +21,17 @@ watch(() => props.spot, (s) => { if (s) loadSections(s) })
 </script>
 
 <template>
-    <!-- The app's tiles: white cards, the open section filled purple -->
-    <nav aria-label="Sections" class="flex gap-2 overflow-x-auto px-5 pb-1 pt-1.5 scrollbar-hide">
+    <!-- The app's row: each section's drawing alone on the white page, the open one ringed in navy -->
+    <nav aria-label="Sections" class="flex gap-1 overflow-x-auto px-4 pb-1 pt-1.5 scrollbar-hide">
         <button v-for="s in rows" :key="s.key" type="button" :aria-current="current() === s.key ? 'page' : undefined"
-            class="flex h-[76px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border px-1 py-2 transition-colors active:scale-95"
-            :class="[current() === s.key ? 'border-primary bg-primary text-white' : 'border-outline-variant bg-white text-on-surface', lang === 'ta' ? 'w-[100px]' : 'w-[84px]']"
+            class="flex shrink-0 flex-col items-center gap-1 px-1 transition-transform active:scale-95"
+            :class="lang === 'ta' ? 'w-[88px]' : 'w-[76px]'"
             @click="open(s.key)">
-            <component :is="s.key === 'foryou' ? Sparkle : sectionIcon(s.key)" :size="24" :stroke-width="1.9" :class="current() === s.key ? 'text-white' : 'text-primary'" />
-            <span class="line-clamp-2 w-full text-center font-extrabold leading-[1.15]" :class="lang === 'ta' ? 'text-[11px]' : 'text-[11.5px]'">{{ t(s.key === 'foryou' ? 'For you' : SECTION_TABS[s.key] || s.label) }}</span>
+            <span class="flex h-[54px] w-[54px] items-center justify-center rounded-2xl border-2 p-[3px]" :class="current() === s.key ? 'border-primary' : 'border-transparent'">
+                <img v-if="s.key !== 'foryou' && sectionArt(s.key)" :src="sectionArt(s.key)" alt="" class="h-full w-full object-contain" />
+                <component :is="s.key === 'foryou' ? Sparkle : sectionIcon(s.key)" v-else :size="26" :stroke-width="1.9" class="text-primary" />
+            </span>
+            <span class="line-clamp-2 w-full text-center leading-[1.15]" :class="[lang === 'ta' ? 'text-[10.5px]' : 'text-[11.5px]', current() === s.key ? 'font-extrabold text-primary' : 'font-semibold text-on-surface']">{{ t(s.key === 'foryou' ? 'For you' : SECTION_TABS[s.key] || s.label) }}</span>
         </button>
     </nav>
 </template>
