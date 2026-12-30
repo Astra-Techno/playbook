@@ -10,6 +10,7 @@ import '../../widgets/sheets/location_sheet.dart';
 import 'owner_copy.dart';
 import 'place_setup_screen.dart';
 import 'place_fields.dart';
+import 'section_look.dart';
 
 class EditVenueScreen extends StatefulWidget {
   final int? courtId;
@@ -557,6 +558,9 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
           key: key,
           initialValue: value,
           isExpanded: true,
+          itemHeight: 56,
+          menuMaxHeight: 460,
+          borderRadius: BorderRadius.circular(14),
           items: items,
           onChanged: onChanged,
           hint: hint == null ? null : Text(hint),
@@ -564,11 +568,11 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
         ),
       );
 
-  Widget _fixed(String label, String value) => Padding(
+  Widget _fixed(String label, String value, String section, {IconData? icon}) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: InputDecorator(
           decoration: InputDecoration(labelText: label, enabled: false),
-          child: Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+          child: SectionOption(section: section, label: value, icon: icon),
         ),
       );
 
@@ -576,7 +580,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
         for (final c in sportCategories.where((c) => c.id != 'All'))
           DropdownMenuItem(
             value: c.id,
-            child: Row(children: [Icon(c.icon, size: 18, color: AppColors.textSecondary), const SizedBox(width: 10), Text(ot(c.label))]),
+            child: SectionOption(section: 'sports', label: ot(c.label), icon: c.icon),
           ),
       ];
 
@@ -585,7 +589,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
     if (!isCreate) {
       if (!_business) {
         return [
-          _fixed(ot('Category'), ot('Sports venue')),
+          _fixed(ot('Category'), ot('Sports venue'), 'sports'),
           _dropdown<String>(
             label: ot('Sub category'),
             value: _sportItems.any((i) => i.value == _type) ? _type : null,
@@ -596,8 +600,8 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
       }
       final kind = _savedKind;
       return [
-        _fixed(ot('Category'), kind == null ? ot('Another business') : _kindLabel(kind, 'sector_label')),
-        _fixed(ot('Sub category'), kind == null ? _category ?? '' : _kindLabel(kind)),
+        _fixed(ot('Category'), kind == null ? ot('Another business') : _kindLabel(kind, 'sector_label'), '${kind?['sector'] ?? ''}'),
+        _fixed(ot('Sub category'), kind == null ? _category ?? '' : _kindLabel(kind), '${kind?['sector'] ?? ''}', icon: kind == null ? null : kindIcon(kind['icon'], '${kind['sector']}')),
         Text(ot('To change it, open Business setup.'), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
       ];
     }
@@ -608,7 +612,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
         label: ot('Category'),
         hint: ot('Choose a category'),
         value: _sector,
-        items: [for (final e in _sectors) DropdownMenuItem(value: e.key, child: Text(e.value))],
+        items: [for (final e in _sectors) DropdownMenuItem(value: e.key, child: SectionOption(section: e.key, label: e.value))],
         onChanged: _pickSector,
       ),
       if (_sector == 'sports')
@@ -626,7 +630,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
           label: ot('Sub category'),
           hint: ot('Choose a sub category'),
           value: _kind?['key'] as String?,
-          items: [for (final c in subKinds) DropdownMenuItem(value: '${c['key']}', child: Text(_kindLabel(c)))],
+          items: [for (final c in subKinds) DropdownMenuItem(value: '${c['key']}', child: SectionOption(section: '${c['sector']}', label: _kindLabel(c), icon: kindIcon(c['icon'], '${c['sector']}')))],
           onChanged: (v) => setState(() => _kind = subKinds.firstWhere((c) => '${c['key']}' == v)),
         ),
     ];

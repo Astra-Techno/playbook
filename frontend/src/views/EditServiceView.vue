@@ -1,5 +1,8 @@
 <script setup>
 import SkeletonBlock from '../components/ui/SkeletonBlock.vue'
+import IconSelect from '../components/ui/IconSelect.vue'
+import { sectionIcon, sectionTint } from '../utils/sections'
+import { kindIcon } from '../utils/near'
 import { t, label } from '../i18n'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -100,6 +103,11 @@ const sectors = computed(() => {
     return out
 })
 const subKinds = computed(() => kinds.value.filter(k => k.sector === sector.value))
+// Rows for the coloured dropdowns: each category's icon and tint, as on the customer Home.
+const look = (section, icon) => ({ icon: icon || sectionIcon(section), ...sectionTint(section) })
+const sectorOptions = computed(() => sectors.value.map(s => ({ value: s.key, label: s.label, ...look(s.key) })))
+const sportRows = computed(() => sportOptions.map(o => ({ value: o.id, label: t(o.label), ...look('sports', o.icon) })))
+const kindRows = computed(() => subKinds.value.map(k => ({ value: k.key, label: label(k), ...look(k.sector, kindIcon(k.icon, k.sector)) })))
 const savedKind = computed(() => kinds.value.find(k => k.key === savedCategory.value) || null)
 const tabs = computed(() => ['Photos', 'More details', ...(isBusiness.value ? [] : ['Facilities'])])
 
@@ -245,40 +253,17 @@ const save = async () => {
             <div class="bg-white rounded-2xl px-4 py-4 ring-1 ring-slate-100 shadow-sm space-y-3">
                 <p class="text-[15px] font-extrabold text-on-surface">{{ t('Business type') }}</p>
                 <template v-if="isCreate">
-                    <label class="block">
-                        <span class="block text-xs font-semibold text-on-surface-variant mb-1">{{ t('Category') }}</span>
-                        <select v-model="sector" @change="kindKey = ''; form.type = ''" class="input-field">
-                            <option value="" disabled>{{ t('Choose a category') }}</option>
-                            <option v-for="s in sectors" :key="s.key" :value="s.key">{{ s.label }}</option>
-                        </select>
-                    </label>
-                    <label v-if="sector === 'sports'" class="block">
-                        <span class="block text-xs font-semibold text-on-surface-variant mb-1">{{ t('Sub category') }}</span>
-                        <select v-model="form.type" class="input-field">
-                            <option value="" disabled>{{ t('Choose a sub category') }}</option>
-                            <option v-for="o in sportOptions" :key="o.id" :value="o.id">{{ t(o.label) }}</option>
-                        </select>
-                    </label>
-                    <label v-else-if="subKinds.length" class="block">
-                        <span class="block text-xs font-semibold text-on-surface-variant mb-1">{{ t('Sub category') }}</span>
-                        <select v-model="kindKey" class="input-field">
-                            <option value="" disabled>{{ t('Choose a sub category') }}</option>
-                            <option v-for="k in subKinds" :key="k.key" :value="k.key">{{ label(k) }}</option>
-                        </select>
-                    </label>
+                    <IconSelect v-model="sector" @change="kindKey = ''; form.type = ''" :options="sectorOptions" :label="t('Category')" :placeholder="t('Choose a category')" />
+                    <IconSelect v-if="sector === 'sports'" :key="'sub-sports'" v-model="form.type" :options="sportRows" :label="t('Sub category')" :placeholder="t('Choose a sub category')" />
+                    <IconSelect v-else-if="kindRows.length" :key="'sub-' + sector" v-model="kindKey" :options="kindRows" :label="t('Sub category')" :placeholder="t('Choose a sub category')" />
                 </template>
                 <template v-else-if="!isBusiness">
-                    <p class="text-sm"><span class="text-on-surface-variant">{{ t('Category') }}:</span> <b>{{ t('Sports venue') }}</b></p>
-                    <label class="block">
-                        <span class="block text-xs font-semibold text-on-surface-variant mb-1">{{ t('Sub category') }}</span>
-                        <select v-model="form.type" class="input-field">
-                            <option v-for="o in sportOptions" :key="o.id" :value="o.id">{{ t(o.label) }}</option>
-                        </select>
-                    </label>
+                    <IconSelect :model-value="'sports'" :options="sectorOptions.filter(o => o.value === 'sports')" :label="t('Category')" />
+                    <IconSelect v-model="form.type" :options="sportRows" :label="t('Sub category')" />
                 </template>
                 <template v-else>
-                    <p class="text-sm"><span class="text-on-surface-variant">{{ t('Category') }}:</span> <b>{{ savedKind ? label(savedKind, 'sector_label') : t('Another business') }}</b></p>
-                    <p class="text-sm"><span class="text-on-surface-variant">{{ t('Sub category') }}:</span> <b>{{ savedKind ? label(savedKind) : savedCategory }}</b></p>
+                    <IconSelect model-value="saved" :options="[{ value: 'saved', label: savedKind ? label(savedKind, 'sector_label') : t('Another business'), ...look(savedKind?.sector) }]" :label="t('Category')" />
+                    <IconSelect model-value="saved" :options="[{ value: 'saved', label: savedKind ? label(savedKind) : savedCategory, ...look(savedKind?.sector, savedKind && kindIcon(savedKind.icon, savedKind.sector)) }]" :label="t('Sub category')" />
                     <p class="text-[12px] text-outline">{{ t('To change it, open Business setup.') }}</p>
                 </template>
             </div>
