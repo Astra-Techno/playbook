@@ -3,7 +3,7 @@
 // KoCourt team. Approve puts them live; reject keeps the old details and tells the business why.
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
-import { Check, X, Loader2, ImageIcon } from 'lucide-vue-next'
+import { Check, X, Loader2, ImageIcon, ExternalLink } from 'lucide-vue-next'
 import { useToastStore } from '../stores/toast'
 
 const emit = defineEmits(['counts'])
@@ -38,6 +38,13 @@ async function review(r, action) {
         emit('counts')
     } catch (e) { toast.error(e.response?.data?.message || 'Could not save') }
     finally { busy.value = 0 }
+}
+
+// The official taxpayer search asks for a captcha, so a person checks: copy the GSTIN, open the page.
+const GST_SEARCH = 'https://services.gst.gov.in/services/searchtp'
+async function checkGst(gstin) {
+    try { await navigator.clipboard.writeText(gstin); toast.success('GSTIN copied. Paste it on the GST portal.') } catch { /* the page still opens */ }
+    window.open(GST_SEARCH, '_blank', 'noopener')
 }
 
 function pick(s) { status.value = s; load() }
@@ -78,6 +85,11 @@ onMounted(load)
                             <td class="py-2 text-slate-900">
                                 <img v-if="k === 'image_url' && v" :src="v" class="h-16 w-24 rounded-lg object-cover" alt="" />
                                 <span v-else class="whitespace-pre-line font-medium">{{ shown(v) }}</span>
+                                <button v-if="k === 'gstin' && v" type="button" @click="checkGst(v)"
+                                    class="mt-1.5 flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-primary ring-1 ring-slate-200 hover:bg-slate-50">
+                                    <ExternalLink :size="13" /> Check on GST portal
+                                </button>
+                                <p v-if="k === 'gstin' && v" class="mt-1 text-[11px] text-slate-400">Check the legal name matches the business and the status is Active.</p>
                             </td>
                         </tr>
                     </tbody>
