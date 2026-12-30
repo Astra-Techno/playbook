@@ -42,6 +42,9 @@ class _AppointmentViewState extends State<AppointmentView> {
   bool get _visit => widget.data['visit'] != null;
   /// A garage: the vehicle is dropped off, and collected when ready.
   bool get _dropOff => !_visit && isDropOff(widget.data['appointment'] as Map?);
+  /// A clinic that gives tokens: pick a session; services are optional.
+  bool get _tokens => !_visit && isTokenClinic(widget.data['appointment'] as Map?);
+  int? _session;
   Map get _appointment => (widget.data['visit'] ?? widget.data['appointment']) as Map? ?? const {};
   List<Map<String, dynamic>> get _menu => menuOf(_appointment);
   final _menuKey = GlobalKey();
@@ -51,11 +54,12 @@ class _AppointmentViewState extends State<AppointmentView> {
   void initState() {
     super.initState();
     _day = firstOpenDay(closedDaysOf(widget.data['visit'] ?? widget.data['appointment']));
+    if (_tokens) WidgetsBinding.instance.addPostFrameCallback((_) => _loadTimes());
   }
 
   Future<void> _loadTimes() async {
     final request = ++_request;
-    if (_picked.isEmpty) {
+    if (_picked.isEmpty && !_tokens) {
       setState(() {
         _slots = null;
         _time = null;
@@ -68,7 +72,7 @@ class _AppointmentViewState extends State<AppointmentView> {
     });
     try {
       final res = await Api().get(
-        _visit ? '/places/${widget.placeId}/windows' : '/places/${widget.placeId}/slots',
+        _visit ? '/places/${widget.placeId}/windows' : _tokens ? '/places/${widget.placeId}/tokens' : '/places/${widget.placeId}/slots',
         params: {
           'date': bookBody(day: _day, time: '', serviceIds: const [])['date'],
           'services': _picked.join(','),
@@ -80,6 +84,7 @@ class _AppointmentViewState extends State<AppointmentView> {
         _hour = null;
         final free = _visit ? [for (final w in windowsOf(_slots)) if (w.free) w.from] : freeTimes(_slots);
         if (!free.contains(_time)) _time = null;
+        if (_tokens && !tokenSessions(_slots).any((x) => x['no'] == _session && x['state'] == 'open')) _session = null;
         _loadingTimes = false;
       });
     } catch (e) {
@@ -105,6 +110,7 @@ class _AppointmentViewState extends State<AppointmentView> {
     setState(() {
       _day = day;
       _time = null;
+      _session = null;
     });
     _loadTimes();
   }
@@ -115,7 +121,7 @@ class _AppointmentViewState extends State<AppointmentView> {
       context: context,
       initialDate: _day,
       firstDate: DateTime(now.year, now.month, now.day),
-      lastDate: now.add(Duration(days: daysAhead)),
+      lastDate: now.add(Duration(days: _tokens ? tokenDaysAhead : daysAhead)),
       selectableDayPredicate: (d) => !closedOn(d, _closed),
       helpText: tr('Which day?'),
     );
@@ -131,7 +137,9 @@ class _AppointmentViewState extends State<AppointmentView> {
     // Fixed now: the sheet rebuilds while it closes, after the choice below is cleared.
     final choice = picked(_menu, _picked);
     final day = _day;
-    final time = _time!;
+    final session = _tokens ? tokenSessions(_slots).where((x) => x['no'] == _session).firstOrNull : null;
+    if (_tokens && session == null) return;
+    final time = _tokens ? '' : _time!;
     final id = await showAppSheet<int>(
       context: context,
       builder: (_) => _ConfirmSheet(
@@ -145,6 +153,7 @@ class _AppointmentViewState extends State<AppointmentView> {
         total: choice.total,
         dropOff: _dropOff,
         pickup: offersPickup(widget.data['appointment'] as Map?),
+        session: session,
       ),
     );
     if (!mounted) return;
@@ -156,6 +165,7 @@ class _AppointmentViewState extends State<AppointmentView> {
       _picked.clear();
       _slots = null;
       _time = null;
+      _session = null;
     });
     context.push('/appointments/$id');
   }
@@ -242,7 +252,7 @@ class _AppointmentViewState extends State<AppointmentView> {
                       LicenceBadge(licence: _place['licence']),
                       if (details.isNotEmpty) ...[const SizedBox(height: 16), PlaceHighlights(items: details)],
                       const SizedBox(height: 24),
-                      if (!accepting || menu.isEmpty)
+                      if (!accepting || (menu.isEmpty && !_tokens))
                         Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(color: AppColors.warningLight, borderRadius: BorderRadius.circular(14)),
@@ -255,17 +265,19 @@ class _AppointmentViewState extends State<AppointmentView> {
                           key: _menuKey,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            PlaceHeading(_visit ? tr('Choose jobs') : tr('Choose services')),
-                            const SizedBox(height: 8),
-                            for (final m in menu) _serviceRow(m),
-                            const SizedBox(height: 20),
+                            if (menu.isNotEmpty) ...[
+                              PlaceHeading(_visit ? tr('Choose jobs') : _tokens ? tr('Services (optional)') : tr('Choose services')),
+                              const SizedBox(height: 8),
+                              for (final m in menu) _serviceRow(m),
+                              const SizedBox(height: 20),
+                            ],
                             PlaceHeading(tr('Choose a day')),
                             const SizedBox(height: 8),
                             _dayStrip(),
                             const SizedBox(height: 20),
-                            PlaceHeading(_visit ? tr('When should they arrive?') : _dropOff ? tr('When will you drop it off?') : tr('Choose a time')),
+                            PlaceHeading(_visit ? tr('When should they arrive?') : _dropOff ? tr('When will you drop it off?') : _tokens ? tr('Choose a session') : tr('Choose a time')),
                             const SizedBox(height: 8),
-                            _visit ? _windows() : _times(),
+                            _visit ? _windows() : _tokens ? _tokenSessions() : _times(),
                           ],
                         ),
                       const SizedBox(height: 24),
@@ -276,6 +288,8 @@ class _AppointmentViewState extends State<AppointmentView> {
                         (Icons.schedule_rounded, _visit ? trf('Works {0}', [hoursLine(_appointment)]) : hoursLine(_appointment), ''),
                         _visit
                             ? (Icons.payments_outlined, tr('Pay after the work'), tr('Pick a day and when they should arrive'))
+                            : _tokens
+                            ? (Icons.payments_outlined, tr('Pay at the clinic'), tr('Take a token in the app'))
                             : (Icons.payments_outlined, tr('Pay at the shop'), tr('Book a time in the app')),
                       ]),
                       if (!_visit) ...[const SizedBox(height: 20), PlaceWhere(place: _place)],
@@ -288,14 +302,14 @@ class _AppointmentViewState extends State<AppointmentView> {
           ),
         ],
       ),
-      bottomNavigationBar: _picked.isNotEmpty
+      bottomNavigationBar: _picked.isNotEmpty || (_tokens && _session != null)
           ? _bar()
-          : (!accepting || menu.isEmpty)
+          : (!accepting || (menu.isEmpty && !_tokens))
               ? null
               : PlaceBookBar(
                   price: prices.isEmpty ? null : rupees(prices.first),
-                  note: _visit ? tr('Pay after the work') : tr('Pay at the shop'),
-                  label: _visit ? tr('Book a visit') : tr('Book a time'),
+                  note: _visit ? tr('Pay after the work') : _tokens ? tr('Pay at the clinic') : tr('Pay at the shop'),
+                  label: _visit ? tr('Book a visit') : _tokens ? tr('Take a token') : tr('Book a time'),
                   onTap: () {
                     final target = _menuKey.currentContext;
                     if (target != null) Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 400), curve: Curves.easeOutCubic, alignment: 0.05);
@@ -349,7 +363,7 @@ class _AppointmentViewState extends State<AppointmentView> {
   Widget _dayStrip() {
     final names = [tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('Sat'), tr('Sun')];
     final brand = context.brand;
-    final days = bookingDays(_closed);
+    final days = bookingDays(_closed, days: _tokens ? tokenDaysAhead + 1 : 14);
     final inStrip = days.any((d) => DateUtils.isSameDay(d.day, _day));
     return SizedBox(
       height: 76,
@@ -407,6 +421,61 @@ class _AppointmentViewState extends State<AppointmentView> {
           ),
         ],
       ),
+    );
+  }
+
+  /// A token clinic's sessions on the day: name and hours, the next token and its estimate, how many left.
+  Widget _tokenSessions() {
+    const note = TextStyle(color: AppColors.textSecondary);
+    if (_loadingTimes && _slots == null) return const LinearProgressIndicator();
+    if (_timesError != null) return LoadError(message: _timesError!, onRetry: _loadTimes);
+    final sessions = tokenSessions(_slots);
+    if (sessions.isEmpty) return Text(tr('No sessions on this day.'), style: note);
+    final brand = context.brand;
+    return Column(
+      children: [
+        for (final x in sessions)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Material(
+              color: _session == x['no'] ? brand.primary.withValues(alpha: 0.08) : Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: x['state'] != 'open'
+                    ? null
+                    : () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _session = (x['no'] as num).toInt());
+                      },
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: _session == x['no'] ? brand.primary : AppColors.playerBorder, width: _session == x['no'] ? 2 : 1),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${x['name']} · ${clockRange('${x['start']}', '${x['end']}')}',
+                                style: TextStyle(fontWeight: FontWeight.w800, color: x['state'] == 'open' ? AppColors.playerInk : AppColors.textSecondary)),
+                            const SizedBox(height: 2),
+                            Text(tokenSessionLine(x), style: TextStyle(fontSize: 13, color: x['state'] == 'open' ? AppColors.secondary : AppColors.textSecondary)),
+                          ],
+                        ),
+                      ),
+                      if (_session == x['no']) Icon(Icons.check_circle_rounded, color: brand.primary),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        Text(tr('Your estimated time moves with the queue. We tell you when 3 patients are ahead of you.'), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+      ],
     );
   }
 
@@ -509,6 +578,7 @@ class _AppointmentViewState extends State<AppointmentView> {
   Widget _bar() {
     final choice = picked(_menu, _picked);
     final window = _visit && _time != null ? windowsOf(_slots).where((w) => w.from == _time).firstOrNull : null;
+    final session = _tokens ? tokenSessions(_slots).where((x) => x['no'] == _session).firstOrNull : null;
     return SafeArea(
       child: Container(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
@@ -523,7 +593,13 @@ class _AppointmentViewState extends State<AppointmentView> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_visit ? rupees(choice.total) : '${rupees(choice.total)} · ${durationWord(choice.minutes)}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text(
+                    _tokens ? (session == null ? tr('Choose a session') : '${trf('Token {0}', ['${session['next_token']}'])} · ${session['name']}') : _visit ? rupees(choice.total) : '${rupees(choice.total)} · ${durationWord(choice.minutes)}',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  if (_tokens)
+                    Text(session == null ? '' : '${trDay(_day)}, ${trf('about {0}', [clock(DateTime.parse('${session['next_time']}'.replaceFirst(' ', 'T')))])}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary))
+                  else
                   Text(
                     _time == null
                         ? (_visit ? tr('Now choose when they arrive') : tr('Now choose a time'))
@@ -537,7 +613,7 @@ class _AppointmentViewState extends State<AppointmentView> {
                 ],
               ),
             ),
-            FilledButton(onPressed: _time == null ? null : _book, child: Text(tr('Book'))),
+            FilledButton(onPressed: (_tokens ? session == null : _time == null) ? null : _book, child: Text(_tokens ? tr('Take token') : tr('Book'))),
           ],
         ),
       ),
@@ -559,7 +635,10 @@ class _ConfirmSheet extends StatefulWidget {
     required this.total,
     this.dropOff = false,
     this.pickup = false,
+    this.session,
   });
+  /// A token clinic's session, when taking a token.
+  final Map<String, dynamic>? session;
   final bool dropOff;
   final bool pickup;
   final int placeId;
@@ -596,7 +675,10 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
     }
     setState(() => _busy = true);
     try {
-      final res = await Api().post(
+      final res = widget.session != null
+          ? await Api().post('/places/${widget.placeId}/tokens',
+              data: tokenBody(day: widget.day, session: (widget.session!['no'] as num).toInt(), serviceIds: widget.serviceIds, note: _note.text))
+          : await Api().post(
         '/places/${widget.placeId}/appointments',
         data: bookBody(
           day: widget.day,
@@ -620,6 +702,22 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final session = widget.session;
+    if (session != null) {
+      return FormSheet(
+        title: tr('Take this token?'),
+        subtitle: '${widget.place}\n${trDay(widget.day)} · ${session['name']} · ${trf('Token {0}', ['${session['next_token']}'])}, ${trf('about {0}', [clock(DateTime.parse('${session['next_time']}'.replaceFirst(' ', 'T')))])}',
+        submitLabel: _busy ? tr('Booking…') : tr('Take token'),
+        onSubmit: _busy ? null : _send,
+        children: [
+          if (widget.services.isNotEmpty) Text(widget.services, style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text(widget.total > 0 ? trf('{0} to pay at the clinic. Nothing to pay now.', [rupees(widget.total)]) : tr('Pay the fee at the clinic. Nothing to pay now.'),
+              style: const TextStyle(color: AppColors.textSecondary)),
+          Text(tr('Come a little before your time. If the doctor runs late, your ticket shows the new time.'), style: const TextStyle(color: AppColors.textSecondary)),
+          AppTextField(controller: _note, label: tr('Note for the doctor (optional)'), hint: tr('What is the problem?'), maxLength: 300, maxLines: 2),
+        ],
+      );
+    }
     return FormSheet(
       title: widget.dropOff ? tr('Book this drop-off?') : tr('Book this time?'),
       subtitle: widget.dropOff
@@ -738,15 +836,19 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
       dimmed: !live,
       facts: [
         if (start != null) TicketFact(ticketWeekday(start), ticketDate(start)),
+        if (a['token'] is Map) ...[
+          TicketFact(tr('Token'), '${(a['token'] as Map)['no']}'),
+          TicketFact(tr('About'), clock(ticketTime((a['token'] as Map)['estimate']) ?? start ?? DateTime.now())),
+        ],
         if (start != null && a['dropoff'] == true) TicketFact(tr('Drop off'), clock(start)),
         if (a['dropoff'] == true && readyLine(a).isNotEmpty) TicketFact(tr('Ready'), readyLine(a)),
-        if (start != null && a['dropoff'] != true) TicketFact(tr('Time'), ticketTimeRange(start, end)),
-        TicketFact(tr('To pay'), rupees(a['total'])),
+        if (start != null && a['dropoff'] != true && a['token'] == null) TicketFact(tr('Time'), ticketTimeRange(start, end)),
+        TicketFact(tr('To pay'), a['token'] is Map && (num.tryParse('${a['total']}') ?? 0) == 0 ? tr('At the clinic') : rupees(a['total'])),
       ],
       qrPayload: live ? _pass.$1 : null,
       code: live ? _pass.$2 : null,
       noQr: live ? trf('Show booking #{0} at the desk', [a['id']]) : null,
-      footer: ['#${a['id']}', tr('Pay at the shop'), if (live && _pass.$1 != null) tr('show this at the desk')].join(' · '),
+      footer: ['#${a['id']}', a['token'] is Map ? tr('Pay at the clinic') : tr('Pay at the shop'), if (live && _pass.$1 != null) tr('show this at the desk')].join(' · '),
     );
   }
 
@@ -772,6 +874,7 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                   if (live && start != null)
                     (Icons.event_available_rounded, tr('Calendar'),
                         () => openCalendar(context, calendarLink(title: '${a['place'] ?? ''}', start: start, end: end, where: '${a['location'] ?? ''}', details: '${a['services'] ?? ''}'))),
+                  if (live && a['token'] is Map) (Icons.refresh_rounded, tr('Refresh'), _load),
                   if ('${a['contact_phone'] ?? ''}'.trim().isNotEmpty) (Icons.call_rounded, tr('Call'), () => callPlace(context, '${a['contact_phone']}')),
                   (Icons.near_me_rounded, tr('Directions'), () => openDirections(context, lat: a['lat'], lng: a['lng'], query: '${a['place'] ?? ''} ${a['location'] ?? ''}')),
                   if (a['place_id'] != null) (Icons.storefront_rounded, tr('Shop page'), () => context.push('/places/${a['place_id']}')),
@@ -789,6 +892,10 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                     children: [
                       _StateBadge(state: appointmentState(a)),
                       const SizedBox(height: 12),
+                      if (a['token'] is Map && a['status'] == 'confirmed') ...[
+                        Text('${(a['token'] as Map)['session'] ?? ''} · ${tokenQueueLine(a['token'] as Map)}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 10),
+                      ],
                       for (final i in (a['items'] as List? ?? const []))
                         if (i is Map)
                           Padding(
@@ -800,10 +907,11 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                               ],
                             ),
                           ),
+                      if (a['token'] == null || (num.tryParse('${a['total']}') ?? 0) > 0)
                       Row(
                         children: [
                           Expanded(
-                            child: Text(a['status'] == 'cancelled' ? tr('Total') : tr('To pay at the shop'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                            child: Text(a['status'] == 'cancelled' ? tr('Total') : a['token'] is Map ? tr('To pay at the clinic') : tr('To pay at the shop'), style: const TextStyle(fontWeight: FontWeight.w800)),
                           ),
                           Text(rupees(a['total']), style: const TextStyle(fontWeight: FontWeight.w800)),
                         ],

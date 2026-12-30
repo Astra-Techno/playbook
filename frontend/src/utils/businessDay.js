@@ -176,3 +176,37 @@ export function seatsLine(b) {
     const seats = Number(b?.seats) || 0, taken = Number(b?.taken) || 0
     return taken >= seats ? 'Full' : `${taken} of ${seats} seats taken`
 }
+
+// ── Clinics that give tokens ─────────────────────────────────────────────────
+
+/** A queue on the day page: "Now serving 7 · 13 given", or "Not started · 12 tokens". */
+export function queueLine(q, tr = (x) => x) {
+    const serving = Number(q?.serving) || 0, taken = Number(q?.taken) || 0, top = (Number(q?.next_token) || 1) - 1
+    if (serving <= 0) return tr('Not started · {0} tokens').replace('{0}', taken)
+    return tr('Now serving {0} · {1} given').replace('{0}', serving).replace('{1}', top)
+}
+
+/** Kinds that can see patients by token number instead of exact times (ClinicToken::KINDS). */
+export const tokenKinds = ['clinic', 'dentist', 'eye_clinic', 'siddha', 'vet_clinic']
+
+/** The `tokens` part of PUT /places/:id/setup (null turns them off), or the first thing wrong. */
+export function tokenSetupFields({ on, minutes, sessions }) {
+    if (!on) return { body: null, error: null }
+    const m = Number(minutes)
+    if (!Number.isInteger(m) || m < 3 || m > 60) return { body: null, error: 'Minutes per patient: 3 to 60' }
+    if (!sessions.length) return { body: null, error: 'Add at least one session' }
+    const mins = (hhmm) => { const [h, mm = '0'] = String(hhmm).split(':'); return Number(h) * 60 + Number(mm) }
+    const out = []
+    for (const s of sessions) {
+        const name = String(s.name || '').trim().replace(/\s+/g, ' ')
+        if (name.length < 2 || name.length > 30) return { body: null, error: 'Name each session: Morning, Evening…' }
+        if (mins(s.end) - mins(s.start) < 30) return { body: null, error: `${name} must be at least 30 minutes long` }
+        const limit = Number(s.limit)
+        if (!Number.isInteger(limit) || limit < 1 || limit > 200) return { body: null, error: `Tokens in ${name}: 1 to 200` }
+        out.push({ name, start: s.start, end: s.end, limit })
+    }
+    out.sort((a, b) => a.start.localeCompare(b.start))
+    for (let i = 1; i < out.length; i++) if (mins(out[i].start) < mins(out[i - 1].end)) return { body: null, error: 'Sessions must not overlap' }
+    return { body: { minutes: m, sessions: out }, error: null }
+}
+

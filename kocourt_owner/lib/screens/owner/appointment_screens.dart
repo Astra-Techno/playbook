@@ -385,6 +385,84 @@ class _AppointmentDayScreenState extends State<AppointmentDayScreen> {
     }
   }, stop ? ot('Could not stop bookings on this date.') : ot('Could not open this date again.'));
 
+  /// A clinic calls in the next token of a session; the patient is told it is their turn.
+  Future<void> _callNext(Map q) => _act(-2, () async {
+    final res = await Api().post('/places/${widget.courtId}/tokens/next', data: {'date': _date, 'session': q['no']});
+    if (mounted) context.toastSuccess(ot('${res.data['message'] ?? 'Saved.'}'));
+  }, ot('Could not call the next token.'));
+
+  /// A patient who walked in: the next token in the session, with their name.
+  Future<void> _walkIn(Map q) async {
+    final name = TextEditingController();
+    final phone = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(otf('Token {0} for a walk-in', ['${q['next_token']}'])),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppTextField(controller: name, label: ot('Patient name'), maxLength: 60),
+            AppTextField(controller: phone, label: ot('Phone (optional)'), keyboardType: TextInputType.phone, maxLength: 10),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(ot('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(ot('Give token'))),
+        ],
+      ),
+    );
+    final who = name.text.trim();
+    final tel = phone.text.trim();
+    name.dispose();
+    phone.dispose();
+    if (ok != true || !mounted) return;
+    await _act(-2, () async {
+      final res = await Api().post('/places/${widget.courtId}/tokens', data: {'date': _date, 'session': q['no'], 'customer_name': who, if (tel.isNotEmpty) 'customer_phone': tel});
+      if (mounted) context.toastSuccess(otf('Token {0} given.', ['${((res.data['appointment'] as Map?)?['token'] as Map?)?['no'] ?? ''}']));
+    }, ot('Could not give a token.'));
+  }
+
+  Widget _queueCard(Map q, bool past) {
+    final open = !past && q['state'] != 'closed';
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('${ot('${q['name']}')} · ${clockRange(q['start'], q['end'])}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 2),
+            Text(queueLine(q, t: ot), style: const TextStyle(color: AppColors.textSecondary)),
+            if (open) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: _busy != null ? null : () => _callNext(q),
+                      icon: const Icon(Icons.campaign_rounded),
+                      label: Text(ot('Call next')),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _busy != null || q['state'] == 'full' ? null : () => _walkIn(q),
+                      icon: const Icon(Icons.person_add_alt_rounded),
+                      label: Text(ot('Walk-in')),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _add() async {
     final added = await showAppSheet<bool>(
       context: context,
@@ -406,7 +484,7 @@ class _AppointmentDayScreenState extends State<AppointmentDayScreen> {
     final closed = data?['closed'] == true;
     return Scaffold(
       appBar: AppBar(title: Text(ot('Appointments'))),
-      floatingActionButton: widget.canAdd && !past && !blocked && data != null
+      floatingActionButton: widget.canAdd && !past && !blocked && data != null && (data['queues'] as List? ?? const []).isEmpty
           ? FloatingActionButton.extended(onPressed: _add, icon: const Icon(Icons.add), label: Text(ot('Add a booking')))
           : null,
       body: Column(
@@ -451,6 +529,8 @@ class _AppointmentDayScreenState extends State<AppointmentDayScreen> {
                       children: [
                         if (closed) _note(ot('You are closed on this day of the week. Change it in Business setup.')),
                         if (blocked) _note(ot('You stopped taking bookings on this date.')),
+                        for (final q in (data['queues'] as List? ?? const []))
+                          if (q is Map) _queueCard(q, past),
                         if (rows.isEmpty && !closed && !blocked)
                           Padding(
                             padding: const EdgeInsets.all(32),
@@ -505,7 +585,13 @@ class _AppointmentDayScreenState extends State<AppointmentDayScreen> {
             Row(
               children: [
                 Text(
-                  start == null ? '' : dropOff ? otf('Drop-off {0}', [clock(start)]) : (end == null ? clock(start) : clockRange(start, end)),
+                  start == null
+                      ? ''
+                      : a['token'] is Map
+                      ? '${otf('Token {0}', ['${(a['token'] as Map)['no']}'])} · ${otf('about {0}', [clock(start)])}'
+                      : dropOff
+                      ? otf('Drop-off {0}', [clock(start)])
+                      : (end == null ? clock(start) : clockRange(start, end)),
                   style: TextStyle(fontWeight: FontWeight.w800, decoration: cancelled ? TextDecoration.lineThrough : null),
                 ),
                 const Spacer(),

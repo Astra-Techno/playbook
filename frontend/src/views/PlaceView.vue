@@ -99,7 +99,7 @@ const where = computed(() => (model.value === 'visit'
 const bar = computed(() => ({
     session: { unit: t('a session'), note: profile.value.instant_booking ? t('Book online') : t('Free to enquire'), label: t('Check dates') },
     quote: { unit: '', note: t('Free to enquire'), label: t('Check dates') },
-    appointment: { unit: '', note: t('Pay at the shop'), label: t('Book a time') },
+    appointment: hours.value?.tokens ? { unit: '', note: t('Pay at the clinic'), label: t('Take a token') } : { unit: '', note: t('Pay at the shop'), label: t('Book a time') },
     visit: { unit: '', note: t('Pay after the work'), label: t('Book a visit') },
     class: { unit: t('a month'), note: t('Pay at the class'), label: t('See batches') },
 }[model.value] || null))
@@ -117,7 +117,7 @@ const know = computed(() => {
         rows.push({ icon: Clock, title: `${hhmm(hours.value.open_time)} – ${hhmm(hours.value.close_time)}`, sub: closedDays.value ? `${t('Closed on')} ${closedDays.value}` : '' })
         rows.push(model.value === 'visit'
             ? { icon: Wallet, title: t('Pay after the work'), sub: t('Pick a day and when they should arrive') }
-            : { icon: Wallet, title: t('Pay at the shop'), sub: t('Book a time in the app') })
+            : hours.value?.tokens ? { icon: Wallet, title: t('Pay at the clinic'), sub: t('Take a token in the app') } : { icon: Wallet, title: t('Pay at the shop'), sub: t('Book a time in the app') })
     }
     if (model.value === 'class') rows.push({ icon: Wallet, title: t('Pay the fee at the class'), sub: t('Each month, to the teacher') })
     return rows
@@ -219,7 +219,7 @@ const howToPay = computed(() => ({
                 <!-- Booking on the web: halls by the session, services by the date -->
                 <HallBooking v-if="model === 'session' && sessions.length" ref="hall" :place="place" :spaces="data.spaces || []" :instant="!!profile.instant_booking" :look="{ kind: label(category), photo: photos[0] || '' }" />
                 <ServiceBooking v-if="model === 'quote'" :place="place" :kind="category.key || ''" />
-                <TimeBooking v-if="(model === 'appointment' || model === 'visit') && hours && menu.length" :place="place" :hours="hours" :visit="model === 'visit'" />
+                <TimeBooking v-if="(model === 'appointment' || model === 'visit') && hours && (menu.length || hours.tokens)" :place="place" :hours="hours" :visit="model === 'visit'" />
             </div>
 
             <section v-if="place.description" class="place-block">

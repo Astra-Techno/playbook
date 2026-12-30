@@ -11,7 +11,7 @@ import TicketActions from '../components/ticket/TicketActions.vue'
 import TicketHello from '../components/ticket/TicketHello.vue'
 import { ticketTime, ticketWeekday, ticketDate, ticketTimeRange, ticketBadge, seeYouWhen, calendarLink, loadPass, fill } from '../utils/ticket'
 import { rupees, clock } from '../utils/format'
-import { appointmentState, visitState, durationWord, readyLine } from '../utils/timeslots'
+import { appointmentState, visitState, durationWord, readyLine, tokenQueueLine } from '../utils/timeslots'
 import { t } from '../i18n'
 import { useToastStore } from '../stores/toast'
 
@@ -41,11 +41,13 @@ const start = computed(() => ticketTime(item.value?.start))
 const end = computed(() => ticketTime(item.value?.end))
 const facts = computed(() => [
     ...(start.value ? [{ label: ticketWeekday(start.value), value: ticketDate(start.value) }] : []),
+    // A clinic's token: its number and the estimated time, as the app's ticket.
+    ...(item.value?.token ? [{ label: t('Token'), value: String(item.value.token.no) }, { label: t('About'), value: clock(ticketTime(item.value.token.estimate) || start.value) }] : []),
     // A vehicle: when it is dropped off and when it will be ready, as the app's ticket.
     ...(start.value && item.value?.dropoff === true
         ? [{ label: t('Drop off'), value: clock(start.value) }, ...(readyLine(item.value, t) ? [{ label: t('Ready'), value: readyLine(item.value, t) }] : [])]
-        : start.value ? [{ label: visit.value ? t('Arrives') : t('Time'), value: ticketTimeRange(start.value, end.value) }] : []),
-    { label: t('To pay'), value: rupees(item.value?.total) },
+        : start.value && !item.value?.token ? [{ label: visit.value ? t('Arrives') : t('Time'), value: ticketTimeRange(start.value, end.value) }] : []),
+    { label: t('To pay'), value: item.value?.token && !Number(item.value?.total) ? t('At the clinic') : rupees(item.value?.total) },
 ])
 const actions = computed(() => {
     const it = item.value || {}
@@ -92,7 +94,11 @@ async function cancel() {
                 :badge="ticketBadge(item.status, start, end) || ''" :facts="facts" :dimmed="item.status === 'cancelled'"
                 :qr-payload="pass.payload || ''" :code="pass.code || ''"
                 :no-qr="visit ? t('They come to your address') : fill('Show booking #{0} at the desk', [item.id])"
-                :footer="`#${item.id} · ${visit ? t('Pay after the work') : t('Pay at the shop')}${visit ? '' : ` · ${t('show this at the desk')}`}`" />
+                :footer="`#${item.id} · ${visit ? t('Pay after the work') : item.token ? t('Pay at the clinic') : t('Pay at the shop')}${visit ? '' : ` · ${t('show this at the desk')}`}`" />
+            <p v-if="item.token && item.status === 'confirmed'" class="mt-3 flex items-center justify-between gap-3 rounded-xl bg-white p-3 text-[14px] font-bold text-on-surface">
+                <span>{{ item.token.session ? `${t(item.token.session)} · ` : '' }}{{ tokenQueueLine(item.token, t) }}</span>
+                <button type="button" class="shrink-0 rounded-full border border-surface-variant/60 px-3 py-1 text-[12.5px]" @click="load">{{ t('Refresh') }}</button>
+            </p>
             <TicketActions :actions="actions" />
             <span class="mt-4 inline-block rounded-full px-2.5 py-1 text-[11.5px] font-bold uppercase tracking-wide" :class="stampClass">{{ t(state) }}</span>
             <p v-if="state === 'On the way'" class="mt-2 flex items-center gap-2 rounded-xl bg-amber-50 p-2.5 text-[13.5px] font-semibold text-amber-800"><Truck :size="16" />{{ t('They are on the way to you.') }}</p>

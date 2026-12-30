@@ -44,6 +44,10 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
   String _close = '20:00';
   final Set<int> _closedDays = {};
   int _menuCount = 0;
+  // A clinic can give tokens by session instead of exact times.
+  bool _tokensOn = false;
+  final _tokenMinutes = TextEditingController(text: '10');
+  final List<_TokenRow> _tokenRows = [];
   final Map<String, Object?> _details = {};
   final Map<String, TextEditingController> _numbers = {};
   bool _balanceOnline = false;
@@ -58,8 +62,11 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
 
   @override
   void dispose() {
-    for (final c in [_capacity, _advance, _dueDays, _gstin, _eventsAtOnce, _priceFrom, _areaKm, _atOnce, ..._numbers.values]) {
+    for (final c in [_capacity, _advance, _dueDays, _gstin, _eventsAtOnce, _priceFrom, _areaKm, _atOnce, _tokenMinutes, ..._numbers.values]) {
       c.dispose();
+    }
+    for (final r in _tokenRows) {
+      r.dispose();
     }
     super.dispose();
   }
@@ -120,6 +127,15 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
       ..clear()
       ..addAll([for (final d in (appointment['closed_days'] as List? ?? const [])) if (d is num) d.toInt()]);
     _menuCount = (appointment['menu'] as List? ?? const []).where((m) => m is Map && m['active'] == true).length;
+    final tokens = appointment['tokens'];
+    _tokensOn = tokens is Map;
+    _tokenMinutes.text = tokens is Map ? '${tokens['minutes'] ?? 10}' : '10';
+    for (final r in _tokenRows) {
+      r.dispose();
+    }
+    _tokenRows
+      ..clear()
+      ..addAll([for (final i in tokenSessionInputs(tokens)) _TokenRow(i, ot)]);
     // A home service: the same hours and menu, with visits per window and how far it travels.
     final visit = data['visit'];
     if (visit is Map) {
@@ -167,6 +183,11 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
     for (final f in fields) {
       if (f['type'] == 'number') _details['${f['key']}'] = _number('${f['key']}').text.trim();
     }
+    final tokens = tokenSetupFields(on: _tokensOn, minutes: _tokenMinutes.text, sessions: [for (final r in _tokenRows) r.input]);
+    if (tokenKinds.contains(_category) && tokens.error != null) {
+      context.toastError(ot(tokens.error!));
+      return;
+    }
     setState(() => _saving = true);
     try {
       final res = await Api().put(
@@ -186,7 +207,12 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
           eventsAtOnce: _eventsAtOnce.text,
           priceFrom: _priceFrom.text,
           areaKm: _areaKm.text,
-          appointment: _appointment ? appointmentSetupFields(atOnce: _atOnce.text, openTime: _open, closeTime: _close, closedDays: _closedDays) : null,
+          appointment: _appointment
+              ? {
+                  ...appointmentSetupFields(atOnce: _atOnce.text, openTime: _open, closeTime: _close, closedDays: _closedDays),
+                  if (tokenKinds.contains(_category)) 'tokens': tokens.body,
+                }
+              : null,
           visit: _visit
               ? visitSetupFields(perWindow: _atOnce.text, openTime: _open, closeTime: _close, closedDays: _closedDays, areaKm: _areaKm.text)
               : null,
@@ -589,8 +615,80 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
               ),
           ],
         ),
+        if (!_visit && tokenKinds.contains(_category)) ..._tokenForm(),
       ],
     );
+  }
+
+  /// Tokens: patients take a number in a session, with an estimated time, instead of an exact time.
+  List<Widget> _tokenForm() => [
+    const SizedBox(height: 12),
+    SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      value: _tokensOn,
+      onChanged: (v) => setState(() => _tokensOn = v),
+      title: Text(ot('Give tokens instead of times'), style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: Text(ot('Patients take a token number for a session and see an estimated time. You call them in order.')),
+    ),
+    if (_tokensOn) ...[
+      AppTextField(
+        controller: _tokenMinutes,
+        label: ot('Minutes per patient'),
+        helperText: ot('Used for the estimated time: token 5 with 10 minutes is about 40 minutes after the start.'),
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      ),
+      const SizedBox(height: 10),
+      for (final r in _tokenRows)
+        Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: AppTextField(controller: r.name, label: ot('Session'))),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 96,
+                      child: AppTextField(controller: r.limit, label: ot('Tokens'), keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly]),
+                    ),
+                    IconButton(
+                      tooltip: ot('Remove'),
+                      onPressed: _tokenRows.length < 2 ? null : () => setState(() => _tokenRows.remove(r..dispose())),
+                      icon: const Icon(Icons.delete_outline_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(child: OutlinedButton(onPressed: () => _pickTokenTime(r, true), child: Text('${ot('Starts')} ${_clockOf(r.start)}'))),
+                    const SizedBox(width: 8),
+                    Expanded(child: OutlinedButton(onPressed: () => _pickTokenTime(r, false), child: Text('${ot('Ends')} ${_clockOf(r.end)}'))),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      if (_tokenRows.length < 3)
+        TextButton.icon(
+          onPressed: () => setState(() => _tokenRows.add(_TokenRow((name: '', start: '14:00', end: '16:00', limit: '20'), ot))),
+          icon: const Icon(Icons.add_rounded),
+          label: Text(ot('Add a session')),
+        ),
+    ],
+  ];
+
+  Future<void> _pickTokenTime(_TokenRow r, bool start) async {
+    final parts = (start ? r.start : r.end).split(':');
+    final picked = await showTimePicker(context: context, initialTime: TimeOfDay(hour: int.tryParse(parts[0]) ?? 9, minute: int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 0));
+    if (picked == null || !mounted) return;
+    final v = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+    setState(() => start ? r.start = v : r.end = v);
   }
 
   Widget _menuCard() {
@@ -1139,3 +1237,22 @@ class _RateSheetState extends State<_RateSheet> {
     );
   }
 }
+
+/// One token session being edited in Business setup.
+class _TokenRow {
+  _TokenRow(TokenSessionInput i, String Function(String) t)
+      : name = TextEditingController(text: t(i.name)),
+        limit = TextEditingController(text: i.limit),
+        start = i.start,
+        end = i.end;
+  final TextEditingController name;
+  final TextEditingController limit;
+  String start;
+  String end;
+  TokenSessionInput get input => (name: name.text, start: start, end: end, limit: limit.text);
+  void dispose() {
+    name.dispose();
+    limit.dispose();
+  }
+}
+

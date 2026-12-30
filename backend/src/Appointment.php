@@ -8,6 +8,7 @@ require_once __DIR__ . '/SlotLock.php';
 require_once __DIR__ . '/StaffAccess.php';
 require_once __DIR__ . '/VenuePublicationPolicy.php';
 require_once __DIR__ . '/Notify.php';
+require_once __DIR__ . '/ClinicToken.php';
 
 /**
  * Appointments (docs/services/APPOINTMENTS.md): salons, garages and the like sell fixed-price
@@ -145,7 +146,11 @@ final class Appointment
         $close = self::hhmm($b['close_time'] ?? $current['close_time'] ?? null, self::CLOSE);
         if (self::minutesOf($close, true) - self::minutesOf($open) < 60) throw new InvalidArgumentException('Close at least an hour after you open');
         $closed = array_key_exists('closed_days', $b) ? self::cleanClosedDays($b['closed_days']) : (string)($current['closed_days'] ?? '');
-        return ['at_once' => (int)$atOnce, 'open_time' => $open, 'close_time' => $close, 'closed_days' => $closed];
+        // Clinics can give tokens by session instead of exact times (ClinicToken).
+        $out = ['at_once' => (int)$atOnce, 'open_time' => $open, 'close_time' => $close, 'closed_days' => $closed];
+        if (array_key_exists('tokens', $b)) $out['tokens'] = ClinicToken::cleanSetup($b['tokens']);
+        elseif (array_key_exists('token_setup', $current)) $out['tokens'] = json_decode((string)$current['token_setup'], true) ?: null;
+        return $out;
     }
 
     /** One service on the menu: name, minutes and price (rupees), shown or hidden. */
@@ -270,7 +275,7 @@ final class Appointment
     /** What a place page and the setup show: customers at once, hours, closed weekdays, the menu. */
     public static function setup(PDO $db, array $court, bool $all = false): array
     {
-        $stmt = $db->prepare('SELECT closed_days, details FROM booking_profiles WHERE court_id = ?');
+        $stmt = $db->prepare('SELECT closed_days, details, token_setup FROM booking_profiles WHERE court_id = ?');
         $stmt->execute([(int)$court['id']]);
         $profile = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
         $team = ServiceBooking::team($db, (int)$court['id']);
@@ -283,6 +288,9 @@ final class Appointment
             // Vehicles: customers pick when they drop off, every half hour, and may ask for pickup.
             'dropoff' => self::isDropOff($court['category'] ?? null),
             'pickup' => self::offersPickup($court['category'] ?? null, $profile['details'] ?? null),
+            // A clinic that gives tokens: its sessions, minutes per patient and tokens per session; null for exact times.
+            'tokens' => ClinicToken::setupOf($court['category'] ?? null, $profile['token_setup'] ?? null),
+            'can_use_tokens' => ClinicToken::isTokenKind($court['category'] ?? null),
             'menu' => array_map(fn($m) => array_diff_key($m, ['price_paise' => 1]), self::menu($db, (int)$court['id'], $all)),
         ];
     }
@@ -293,6 +301,9 @@ final class Appointment
         ServiceBooking::saveTeam($db, $courtId, $clean['at_once']);
         $db->prepare('UPDATE courts SET open_time = ?, close_time = ? WHERE id = ?')->execute([$clean['open_time'] . ':00', $clean['close_time'] . ':00', $courtId]);
         $db->prepare('UPDATE booking_profiles SET closed_days = ?, instant_booking = 1 WHERE court_id = ?')->execute([$clean['closed_days'] !== '' ? $clean['closed_days'] : null, $courtId]);
+        if (array_key_exists('tokens', $clean)) {
+            $db->prepare('UPDATE booking_profiles SET token_setup = ? WHERE court_id = ?')->execute([!empty($clean['tokens']) ? json_encode($clean['tokens']) : null, $courtId]);
+        }
     }
 
     /** Appointments going on over [from, to): [start, end] pairs. */
@@ -306,7 +317,7 @@ final class Appointment
     /** A business customers can book appointments with, with its hours; null when not. */
     public static function place(PDO $db, int $courtId): ?array
     {
-        $stmt = $db->prepare('SELECT c.*, p.closed_days, p.details FROM courts c JOIN booking_profiles p ON p.court_id = c.id WHERE c.id = ?');
+        $stmt = $db->prepare('SELECT c.*, p.closed_days, p.details, p.token_setup FROM courts c JOIN booking_profiles p ON p.court_id = c.id WHERE c.id = ?');
         $stmt->execute([$courtId]);
         $court = $stmt->fetch(PDO::FETCH_ASSOC);
         return $court && self::isAppointment($court['category']) ? $court : null;
@@ -316,6 +327,10 @@ final class Appointment
     public static function slots(PDO $db, array $court, string $date, mixed $serviceIds, string $now, bool $team = false): array
     {
         self::checkDate($date, $now, $team);
+        // A token clinic gives tokens by session (GET /places/:id/tokens), not times.
+        if (ClinicToken::setupOf($court['category'] ?? null, $court['token_setup'] ?? null)) {
+            return ['date' => $date, 'dropoff' => false, 'minutes' => 0, 'total' => 0, 'items' => [], 'times' => [], 'closed' => 'tokens'];
+        }
         $picked = self::pickItems(self::menu($db, (int)$court['id']), $serviceIds);
         $open = self::hhmm($court['open_time'] ?? null, self::OPEN);
         $close = self::hhmm($court['close_time'] ?? null, self::CLOSE);
@@ -360,6 +375,7 @@ final class Appointment
             if (!VenuePublicationPolicy::bookable($court)) throw new InvalidArgumentException(VenuePublicationPolicy::closedMessage($court));
             if ((int)$court['owner_id'] === (int)$user['id']) throw new InvalidArgumentException('This is your own business');
         }
+        if (ClinicToken::setupOf($court['category'] ?? null, $court['token_setup'] ?? null)) throw new InvalidArgumentException('This clinic gives tokens. Choose a session.');
         $date = (string)($b['date'] ?? '');
         self::checkDate($date, $now, $asTeam);
         $time = self::hhmm($b['time'] ?? null, '');
@@ -425,7 +441,7 @@ final class Appointment
 
     public static function find(PDO $db, int $id): ?array
     {
-        $stmt = $db->prepare("SELECT b.*, c.name AS place, c.owner_id, c.category, c.location, c.lat, c.lng, c.contact_phone, u.name AS user_name, u.phone AS user_phone
+        $stmt = $db->prepare("SELECT b.*, c.name AS place, c.owner_id, c.category, c.location, c.lat, c.lng, c.contact_phone, (SELECT token_setup FROM booking_profiles bp WHERE bp.court_id = c.id) AS token_setup, u.name AS user_name, u.phone AS user_phone
             FROM bookings b JOIN courts c ON c.id = b.court_id LEFT JOIN users u ON u.id = b.user_id WHERE b.id = ? AND b.type = 'appointment'");
         $stmt->execute([$id]);
         return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
@@ -500,15 +516,17 @@ final class Appointment
     public static function day(PDO $db, array $court, string $date): array
     {
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) throw new InvalidArgumentException('Choose a date');
-        $stmt = $db->prepare("SELECT b.*, c.name AS place, c.owner_id, c.category, c.location, c.lat, c.lng, c.contact_phone, u.name AS user_name, u.phone AS user_phone
+        $stmt = $db->prepare("SELECT b.*, c.name AS place, c.owner_id, c.category, c.location, c.lat, c.lng, c.contact_phone, (SELECT token_setup FROM booking_profiles bp WHERE bp.court_id = c.id) AS token_setup, u.name AS user_name, u.phone AS user_phone
             FROM bookings b JOIN courts c ON c.id = b.court_id LEFT JOIN users u ON u.id = b.user_id
             WHERE b.court_id = ? AND b.type = 'appointment' AND b.start_time >= ? AND b.start_time < ? ORDER BY b.start_time, b.id");
         $stmt->execute([(int)$court['id'], "$date 00:00:00", date('Y-m-d', strtotime("$date +1 day")) . ' 00:00:00']);
         $rows = array_map(fn($a) => self::view($db, $a, 'team'), $stmt->fetchAll(PDO::FETCH_ASSOC));
         $live = array_filter($rows, fn($r) => $r['status'] === 'confirmed');
+        // A token clinic: each session's queue, with who is in now and Call next.
+        $queues = ClinicToken::setupOf($court['category'] ?? null, $court['token_setup'] ?? null) ? ClinicToken::day($db, $court, $date, DayBooking::now(), true)['sessions'] : null;
         $closed = in_array((int)date('w', strtotime($date)), self::closedList($court['closed_days'] ?? null), true);
         return [
-            'date' => $date, 'appointments' => $rows,
+            'date' => $date, 'appointments' => $rows, 'queues' => $queues,
             'count' => count($live), 'total' => array_sum(array_column($live, 'total')),
             'done' => count(array_filter($live, fn($r) => $r['attendance'] === 'done')),
             'closed' => $closed,
@@ -527,7 +545,7 @@ final class Appointment
     public static function mine(PDO $db, array $user): array
     {
         $now = DayBooking::now();
-        $stmt = $db->prepare("SELECT b.*, c.name AS place, c.owner_id, c.category, c.location, c.lat, c.lng, c.contact_phone, NULL AS user_name, NULL AS user_phone
+        $stmt = $db->prepare("SELECT b.*, c.name AS place, c.owner_id, c.category, c.location, c.lat, c.lng, c.contact_phone, (SELECT token_setup FROM booking_profiles bp WHERE bp.court_id = c.id) AS token_setup, NULL AS user_name, NULL AS user_phone
             FROM bookings b JOIN courts c ON c.id = b.court_id
             WHERE b.user_id = ? AND b.type = 'appointment' AND b.guest_name IS NULL ORDER BY b.start_time DESC LIMIT 100");
         $stmt->execute([(int)$user['id']]);
@@ -551,6 +569,7 @@ final class Appointment
             'location' => $a['location'], 'lat' => $a['lat'], 'lng' => $a['lng'], 'contact_phone' => $a['contact_phone'],
             'created_at' => $a['created_at'],
         ] + PlaceLook::of($db, (int)$a['court_id']);
+        if (($token = ClinicToken::viewPart($db, $a)) !== null) $out['token'] = $token;
         if (self::isDropOff($a['category'])) {
             // The business's own time once set, else the end of the work as an estimate.
             $out['dropoff'] = true;
@@ -579,6 +598,12 @@ final class Appointment
             if ($sent) $n++;
         }
         return $n;
+    }
+
+    /** A notification and a push about one appointment, for ClinicToken too. */
+    public static function notify(PDO $db, int $userId, string $title, string $body, int $courtId, int $id): void
+    {
+        self::tell($db, $userId, $title, $body, $courtId, $id);
     }
 
     private static function tell(PDO $db, int $userId, string $title, string $body, int $courtId, int $id): void

@@ -3,7 +3,7 @@
 /** Creates the day-booking tables and columns from the migration file (safe to run again). */
 final class DayBookingSchema
 {
-    public const FILES = ['054_day_booking.sql', '055_booking_profiles.sql', '056_booking_group.sql', '057_services.sql', '058_service_diary.sql', '059_enquiry_requests.sql', '060_appointments.sql', '061_visits.sql', '062_classes.sql', '063_licences.sql', '064_admin.sql', '065_admin_staff.sql', '066_payment_idempotency.sql', '067_home_cards.sql', '071_change_requests.sql', '072_push_devices.sql', '073_session_day_before.sql', '074_vehicle_dropoff.sql'];
+    public const FILES = ['054_day_booking.sql', '055_booking_profiles.sql', '056_booking_group.sql', '057_services.sql', '058_service_diary.sql', '059_enquiry_requests.sql', '060_appointments.sql', '061_visits.sql', '062_classes.sql', '063_licences.sql', '064_admin.sql', '065_admin_staff.sql', '066_payment_idempotency.sql', '067_home_cards.sql', '071_change_requests.sql', '072_push_devices.sql', '073_session_day_before.sql', '074_vehicle_dropoff.sql', '075_clinic_tokens.sql'];
 
     public static function ensure(PDO $db): void
     {

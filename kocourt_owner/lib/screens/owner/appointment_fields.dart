@@ -224,3 +224,63 @@ String? noTimesReason(Object? reply) => switch (reply is Map ? '${reply['closed'
   'too_long' => 'This does not fit in your opening hours.',
   _ => null,
 };
+
+// ── Clinics that give tokens ───────────────────────────────────────────────
+
+/// Kinds that can see patients by token number instead of exact times (ClinicToken::KINDS).
+const tokenKinds = {'clinic', 'dentist', 'eye_clinic', 'siddha', 'vet_clinic'};
+
+/// One token session as typed in Business setup.
+typedef TokenSessionInput = ({String name, String start, String end, String limit});
+
+/// The sessions a clinic starts with: a morning and an evening.
+const defaultTokenSessions = <TokenSessionInput>[
+  (name: 'Morning', start: '09:00', end: '13:00', limit: '30'),
+  (name: 'Evening', start: '17:00', end: '21:00', limit: '30'),
+];
+
+/// The sessions stored for a clinic, as inputs for the form; the defaults when it has none.
+List<TokenSessionInput> tokenSessionInputs(Object? tokens) {
+  final list = tokens is Map && tokens['sessions'] is List ? tokens['sessions'] as List : const [];
+  final out = <TokenSessionInput>[
+    for (final s in list)
+      if (s is Map) (name: '${s['name'] ?? ''}', start: '${s['start'] ?? ''}', end: '${s['end'] ?? ''}', limit: '${s['limit'] ?? ''}'),
+  ];
+  return out.isEmpty ? defaultTokenSessions : out;
+}
+
+int _mins(String hhmm) {
+  final p = hhmm.split(':');
+  return (int.tryParse(p.first) ?? 0) * 60 + (p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0);
+}
+
+/// The `tokens` part of PUT /places/:id/setup (null turns tokens off), or the first thing wrong.
+({Map<String, dynamic>? body, String? error}) tokenSetupFields({required bool on, required String minutes, required List<TokenSessionInput> sessions}) {
+  if (!on) return (body: null, error: null);
+  final m = _int(minutes);
+  if (m == null || m < 3 || m > 60) return (body: null, error: 'Minutes per patient: 3 to 60');
+  if (sessions.isEmpty) return (body: null, error: 'Add at least one session');
+  final out = <Map<String, dynamic>>[];
+  for (final s in sessions) {
+    final name = s.name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (name.length < 2 || name.length > 30) return (body: null, error: 'Name each session: Morning, Evening…');
+    if (_mins(s.end) - _mins(s.start) < 30) return (body: null, error: '$name must be at least 30 minutes long');
+    final limit = _int(s.limit);
+    if (limit == null || limit < 1 || limit > 200) return (body: null, error: 'Tokens in $name: 1 to 200');
+    out.add({'name': name, 'start': s.start, 'end': s.end, 'limit': limit});
+  }
+  out.sort((a, b) => '${a['start']}'.compareTo('${b['start']}'));
+  for (var i = 1; i < out.length; i++) {
+    if (_mins('${out[i]['start']}') < _mins('${out[i - 1]['end']}')) return (body: null, error: 'Sessions must not overlap');
+  }
+  return (body: {'minutes': m, 'sessions': out}, error: null);
+}
+
+/// A queue on the day screen: "Now serving 7 · 6 waiting", or "Not started · 12 tokens".
+String queueLine(Map q, {String Function(String) t = _same}) {
+  final serving = (q['serving'] as num?)?.toInt() ?? 0;
+  final taken = (q['taken'] as num?)?.toInt() ?? 0;
+  final top = ((q['next_token'] as num?)?.toInt() ?? 1) - 1;
+  if (serving <= 0) return t('Not started · {0} tokens').replaceAll('{0}', '$taken');
+  return t('Now serving {0} · {1} given').replaceAll('{0}', '$serving').replaceAll('{1}', '$top');
+}
