@@ -202,10 +202,10 @@ const submitPromptRating = async () => {
             </footer>
         </main>
 
-        <!-- Bottom nav: floating frosted bar, the open tab on a soft cream pill (as in the customer app) -->
+        <!-- Bottom nav: a round glass pill floating over the page, the open tab on its own pill (as in the customer app) -->
         <nav v-if="auth.isLoggedIn && !route.meta.hideBottomNav"
-            class="absolute inset-x-3 z-50 flex h-[66px] items-center justify-around rounded-[28px] border border-outline-variant bg-white/[0.86] px-1 backdrop-blur-lg
-                   shadow-[0_8px_24px_rgba(26,21,48,0.10)]"
+            class="absolute inset-x-4 z-50 flex h-[68px] items-center justify-around rounded-full border border-white/90 bg-[#F4F4F6]/[0.78] px-1.5 backdrop-blur-xl
+                   shadow-[0_10px_28px_rgba(0,0,0,0.12)]"
             :style="{ bottom: 'max(0.625rem, env(safe-area-inset-bottom, 0px))' }">
 
             <RouterLink v-for="item in [
@@ -215,8 +215,8 @@ const submitPromptRating = async () => {
                 { to: '/chats',    icon: MessageCircle, label: 'Chats'    },
                 { to: '/profile',  icon: User,          label: 'Profile'  },
             ]" :key="item.to" :to="item.to"
-                class="mx-px my-1.5 flex h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[22px] transition-all active:scale-90"
-                :class="isActive(item.to) ? 'bg-cream-deep text-primary' : 'text-on-surface-variant'">
+                class="mx-px my-1.5 flex h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-full transition-all active:scale-90"
+                :class="isActive(item.to) ? 'bg-[#D9D9E0] text-primary' : 'text-on-surface'">
                 <component :is="item.icon" :size="22"
                     :stroke-width="isActive(item.to) ? 2.4 : 1.8" />
                 <span class="max-w-full truncate px-0.5" :class="[isActive(item.to) ? 'font-bold' : 'font-semibold', lang === 'ta' ? 'text-[9.5px]' : 'text-[11.5px]']">{{ t(item.label) }}</span>
