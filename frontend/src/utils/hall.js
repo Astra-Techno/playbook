@@ -183,6 +183,17 @@ export function bookedHalls(enquiries) {
     return [...out.values()]
 }
 
+/** The line under "Your enquiries" on My bookings, the same as the app: quotes to pay first. */
+export function enquiriesLine(rows, tr = (x) => x, now = new Date()) {
+    const pay = rows.filter((e) => canPayQuote(e, now)).length
+    const waiting = rows.filter((e) => e.status === 'new').length
+    const parts = [
+        ...(pay ? [tr(pay === 1 ? '{0} quote to pay' : '{0} quotes to pay').replace('{0}', pay)] : []),
+        ...(waiting ? [tr('{0} waiting for a reply').replace('{0}', waiting)] : []),
+    ]
+    return parts.length ? parts.join(' · ') : tr('All answered')
+}
+
 export const myEnquiries = (reply) => (Array.isArray(reply?.enquiries) ? reply.enquiries.filter(Boolean) : [])
 
 export const enquiryWord = (status) => ({

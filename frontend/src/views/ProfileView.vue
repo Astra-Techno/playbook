@@ -9,7 +9,7 @@ import {
     User, Phone, LogOut, ChevronRight,
     Shield, HelpCircle, FileText, Camera, LifeBuoy,
     LayoutGrid, Award, Pencil, Check, X, Loader2,
-    Wallet, Star, Building2, Rss, MessageCircle, Trash2, Gift, Heart, BellRing
+    Wallet, Star, Building2, Rss, MessageCircle, Trash2, Gift, Heart, BellRing, MessagesSquare
 } from 'lucide-vue-next'
 
 const router = useRouter()
@@ -242,6 +242,7 @@ const menuGroups = computed(() => [
         group: 'Your account',
         items: [
             { label: 'Edit profile',         icon: User,          action: () => startEditProfile() },
+            { label: 'My enquiries',         icon: MessagesSquare, action: () => router.push('/enquiries') },
             { label: 'Community feed',       icon: Rss,           action: () => router.push('/feed') },
             { label: 'Rewards and offers',   icon: Gift,          action: () => router.push('/rewards') },
             { label: 'Saved',                icon: Heart,         action: () => router.push('/saved') },

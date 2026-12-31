@@ -326,4 +326,12 @@ void main() {
     expect(sessionTimes(evening), '4 PM–1 AM (next day)');
     expect(sessionTimes({'date': '2027-03-20', 'start': '2027-03-20 06:00:00', 'end': '2027-03-20 15:00:00'}), '6 AM–3 PM');
   });
+
+  test('My bookings says what the enquiries need: quotes to pay first', () {
+    final now = DateTime(2027, 1, 10, 12);
+    final quote = {'status': 'quoted', 'quote': {'expires_at': '2027-01-12 12:00:00'}};
+    expect(enquiriesLine([quote, {'status': 'new'}, {'status': 'new'}], now), '1 quote to pay · 2 waiting for a reply');
+    expect(enquiriesLine([quote, quote], now), '2 quotes to pay');
+    expect(enquiriesLine([{'status': 'booked'}, {'status': 'declined'}], now), 'All answered', reason: 'nothing open');
+  });
 }

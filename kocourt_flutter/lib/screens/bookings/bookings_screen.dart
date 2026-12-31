@@ -19,7 +19,7 @@ import '../places/visit_logic.dart' show isVisitRow;
 import '../places/visit_view.dart' show VisitCard;
 import '../places/class_logic.dart' show classRows, isClassRow;
 import '../places/class_view.dart' show ClassCard;
-import '../places/places_logic.dart' show foldHallBookings, isHallRow;
+import '../places/places_logic.dart' show foldHallBookings, isHallRow, myEnquiries, enquiriesLine, canPayQuote;
 import '../../core/lang.dart';
 
 class BookingsScreen extends StatefulWidget {
@@ -32,6 +32,7 @@ class BookingsScreen extends StatefulWidget {
 
 class _BookingsScreenState extends State<BookingsScreen> {
   List<Map<String, dynamic>> _bookings = [];
+  List<Map<String, dynamic>> _enquiries = [];
   bool _loading = true;
   String? _error;
   int? _loadedForUser;
@@ -79,6 +80,48 @@ class _BookingsScreenState extends State<BookingsScreen> {
     if (mounted) setState(() {});
   }
 
+  /// "Your enquiries": quotes to pay and replies awaited, one tap from My bookings.
+  Widget _enquiriesBar() {
+    final pay = _enquiries.any((e) => canPayQuote(e, DateTime.now()));
+    return Material(
+      color: pay ? AppColors.amber.withValues(alpha: 0.16) : Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        key: const ValueKey('bookings_enquiries'),
+        borderRadius: BorderRadius.circular(16),
+        onTap: () async {
+          await context.push('/enquiries');
+          if (mounted) _loadBookings();
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: pay ? AppColors.amber : AppColors.playerBorder),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.forum_outlined, size: 22, color: context.brand.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr('Your enquiries'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 2),
+                    Text(enquiriesLine(_enquiries, DateTime.now()),
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: pay ? AppColors.textPrimary : AppColors.textSecondary)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _loadBookings() async {
     final auth = context.read<AuthProvider>();
     final userId = auth.userId;
@@ -92,6 +135,13 @@ class _BookingsScreenState extends State<BookingsScreen> {
       var classes = const <Map<String, dynamic>>[];
       try {
         classes = classRows((await Api().get('/classes/mine')).data);
+      } catch (_) {
+        // Bookings still show without them.
+      }
+      // Enquiries and quotes (halls, caterers, decorators): a bar that opens them.
+      try {
+        final enquiries = myEnquiries((await Api().get('/enquiries/mine')).data);
+        if (mounted) setState(() => _enquiries = enquiries);
       } catch (_) {
         // Bookings still show without them.
       }
@@ -209,6 +259,13 @@ class _BookingsScreenState extends State<BookingsScreen> {
                             ],
                           ),
                         ),
+                      ),
+                    ],
+                    if (_enquiries.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: _enquiriesBar(),
                       ),
                     ],
                     const SizedBox(height: 12),

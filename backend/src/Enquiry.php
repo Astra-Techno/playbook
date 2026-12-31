@@ -187,6 +187,16 @@ final class Enquiry
                 throw new DomainException($service ? $day . $why : "$day, {$picked['slots'][$i]['name']} is not available", 409);
             }
         }
+        // Already booked with this business on one of these dates: a second enquiry would only
+        // ask for the same job again (the booked one is in My bookings).
+        $mine = $db->prepare("SELECT MIN(start_time) FROM bookings WHERE court_id = ? AND user_id = ? AND status = 'confirmed' AND start_time < ? AND end_time > ?");
+        foreach ($picked['slots'] as $s) {
+            $dayStart = substr($s['start_time'], 0, 10) . ' 00:00:00';
+            $dayEnd = date('Y-m-d', strtotime(substr($s['start_time'], 0, 10) . ' +1 day')) . ' 00:00:00';
+            $mine->execute([$courtId, (int)$user['id'], max($dayEnd, $s['end_time']), min($dayStart, $s['start_time'])]);
+            $at = $mine->fetchColumn();
+            if ($at) throw new DomainException('You already booked ' . $court['name'] . ' for ' . date('D j M', strtotime($at)) . '. See it in My bookings.', 409);
+        }
         $stmt = $db->prepare("SELECT COUNT(*) FROM hall_enquiries WHERE court_id = ? AND user_id = ? AND status IN ('new', 'quoted')");
         $stmt->execute([$courtId, (int)$user['id']]);
         if ((int)$stmt->fetchColumn() >= self::MAX_OPEN_PER_PLACE) throw new DomainException('You already have an open enquiry here. Withdraw it to send a new one.', 409);

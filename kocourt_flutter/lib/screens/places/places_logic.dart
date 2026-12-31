@@ -207,6 +207,18 @@ String enquiryWord(String status) =>
 
 bool enquiryOpen(Map e) => e['status'] == 'new' || e['status'] == 'quoted';
 
+/// The line under "Your enquiries" on My bookings: what needs the customer first.
+/// "1 quote to pay · 2 waiting for a reply", or "All answered" when nothing is open.
+String enquiriesLine(List<Map<String, dynamic>> rows, DateTime now) {
+  final pay = rows.where((e) => canPayQuote(e, now)).length;
+  final waiting = rows.where((e) => e['status'] == 'new').length;
+  final parts = [
+    if (pay > 0) trf(pay == 1 ? '{0} quote to pay' : '{0} quotes to pay', [pay]),
+    if (waiting > 0) trf('{0} waiting for a reply', [waiting]),
+  ];
+  return parts.isEmpty ? tr('All answered') : parts.join(' · ');
+}
+
 /// A quote can be paid while it is open and has not run out.
 bool canPayQuote(Map e, DateTime now) {
   if (e['status'] != 'quoted' || e['quote'] is! Map) return false;
