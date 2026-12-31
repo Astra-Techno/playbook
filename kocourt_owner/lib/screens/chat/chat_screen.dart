@@ -149,7 +149,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final title = widget.courtName ?? widget.otherUserName ?? 'Booking #${widget.bookingId}';
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.surfaceWhite,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

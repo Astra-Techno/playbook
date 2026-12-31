@@ -46,7 +46,7 @@ class _Wash extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = tint ?? const Color(0xFFF3EBDB);
+    final c = tint ?? const Color(0xFFECEEF1);
     return Container(
       width: width,
       height: height,

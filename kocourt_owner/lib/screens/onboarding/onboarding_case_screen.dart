@@ -92,7 +92,7 @@ class _OnboardingCaseScreenState extends State<OnboardingCaseScreen> {
   Widget build(BuildContext context) {
     final c = _case;
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.surfaceWhite,
       appBar: AppBar(title: Text(c == null || c.venueName.isEmpty ? ot('Venue setup') : c.venueName, style: const TextStyle(fontWeight: FontWeight.w800))),
       body: _loading
           ? const AppLoader()

@@ -8,7 +8,7 @@ const sectionArtKeys = {
 };
 
 /// The soft lavender behind every section drawing.
-const sectionTileColor = Color(0xFFEFE7D7);
+const sectionTileColor = Color(0xFFECEEF1);
 
 /// A section's drawing on a soft lavender rounded square, the same for every
 /// section so the grid reads as one set. A section with no drawing shows its icon.

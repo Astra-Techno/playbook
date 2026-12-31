@@ -76,9 +76,9 @@ class GhostPlaceScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF7E6),
+              color: const Color(0xFFF4F5F7),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFF5D9A6)),
+              border: Border.all(color: const Color(0xFFE5E7EB)),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,

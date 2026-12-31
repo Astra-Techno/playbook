@@ -13,7 +13,7 @@ export default {
                 score:   ['"Barlow Condensed"', '"Arial Narrow"', 'system-ui', 'sans-serif'],
             },
             colors: {
-                // Navy, cream and amber palette, the same as the apps: white page, cream for soft fills (BrandTokens.player in kocourt_shared/lib/core/theme.dart)
+                // Navy, cream and amber palette, the same as the apps: white page, a neutral light grey for soft fills (named cream from the earlier look) (BrandTokens.player in kocourt_shared/lib/core/theme.dart)
                 primary:                    '#16284C',
                 'primary-dark':             '#0E1A33',
                 'on-primary':               '#ffffff',
@@ -22,8 +22,8 @@ export default {
                 'inverse-primary':          '#FFB547',
                 // Amber highlight: offers, banner buttons, pins. Always with navy text.
                 amber:                      { brand: '#FFB547' },
-                cream:                      '#F8F3E9',
-                'cream-deep':               '#EFE7D7',
+                cream:                      '#F4F5F7',
+                'cream-deep':               '#ECEEF1',
                 // The old violet and purple classes now draw the navy scale.
                 violet:                     { 50: '#EEF1F7', 100: '#DCE3EF', 200: '#B9C6DE', 300: '#8FA3C7', 400: '#5F7AAA', 500: '#3A578C', 600: '#22396B', 700: '#16284C', 800: '#101E3A', 900: '#0B1529' },
                 purple:                     { 50: '#EEF1F7', 100: '#DCE3EF', 200: '#B9C6DE', 300: '#8FA3C7', 400: '#5F7AAA', 500: '#3A578C', 600: '#22396B', 700: '#16284C', 800: '#101E3A', 900: '#0B1529' },
@@ -36,7 +36,7 @@ export default {
                 'surface-dim':              '#E6E8F0',
                 'surface-bright':           '#ffffff',
                 'surface-container-lowest': '#ffffff',
-                'surface-container-low':    '#F8F3E9',
+                'surface-container-low':    '#F4F5F7',
                 'surface-container':        '#F0F1F5',
                 'surface-container-high':   '#ECEEF4',
                 'surface-container-highest':'#E6E8F0',
@@ -46,7 +46,7 @@ export default {
                 'inverse-surface':          '#14213D',
                 'inverse-on-surface':       '#f0f1f2',
                 outline:                    '#6B7280',
-                'outline-variant':          '#E8E0D0',
+                'outline-variant':          '#E5E7EB',
                 error:                      '#B91C1C',
                 'on-error':                 '#ffffff',
                 'error-container':          '#FEECEC',

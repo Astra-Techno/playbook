@@ -133,7 +133,7 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
     final verified = venueIsVerified(_court!['is_verified']);
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.surfaceWhite,
       body: CustomScrollView(
         slivers: [
           SliverAppBar(

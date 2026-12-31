@@ -216,8 +216,8 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     final started = start != null && !start.isAfter(DateTime.now());
     final canChange = status == 'confirmed' && !_busy && !started && bookingAllows(booking, 'change');
     return Scaffold(
-      backgroundColor: AppColors.surface,
-      appBar: AppBar(title: Text(ot('Booking')), backgroundColor: AppColors.surface),
+      backgroundColor: AppColors.surfaceWhite,
+      appBar: AppBar(title: Text(ot('Booking')), backgroundColor: AppColors.surfaceWhite),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [

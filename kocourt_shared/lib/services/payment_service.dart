@@ -188,7 +188,7 @@ class PaymentService {
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
-        backgroundColor: AppColors.cream,
+        backgroundColor: AppColors.surfaceWhite,
         builder: (sheet) => _ReviewSheet(
           type: type,
           summary: summary,

@@ -101,7 +101,7 @@ class _HelpChatScreenState extends State<HelpChatScreen> {
   Widget build(BuildContext context) {
     final c = _chat;
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: AppColors.surfaceWhite,
       appBar: AppBar(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,

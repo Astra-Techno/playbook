@@ -280,7 +280,7 @@ class TicketStub extends StatelessWidget {
                 children: [
                   Container(
                     width: 64,
-                    color: const Color(0xFFF3EDE1),
+                    color: const Color(0xFFF4F5F7),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: s == null
                         ? const Icon(Icons.event_rounded, color: AppColors.primary)

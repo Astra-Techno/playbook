@@ -311,7 +311,7 @@ class _VisitScreenState extends State<VisitScreen> {
     final due = DateTime.tryParse('${v['next_due']}');
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: AppColors.amber.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: AppColors.cream, borderRadius: BorderRadius.circular(12)),
       child: Row(
         children: [
           const Icon(Icons.autorenew_rounded),

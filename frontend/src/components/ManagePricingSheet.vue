@@ -133,7 +133,7 @@ const hourLabel    = (h)  => HOURS[h]?.label ?? h
                         <div class="flex-1 overflow-y-auto px-5 py-5 space-y-5">
 
                             <!-- Info -->
-                            <div class="bg-amber-50 rounded-xl px-4 py-3 text-xs text-ending leading-relaxed">
+                            <div class="bg-cream rounded-xl px-4 py-3 text-xs text-on-surface-variant leading-relaxed">
                                 {{ t('Rules with higher priority override lower ones. The base rate applies when no rule matches:') }} {{ rupees(court.hourly_rate) }}{{ t('/hr') }}
                             </div>
 

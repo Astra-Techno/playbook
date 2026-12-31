@@ -212,7 +212,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.surfaceWhite,
       // The deep purple header of the approved design, as in the customer app.
       appBar: AppBar(
         backgroundColor: context.brand.primaryDark,

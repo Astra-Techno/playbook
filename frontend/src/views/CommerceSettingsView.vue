@@ -82,7 +82,7 @@ onMounted(async () => {
   <main class="max-w-3xl mx-auto p-5 pb-28 space-y-5">
     <RouterLink to="/admin" class="text-sm underline">Back to admin</RouterLink>
     <div><h1 class="text-2xl font-bold">Commercial settings</h1><p class="text-sm text-on-surface-variant mt-2">Manage prices, tax treatment and cancellation rules for new bookings.</p></div>
-    <div class="rounded-xl bg-amber-50 p-4 text-sm space-y-2">
+    <div class="rounded-xl bg-cream p-4 text-sm space-y-2">
       <p>Enable GST only after confirming registration and service classification. A GSTIN format check does not verify registration.</p>
       <p>Enable automatic refunds after testing Cashfree sandbox and scheduling the refund worker. Exceptions and legacy payments require review. Easy Split uses the existing immediate split integration. Deferred settlement is not enabled by these settings.</p>
       <p>Processing rates are cost estimates only, not deductions or a Cashfree price agreement. Platform fees and venue commission are separate charges.</p>

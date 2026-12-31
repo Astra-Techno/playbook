@@ -117,9 +117,9 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
   Widget build(BuildContext context) {
     final now = DateTime.now();
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.surfaceWhite,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.surfaceWhite,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

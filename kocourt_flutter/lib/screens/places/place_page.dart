@@ -836,10 +836,10 @@ class PlaceDateStrip extends StatelessWidget {
           final free = d.state == 'free';
           final tone = full ? AppColors.textMuted : (free ? AppColors.secondary : const Color(0xFFB45309));
           return Material(
-            color: full ? const Color(0xFFEFE9DC) : Colors.white,
+            color: full ? const Color(0xFFECEEF1) : Colors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
-              side: BorderSide(color: free ? AppColors.secondary : (full ? const Color(0xFFEFE9DC) : AppColors.playerBorder), width: 1.5),
+              side: BorderSide(color: free ? AppColors.secondary : (full ? const Color(0xFFECEEF1) : AppColors.playerBorder), width: 1.5),
             ),
             child: InkWell(
               borderRadius: BorderRadius.circular(14),
