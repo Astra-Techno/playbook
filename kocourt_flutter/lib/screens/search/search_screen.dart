@@ -234,7 +234,7 @@ class _SearchScreenState extends State<SearchScreen> {
       body = _startView();
     }
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: AppColors.surfaceWhite,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -584,7 +584,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final picked = await showModalBottomSheet<SearchFilters>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.cream,
+      backgroundColor: AppColors.surfaceWhite,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (_) => SearchFiltersSheet(
         initial: _filters,

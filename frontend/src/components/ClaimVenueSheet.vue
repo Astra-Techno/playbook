@@ -186,7 +186,7 @@ const submit = async () => {
 
                             <!-- Claim notice -->
                             <div v-if="auth.isLoggedIn"
-                                class="flex items-start gap-3 bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3">
+                                class="flex items-start gap-3 bg-cream border border-outline-variant rounded-2xl px-4 py-3">
                                 <BadgeCheck :size="18" class="text-ending shrink-0 mt-0.5" />
                                 <p class="text-xs text-amber-800 font-medium leading-relaxed">
                                     {{ t('You\'ll be able to manage this venue once your claim is approved.') }}

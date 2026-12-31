@@ -64,7 +64,7 @@ class _OffersScreenState extends State<OffersScreen> {
     final running = offers.where((o) => o['running'] == true).toList();
     final ended = offers.where((o) => o['running'] != true).toList();
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: AppColors.surfaceWhite,
       appBar: AppBar(title: Text(ot('Offers'), style: const TextStyle(fontWeight: FontWeight.w800))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
@@ -230,7 +230,7 @@ class _NewOfferScreenState extends State<NewOfferScreen> {
     final d = draft;
     final hours = [for (var h = 0; h <= 24; h++) h];
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: AppColors.surfaceWhite,
       appBar: AppBar(title: Text(ot('New offer'), style: const TextStyle(fontWeight: FontWeight.w800))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),

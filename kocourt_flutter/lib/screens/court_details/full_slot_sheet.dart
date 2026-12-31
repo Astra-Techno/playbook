@@ -23,7 +23,7 @@ Future<void> showFullSlotSheet(
 }) {
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: AppColors.cream,
+    backgroundColor: AppColors.surfaceWhite,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (_) => _FullSlotSheet(
       placeId: placeId,

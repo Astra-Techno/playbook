@@ -33,7 +33,7 @@ class _HelpScreenState extends State<HelpScreen> {
   Widget build(BuildContext context) {
     final lang = ownerLanguage.value;
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.surfaceWhite,
       appBar: AppBar(title: Text(ot('Help'), style: const TextStyle(fontWeight: FontWeight.w800))),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -70,7 +70,7 @@ class HelpTopicScreen extends StatelessWidget {
     final topic = helpTopic(topicId);
     final lang = ownerLanguage.value;
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.surfaceWhite,
       appBar: AppBar(title: Text(topic?.title.text(lang) ?? ot('Help'), style: const TextStyle(fontWeight: FontWeight.w800))),
       body: topic == null
           ? Center(child: Text(ot('Help')))

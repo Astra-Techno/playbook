@@ -994,7 +994,7 @@ const subscribePlan = async (plan) => {
                 <hr class="border-gray-200 my-8" />
 
                 <!-- Peak hours info (venue or per-space) -->
-                <div v-if="usePeakSlotLayout" class="mt-3 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2.5 flex items-start gap-2.5 shadow-sm">
+                <div v-if="usePeakSlotLayout" class="mt-3 bg-cream border border-outline-variant rounded-xl px-3 py-2.5 flex items-start gap-2.5 shadow-sm">
                     <Lock :size="14" :stroke-width="2.5" class="text-ending shrink-0 mt-0.5" />
                     <p class="text-xs text-amber-800 font-semibold leading-snug">
                         <template v-if="effectivePeakMembersOnly">

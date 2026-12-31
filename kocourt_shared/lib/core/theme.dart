@@ -4,7 +4,7 @@ import 'fonts.dart';
 import 'package:flutter/services.dart';
 import '../widgets/page_transition.dart';
 
-/// Per-app brand. Both apps share navy, cream and amber.
+/// Per-app brand. Both apps share navy, white and amber (amber only for highlights).
 class BrandTokens extends ThemeExtension<BrandTokens> {
   final Color primary;
   final Color primaryDark;
@@ -104,13 +104,13 @@ class AppColors {
   static const playerPrimaryLight = Color(0xFF2A4479);
   static const playerSurface = Color(0xFFFFFFFF);
   static const playerInk = Color(0xFF14213D);
-  static const playerBorder = Color(0xFFE8E0D0);
+  static const playerBorder = Color(0xFFE5E7EB);
 
   // Owner brand constants (for owner-only hardcodes when context is awkward)
   static const ownerPrimary = Color(0xFF16284C);
   static const ownerPrimaryDark = Color(0xFF0E1A33);
   static const ownerPrimaryLight = Color(0xFF2A4479);
-  static const ownerSurface = Color(0xFFF8F3E9);
+  static const ownerSurface = Color(0xFFFFFFFF);
   static const ownerInk = Color(0xFF14213D);
 
   // Secondary - forest green for success/confirmed states
@@ -120,16 +120,17 @@ class AppColors {
 
   // Amber highlight: offers, banner buttons, the location pin. Always with navy text.
   static const amber = Color(0xFFFFB547);
-  // Cream ground and the deeper cream for tiles.
-  static const cream = Color(0xFFF8F3E9);
-  static const creamDeep = Color(0xFFEFE7D7);
+  // Soft fills for tiles and placeholders on the white page: a neutral light grey
+  // (names kept from the earlier cream look). Pages, headers and sheets are white.
+  static const cream = Color(0xFFF4F5F7);
+  static const creamDeep = Color(0xFFECEEF1);
 
   // Accent - gold for ratings/premium
   static const accent = Color(0xFFFFB800);
   static const accentDark = Color(0xFFE5A600);
 
   // Neutrals
-  static const surface = Color(0xFFF8F3E9);
+  static const surface = Color(0xFFF4F5F7);
   static const surfaceWhite = Color(0xFFFFFFFF);
   static const surfaceDim = Color(0xFFF0F1F3);
   static const surfaceMuted = Color(0xFFE8EAED);
@@ -141,7 +142,7 @@ class AppColors {
   static const textDisabled = Color(0xFFD1D5DB);
 
   // Borders
-  static const border = Color(0xFFE8E0D0);
+  static const border = Color(0xFFE5E7EB);
   static const borderLight = Color(0xFFF3F4F6);
 
   // States

@@ -82,9 +82,9 @@ class _RewardsScreenState extends State<RewardsScreen> {
   Widget build(BuildContext context) {
     final d = data;
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: AppColors.surfaceWhite,
       appBar: AppBar(
-        backgroundColor: AppColors.cream,
+        backgroundColor: AppColors.surfaceWhite,
         surfaceTintColor: Colors.transparent,
         centerTitle: true,
         title: Text(tr('Rewards'), style: AppFonts.display(fontSize: 18, color: AppColors.primary)),
@@ -158,7 +158,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
       children: [
         Container(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: const Color(0xFFFFF1D9), borderRadius: BorderRadius.circular(16)),
+          decoration: BoxDecoration(color: const Color(0xFFF4F5F7), borderRadius: BorderRadius.circular(16)),
           child: Row(
             children: [
               Container(

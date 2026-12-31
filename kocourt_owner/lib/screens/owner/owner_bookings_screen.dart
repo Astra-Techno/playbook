@@ -130,7 +130,7 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.surfaceWhite,
       appBar: AppBar(
         title: Text(ot('Bookings')),
       ),

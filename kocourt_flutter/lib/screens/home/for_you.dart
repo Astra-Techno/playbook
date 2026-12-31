@@ -21,7 +21,7 @@ const forYouKey = 'foryou';
 /// Icon tint per section: a soft square behind a deeper icon, as in the design.
 ({Color bg, Color fg}) sectionTint(String key) => switch (key) {
   'sports' => (bg: const Color(0xFFE6F4EA), fg: const Color(0xFF15803D)),
-  'venues' => (bg: const Color(0xFFEFE7D7), fg: const Color(0xFF16284C)),
+  'venues' => (bg: const Color(0xFFECEEF1), fg: const Color(0xFF16284C)),
   'events' => (bg: const Color(0xFFFDECF3), fg: const Color(0xFFBE185D)),
   'home' => (bg: const Color(0xFFFEF3E2), fg: const Color(0xFFB45309)),
   'beauty' => (bg: const Color(0xFFFCE8EF), fg: const Color(0xFF9D174D)),
@@ -31,7 +31,7 @@ const forYouKey = 'foryou';
   'repairs' => (bg: const Color(0xFFF1F1F4), fg: const Color(0xFF3F3B4A)),
   'everyday' => (bg: const Color(0xFFFEF9C3), fg: const Color(0xFF854D0E)),
   'pets' => (bg: const Color(0xFFECFCCB), fg: const Color(0xFF3F6212)),
-  _ => (bg: const Color(0xFFEFE7D7), fg: const Color(0xFF0E1A33)),
+  _ => (bg: const Color(0xFFECEEF1), fg: const Color(0xFF0E1A33)),
 };
 
 /// "Good morning", "Good afternoon" or "Good evening", with the first name when signed in.
@@ -208,7 +208,7 @@ class SectionRail extends StatelessWidget {
           final key = items[i];
           final all = key == 'all';
           final label = all ? tr('All') : sectionTab(key);
-          final t = all ? (bg: const Color(0xFFEFE7D7), fg: context.brand.ink) : sectionTint(key);
+          final t = all ? (bg: const Color(0xFFECEEF1), fg: context.brand.ink) : sectionTint(key);
           return Semantics(
             button: true,
             identifier: 'section_$key',

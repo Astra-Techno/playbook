@@ -89,9 +89,9 @@ class _SavedScreenState extends State<SavedScreen> {
     final chips = places == null ? const <(String, String, int)>[] : savedChips(places);
     final shown = places == null ? const <Map<String, dynamic>>[] : savedIn(places, _chip);
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: AppColors.surfaceWhite,
       appBar: AppBar(
-        backgroundColor: AppColors.cream,
+        backgroundColor: AppColors.surfaceWhite,
         surfaceTintColor: Colors.transparent,
         title: Text(tr('Saved'), style: const TextStyle(fontWeight: FontWeight.w800)),
       ),

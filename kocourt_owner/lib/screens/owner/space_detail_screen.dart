@@ -114,7 +114,7 @@ class _SpaceDetailScreenState extends State<SpaceDetailScreen> {
     final mode = _space!['booking_mode'] ?? 'exclusive';
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.surfaceWhite,
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [

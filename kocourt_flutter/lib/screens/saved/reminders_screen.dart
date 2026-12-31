@@ -53,9 +53,9 @@ class _RemindersScreenState extends State<RemindersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: AppColors.surfaceWhite,
       appBar: AppBar(
-        backgroundColor: AppColors.cream,
+        backgroundColor: AppColors.surfaceWhite,
         surfaceTintColor: Colors.transparent,
         title: Text(tr('Reminders'), style: const TextStyle(fontWeight: FontWeight.w800)),
       ),

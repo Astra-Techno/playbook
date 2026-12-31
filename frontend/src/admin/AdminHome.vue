@@ -127,7 +127,7 @@ const isBanner = computed(() => editing.value?.place === 'banner')
                 <h2 class="mb-4 text-lg font-semibold text-slate-900">{{ editing.id ? 'Change' : 'Add' }} {{ editing.place }}</h2>
 
                 <!-- Preview -->
-                <div class="mb-4 flex justify-center rounded-lg bg-[#F8F3E9] p-4">
+                <div class="mb-4 flex justify-center rounded-lg bg-cream p-4">
                     <div v-if="isBanner" class="relative flex h-[200px] w-[340px] flex-col overflow-hidden rounded-3xl py-4 pl-[18px] pr-[120px] text-white" :style="{ background: toneBg(editing.tone) }">
                         <img v-if="sectionArt(editing.art)" :src="sectionArt(editing.art)" alt="" class="absolute bottom-3 right-2.5 h-[104px] w-[104px] object-contain" />
                         <span v-if="editing.badge" class="relative self-start truncate rounded-md bg-amber-brand px-2 py-1 text-[11px] font-extrabold tracking-[0.8px] text-primary">{{ editing.badge }}</span>

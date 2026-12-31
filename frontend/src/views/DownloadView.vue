@@ -91,7 +91,7 @@
       </div>
 
       <!-- Device detection hint -->
-      <div v-if="isIOS" class="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6">
+      <div v-if="isIOS" class="bg-cream border border-outline-variant rounded-xl p-4 mb-6">
         <p class="text-xs text-amber-800 font-medium">
           {{ t('You\'re on an iPhone. The Android APK won\'t work on your device. iOS version is coming soon via TestFlight. For now, you can use') }} <a href="/" class="underline font-bold">kocourt.com</a> {{ t('directly from Safari.') }}
         </p>

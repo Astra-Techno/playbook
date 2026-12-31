@@ -66,7 +66,7 @@ class _HelpScreenState extends State<HelpScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: AppColors.cream,
+      backgroundColor: AppColors.surfaceWhite,
       builder: (_) => _AskSheet(topic: topic, booking: booking),
     );
     if (sent == null || !mounted) return;
@@ -78,9 +78,9 @@ class _HelpScreenState extends State<HelpScreen> {
   Widget build(BuildContext context) {
     final name = '${context.watch<AuthProvider>().user?['name'] ?? ''}'.trim().split(' ').first;
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: AppColors.surfaceWhite,
       appBar: AppBar(
-        backgroundColor: AppColors.cream,
+        backgroundColor: AppColors.surfaceWhite,
         surfaceTintColor: Colors.transparent,
         centerTitle: true,
         title: Text(tr('Help'), style: const TextStyle(fontWeight: FontWeight.w800)),

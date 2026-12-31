@@ -93,7 +93,7 @@ class _VenueEarningsScreenState extends State<VenueEarningsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.surfaceWhite,
       appBar: AppBar(
         // Shrinks rather than cuts when the actions take the room (Tamil).
         title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(ot('Venue earnings'))),
