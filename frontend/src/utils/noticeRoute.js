@@ -20,6 +20,9 @@ export function noticeRoute(n = {}) {
             case 'subscription': return `/my-venues/${court}/members`
             case 'enquiry': return `/my-venues/${court}/enquiries`
             case 'licence': return `/my-venues/${court}/licence`
+            // "Did Raju come?" and the morning note: the bookings list, where Came / No-show are.
+            case 'checkin':
+            case 'owner_day': return '/my-venues?tab=bookings'
             default: return `/my-venues/${court}`
         }
     }

@@ -7,6 +7,8 @@ import axios from 'axios'
 import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
 import { CalendarCheck, Loader2, ChevronRight, X } from 'lucide-vue-next'
+import MarkCame from '../components/MarkCame.vue'
+import { ownerBookingStatus, asksMark, statusWord, statusTag } from '../utils/ownerBookingStatus'
 
 const route  = useRoute()
 const router = useRouter()
@@ -121,12 +123,10 @@ const cancelBooking = async (id) => {
                         </div>
                         <div class="text-right shrink-0">
                             <p class="text-sm font-extrabold text-free">{{ rupees(b.total_price) }}</p>
-                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                                :class="b.status === 'confirmed' ? 'bg-emerald-50 text-free' : 'bg-gray-100 text-outline'">
-                                {{ b.status }}
-                            </span>
+                            <span :class="statusTag(ownerBookingStatus(b))">{{ t(statusWord(ownerBookingStatus(b))) }}</span>
                         </div>
                     </div>
+                    <MarkCame v-if="asksMark(b)" :booking="b" @marked="(m) => (b.attendance = m)" />
                     <!-- Cancel button for upcoming confirmed -->
                     <div v-if="b.status === 'confirmed' && new Date(b.start_time) >= now"
                         class="mt-2.5 pt-2.5 border-t border-slate-50 flex justify-end">

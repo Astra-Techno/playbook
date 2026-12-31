@@ -44,7 +44,8 @@ final class Reminders
     /**
      * Reminds customers of sports bookings starting within their chosen time (run by the
      * hourly cron, so a reminder can come up to an hour early). Back-to-back hours booked
-     * together get one reminder, for the first. Each booking is reminded once.
+     * together get one reminder, for the first. Each booking is reminded once. Not walk-ins:
+     * the business booked those under its own account for a guest.
      * @return int reminders sent
      */
     public static function bookings(PDO $db, string $now): int
@@ -53,6 +54,7 @@ final class Reminders
         $s = $db->prepare("SELECT b.id, b.user_id, b.court_id, b.sub_court_id, b.start_time, b.end_time, c.name AS venue, sc.name AS sub_court, u.reminder_minutes
             FROM bookings b JOIN courts c ON c.id = b.court_id JOIN users u ON u.id = b.user_id LEFT JOIN sub_courts sc ON sc.id = b.sub_court_id
             WHERE b.type = 'hourly' AND b.status = 'confirmed' AND b.start_time > ? AND b.start_time <= ? AND u.reminder_minutes > 0
+              AND (b.guest_name IS NULL OR b.guest_name = '')
             AND NOT EXISTS (SELECT 1 FROM bookings p WHERE p.user_id = b.user_id AND p.court_id = b.court_id AND p.status = 'confirmed'
                 AND p.end_time = b.start_time AND (p.sub_court_id <=> b.sub_court_id))");
         $s->execute([$now, $until]);
@@ -66,6 +68,78 @@ final class Reminders
             $where = $b['venue'] . ($b['sub_court'] ? ', ' . $b['sub_court'] : '') . ', ' . $at . '.';
             if (Notify::once($db, (int)$b['user_id'], 'booking_reminder', $title, "$where Show your ticket at the desk.", (int)$b['court_id'],
                 'remind:' . $b['id'], ['booking_id' => (int)$b['id'], 'route' => '/bookings/' . $b['id']])) $sent++;
+        }
+        return $sent;
+    }
+
+    /** From this hour (IST) the business hears about the day's bookings. */
+    public const OWNER_DAY_FROM = 7;
+    /** Minutes after the start before the business is asked who came. */
+    public const OWNER_MARK_AFTER = 15;
+
+    /**
+     * The business's morning note, once a day per place: "Today at KO Sports Arena: 5 bookings,
+     * the first at 8 AM." Sent from 7 AM, and only while a booking of the day has still to start.
+     * @return int notes sent
+     */
+    public static function ownerDay(PDO $db, string $now): int
+    {
+        if ((int)date('G', strtotime($now)) < self::OWNER_DAY_FROM) return 0;
+        $day = substr($now, 0, 10);
+        $s = $db->prepare("SELECT b.court_id, c.owner_id, c.name AS venue, COUNT(*) AS n, MIN(b.start_time) AS first_start, MAX(b.start_time) AS last_start
+            FROM bookings b JOIN courts c ON c.id = b.court_id
+            WHERE b.status = 'confirmed' AND b.type IN ('hourly', 'appointment', 'visit') AND b.start_time >= ? AND b.start_time < ? + INTERVAL 1 DAY
+              AND c.owner_id IS NOT NULL
+            GROUP BY b.court_id, c.owner_id, c.name
+            HAVING MAX(b.start_time) > ?");
+        $s->execute([$day . ' 00:00:00', $day . ' 00:00:00', $now]);
+        $sent = 0;
+        foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $n = (int)$r['n'];
+            $first = date('g:i A', strtotime($r['first_start']));
+            $body = $n === 1 ? "1 booking today, at $first." : "$n bookings today, the first at $first.";
+            if (Notify::once($db, (int)$r['owner_id'], 'owner_day', 'Today at ' . $r['venue'], $body . ' Check them in as they come.', (int)$r['court_id'],
+                "owner-day:{$r['court_id']}:$day", ['court_id' => (string)$r['court_id'], 'app' => 'business'])) $sent++;
+        }
+        return $sent;
+    }
+
+    /**
+     * Asks the business who came, 15 minutes after a booking started and nobody has marked it:
+     * "Did Raju come? 8 AM, KO Sports Arena. Mark check-in or no-show." Bookings starting together
+     * at one place get one note. Not for bookings that started more than 3 hours ago (a late
+     * run would only send stale notes), and each start is asked about once.
+     * @return int notes sent
+     */
+    public static function ownerMarks(PDO $db, string $now): int
+    {
+        $s = $db->prepare("SELECT b.id, b.court_id, b.type, b.start_time, c.owner_id, c.name AS venue, sc.name AS space,
+                COALESCE(NULLIF(b.guest_name, ''), u.name) AS who
+            FROM bookings b JOIN courts c ON c.id = b.court_id LEFT JOIN users u ON u.id = b.user_id LEFT JOIN sub_courts sc ON sc.id = b.sub_court_id
+            WHERE b.status = 'confirmed' AND b.type IN ('hourly', 'appointment', 'visit') AND (b.attendance IS NULL OR b.attendance = '')
+              AND b.start_time <= ? - INTERVAL " . self::OWNER_MARK_AFTER . " MINUTE AND b.start_time > ? - INTERVAL 3 HOUR
+              AND c.owner_id IS NOT NULL
+            ORDER BY b.court_id, b.start_time, b.id");
+        $s->execute([$now, $now]);
+        $groups = [];
+        foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $b) $groups[$b['court_id'] . '|' . $b['start_time']][] = $b;
+        $sent = 0;
+        foreach ($groups as $rows) {
+            $b = $rows[0];
+            $at = date('g:i A', strtotime($b['start_time']));
+            $mark = $b['type'] === 'hourly' ? 'Mark check-in or no-show.' : 'Mark it done or no-show.';
+            if (count($rows) === 1) {
+                $who = trim((string)$b['who']) !== '' ? trim((string)$b['who']) : 'the customer';
+                $title = "Did $who come?";
+                $body = "$at, {$b['venue']}" . ($b['space'] ? ", {$b['space']}" : '') . ". $mark";
+                $data = ['booking_id' => (string)$b['id'], 'court_id' => (string)$b['court_id'], 'app' => 'business'];
+            } else {
+                $title = count($rows) . " bookings at $at not marked";
+                $body = "{$b['venue']}: mark who came and who did not.";
+                $data = ['court_id' => (string)$b['court_id'], 'app' => 'business'];
+            }
+            if (Notify::once($db, (int)$b['owner_id'], 'checkin', $title, $body, (int)$b['court_id'],
+                "owner-mark:{$b['court_id']}:{$b['start_time']}", $data)) $sent++;
         }
         return $sent;
     }

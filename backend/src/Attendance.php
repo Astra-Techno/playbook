@@ -8,6 +8,8 @@ final class Attendance
 {
     public const EARLY_MINUTES = 30;
     public const GRACE_MINUTES = 15;
+    /** How long after a booking ends the business can still mark that the customer came. */
+    public const LATE_DAYS = 7;
 
     /** @return array{ok:bool,attendance?:string,message:string} */
     public static function decide(string $action, ?string $current, string $status, string $start, string $end, string $now): array
@@ -36,6 +38,17 @@ final class Attendance
             }
             return ['ok' => true, 'attendance' => 'checked_in', 'message' => 'Checked in.'];
         }
+        if ($action === 'came') {
+            // Marked from the list after the fact (the desk forgot to check them in): from the
+            // start until a week after the end. A ticket scanned at the door uses check_in.
+            if ($nowAt < $startAt) {
+                return ['ok' => false, 'message' => 'Mark that they came once the booking has started.'];
+            }
+            if ($nowAt > $endAt->modify('+' . self::LATE_DAYS . ' days')) {
+                return ['ok' => false, 'message' => 'This booking ended more than a week ago.'];
+            }
+            return ['ok' => true, 'attendance' => 'checked_in', 'message' => 'Marked as came.'];
+        }
         if ($action === 'no_show') {
             $opens = $startAt->modify('+' . self::GRACE_MINUTES . ' minutes');
             if ($nowAt < $opens) {
@@ -43,6 +56,6 @@ final class Attendance
             }
             return ['ok' => true, 'attendance' => 'no_show', 'message' => 'Marked as a no-show.'];
         }
-        return ['ok' => false, 'message' => 'action must be check_in or no_show.'];
+        return ['ok' => false, 'message' => 'action must be check_in, came or no_show.'];
     }
 }

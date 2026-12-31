@@ -68,6 +68,7 @@ class StatusTag extends StatelessWidget {
   /// The English words a booking status shows as, e.g. 'no_show' → 'No show'.
   static String bookingStatusText(String status) {
     final s = status.toLowerCase();
+    if (s == 'not_marked') return 'Not marked';
     return s.isEmpty ? 'Unknown' : (s[0].toUpperCase() + s.substring(1)).replaceAll('_', ' ');
   }
 
@@ -76,7 +77,7 @@ class StatusTag extends StatelessWidget {
     final s = status.toLowerCase();
     final tone = switch (s) {
       'confirmed' || 'paid' || 'checked_in' => TagTone.free,
-      'pending' || 'pay_at_venue' => TagTone.ending,
+      'pending' || 'pay_at_venue' || 'not_marked' => TagTone.ending,
       'cancelled' || 'failed' || 'no_show' => TagTone.due,
       _ => TagTone.muted,
     };

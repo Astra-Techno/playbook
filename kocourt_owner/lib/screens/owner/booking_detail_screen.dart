@@ -263,11 +263,24 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
           ],
           if (attendanceUnmarked(booking) && !_busy && bookingAllows(booking, 'attendance')) ...[
             const SizedBox(height: 8),
-            checkInOpen(booking, DateTime.now())
-                ? OutlinedButton(onPressed: () => _mark('check_in'), child: Text(ot('Check in')))
-                : OutlinedButton(onPressed: null, child: Text(ot('Check-in opens 30 min before'))),
-            const SizedBox(height: 8),
-            OutlinedButton(onPressed: () => _mark('no_show'), child: Text(ot('No-show'))),
+            // Over: the door is closed, so the desk records what happened ("They came", up to a
+            // week after). Before then: check in from 30 minutes before the start.
+            if (bookingEnded(booking, DateTime.now())) ...[
+              if (lateMarkOpen(booking, DateTime.now())) ...[
+                Text(ot('This booking is over. Did they come?'),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+                const SizedBox(height: 8),
+                FilledButton(key: const ValueKey('detail_mark_came'), onPressed: () => _mark('came'), child: Text(ot('They came'))),
+                const SizedBox(height: 8),
+                OutlinedButton(key: const ValueKey('detail_mark_no_show'), onPressed: () => _mark('no_show'), child: Text(ot('No-show'))),
+              ],
+            ] else ...[
+              checkInOpen(booking, DateTime.now())
+                  ? OutlinedButton(onPressed: () => _mark('check_in'), child: Text(ot('Check in')))
+                  : OutlinedButton(onPressed: null, child: Text(ot('Check-in opens 30 min before'))),
+              const SizedBox(height: 8),
+              OutlinedButton(onPressed: () => _mark('no_show'), child: Text(ot('No-show'))),
+            ],
           ],
         ],
       ),

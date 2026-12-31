@@ -627,13 +627,15 @@ class _BookingsScreenState extends State<BookingsScreen> {
     final minutes = startDt != null && endDt != null ? endDt.difference(startDt).inMinutes : 0;
     final price = num.tryParse('${booking['total_price'] ?? ''}') ?? 0;
     final upcoming = isConfirmed && !isPast;
+    // The business marked that the customer did not come: "Missed", not "Played".
+    final missed = isPast && isConfirmed && '${booking['attendance'] ?? ''}' == 'no_show';
     void openVenue() => Navigator.push(context, MaterialPageRoute(builder: (_) => CourtDetailsScreen(courtId: courtIdFrom(courtId))));
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: KoCard(
         // Cancelled games lose their sport colour so live ones stand out.
         sport: isCancelled ? null : booking['court_type'],
-        kicker: isPast && isConfirmed ? tr('Played') : (dayLabel.isNotEmpty ? dayLabel : formattedDate),
+        kicker: missed ? tr('Missed') : isPast && isConfirmed ? tr('Played') : (dayLabel.isNotEmpty ? dayLabel : formattedDate),
         title: '$courtName',
         meta: '$formattedDate · $timeRange',
         badge: startDt == null ? null : DateFormat('h a').format(startDt),
@@ -648,7 +650,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
           children: [
             Row(
               children: [
-                isPast && isConfirmed ? StatusTag(tr('Played'), tone: TagTone.muted) : StatusTag.forBooking('$status', label: tr(StatusTag.bookingStatusText('$status'))),
+                missed
+                    ? StatusTag(tr('Missed'), tone: TagTone.due)
+                    : isPast && isConfirmed ? StatusTag(tr('Played'), tone: TagTone.muted) : StatusTag.forBooking('$status', label: tr(StatusTag.bookingStatusText('$status'))),
                 if (countdown.isNotEmpty) ...[
                   const SizedBox(width: 8),
                   // One line: shrinks instead of wrapping "Starts in 3h 12m" under itself.

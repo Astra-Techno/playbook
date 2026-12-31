@@ -5,6 +5,12 @@
 // First pass, written without a native reviewer: have a Tamil speaker check
 // it before release, especially money and refund wording.
 const ownerTamil = <String, String>{
+  'Not marked': 'குறிக்கவில்லை',
+  'Did they come?': 'அவர்கள் வந்தார்களா?',
+  'Came': 'வந்தார்',
+  'They came': 'அவர்கள் வந்தார்கள்',
+  'This booking is over. Did they come?': 'இந்த புக்கிங் முடிந்தது. அவர்கள் வந்தார்களா?',
+  'Marked as came.': 'வந்ததாகக் குறிக்கப்பட்டது.',
   '{0} new for your business': 'உங்கள் வணிகத்துக்கு {0} புதியவை',
   '+{0} more': '+{0} மேலும்',
   'Change visit': 'வருகையை மாற்று',

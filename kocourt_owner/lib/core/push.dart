@@ -15,6 +15,12 @@ String? ownerNoticeRoute(Map<String, dynamic> n) {
     case 'booking':
     case 'cancellation':
       return court != null ? '/venues/$court/calendar' : '/venues';
+    case 'checkin':
+      // "Did Raju come?": that booking; several at one time: the day's calendar.
+      if (id('booking_id') != null) return '/booking/${id('booking_id')}';
+      return court != null ? '/venues/$court/calendar' : '/venues';
+    case 'owner_day':
+      return court != null ? '/venues/$court/calendar' : '/venues';
     case 'message':
       return id('booking_id') != null ? '/chat/${id('booking_id')}' : '/messages';
     case 'help':

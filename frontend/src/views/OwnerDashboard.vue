@@ -9,6 +9,8 @@ import ChatSheet from '../components/ChatSheet.vue'
 import ManageStaffSheet from '../components/ManageStaffSheet.vue'
 import SlotBlockSheet from '../components/SlotBlockSheet.vue'
 import WalkInSheet from '../components/WalkInSheet.vue'
+import MarkCame from '../components/MarkCame.vue'
+import { ownerBookingStatus, asksMark, statusWord, statusTag } from '../utils/ownerBookingStatus'
 import ManageSubCourtsSheet from '../components/ManageSubCourtsSheet.vue'
 import ManagePricingSheet from '../components/ManagePricingSheet.vue'
 import { useAuthStore } from '../stores/auth'
@@ -261,7 +263,8 @@ onMounted(() => {
     }
     // Support ?tab=earnings or ?tab=reviews deep-link from Profile page
     const tab = route.query.tab
-    if (tab === 'earnings')   { activeNavTab.value = 'earnings';   fetchEarnings() }
+    if (tab === 'bookings')   { activeNavTab.value = 'bookings' }
+    else if (tab === 'earnings')   { activeNavTab.value = 'earnings';   fetchEarnings() }
     else if (tab === 'reviews')   { activeNavTab.value = 'reviews';   fetchOwnerReviews() }
     else if (tab === 'analytics') { activeNavTab.value = 'analytics'; fetchAnalytics() }
     fetchData()
@@ -509,10 +512,8 @@ const handleAvatarUpload = async (event) => {
                                     {{ formatTime(booking.start_time) }} – {{ formatTime(booking.end_time) }}
                                 </div>
                                 <div class="flex items-center justify-between mt-2">
-                                    <span
-                                        :class="booking.status === 'confirmed' ? 'text-on-surface bg-gray-100' : 'text-ending bg-amber-50'"
-                                        class="text-[10px] font-bold px-2 py-1 rounded-full capitalize">
-                                        {{ booking.status }}
+                                    <span :class="statusTag(ownerBookingStatus(booking))" data-test="booking-status">
+                                        {{ t(statusWord(ownerBookingStatus(booking))) }}
                                     </span>
                                     <div class="flex items-center gap-2">
                                         <span class="font-bold text-sm text-on-surface">{{ rupees(booking.total_price) }}</span>
@@ -525,6 +526,7 @@ const handleAvatarUpload = async (event) => {
                                 </div>
                             </div>
                         </div>
+                        <MarkCame v-if="asksMark(booking)" :booking="booking" @marked="(m) => (booking.attendance = m)" />
                     </div>
                 </div>
             </template>
@@ -600,14 +602,14 @@ const handleAvatarUpload = async (event) => {
                                         {{ formatTime(booking.start_time) }} – {{ formatTime(booking.end_time) }}
                                     </div>
                                     <div class="flex items-center justify-between mt-2">
-                                        <span :class="booking.status === 'confirmed' ? 'tag-free' : booking.status === 'cancelled' ? 'tag-due' : 'tag-ending'"
-                                            class="capitalize">
-                                            {{ booking.status }}
+                                        <span :class="statusTag(ownerBookingStatus(booking))">
+                                            {{ t(statusWord(ownerBookingStatus(booking))) }}
                                         </span>
                                         <span class="font-bold text-sm text-on-surface">{{ rupees(booking.total_price) }}</span>
                                     </div>
                                 </div>
                             </div>
+                            <MarkCame v-if="asksMark(booking)" :booking="booking" @marked="(m) => (booking.attendance = m)" />
                         </div>
                     </div>
                 </template>
