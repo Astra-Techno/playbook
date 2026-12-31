@@ -355,7 +355,7 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                     <input v-model="searchText" @input="onSearchInput"
                         type="search"
                         :placeholder="t('Search for Badminton, Gyms...')"
-                        class="w-full h-12 pl-10 pr-10 bg-surface-container-lowest border border-surface-variant/50
+                        class="w-full h-[42px] pl-10 pr-10 bg-surface-container-lowest border border-surface-variant/50
                                rounded-xl text-sm focus:ring-4 focus:ring-primary/5 focus:border-primary
                                transition-all shadow-soft placeholder:text-on-surface-variant/40 font-medium outline-none" />
                     <button @click="detectLocation" :disabled="locating"
@@ -367,7 +367,7 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                 </div>
                 <!-- Filter button -->
                 <button @click="openFilters"
-                    class="h-12 w-12 flex items-center justify-center bg-surface-container-lowest border border-surface-variant/50 rounded-xl shadow-soft active:bg-surface-container transition-colors relative shrink-0">
+                    class="h-[42px] w-[42px] flex items-center justify-center bg-surface-container-lowest border border-surface-variant/50 rounded-xl shadow-soft active:bg-surface-container transition-colors relative shrink-0">
                     <SlidersHorizontal :size="18" class="text-on-surface" />
                     <span v-if="activeFilterCount > 0"
                         class="absolute top-1.5 right-1.5 w-3.5 h-3.5 bg-primary text-white text-[8px] font-black rounded-full flex items-center justify-center">

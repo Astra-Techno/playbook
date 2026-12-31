@@ -34,6 +34,86 @@ const forYouKey = 'foryou';
   _ => (bg: const Color(0xFFECEEF1), fg: const Color(0xFF0E1A33)),
 };
 
+/// One section in the top row: its drawing and name together on the section's own soft
+/// colour, so each reads as one card and the row stays tight. The chosen one gets a navy ring.
+class SectionCard extends StatelessWidget {
+  const SectionCard({super.key, required this.sectionKey, required this.label, required this.onTap, this.selected = false});
+  final String sectionKey;
+  final String label;
+  final VoidCallback onTap;
+  final bool selected;
+
+  // Tamil words are longer: a wider card keeps each word whole.
+  static double get width => inTamil ? 96 : 74;
+  static double get height => inTamil ? 90 : 86;
+  static const gap = 8.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final key = sectionKey;
+    final brand = context.brand;
+    final t = switch (key) {
+      'foryou' => (bg: const Color(0xFFFFF3DC), fg: brand.primary),
+      'all' => (bg: const Color(0xFFECEEF1), fg: brand.ink),
+      _ => sectionTint(key),
+    };
+    final art = key == 'all'
+        ? Icon(Icons.grid_view_rounded, size: 26, color: t.fg)
+        : sectionArtKeys.contains(key)
+            ? SvgPicture.asset('assets/sections/$key.svg', fit: BoxFit.contain)
+            : Icon(sectionIcon(key), size: 26, color: t.fg);
+    return Semantics(
+      button: true,
+      selected: selected,
+      identifier: 'section_$key',
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: t.bg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: selected ? brand.primary : Colors.transparent, width: 2),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(5, 8, 5, 6),
+              child: Column(
+                children: [
+                  SizedBox(width: 40, height: 40, child: Center(child: art)),
+                  const SizedBox(height: 4),
+                  Expanded(
+                    child: Center(
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        // A big phone text size still fits the card.
+                        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.1),
+                        style: TextStyle(
+                          fontSize: inTamil ? 10 : 11,
+                          height: 1.12,
+                          fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
+                          color: brand.ink,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// "Good morning", "Good afternoon" or "Good evening", with the first name when signed in.
 String greetingFor(DateTime now, String firstName) {
   final name = firstName.trim();
@@ -196,57 +276,27 @@ class SectionRail extends StatelessWidget {
     // White, the same as the header above it and the page under it.
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(top: 6, bottom: 12),
       child: SizedBox(
-      height: inTamil ? 112 : 106,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-        itemCount: items.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 4),
-        itemBuilder: (context, i) {
-          final key = items[i];
-          final all = key == 'all';
-          final label = all ? tr('All') : sectionTab(key);
-          final t = all ? (bg: const Color(0xFFECEEF1), fg: context.brand.ink) : sectionTint(key);
-          return Semantics(
-            button: true,
-            identifier: 'section_$key',
-            label: label,
-            excludeSemantics: true,
-            child: InkWell(
+        height: SectionCard.height,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          itemCount: items.length,
+          separatorBuilder: (_, _) => const SizedBox(width: SectionCard.gap),
+          itemBuilder: (context, i) {
+            final key = items[i];
+            final all = key == 'all';
+            return SectionCard(
+              sectionKey: key,
+              label: all ? tr('All') : sectionTab(key),
               onTap: () {
                 HapticFeedback.selectionClick();
                 all ? SectionGrid.showAll(context, sections, onOpen) : onOpen(key);
               },
-              borderRadius: BorderRadius.circular(18),
-              child: SizedBox(
-                width: 74,
-                child: Column(
-                  children: [
-                    // The drawing alone, no box behind it.
-                    SizedBox(
-                      width: 60,
-                      height: 60,
-                      child: all
-                          ? Icon(Icons.grid_view_rounded, size: 28, color: t.fg)
-                          : (sectionArtKeys.contains(key)
-                              ? SvgPicture.asset('assets/sections/$key.svg', fit: BoxFit.contain)
-                              : Icon(sectionIcon(key), size: 28, color: t.fg)),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(label,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: inTamil ? 10.5 : 12, height: 1.2, fontWeight: FontWeight.w600, color: context.brand.ink)),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
+            );
+          },
+        ),
       ),
     );
   }
