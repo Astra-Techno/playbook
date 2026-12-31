@@ -18,7 +18,7 @@
           </div>
           <div>
             <h2 class="text-base font-bold text-on-surface">KoCourt</h2>
-            <p class="text-xs text-on-surface-variant">{{ t('Book courts, halls and event services') }}</p>
+            <p class="text-xs text-on-surface-variant">{{ t('Book anything near you') }}</p>
           </div>
         </div>
 

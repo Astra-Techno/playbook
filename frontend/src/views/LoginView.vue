@@ -1,5 +1,6 @@
 <script setup>
 import { t } from '../i18n'
+import { SECTION_TABS, sectionArt, sectionIcon, sectionTint } from '../utils/sections'
 import { ref, computed, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
@@ -111,7 +112,8 @@ const goBack = () => {
     router.push('/')
 }
 
-const categories = ['🏸 Badminton', '⚽ Football', '🏋️ Gym', '🎾 Tennis', '🏊 Swimming', '🥊 Boxing', '🏏 Cricket', '🏀 Basketball']
+// Every kind of business on KoCourt, not only sports: the same as the app.
+const categories = ['venues', 'events', 'vehicles', 'home', 'beauty', 'health', 'learning', 'sports']
 </script>
 
 <template>
@@ -126,7 +128,7 @@ const categories = ['🏸 Badminton', '⚽ Football', '🏋️ Gym', '🎾 Tenni
                     <img src="/logo.png" alt="KoCourt" class="w-10 h-10 rounded-xl object-cover" />
                     <div>
                         <p class="text-white font-extrabold text-base leading-none">KoCourt</p>
-                        <p class="text-white/40 text-[9px] font-semibold tracking-widest mt-0.5">SPORTS · GYM · CLUB</p>
+                        <p class="text-white/60 text-[11px] font-semibold mt-0.5">{{ t('Book anything near you') }}</p>
                     </div>
                 </div>
                 <p class="font-score text-white/50 text-[11px] font-bold uppercase tracking-[0.08em] mb-0.5">{{ t('Get Started') }}</p>
@@ -164,11 +166,13 @@ const categories = ['🏸 Badminton', '⚽ Football', '🏋️ Gym', '🎾 Tenni
                     <RouterLink to="/privacy" class="text-on-surface font-semibold">{{ t('Privacy Policy') }}</RouterLink>
                 </p>
 
-                <!-- Sport chips at bottom — decorative, below the fold is fine -->
-                <div class="flex gap-2 mt-8 flex-wrap justify-center">
-                    <span v-for="c in categories" :key="c"
-                        class="bg-gray-100 text-on-surface-variant text-[11px] font-semibold px-3 py-1.5 rounded-full">
-                        {{ c }}
+                <!-- What KoCourt is for: every section, decorative, below the fold is fine -->
+                <div class="flex gap-1.5 mt-8 flex-wrap justify-center">
+                    <span v-for="c in categories" :key="c" class="flex items-center gap-1.5 rounded-full py-1 pl-1.5 pr-3 text-[12px] font-bold"
+                        :style="{ background: sectionTint(c).bg, color: sectionTint(c).fg }">
+                        <img v-if="sectionArt(c)" :src="sectionArt(c)" alt="" class="h-[22px] w-[22px] object-contain" />
+                        <component :is="sectionIcon(c)" v-else :size="16" />
+                        {{ t(SECTION_TABS[c]) }}
                     </span>
                 </div>
             </div>

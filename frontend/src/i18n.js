@@ -18,6 +18,8 @@ const TA = {
     'View': 'பார்க்க',
     'Opening secure payment…': 'பாதுகாப்பான கட்டணப் பக்கம் திறக்கிறது…',
     'free': 'காலி',
+    'KoCourt: book anything near you': 'KoCourt: அருகில் உள்ள எதையும் முன்பதிவு செய்யுங்கள்',
+    'Book anything near you': 'அருகில் உள்ள எதையும் முன்பதிவு செய்யுங்கள்',
     'Thanks for your review!': 'உங்கள் மதிப்பாய்வுக்கு நன்றி!',
     'Failed to submit review': 'மதிப்பாய்வை அனுப்ப முடியவில்லை',
     'All answered': 'அனைத்துக்கும் பதில் வந்தது',
