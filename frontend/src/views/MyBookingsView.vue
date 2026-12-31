@@ -18,6 +18,7 @@ import KoCard from '../components/KoCard.vue'
 import NextTicket from '../components/ticket/NextTicket.vue'
 import TicketStub from '../components/ticket/TicketStub.vue'
 import { walletEntry } from '../utils/ticket'
+import { reviewTarget, claimPrompt } from '../utils/reviewPrompt'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -135,22 +136,11 @@ onMounted(async () => {
 
 // Auto-show rating prompt for first unreviewed, non-dismissed past booking (within 30 days)
 const autoPromptReview = () => {
-    const reviewed  = storedReviewed()
-    const dismissed = storedDismissed()
-    const now       = new Date()
-    const cutoff    = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
-    const target    = bookings.value.find(b =>
-        isSportsRow(b) &&
-        b.status !== 'cancelled' &&
-        parseLocal(b.start_time) < now &&
-        parseLocal(b.start_time) >= cutoff &&
-        !reviewed.has(String(b.id)) &&
-        !dismissed.has(String(b.id)) &&
-        // The server marks places already reviewed (one review per place), from any page or phone.
-        b.reviewed !== true
-    )
+    const target = reviewTarget(bookings.value, storedReviewed(), storedDismissed())
     if (!target) return
     setTimeout(() => {
+        // One prompt per visit: not again when another page already asked.
+        if (ratingModal.value.show || !claimPrompt(auth.user?.id)) return
         ratingModal.value = { show: true, booking: target, rating: 0, comment: '', loading: false, auto: true }
     }, 1200)
 }
@@ -194,12 +184,12 @@ const submitRating = async () => {
             court_id: booking.court_id, user_id: auth.user?.id,
             booking_id: booking.id, rating, comment,
         })
-        toast.success('Thanks for your review!')
+        toast.success(t('Thanks for your review!'))
         saveReviewed(String(booking.id))
         reviewedIds.value = storedReviewed()
         ratingModal.value.show = false
     } catch (err) {
-        toast.error(err.response?.data?.message || 'Failed to submit review')
+        toast.error(err.response?.data?.message || t('Failed to submit review'))
     } finally {
         ratingModal.value.loading = false
     }
