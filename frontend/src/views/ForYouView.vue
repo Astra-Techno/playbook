@@ -6,7 +6,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
 import {
-    MapPin, ChevronRight, Bell, LayoutGrid, Heart, Wrench, Flower2, Trophy,
+    MapPin, ChevronRight, Bell, Heart, Wrench, Flower2, Trophy,
     PartyPopper, House, GraduationCap, Star,
 } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
@@ -14,6 +14,7 @@ import { useNotificationsStore } from '../stores/notifications'
 import { t, label, lang } from '../i18n'
 import { recall, remember } from '../utils/swr'
 import { sections, loadSections, sectionIcon, sectionTint, sectionArt, SECTION_TABS } from '../utils/sections'
+import SectionCard from '../components/home/SectionCard.vue'
 import { findSpot } from '../utils/where'
 import { rupees, greetingFor } from '../utils/format'
 import { freeWhen, nearPrice, nearKind } from '../utils/near'
@@ -228,19 +229,10 @@ onUnmounted(() => clearInterval(timer))
             </div>
         </header>
 
-        <!-- The section row: each section's drawing alone, on the white page -->
-        <nav class="flex gap-1 overflow-x-auto px-3.5 pt-2 scrollbar-hide" :aria-label="t('All sections')">
-            <button v-for="s in sections" :key="s.key" type="button" class="flex w-[74px] shrink-0 flex-col items-center gap-1.5 text-center active:scale-95" @click="open(s.key)">
-                <span class="flex h-[60px] w-[60px] items-center justify-center">
-                    <img v-if="sectionArt(s.key)" :src="sectionArt(s.key)" alt="" class="h-full w-full object-contain" />
-                    <component :is="sectionIcon(s.key)" v-else :size="28" :stroke-width="1.8" :style="{ color: sectionTint(s.key).fg }" />
-                </span>
-                <span class="line-clamp-2 w-full font-semibold leading-[1.2] text-on-surface" :class="lang === 'ta' ? 'text-[9.5px] tracking-[-0.2px]' : 'text-[12px]'">{{ tab(s.key) }}</span>
-            </button>
-            <button v-if="sections.length > 4" type="button" class="flex w-[74px] shrink-0 flex-col items-center gap-1.5 text-center active:scale-95" @click="showAll = true">
-                <span class="flex h-[60px] w-[60px] items-center justify-center text-primary"><LayoutGrid :size="28" :stroke-width="1.8" /></span>
-                <span class="w-full font-semibold leading-[1.2] text-on-surface" :class="lang === 'ta' ? 'text-[9.5px]' : 'text-[12px]'">{{ t('All') }}</span>
-            </button>
+        <!-- The section row: each section as a small card on its own colour, the same as the app -->
+        <nav class="flex gap-2 overflow-x-auto px-4 pb-3 pt-1.5 scrollbar-hide" :aria-label="t('All sections')">
+            <SectionCard v-for="s in sections" :key="s.key" :section-key="s.key" :label="tab(s.key)" @click="open(s.key)" />
+            <SectionCard v-if="sections.length > 4" section-key="all" :label="t('All')" @click="showAll = true" />
         </nav>
 
         <!-- Swiping banner -->
