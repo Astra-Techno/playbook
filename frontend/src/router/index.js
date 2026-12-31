@@ -3,6 +3,17 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { noticeRoute } from '../utils/noticeRoute'
 import ForYouView from '../views/ForYouView.vue'
 
+/** The page that is a business's calendar, from its kind: null for a sports venue's day view. */
+export function calendarPageFor(model) {
+    return model === 'session' || model === 'quote' ? 'month' : model === 'appointment' || model === 'visit' ? 'day' : model === 'class' ? 'classes' : null
+}
+async function calendarFor(id) {
+    try {
+        const { default: axios } = await import('axios')
+        return calendarPageFor((await axios.get(`/places/${id}`)).data?.category?.model)
+    } catch { return null }
+}
+
 const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
     scrollBehavior: () => ({ top: 0 }),
@@ -278,6 +289,12 @@ const router = createRouter({
             path: '/my-venues/:id/calendar',
             name: 'venue-calendar',
             component: () => import('../views/CalendarView.vue'),
+            // Court hours are for sports. A notice about a caterer's, a hall's or a salon's booking
+            // opens that business's own calendar, the same as the app.
+            beforeEnter: async (to) => {
+                const page = await calendarFor(to.params.id)
+                return page ? { path: `/my-venues/${to.params.id}/${page}`, replace: true } : true
+            },
             meta: { requiresAuth: true, title: 'Booking Calendar' },
         },
         {
