@@ -18,46 +18,12 @@ if (PHP_SAPI !== 'cli') {
 
 require_once __DIR__ . '/../config/env.php';
 require_once __DIR__ . '/../config/database.php';
-require_once __DIR__ . '/../src/Controllers/PaymentController.php';
-require_once __DIR__ . '/../src/PaymentReconcile.php';
-require_once __DIR__ . '/../src/PaymentAlert.php';
-require_once __DIR__ . '/../src/RefundService.php';
+require_once __DIR__ . '/../src/ScheduledJobs.php';
 
 $db = Database::getConnection();
-$controller = new PaymentController();
-$counts = ['confirmed' => 0, 'refunded' => 0, 'open' => 0, 'unresolved' => 0];
-
-if ($controller->gatewayConfigured()) {
-    foreach (PaymentReconcile::candidates($db) as $orderId) {
-        try {
-            $result = $controller->settle((string)$orderId, null);
-        } catch (Throwable $e) {
-            $result = ['http' => 500, 'json' => ['message' => $e->getMessage()]];
-        }
-        $outcome = PaymentReconcile::outcome((int)$result['http'], $result['json']);
-        $counts[$outcome]++;
-        if ($outcome === 'unresolved') {
-            PaymentAlert::raise($db, (string)$orderId, 'unresolved', 'still not confirmed by the server (' . $result['http'] . ': ' . ($result['json']['message'] ?? 'no message') . '). Check it in the Cashfree dashboard.');
-        }
-    }
-} else {
-    echo "Cashfree is not configured (demo mode): no gateway orders checked.\n";
-}
-
-$refundsRun = 0;
-try {
-    $refundsRun = (new RefundService($db))->run(50);
-} catch (Throwable $e) {
-    error_log('[payment] refund outbox run failed: ' . $e->getMessage());
-}
-
-$review = 0;
-foreach (PaymentReconcile::refundsNeedingReview($db) as $refund) {
-    $review++;
-    PaymentAlert::raise($db, (string)$refund['cf_order_id'], 'refund_review_' . $refund['id'], 'refund ' . $refund['refund_id'] . ' of INR ' . number_format($refund['amount_paise'] / 100, 2, '.', '') . ' needs review (' . ($refund['error_code'] ?: 'manual review') . ').', null, false);
-}
-
+$c = ScheduledJobs::payments($db);
+if (!empty($c['demo'])) echo "Cashfree is not configured (demo mode): no gateway orders checked.\n";
 printf(
     "orders confirmed=%d refunded=%d still_open=%d unresolved=%d | refunds processed=%d | refunds needing review=%d\n",
-    $counts['confirmed'], $counts['refunded'], $counts['open'], $counts['unresolved'], $refundsRun, $review
+    $c['confirmed'], $c['refunded'], $c['open'], $c['unresolved'], $c['refunds_run'], $c['refunds_review']
 );

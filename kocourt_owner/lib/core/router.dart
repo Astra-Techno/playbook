@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../screens/app_shell.dart';
 import '../screens/owner/owner_copy.dart';
+import '../screens/owner/booking_detail_screen.dart';
 import '../screens/login/login_screen.dart';
 import '../screens/owner/owner_dashboard_screen.dart';
 import '../screens/owner/venue_detail_screen.dart';
@@ -184,6 +185,12 @@ GoRouter createOwnerRouter(AuthProvider auth) {
         builder: (_, state) => ChatScreen(
           bookingId: int.tryParse(state.pathParameters['bookingId'] ?? '') ?? 0,
         ),
+      ),
+
+      // One booking, opened from a "Did they come?" notice.
+      GoRoute(
+        path: '/booking/:id',
+        builder: (_, state) => BookingDetailScreen(bookingId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0),
       ),
 
       // Notifications

@@ -6,6 +6,9 @@ void main() {
     expect(ownerNoticeRoute({'type': 'booking', 'court_id': '7', 'booking_id': '3'}), '/venues/7/calendar');
     expect(ownerNoticeRoute({'type': 'cancellation', 'court_id': 7}), '/venues/7/calendar');
     expect(ownerNoticeRoute({'type': 'booking'}), '/venues');
+    expect(ownerNoticeRoute({'type': 'checkin', 'court_id': '7', 'booking_id': '31'}), '/booking/31', reason: '"Did Raju come?" opens that booking');
+    expect(ownerNoticeRoute({'type': 'checkin', 'court_id': '7'}), '/venues/7/calendar', reason: 'several at one time: the calendar');
+    expect(ownerNoticeRoute({'type': 'owner_day', 'court_id': '7'}), '/venues/7/calendar');
   });
 
   test('chats open the conversation', () {

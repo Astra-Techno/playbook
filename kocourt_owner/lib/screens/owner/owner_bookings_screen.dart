@@ -6,6 +6,7 @@ import '../../widgets/tab_phase.dart';
 import '../../widgets/tab_status.dart';
 import 'booking_detail_screen.dart';
 import 'walk_in_fields.dart';
+import 'attendance_fields.dart' show bookingAllows;
 import '../../widgets/sheets/walkin_sheet.dart';
 
 class OwnerBookingsScreen extends StatefulWidget {
@@ -20,6 +21,7 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
   List<Map<String, dynamic>> _bookings = [];
   bool _loading = true;
   String? _error;
+  int? _marking;
 
   @override
   void initState() {
@@ -180,8 +182,27 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
     );
   }
 
+  /// "Came" or "No-show" for a booking that ended unmarked, straight from the list.
+  Future<void> _markFromList(Map<String, dynamic> b, String action) async {
+    final id = int.tryParse('${b['id']}');
+    if (id == null || _marking != null) return;
+    setState(() => _marking = id);
+    try {
+      await Api().post('/bookings/$id/attendance', data: {'action': action});
+      if (!mounted) return;
+      setState(() => b['attendance'] = action == 'no_show' ? 'no_show' : 'checked_in');
+      context.toastSuccess(action == 'no_show' ? ot('Marked as a no-show.') : ot('Marked as came.'));
+    } catch (caught) {
+      if (mounted) context.toastError(Api.failureMessage(caught, fallback: ot('Could not mark this booking.')));
+    }
+    if (mounted) setState(() => _marking = null);
+  }
+
   Widget _bookingTile(Map<String, dynamic> b) {
     final status = ownerBookingStatus(b);
+    final askMark = status == 'not_marked' && '${b['type'] ?? 'hourly'}' == 'hourly' &&
+        lateMarkOpen(b, DateTime.now()) && bookingAllows(b, 'attendance');
+    final busy = _marking != null && '$_marking' == '${b['id']}';
     final start = DateTime.tryParse('${b['start_time'] ?? ''}');
     final end = DateTime.tryParse('${b['end_time'] ?? ''}');
     final person = '${b['guest_name'] ?? b['user_name'] ?? ''}'.isNotEmpty ? bookingPerson(b) : '';
@@ -202,7 +223,9 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
           },
           child: Padding(
             padding: const EdgeInsets.all(12),
-            child: Row(
+            child: Column(
+              children: [
+            Row(
               children: [
                 TimePlate(
                   top: start == null ? '\u2014' : clock(start),
@@ -240,12 +263,39 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     StatusTag.forBooking(status, label: ot(StatusTag.bookingStatusText(status))),
-                    if (b['attendance'] == 'checked_in' && status != 'cancelled') ...[
+                    if (b['attendance'] == 'checked_in' && status != 'cancelled' && status != 'completed') ...[
                       const SizedBox(height: 6),
                       StatusTag(ot('Checked in'), tone: TagTone.brand),
                     ],
                   ],
                 ),
+              ],
+            ),
+            if (askMark) ...[
+              const SizedBox(height: 10),
+              Row(
+                key: ValueKey('ask_mark_${b['id']}'),
+                children: [
+                  Expanded(
+                    child: Text(ot('Did they come?'),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+                  ),
+                  OutlinedButton(
+                    key: ValueKey('mark_no_show_${b['id']}'),
+                    onPressed: busy ? null : () => _markFromList(b, 'no_show'),
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 12)),
+                    child: Text(ot('No-show'), style: TextStyle(color: AppColors.error)),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    key: ValueKey('mark_came_${b['id']}'),
+                    onPressed: busy ? null : () => _markFromList(b, 'came'),
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 14)),
+                    child: Text(ot('Came')),
+                  ),
+                ],
+              ),
+            ],
               ],
             ),
           ),

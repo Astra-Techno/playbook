@@ -100,7 +100,9 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
     if (id <= 0 || _checkingIn.contains(id)) return;
     setState(() => _checkingIn.add(id));
     try {
-      await Api().post('/bookings/$id/attendance', data: {'action': 'check_in'});
+      // Over: the door is closed, so it is recorded as came (the server's late mark).
+      final ended = bookingEnded(booking, DateTime.now());
+      await Api().post('/bookings/$id/attendance', data: {'action': ended ? 'came' : 'check_in'});
       HapticFeedback.mediumImpact();
       if (mounted) context.toastSuccess('${playerName(booking)} checked in');
       await _load(quiet: true);
@@ -321,7 +323,7 @@ class _CourtRegisterScreenState extends State<CourtRegisterScreen> {
                       ? FilledButton(
                           onPressed: _checkingIn.contains(int.tryParse('${b['id']}')) ? null : () => _checkIn(b),
                           style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 12)),
-                          child: Text(ot('Check in')),
+                          child: Text(bookingEnded(b, now) ? ot('Came') : ot('Check in')),
                         )
                       : Text(ot('Opens 30 min before'), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                 ],

@@ -570,7 +570,7 @@ class BookingController {
         echo json_encode(['message' => 'Checked in.', 'attendance' => 'checked_in', 'booking' => $summary, 'today' => self::arrivalsToday($db, (int)$booking['court_id'], $now)]);
     }
 
-    // POST /bookings/:id/attendance  { action: check_in|no_show }
+    // POST /bookings/:id/attendance  { action: check_in|came|no_show }
     public function attendance(int $id): void
     {
         $authUser = Auth::require();

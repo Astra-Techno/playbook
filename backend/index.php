@@ -63,6 +63,20 @@ register_shutdown_function(function () use ($_debug) {
     }
 });
 
+// Reminders and payment checks run here when the server has no cron: after the answer is
+// sent, at most once every 5 minutes (src/Jobs.php). Registered second, so it runs after the
+// fatal-error handler above.
+register_shutdown_function(function () {
+    if (!class_exists('Database')) return;
+    require_once __DIR__ . '/src/Jobs.php';
+    require_once __DIR__ . '/src/DayBooking.php';
+    try {
+        Jobs::afterResponse();
+    } catch (Throwable $e) {
+        error_log('[jobs] ' . $e->getMessage());
+    }
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Browser clients are limited to configured origins. Native clients have no

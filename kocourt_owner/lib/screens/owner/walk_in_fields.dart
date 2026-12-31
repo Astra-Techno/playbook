@@ -286,15 +286,31 @@ List<Map<String, dynamic>> ownerBookingOrder(List<Map<String, dynamic>> rows, {D
   return [...upcoming, ...past];
 }
 
-/// A confirmed booking whose hour is over reads as completed.
+/// A confirmed booking whose hour is over reads as completed only when the business marked that
+/// the customer came (checked in, or done for an appointment). Unmarked, it reads 'not_marked', so
+/// the list asks "Did they come?" rather than counting it as played.
 String ownerBookingStatus(Map<String, dynamic> b, {DateTime? now}) {
   final status = '${b['status'] ?? 'confirmed'}';
   if (status != 'confirmed' && status != 'paid') return status;
+  final mark = '${b['attendance'] ?? ''}';
+  if (mark == 'no_show') return 'no_show';
   final end = DateTime.tryParse('${b['end_time'] ?? ''}');
   if (end != null && !end.isAfter(now ?? DateTime.now())) {
-    return b['attendance'] == 'no_show' ? 'no_show' : 'completed';
+    return mark == 'checked_in' || mark == 'done' ? 'completed' : 'not_marked';
   }
   return status;
+}
+
+/// Whether the booking's time is over.
+bool bookingEnded(Map<String, dynamic> b, DateTime now) {
+  final end = DateTime.tryParse('${b['end_time'] ?? ''}');
+  return end != null && !end.isAfter(now);
+}
+
+/// Whether the business can still mark a booking that ended: up to a week after (the server's rule).
+bool lateMarkOpen(Map<String, dynamic> b, DateTime now) {
+  final end = DateTime.tryParse('${b['end_time'] ?? ''}');
+  return end != null && !end.isAfter(now) && now.isBefore(end.add(const Duration(days: 7)));
 }
 
 bool bookingCancelled(Map<String, dynamic> booking) => '${booking['status'] ?? ''}' == 'cancelled';
