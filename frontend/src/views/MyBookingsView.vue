@@ -311,7 +311,7 @@ const openChat = (booking) => {
                 <KoCard v-else
                     :sport="booking.status === 'cancelled' ? null : booking.court_type"
                     :kicker="cardKicker(booking)"
-                    :title="booking.court_name || 'Court booking'"
+                    :title="booking.court_name || t('Booking')"
                     :meta="`${formatDate(booking.start_time)} · ${formatTime(booking.start_time)} – ${formatTime(booking.end_time)}`"
                     :badge="formatHour(booking.start_time)"
                     :stats="cardStats(booking)"

@@ -6,6 +6,14 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import '../home/for_you.dart' show sectionTint;
+import '../home/section_art.dart' show sectionArtKeys;
+import '../home/sections_logic.dart' show sectionTab;
+import '../home/home_sections.dart' show sectionIcon;
+
+/// The sections shown on the sign-in page, so it says what KoCourt is for.
+const loginSections = ['venues', 'events', 'vehicles', 'home', 'beauty', 'health', 'learning', 'sports'];
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, this.returnOnSuccess = false, this.reason});
@@ -223,7 +231,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('KoCourt', style: AppFonts.display(fontSize: 19, color: AppColors.playerInk)),
-                    Text(tr('Book courts. Find players.'), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    Text(tr('Book anything near you'), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                   ],
                 ),
               ],
@@ -363,14 +371,21 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  for (final c in sportCategories.where((c) => c.id != 'All'))
+                  // Every kind of business on KoCourt, not only sports.
+                  for (final key in loginSections)
                     Container(
-                      padding: const EdgeInsets.fromLTRB(8, 5, 12, 5),
-                      decoration: BoxDecoration(color: sportTint(c.id).bg, borderRadius: BorderRadius.circular(AppRadius.full)),
+                      padding: const EdgeInsets.fromLTRB(6, 4, 12, 4),
+                      decoration: BoxDecoration(color: sectionTint(key).bg, borderRadius: BorderRadius.circular(AppRadius.full)),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        SportIcon(c.id, size: 16, tint: Colors.white),
+                        SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: sectionArtKeys.contains(key)
+                              ? SvgPicture.asset('assets/sections/$key.svg', fit: BoxFit.contain)
+                              : Icon(sectionIcon(key), size: 16, color: sectionTint(key).fg),
+                        ),
                         const SizedBox(width: 5),
-                        Text(tr(c.label), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: sportTint(c.id).fg)),
+                        Text(sectionTab(key), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: sectionTint(key).fg)),
                       ]),
                     ),
                 ],
