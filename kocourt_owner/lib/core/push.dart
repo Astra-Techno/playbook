@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../screens/owner/owner_copy.dart';
+import 'new_orders.dart';
 
 /// Where tapping a push (or a notice) takes the business, or null to stay put.
 String? ownerNoticeRoute(Map<String, dynamic> n) {
@@ -33,7 +34,7 @@ String? ownerNoticeRoute(Map<String, dynamic> n) {
 /// Push for businesses: only notices to the business (new bookings, cancellations, enquiries,
 /// messages, approvals). A push that arrives while the app is open shows as a banner.
 class OwnerPush {
-  static void start(GoRouter router, AuthProvider auth, {ToastProvider? toast, NotificationsProvider? bell}) {
+  static void start(GoRouter router, AuthProvider auth, {ToastProvider? toast, NotificationsProvider? bell, NewOrders? orders}) {
     AppPush.start(
       openRoute: router.push,
       auth: auth,
@@ -42,6 +43,11 @@ class OwnerPush {
       onOpenApp: (note) {
         final userId = auth.userId;
         if (bell != null && userId != null) bell.fetch(userId);
+        // The new-order popup shows it (with View), so the same notice never shows twice.
+        if (orders != null) {
+          orders.checkNow();
+          return;
+        }
         if (toast == null || note.title.isEmpty) return;
         final route = note.route;
         toast.show(
