@@ -126,5 +126,17 @@ check(count($r2['sent']) === 2, 'another family can ask the same businesses');
 Enquiry::booked($db, (int)$solo['id'], 'p999998', []);
 check($status((int)$r2['sent'][0]['id']) === 'new' && $status((int)$r2['sent'][1]['id']) === 'new', 'booking an enquiry sent alone closes nothing else');
 
+// Booked and paid for a date: the same family cannot send the same business another enquiry for
+// that date, even when the business can take more jobs that day. Another date, or another family, can.
+$big = $business('Sri Vignesh', 'caterer', 3);
+$meena = $user('Meena');
+$insert('bookings', ['user_id' => $meena['id'], 'court_id' => $big['id'], 'start_time' => "$date 10:00:00", 'end_time' => "$date 14:00:00",
+    'type' => 'day', 'total_price' => 90000, 'status' => 'confirmed', 'payment_status' => 'paid']);
+$again = fn(array $who, string $day) => Enquiry::create($db, $big['id'], $who, ['event_type' => 'Wedding', 'venue_text' => 'Home, Sivakasi', 'dates' => [['date' => $day, 'from' => '18:00', 'to' => '21:00']]]);
+$why = (string)refusal(fn() => $again($meena, $date));
+check(str_starts_with($why, 'You already booked Sri Vignesh for ') && str_ends_with($why, 'See it in My bookings.'), 'already booked that date: a second enquiry is refused, and says where the booking is');
+check(!empty($again($meena, date('Y-m-d', strtotime("$date +5 days")))['id']), 'another date for another event is fine');
+check(!empty($again($user('Ravi'), $date)['id']), 'another family can still ask for that date while the business has room');
+
 echo $failed ? "\n$failed failed\n" : "\nall passed\n";
 exit($failed ? 1 : 0);

@@ -9,7 +9,8 @@ import {
     CheckCircle2, XCircle, AlertCircle,
     Trophy, Star, X, Loader2, Share2, MessageCircle
 } from 'lucide-vue-next'
-import { ChevronRight } from 'lucide-vue-next'
+import { ChevronRight, MessagesSquare } from 'lucide-vue-next'
+import { myEnquiries, enquiriesLine, canPayQuote } from '../utils/hall'
 import ChatSheet from '../components/ChatSheet.vue'
 import { foldHallBookings, isSportsRow, bookingCard } from '../utils/bookingRows'
 import { classRows } from '../utils/classes'
@@ -31,6 +32,9 @@ async function refreshRefunds() {
     catch { refundError.value = 'Could not load refund status. Please retry.' }
 }
 const loading = ref(true)
+// Enquiries and quotes (halls, caterers, decorators): a bar that opens them, as in the app.
+const enquiries = ref([])
+const quoteToPay = computed(() => enquiries.value.some((e) => canPayQuote(e)))
 const activeFilter = ref('upcoming')
 const cancellingId = ref(null)
 
@@ -117,6 +121,7 @@ onMounted(async () => {
         // Every kind in one list: a hall booking's sessions as one card, and the classes.
         let classes = []
         try { classes = classRows((await axios.get('/classes/mine')).data) } catch { /* bookings still show */ }
+        try { enquiries.value = myEnquiries((await axios.get('/enquiries/mine')).data) } catch { /* bookings still show */ }
         bookings.value = [...foldHallBookings(res.data.records || []), ...classes]
         autoPromptReview()
     } catch (err) {
@@ -247,6 +252,16 @@ const openChat = (booking) => {
             <p v-for="refund in (allRefunds ? refunds : refunds.slice(0, 3))" :key="refund.id" class="break-all">INR {{ Number(refund.amount).toFixed(2) }} · {{ refund.status.replaceAll('_',' ') }}<span class="block text-xs text-on-surface-variant">{{ refund.reference }}</span></p>
             <button v-if="refunds.length > 3" type="button" class="underline" @click="allRefunds = !allRefunds">{{ allRefunds ? 'Show fewer' : `Show all ${refunds.length}` }}</button>
         </section>
+        <button v-if="enquiries.length" type="button" data-test="bookings-enquiries" @click="router.push('/enquiries')"
+            class="mx-5 mt-4 w-[calc(100%-2.5rem)] flex items-center gap-3 rounded-2xl px-4 py-3 text-left ring-1"
+            :class="quoteToPay ? 'bg-amber-brand/15 ring-amber-brand' : 'bg-white ring-slate-200'">
+            <MessagesSquare :size="20" class="text-primary shrink-0" />
+            <span class="flex-1 min-w-0">
+                <span class="block text-[15px] font-extrabold text-on-surface">{{ t('Your enquiries') }}</span>
+                <span class="block text-[13px] font-semibold" :class="quoteToPay ? 'text-on-surface' : 'text-on-surface-variant'">{{ enquiriesLine(enquiries, t) }}</span>
+            </span>
+            <ChevronRight :size="18" class="text-outline shrink-0" />
+        </button>
         <!-- Content -->
         <div class="px-5 py-5 pb-4">
             <!-- Loading -->

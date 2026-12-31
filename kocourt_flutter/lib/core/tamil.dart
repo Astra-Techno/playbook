@@ -2,6 +2,10 @@
 // Generated; a test checks that every key in the screens has a row here.
 
 const playerTamil = <String, String>{
+  'All answered': 'அனைத்துக்கும் பதில் வந்தது',
+  '{0} quote to pay': 'செலுத்த {0} விலைப்புள்ளி',
+  '{0} quotes to pay': 'செலுத்த {0} விலைப்புள்ளிகள்',
+  '{0} waiting for a reply': '{0} பதிலுக்காகக் காத்திருக்கிறது',
   'the day before': 'முந்தைய நாள்',
   'Check-in': 'வருகை நேரம்',
   'Check-out': 'வெளியேறும் நேரம்',
