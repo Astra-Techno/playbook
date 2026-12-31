@@ -12,6 +12,7 @@ import axios from 'axios'
 import { useAuthStore } from './stores/auth'
 import { useToastStore } from './stores/toast'
 import PayReview from './components/PayReview.vue'
+import { reviewTarget, claimPrompt } from './utils/reviewPrompt'
 import { useNotificationsStore } from './stores/notifications'
 import { useNewOrdersStore } from './stores/newOrders'
 import NewOrderBanner from './components/NewOrderBanner.vue'
@@ -112,36 +113,28 @@ const toastBg   = { success: 'bg-free', error: 'bg-red-600', info: 'bg-primary' 
 const reviewPrompt = ref({ show: false, booking: null, rating: 0, comment: '', loading: false })
 let sessionChecked = false   // only fetch once per page load
 
-const parseLocal = (dt) => { const [d, t] = String(dt).split(' '); return new Date(`${d}T${t || '00:00:00'}`) }
-
 const lsReviewed  = () => `reviewed_bookings_${auth.user?.id}`
 const lsDismissed = () => `dismissed_reviews_${auth.user?.id}`
 const getSet      = (key) => new Set(JSON.parse(localStorage.getItem(key) || '[]'))
 const addToSet    = (key, id) => { const s = getSet(key); s.add(String(id)); localStorage.setItem(key, JSON.stringify([...s])) }
 
+// My Bookings asks for itself; the admin pages never ask.
+const promptHere = () => route.path !== '/bookings' && !route.path.startsWith('/admin') && !auth.isAdminTeam
+
 const checkReviewPrompt = async () => {
-    if (sessionChecked || !auth.isLoggedIn || auth.isAdminTeam || route.path.startsWith('/admin')) return
-    // /bookings page already handles it
-    if (route.path === '/bookings') { sessionChecked = true; return }
+    if (sessionChecked || !auth.isLoggedIn) return
     sessionChecked = true
+    // On a fresh load the route is "/" until the router has read the address: wait for it,
+    // or a visit to /bookings would get this prompt and My Bookings' own (two at once).
+    await router.isReady()
+    if (!promptHere()) return
 
     try {
         const res = await axios.get(`/bookings?user_id=${auth.user?.id}`)
-        const now     = new Date()
-        const cutoff  = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
-        const reviewed  = getSet(lsReviewed())
-        const dismissed = getSet(lsDismissed())
-        const target = (res.data.records || []).find(b =>
-            b.status !== 'cancelled' &&
-            parseLocal(b.start_time) < now &&
-            parseLocal(b.start_time) >= cutoff &&
-            !reviewed.has(String(b.id)) &&
-            !dismissed.has(String(b.id))
-        )
+        const target = reviewTarget(res.data.records, getSet(lsReviewed()), getSet(lsDismissed()))
         if (!target) return
         setTimeout(() => {
-            // Not over the admin dashboard, nor for the admin team (their role may arrive late).
-            if (auth.isAdminTeam || route.path.startsWith('/admin')) return
+            if (!promptHere() || !claimPrompt(auth.user?.id)) return
             reviewPrompt.value = { show: true, booking: target, rating: 0, comment: '', loading: false }
         }, 2000)
     } catch { /* silent */ }
@@ -170,11 +163,11 @@ const submitPromptRating = async () => {
             court_id: booking.court_id, user_id: auth.user?.id,
             booking_id: booking.id, rating, comment,
         })
-        toastStore.success('Thanks for your review!')
+        toastStore.success(t('Thanks for your review!'))
         addToSet(lsReviewed(), booking.id)
         reviewPrompt.value.show = false
     } catch (err) {
-        toastStore.error(err.response?.data?.message || 'Failed to submit review')
+        toastStore.error(err.response?.data?.message || t('Failed to submit review'))
     } finally {
         reviewPrompt.value.loading = false
     }
@@ -272,8 +265,8 @@ const submitPromptRating = async () => {
                 <div class="w-full rounded-t-3xl bg-white px-5 pt-5 pb-[max(2.5rem,calc(env(safe-area-inset-bottom,0px)+1.5rem))]">
                     <div class="flex items-center justify-between mb-1">
                         <div>
-                            <p class="text-[10px] font-bold text-on-surface uppercase tracking-wider mb-0.5">How was your session?</p>
-                            <h3 class="font-bold text-on-surface text-base">Rate Your Experience</h3>
+                            <p class="text-[10px] font-bold text-on-surface uppercase tracking-wider mb-0.5">{{ t('How was your session?') }}</p>
+                            <h3 class="font-bold text-on-surface text-base">{{ t('Rate Your Experience') }}</h3>
                         </div>
                         <button @click="dismissPrompt" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
                             <X :size="16" class="text-on-surface-variant" />
@@ -289,14 +282,14 @@ const submitPromptRating = async () => {
                         </button>
                     </div>
 
-                    <textarea v-model="reviewPrompt.comment" placeholder="Share your experience (optional)..." class="input-field resize-none mb-4" rows="3" />
+                    <textarea v-model="reviewPrompt.comment" :placeholder="t('Share your experience (optional)...')" class="input-field resize-none mb-4" rows="3" />
 
                     <div class="flex gap-3">
-                        <button @click="dismissPrompt" class="btn-ghost flex-1">Not Now</button>
+                        <button @click="dismissPrompt" class="btn-ghost flex-1">{{ t('Not Now') }}</button>
                         <button @click="submitPromptRating" :disabled="!reviewPrompt.rating || reviewPrompt.loading"
                             class="btn-primary flex-1 flex items-center justify-center gap-2">
                             <Loader2 v-if="reviewPrompt.loading" :size="16" class="animate-spin" />
-                            <template v-else>Submit Review</template>
+                            <template v-else>{{ t('Submit Review') }}</template>
                         </button>
                     </div>
                 </div>
