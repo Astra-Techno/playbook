@@ -7,6 +7,7 @@ import '../screens/owner/booking_detail_screen.dart';
 import '../screens/login/login_screen.dart';
 import '../screens/owner/owner_dashboard_screen.dart';
 import '../screens/owner/venue_detail_screen.dart';
+import '../screens/owner/business_calendar.dart';
 import '../screens/owner/edit_venue_screen.dart';
 import '../screens/owner/manage_plans_screen.dart';
 import '../screens/owner/venue_earnings_screen.dart';
@@ -16,7 +17,6 @@ import '../screens/owner/venue_members_screen.dart';
 import '../screens/owner/staff_screen.dart';
 import '../screens/owner/pricing_screen.dart';
 import '../screens/owner/offers_screen.dart';
-import '../screens/owner/calendar_screen.dart';
 import '../screens/owner/block_slots_screen.dart';
 import '../screens/chat/chat_screen.dart';
 import '../screens/chat/chat_threads_screen.dart';
@@ -109,7 +109,8 @@ GoRouter createOwnerRouter(AuthProvider auth) {
       ),
       GoRoute(
         path: '/venues/:id/calendar',
-        builder: (_, state) => CalendarScreen(
+        // Each kind of business gets its own calendar: a caterer's month, a salon's day, court hours for sports.
+        builder: (_, state) => BusinessCalendarScreen(
           courtId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
         ),
       ),

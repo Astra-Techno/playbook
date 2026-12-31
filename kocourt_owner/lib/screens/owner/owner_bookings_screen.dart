@@ -7,7 +7,7 @@ import '../../widgets/tab_status.dart';
 import 'booking_detail_screen.dart';
 import 'walk_in_fields.dart';
 import 'attendance_fields.dart' show bookingAllows;
-import '../../widgets/sheets/walkin_sheet.dart';
+import 'business_calendar.dart';
 
 class OwnerBookingsScreen extends StatefulWidget {
   final bool active;
@@ -100,9 +100,9 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
         return;
       }
       final court = courts.length == 1 ? courts.first : await _pickVenue(courts);
-      final courtId = int.tryParse('${court?['id']}');
-      if (court == null || courtId == null || courtId <= 0 || !mounted) return;
-      final saved = await WalkInSheet.open(context, courtId: courtId, date: bookingDay(DateTime.now()));
+      if (court == null || !mounted) return;
+      // The hour sheet for a sports venue; a caterer, hall, salon or class adds on its own calendar.
+      final saved = await openAddBooking(context, court);
       if (saved && mounted) _load();
     } catch (caught) {
       if (!mounted) return;
