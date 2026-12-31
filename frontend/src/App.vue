@@ -13,6 +13,8 @@ import { useAuthStore } from './stores/auth'
 import { useToastStore } from './stores/toast'
 import PayReview from './components/PayReview.vue'
 import { useNotificationsStore } from './stores/notifications'
+import { useNewOrdersStore } from './stores/newOrders'
+import NewOrderBanner from './components/NewOrderBanner.vue'
 import { enableWebPush, listenForPushes } from './utils/webPush'
 import AppHeader from './components/AppHeader.vue'
 import AdminBar from './components/AdminBar.vue'
@@ -38,10 +40,19 @@ watch(() => auth.user?.id, async (uid) => {
 const route   = useRoute()
 const router  = useRouter()
 // A push while the site is in front: a banner, and the bell's count refreshes.
+// On a business page the new-order popup shows it instead, so it never shows twice.
+const newOrders = useNewOrdersStore()
 listenForPushes(router, (title, body) => {
-    toastStore.info(body ? `${title}: ${body}` : title)
     if (auth.user?.id) notifications.fetch(auth.user.id)
+    if (newOrders.active) { newOrders.checkNow(); return }
+    toastStore.info(body ? `${title}: ${body}` : title)
 })
+// The business pages watch for new orders (bookings, enquiries, payments) every few seconds.
+const isBusinessPage = (path) => path.startsWith('/my-venues') || path.startsWith('/ledger')
+watch([() => route.path, () => auth.user?.id], ([path, uid]) => {
+    if (uid && isBusinessPage(path)) newOrders.start(uid, (to) => router.push(to))
+    else newOrders.stop()
+}, { immediate: true })
 const mainEl  = useTemplateRef('mainEl')
 const pageMotion = ref('page-fade')
 const tabPaths = new Set(['/', '/feed', '/matches', '/bookings', '/profile'])
@@ -177,6 +188,7 @@ const submitPromptRating = async () => {
         <!-- Toast overlay -->
         <div class="absolute z-[200] space-y-2 pointer-events-none top-[max(1rem,calc(env(safe-area-inset-top,0px)+0.5rem))]"
             :class="route.meta.wide ? 'right-4 left-4 sm:left-auto sm:w-96' : 'inset-x-4'">
+            <NewOrderBanner />
             <TransitionGroup
                 enter-active-class="transition duration-250 ease-out"
                 enter-from-class="opacity-0 -translate-y-2 scale-95"

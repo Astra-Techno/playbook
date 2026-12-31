@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
+import 'core/new_orders.dart';
 import 'core/push.dart';
 import 'core/router.dart';
 
@@ -44,11 +45,23 @@ class KoCourtOwnerApp extends StatefulWidget {
 
 class _KoCourtOwnerAppState extends State<KoCourtOwnerApp> {
   late final _router = createOwnerRouter(widget.authProvider);
+  late final _orders = NewOrders(
+    auth: widget.authProvider,
+    openRoute: (route) => _router.push(route),
+    bell: context.read<NotificationsProvider>(),
+  );
 
   @override
   void initState() {
     super.initState();
-    OwnerPush.start(_router, widget.authProvider, toast: context.read<ToastProvider>(), bell: context.read<NotificationsProvider>());
+    OwnerPush.start(_router, widget.authProvider, toast: context.read<ToastProvider>(), bell: context.read<NotificationsProvider>(), orders: _orders);
+    _orders.start();
+  }
+
+  @override
+  void dispose() {
+    _orders.dispose();
+    super.dispose();
   }
 
   @override
@@ -59,7 +72,7 @@ class _KoCourtOwnerAppState extends State<KoCourtOwnerApp> {
       theme: AppTheme.owner,
       routerConfig: _router,
       builder: (context, child) {
-        return ToastOverlay(child: child ?? const SizedBox.shrink());
+        return ToastOverlay(child: NewOrderBanner(orders: _orders, child: child ?? const SizedBox.shrink()));
       },
     );
   }

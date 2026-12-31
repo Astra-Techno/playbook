@@ -5,6 +5,8 @@
 // First pass, written without a native reviewer: have a Tamil speaker check
 // it before release, especially money and refund wording.
 const ownerTamil = <String, String>{
+  '{0} new for your business': 'உங்கள் வணிகத்துக்கு {0} புதியவை',
+  '+{0} more': '+{0} மேலும்',
   'Change visit': 'வருகையை மாற்று',
   'Set visit time': 'வருகை நேரம் அமை',
   'Visit time sent. The customer is told.': 'வருகை நேரம் அனுப்பப்பட்டது. வாடிக்கையாளருக்குத் தெரிவிக்கப்பட்டது.',
