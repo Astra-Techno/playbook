@@ -216,7 +216,7 @@ class PlaceController
         return [
             'place' => [
                 'id' => (int)$c['id'], 'name' => $c['name'], 'description' => $c['description'], 'location' => $c['location'],
-                'landmark' => $c['landmark'], 'lat' => $c['lat'], 'lng' => $c['lng'], 'image_url' => Court::photoUrl($c['image_url']) ?? ($photos[0] ?? null),
+                'landmark' => $c['landmark'], 'lat' => $c['lat'], 'lng' => $c['lng'], 'image_url' => Court::coverOf($c['image_url'], $photos),
                 'contact_phone' => $c['contact_phone'], 'accepting_bookings' => (int)($c['accepting_bookings'] ?? 1) === 1,
                 'photos' => $photos,
                 'is_verified' => (int)($c['is_verified'] ?? 0) === 1,

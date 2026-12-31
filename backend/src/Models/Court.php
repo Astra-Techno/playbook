@@ -70,6 +70,22 @@ class Court {
     }
 
     /**
+     * The cover on a place's page, by the same rule as the cards (photoSql): the business's own
+     * cover, else the first of its gallery, else the stored Google Maps photo. A Google Maps photo
+     * never comes before the business's own: it can be of another place with a similar name.
+     *
+     * @param list<string> $gallery the business's own photos, as links
+     */
+    public static function coverOf(?string $stored, array $gallery): ?string
+    {
+        $stored = trim((string)$stored);
+        $google = $stored !== '' && (str_starts_with($stored, 'places/') || str_contains($stored, 'place-photo?ref='));
+        if ($stored !== '' && !$google) return self::photoUrl($stored);
+        if ($gallery) return $gallery[0];
+        return $stored !== '' ? self::photoUrl($stored) : null;
+    }
+
+    /**
      * A stored photo as a URL the apps can load: a Google Maps reference ("places/…/photos/…") goes
      * through the server's photo proxy, an upload saved with a local host gets this server's host,
      * anything else stays as it is. Empty means no photo (null).
