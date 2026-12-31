@@ -93,10 +93,11 @@ const open = (p) => router.push(`/places/${p.id}`)
 <template>
     <div class="min-h-full bg-surface pb-8">
         <!-- Search first, under the greeting, as on Sports: narrows the list below -->
-        <label v-if="kinds.length" class="mx-5 mt-2 flex h-[50px] items-center gap-3 rounded-full border border-outline-variant bg-white px-4">
-            <Search :size="20" class="shrink-0 text-outline" />
+        <!-- Slim, the same as the app, so the section cards and what is free show sooner -->
+        <label v-if="kinds.length" class="mx-4 mb-0.5 mt-1 flex h-[42px] items-center gap-2.5 rounded-full border border-outline-variant bg-white px-3.5">
+            <Search :size="18" class="shrink-0 text-outline" />
             <input v-model="query" type="search" :placeholder="t('Search {0}…').replace('{0}', title.toLowerCase())"
-                class="min-w-0 flex-1 bg-transparent text-[14px] font-medium outline-none placeholder:text-outline" />
+                class="min-w-0 flex-1 bg-transparent text-[13.5px] font-medium outline-none placeholder:text-outline" />
             <button v-if="query" type="button" :aria-label="t('Clear')" class="text-outline" @click="query = ''"><X :size="18" /></button>
         </label>
         <SectionMenu :spot="spot" />

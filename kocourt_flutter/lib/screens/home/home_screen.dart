@@ -958,7 +958,8 @@ class _HomeScreenState extends State<HomeScreen> {
     return SliverAppBar(
       floating: true,
       snap: true,
-      toolbarHeight: 88,
+      // Room for the greeting alone (two lines in Tamil), so the search sits close under it.
+      toolbarHeight: inTamil ? 84 : 66,
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
       flexibleSpace: SafeArea(
@@ -1175,39 +1176,39 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildSearchBar() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
       child: Row(
         children: [
           Expanded(
             child: Container(
-              height: 50,
+              height: 42,
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(25),
+                borderRadius: BorderRadius.circular(21),
                 border: Border.all(color: AppColors.playerBorder),
               ),
               child: Row(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.only(left: 16),
-                    child: Icon(AppIcons.search, size: 20, color: AppColors.textMuted),
+                    padding: const EdgeInsets.only(left: 14),
+                    child: Icon(AppIcons.search, size: 18, color: AppColors.textMuted),
                   ),
                   Expanded(
                     child: TextField(
                       controller: _searchController,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
                       decoration: InputDecoration(
                         hintText: tr('Search courts, sports, gyms...'),
                         hintStyle: TextStyle(
                           color: AppColors.textDisabled,
                           fontWeight: FontWeight.w500,
-                          fontSize: 14,
+                          fontSize: 13.5,
                         ),
                         filled: false,
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                       ),
                       onChanged: (val) {
                         context.read<VenueProvider>().setSearchText(val);
@@ -1231,7 +1232,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   width: 50,
                   decoration: BoxDecoration(
                     color: context.brand.primary,
-                    borderRadius: BorderRadius.circular(25),
+                    borderRadius: BorderRadius.circular(21),
                   ),
                   child: const Icon(AppIcons.slidersHorizontal, size: 18, color: Colors.white),
                 ),

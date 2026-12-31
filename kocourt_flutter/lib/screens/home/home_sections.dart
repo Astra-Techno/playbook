@@ -444,26 +444,27 @@ class SectionSearchBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
+      // Slim, so the section cards and what is free show sooner.
       child: Container(
-        height: 50,
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(25), border: Border.all(color: AppColors.playerBorder)),
+        height: 42,
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(21), border: Border.all(color: AppColors.playerBorder)),
         child: Row(
           children: [
-            const Padding(padding: EdgeInsets.only(left: 16), child: Icon(AppIcons.search, size: 20, color: AppColors.textMuted)),
+            const Padding(padding: EdgeInsets.only(left: 14), child: Icon(AppIcons.search, size: 18, color: AppColors.textMuted)),
             Expanded(
               child: TextField(
                 controller: controller,
                 onChanged: onChanged,
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
                 decoration: InputDecoration(
                   hintText: hint,
-                  hintStyle: const TextStyle(color: AppColors.textDisabled, fontWeight: FontWeight.w500, fontSize: 14),
+                  hintStyle: const TextStyle(color: AppColors.textDisabled, fontWeight: FontWeight.w500, fontSize: 13.5),
                   filled: false,
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                 ),
               ),
             ),
