@@ -295,6 +295,10 @@ const playerTamil = <String, String>{
   // Booking assistant: "Tell us what you need".
   'Tell us what you need': 'உங்களுக்கு என்ன வேண்டும் என்று சொல்லுங்கள்',
   'Fill it in': 'நிரப்பு',
+  'Speak': 'பேசுங்கள்',
+  'Stop listening': 'கேட்பதை நிறுத்து',
+  'Listening…': 'கேட்கிறது…',
+  'Allow the microphone to speak, or type instead.': 'பேச மைக்ரோஃபோனை அனுமதியுங்கள், அல்லது தட்டச்சு செய்யுங்கள்.',
   'e.g. haircut tomorrow evening': 'எ.கா. நாளை மாலை முடி வெட்ட',
   'e.g. fan repair tomorrow morning': 'எ.கா. நாளை காலை ஃபேன் ரிப்பேர்',
   'e.g. tomorrow morning': 'எ.கா. நாளை காலை',

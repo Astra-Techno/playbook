@@ -68,6 +68,10 @@
 		</array>
 		<key>NSLocationWhenInUseUsageDescription</key>
 		<string>KoCourt uses your location to find sports venues near you.</string>
+		<key>NSMicrophoneUsageDescription</key>
+		<string>KoCourt listens when you tap the microphone, so you can say what you want to book.</string>
+		<key>NSSpeechRecognitionUsageDescription</key>
+		<string>KoCourt turns what you say into text, so you can book by speaking.</string>
 		<key>NSCameraUsageDescription</key>
 		<string>Take photos for your profile and venues.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
