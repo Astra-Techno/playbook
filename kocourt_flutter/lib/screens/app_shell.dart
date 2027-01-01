@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'home/home_screen.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'bookings/bookings_screen.dart';
 import 'chat/messages_screen.dart';
 import 'profile/profile_screen.dart';
+import 'search/search_screen.dart';
 import '../core/lang.dart';
 
 class AppShell extends StatefulWidget {
@@ -19,6 +19,8 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _currentIndex = 0;
+  // The tabs visited before this one, so back steps through them and only closes the app from Home.
+  final List<int> _visited = [];
   bool _navVisible = true;
   Timer? _navTimer;
 
@@ -27,6 +29,7 @@ class _AppShellState extends State<AppShell> {
     // Home keeps the id 'explore' so tests that tap nav_explore still find it.
     AppNavItem(icon: Icons.home_outlined, label: tr('Home'), id: 'explore'),
     AppNavItem(icon: AppIcons.calendarDays, label: tr('Bookings')),
+    AppNavItem(icon: AppIcons.search, label: tr('Search')),
     AppNavItem(icon: AppIcons.messageCircle, label: tr('Chats')),
     AppNavItem(icon: AppIcons.user, label: tr('Profile')),
   ];
@@ -35,16 +38,24 @@ class _AppShellState extends State<AppShell> {
     if (visible != _navVisible && mounted) setState(() => _navVisible = visible);
   }
 
-  /// Like Facebook: hide while the page scrolls down, show on scroll up or when scrolling stops.
+  /// Like the big booking apps: hide while the page scrolls down, show again on scrolling up,
+  /// when scrolling stops, and always near the top. Uses every scroll movement (drag, fling,
+  /// wheel), not only the start of a drag, so it works the same on every phone.
   bool _onScroll(ScrollNotification n) {
     if (n.metrics.axis != Axis.vertical) return false;
-    if (n is UserScrollNotification) {
+    if (n is ScrollUpdateNotification) {
+      final delta = n.scrollDelta ?? 0;
       _navTimer?.cancel();
-      if (n.direction == ScrollDirection.reverse) _setNav(false);
-      if (n.direction == ScrollDirection.forward) _setNav(true);
-      // Flutter sends direction idle right after ScrollEndNotification;
-      // cancelling without re-arming left the nav hidden for good.
-      if (n.direction == ScrollDirection.idle) _showNavSoon();
+      if (n.metrics.pixels <= 80) {
+        _setNav(true);
+      } else if (delta > 2) {
+        _setNav(false);
+        _showNavSoon(); // scrolling stopped: show it again
+      } else if (delta < -2) {
+        _setNav(true);
+      } else {
+        _showNavSoon();
+      }
     } else if (n is ScrollEndNotification) {
       _showNavSoon();
     }
@@ -75,7 +86,16 @@ class _AppShellState extends State<AppShell> {
     final tabMotion = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 180);
-    return Scaffold(
+    return PopScope(
+      canPop: _currentIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        setState(() {
+          _currentIndex = _visited.isEmpty ? 0 : _visited.removeLast();
+          _navVisible = true;
+        });
+      },
+      child: Scaffold(
       body: NotificationListener<ScrollNotification>(
         onNotification: _onScroll,
         child: AnimatedSwitcher(
@@ -91,6 +111,7 @@ class _AppShellState extends State<AppShell> {
             child: [
               const HomeScreen(),
               const BookingsScreen(),
+              const SearchScreen(asTab: true),
               context.watch<AuthProvider>().isLoggedIn ? const MessagesScreen() : const _SignInToChat(),
               const ProfileScreen(),
             ][_currentIndex],
@@ -107,10 +128,19 @@ class _AppShellState extends State<AppShell> {
           currentIndex: _currentIndex,
           pill: false,
           onTap: (index) => setState(() {
+            if (index != _currentIndex) {
+              _visited.remove(index);
+              if (index == 0) {
+                _visited.clear();
+              } else {
+                _visited.add(_currentIndex);
+              }
+            }
             _currentIndex = index;
             _navVisible = true;
           }),
         ),
+      ),
       ),
     );
   }

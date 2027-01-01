@@ -273,13 +273,13 @@ class _TrustSheetState extends State<_TrustSheet> {
     final booked = t['booked_month'] is num ? (t['booked_month'] as num).toInt() : 0;
     final rows = <(IconData, Color, Color, String, String)>[
       if (verified)
-        (Icons.verified_rounded, AppColors.amber, const Color(0xFFFFF4DF), _t('Verified by KoCourt'),
+        (Icons.verified_rounded, AppColors.amber, AppColors.cream, _t('Verified by KoCourt'),
             d == null ? _t('KoCourt checked this place.') : _t('KoCourt checked this place on {0}.', ['${d.day} ${_t(_monthNames[d.month - 1])} ${d.year}'])),
       if (rating != null && reviews > 0)
-        (Icons.star_outline_rounded, AppColors.warningDark, const Color(0xFFFFF4DF), _t('{0} from {1} people who came here', [rating, reviews]),
+        (Icons.star_outline_rounded, AppColors.warningDark, AppColors.cream, _t('{0} from {1} people who came here', [rating, reviews]),
             _t('Only people who booked through KoCourt can rate.'))
       else
-        (Icons.star_outline_rounded, AppColors.warningDark, const Color(0xFFFFF4DF), _t('No ratings yet'), _t('Only people who booked through KoCourt can rate.')),
+        (Icons.star_outline_rounded, AppColors.warningDark, AppColors.cream, _t('No ratings yet'), _t('Only people who booked through KoCourt can rate.')),
       if (booked > 0)
         (Icons.calendar_today_rounded, AppColors.primary, AppColors.creamDeep, booked == 1 ? _t('Booked once this month') : _t('Booked {0} times this month', [booked]),
             _t('On KoCourt, by people near you.')),

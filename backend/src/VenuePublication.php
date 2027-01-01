@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/Push.php';
+
 require_once __DIR__ . '/AdminAccess.php';
 
 require_once __DIR__ . '/AdminLog.php';
@@ -235,6 +237,7 @@ final class VenuePublication
             $n = 0;
             foreach ($users->fetchAll(PDO::FETCH_COLUMN) as $uid) {
                 $ins->execute([(int)$uid, 'A venue you requested is now on KoCourt!', "$name is now available for booking.", $courtId]);
+                Push::sendToUser((int)$uid, "$name is now on KoCourt", 'The place you asked for can be booked now.', ['type' => 'venue_live', 'app' => 'customer', 'court_id' => (string)$courtId]);
                 $n++;
             }
             return $n;

@@ -466,7 +466,7 @@ class EarningsController {
             $fees->execute([$ownerId, $from]);
             $bookings += (float)$fees->fetchColumn();
         } catch (PDOException $e) {
-            // Table arrives with schema v64.
+            // Table arrives with schema v76.
         }
         try {
             // A place booked by the session takes an advance and a balance: each counts for what

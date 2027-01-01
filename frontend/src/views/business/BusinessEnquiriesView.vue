@@ -6,9 +6,9 @@ import { t } from '../../i18n'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import axios from 'axios'
-import { Phone, Send, X } from 'lucide-vue-next'
+import { CalendarCheck, Home, Phone, Send, X } from 'lucide-vue-next'
 import { useToastStore } from '../../stores/toast'
-import { enquiryRows, enquiryDates, enquiryStatusWord, quoteBody, untilWords } from '../../utils/business'
+import { enquiryRows, enquiryDates, enquiryStatusWord, quoteBody, untilWords, QUOTE_HOURS } from '../../utils/business'
 import { rupees } from '../../utils/format'
 
 const route = useRoute()
@@ -43,10 +43,10 @@ const tone = (s) => ({ new: 'bg-primary/10 text-primary', quoted: 'bg-amber-100 
 
 // ── Quote and decline sheets ──────────────────────────────────────────────
 const quoting = ref(null)
-const q = reactive({ price: '', note: '', hours: 48 })
+const q = reactive({ price: '', note: '', hours: 48, token: '' })
 function openQuote(e) {
     quoting.value = e
-    Object.assign(q, { price: e.quote?.price ? String(e.quote.price) : '', note: e.quote?.note || '', hours: 48 })
+    Object.assign(q, { price: e.quote?.price ? String(e.quote.price) : '', note: e.quote?.note || '', hours: 48, token: e.quote?.token ? String(e.quote.token) : '' })
 }
 async function sendQuote() {
     const r = quoteBody(q)
@@ -58,6 +58,44 @@ async function sendQuote() {
         quoting.value = null
         await load()
     } catch (e) { fail(e, 'Could not send the quote.') } finally { busy.value = false }
+}
+// ── Site visit (home work): when the business comes to see the site ────────
+const visiting = ref(null)
+const vf = reactive({ date: '', time: '09:00' })
+const visitTimes = Array.from({ length: 29 }, (_, i) => `${String(7 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`)
+const timeWord = (hm) => new Date(`2000-01-01T${hm}:00`).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+function visitDaysFor(e) {
+    const first = (e.sessions || []).map(s => s.date).sort()[0] || '9999-12-31'
+    const now = new Date()
+    const out = []
+    for (let i = 0; i <= 14; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+        if (key <= first) out.push(key)
+    }
+    return out
+}
+const chipDay = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
+const visitDays = computed(() => (visiting.value ? visitDaysFor(visiting.value) : []))
+function openVisit(e) {
+    visiting.value = e
+    const v = e.site_visit || {}
+    const days = visitDaysFor(e)
+    const want = (v.at || '').slice(0, 10) || v.wanted_on || ''
+    Object.assign(vf, {
+        date: days.includes(want) ? want : days[0] || '',
+        time: v.at ? v.at.slice(11, 16) : ({ afternoon: '12:00', evening: '16:00' }[v.window] || '09:00'),
+    })
+}
+async function sendVisit() {
+    if (!vf.date) return
+    busy.value = true
+    try {
+        const res = await axios.post(`/enquiries/${visiting.value.id}/visit`, { at: `${vf.date} ${vf.time}` })
+        toast.success(res.data?.message || 'Visit time sent.')
+        visiting.value = null
+        await load()
+    } catch (e) { fail(e, 'Could not set the visit.') } finally { busy.value = false }
 }
 const declining = ref(null)
 const reason = ref('')
@@ -100,14 +138,20 @@ async function decline() {
                 <p v-for="[date, names] in enquiryDates(e)" :key="date" class="mt-1 font-semibold text-on-surface">{{ longDay(date) }}<template v-if="names.length"> · {{ names.join(', ') }}</template></p>
                 <p v-if="e.guests" class="text-on-surface-variant">{{ e.guests }} {{ t('guests') }}</p>
                 <p v-if="e.venue" class="text-on-surface-variant">{{ t('At') }} {{ e.venue }}</p>
+                <p v-if="e.site_visit" class="mt-1.5 flex items-center gap-1.5 font-bold" :class="e.site_visit.at ? 'text-secondary' : 'text-amber-800'">
+                    <Home :size="15" />
+                    <template v-if="e.site_visit.at">{{ t('Site visit: {0}, {1}').replace('{0}', clock(e.site_visit.at)).replace(', {1}', '') }}</template>
+                    <template v-else>{{ t('Asks for a site visit first: {0}, {1}').replace('{0}', longDay(e.site_visit.wanted_on)).replace('{1}', t(e.site_visit.window || '')) }}</template>
+                </p>
                 <p v-if="e.message" class="mt-1.5 italic text-on-surface-variant">“{{ e.message }}”</p>
                 <template v-if="e.quote">
-                    <p class="mt-2 font-bold text-on-surface">{{ t('Your quote:') }} {{ rupees(e.quote.price) }}</p>
+                    <p class="mt-2 font-bold text-on-surface">{{ t('Your quote:') }} {{ rupees(e.quote.price) }}<template v-if="e.quote.token"> · {{ t('token') }} {{ rupees(e.quote.token) }}</template></p>
                     <p v-if="e.status === 'quoted' && e.quote.expires_at" class="text-[12.5px] text-on-surface-variant">{{ t('Dates held for them until') }} {{ clock(e.quote.expires_at) }}</p>
                 </template>
                 <div class="mt-2.5 flex flex-wrap gap-2">
                     <a v-if="e.customer?.phone" :href="`tel:${e.customer.phone}`" class="be-btn"><Phone :size="14" />{{ t('Call') }}</a>
                     <template v-if="e.status === 'new' || e.status === 'quoted'">
+                        <button v-if="e.can_set_visit" type="button" class="be-btn" :disabled="busy" @click="openVisit(e)"><CalendarCheck :size="14" />{{ e.site_visit?.at ? t('Change visit') : t('Set visit time') }}</button>
                         <button type="button" class="be-btn border-on-surface bg-on-surface text-white" :disabled="busy" @click="openQuote(e)"><Send :size="14" />{{ e.status === 'quoted' ? t('New quote') : t('Send quote') }}</button>
                         <button type="button" class="be-btn text-error" :disabled="busy" @click="declining = e; reason = ''">{{ t('Decline') }}</button>
                     </template>
@@ -128,11 +172,35 @@ async function decline() {
                     <label class="be-l mt-3 block">{{ t('Total price (₹)') }}<input v-model="q.price" class="input-field mt-1" inputmode="numeric" /></label>
                     <label class="be-l mt-3 block">{{ t('Note (optional)') }}<textarea v-model="q.note" class="input-field mt-1 min-h-[64px]" maxlength="300" :placeholder="t('What the price includes')" /></label>
                     <p class="be-l mt-3">{{ t('Valid for') }}</p>
-                    <div class="mt-1 flex gap-2" role="radiogroup" :aria-label="t('Valid for')">
-                        <button v-for="h in [24, 48, 72]" :key="h" type="button" role="radio" :aria-checked="q.hours === h"
-                            class="h-9 rounded-full border px-4 text-[13px] font-semibold" :class="q.hours === h ? 'border-on-surface bg-on-surface text-white' : 'border-surface-variant/70'" @click="q.hours = h">{{ h }} {{ t('hours') }}</button>
+                    <div class="mt-1 flex flex-wrap gap-2" role="radiogroup" :aria-label="t('Valid for')">
+                        <button v-for="h in QUOTE_HOURS" :key="h" type="button" role="radio" :aria-checked="q.hours === h"
+                            class="h-9 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold" :class="q.hours === h ? 'border-on-surface bg-on-surface text-white' : 'border-surface-variant/70'" @click="q.hours = h">{{ h >= 168 ? t('{0} days').replace('{0}', h / 24) : `${h} ${t('hours')}` }}</button>
                     </div>
+                    <p class="mt-1 text-[12px] text-on-surface-variant">{{ t('7 or 14 days: for peak dates booked months ahead, while the family decides.') }}</p>
+                    <label class="be-l mt-3 block">{{ t('Token to book the date (optional, ₹)') }}<input v-model="q.token" class="input-field mt-1" inputmode="numeric" /></label>
+                    <p class="mt-1 text-[12px] text-on-surface-variant">{{ t('For peak muhurtham dates: the family pays this instead of the usual advance, and the rest is the balance. At least ₹500.') }}</p>
                     <button type="submit" class="btn-primary mt-5 w-full" :disabled="busy">{{ busy ? t('Sending…') : t('Send') }}</button>
+                </form>
+            </div>
+            <div v-if="visiting" class="fixed inset-0 z-[300] flex items-end justify-center bg-black/50 sm:items-center" @click.self="visiting = null">
+                <form role="dialog" aria-modal="true" aria-labelledby="bev-h" class="w-full max-w-[430px] rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl" @submit.prevent="sendVisit">
+                    <div class="flex items-start justify-between">
+                        <h2 id="bev-h" class="text-[20px] font-bold text-on-surface">{{ t('Site visit') }}</h2>
+                        <button type="button" class="-mr-1 rounded-full p-1.5 hover:bg-surface-container" :aria-label="t('Close')" @click="visiting = null"><X :size="20" /></button>
+                    </div>
+                    <p class="mt-1 text-[13px] text-on-surface-variant">{{ visiting.site_visit?.wanted_on
+                        ? t('They asked for {0}, {1}. Pick when you will come; send the price after the visit.').replace('{0}', longDay(visiting.site_visit.wanted_on)).replace('{1}', t(visiting.site_visit.window || ''))
+                        : t('Pick when you will come to see the site; send the price after the visit.') }}</p>
+                    <p v-if="!visitDays.length" class="mt-2 text-[13px] font-semibold text-error">{{ t('The work starts too soon for a visit.') }}</p>
+                    <p class="be-l mt-3">{{ t('Day') }}</p>
+                    <div class="mt-1 flex flex-wrap gap-2" role="radiogroup" :aria-label="t('Day')">
+                        <button v-for="d in visitDays" :key="d" type="button" role="radio" :aria-checked="vf.date === d"
+                            class="h-9 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold" :class="vf.date === d ? 'border-on-surface bg-on-surface text-white' : 'border-surface-variant/70'" @click="vf.date = d">{{ chipDay(d) }}</button>
+                    </div>
+                    <label class="be-l mt-3 block">{{ t('Time') }}
+                        <select v-model="vf.time" class="input-field mt-1"><option v-for="h in visitTimes" :key="h" :value="h">{{ timeWord(h) }}</option></select>
+                    </label>
+                    <button type="submit" class="btn-primary mt-5 w-full" :disabled="busy || !vf.date">{{ busy ? t('Sending…') : t('Send visit time') }}</button>
                 </form>
             </div>
             <div v-if="declining" class="fixed inset-0 z-[300] flex items-end justify-center bg-black/50 sm:items-center" @click.self="declining = null">

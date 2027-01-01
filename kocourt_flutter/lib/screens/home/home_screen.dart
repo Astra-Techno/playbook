@@ -26,7 +26,7 @@ import '../events/events_screen.dart';
 import 'home_sections.dart';
 import 'home_rows.dart';
 import 'for_you.dart';
-import 'sections_logic.dart' show freeWhenLine, nearKind, nearPriceLine, sectionGreeting;
+import 'sections_logic.dart' show freeWhenLine, nearKind, nearPriceLine, sectionGreeting, sectionTab;
 import '../../core/lang.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -38,6 +38,10 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final _searchController = TextEditingController();
+  // A section's own search (Halls, Beauty, …), at the same place as Sports' search.
+  final _sectionSearch = TextEditingController();
+  String _sectionQuery = '';
+  String _searchSection = '';
   String _locationLabel = 'All Venues';
   bool _locating = false;
 
@@ -66,7 +70,27 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _onPlayTime() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    // A new section starts with an empty search.
+    if (_searchSection != homeSection.value) {
+      _searchSection = homeSection.value;
+      _sectionSearch.clear();
+      _sectionQuery = '';
+    }
+    setState(() {});
+  }
+
+  /// The search under the header: Sports searches venues (with filters); a section narrows its list.
+  Widget _buildTopSearch() {
+    final key = homeSection.value;
+    if (key == 'sports') return _buildSearchBar();
+    final section = _sections.find(key);
+    final label = section != null && section['label'] != null ? trLabel(section) : sectionTab(key);
+    return SectionSearchBar(
+      controller: _sectionSearch,
+      hint: trf('Search {0}…', [label.toLowerCase()]),
+      onChanged: (v) => setState(() => _sectionQuery = v),
+    );
   }
 
   @override
@@ -77,6 +101,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _scroll.dispose();
     _debounce?.cancel();
     _searchController.dispose();
+    _sectionSearch.dispose();
     super.dispose();
   }
 
@@ -122,7 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
       LocationPermission perm = await Geolocator.checkPermission();
       if (!mounted) return;
       if (perm == LocationPermission.denied) {
-        perm = await Geolocator.requestPermission();
+        perm = await askInTurn(Geolocator.requestPermission);
         if (!mounted) return;
       }
       if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
@@ -575,7 +600,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: AppColors.playerSurface,
       body: StatusBarScrim(
-        headerColor: homeSection.value == forYouKey ? context.brand.primaryDark : null,
+        headerColor: null, // the header is white, like the page
         headerKey: _headerKey,
         scroll: _scroll,
         child: RefreshIndicator(
@@ -594,7 +619,19 @@ class _HomeScreenState extends State<HomeScreen> {
           slivers: [
             if (homeSection.value == forYouKey) ..._forYou() else ...[
             _buildHeader(),
-            SliverToBoxAdapter(child: SectionMenu(sections: _sections)),
+            // Search first, under the greeting, the same on every section.
+            // Greeting, search and the section row, on white like the page below.
+            SliverToBoxAdapter(
+              child: Container(
+                color: Colors.white,
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Column(children: [
+                  ListenableBuilder(listenable: _sections, builder: (_, _) => _buildTopSearch()),
+                  SectionMenu(sections: _sections),
+                ]),
+              ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 6)),
             // What's coming up, across every kind of booking, before anything to browse.
             const SliverToBoxAdapter(child: UpcomingStrip()),
             if (homeSection.value == 'sports') const SliverToBoxAdapter(child: BookAgainCard()),
@@ -607,12 +644,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       : SectionLanding(
                     key: ValueKey('section_${homeSection.value}'),
                     section: _sections.find(homeSection.value) ?? {'key': homeSection.value, 'kinds': const []},
+                    query: _sectionQuery,
                   ),
                 ),
               ),
               const SliverToBoxAdapter(child: SizedBox(height: 100)),
             ] else ...[
-            SliverToBoxAdapter(child: _buildSearchBar()),
             SliverToBoxAdapter(child: _buildOpenNow()),
             const SliverToBoxAdapter(
               child: Padding(
@@ -669,53 +706,49 @@ class _HomeScreenState extends State<HomeScreen> {
     return box.size.height;
   }
 
-  /// The For you landing (see for_you.dart and the approved home design).
+  /// The For you landing (see for_you.dart and the approved "KoCourt new home" design):
+  /// a slim light top, the coloured section row, one big banner, then photo rows.
   List<Widget> _forYou() {
     final auth = context.watch<AuthProvider>();
     final first = auth.isLoggedIn ? auth.userName.split(' ').first : '';
     return [
       SliverToBoxAdapter(
+        child: ForYouHeader(
+          key: _headerKey,
+          place: _locating ? tr('Detecting...') : tr(_locationLabel),
+          firstName: first,
+          fullName: auth.isLoggedIn ? auth.userName : '',
+          signedIn: auth.isLoggedIn,
+          avatarUrl: auth.avatarUrl,
+          unread: _unreadNotifications,
+          onPlace: _showLocationPicker,
+          onBell: _openNotifications,
+          onAvatar: () => context.push('/login'),
+        ),
+      ),
+      SliverToBoxAdapter(
         child: ListenableBuilder(
           listenable: _sections,
-          builder: (context, _) => ForYouHeader(
-            key: _headerKey,
-            place: _locating ? tr('Detecting...') : tr(_locationLabel),
-            firstName: first,
-            fullName: auth.isLoggedIn ? auth.userName : '',
-            signedIn: auth.isLoggedIn,
-            avatarUrl: auth.avatarUrl,
-            unread: _unreadNotifications,
-            onPlace: _showLocationPicker,
-            onBell: _openNotifications,
-            onAvatar: () => context.push('/login'),
-            onSearch: () => context.push('/search', extra: _sections.sections),
-            onChip: _openSection,
-          ),
+          builder: (_, _) => SectionRail(sections: _sections.sections, onOpen: _openSection),
         ),
       ),
       SliverToBoxAdapter(
         child: Padding(
-          padding: const EdgeInsets.only(top: 18),
+          padding: const EdgeInsets.only(top: 14),
           child: ListenableBuilder(
             listenable: _sections,
             builder: (_, _) => HeroBanner(sections: _sections.sections, banners: _sections.banners, onOpen: _openSection),
           ),
         ),
       ),
-      const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.only(top: 12), child: UpcomingStrip())),
+      SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildPopular())),
+      const SliverToBoxAdapter(child: UpcomingStrip()),
       // A weekly habit at a sports place, when its next date is free.
       const SliverToBoxAdapter(child: BookAgainCard()),
-      SliverToBoxAdapter(child: ForYouHeading(tr('Browse by section'))),
-      SliverToBoxAdapter(
-        child: ListenableBuilder(
-          listenable: _sections,
-          builder: (_, _) => SectionGrid(sections: _sections.sections, onOpen: _openSection),
-        ),
-      ),
+      SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildFreeRow())),
       SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildOffers())),
       SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildTrending())),
       SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildCollections())),
-      SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildFreeRow())),
       SliverToBoxAdapter(child: ListenableBuilder(listenable: _sections, builder: (_, _) => _buildTopRated())),
       _buildGhostSection(),
       const SliverToBoxAdapter(child: SizedBox(height: 120)),
@@ -761,7 +794,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ForYouHeading(place.isEmpty ? tr('Trending near you') : trf('Trending in {0}', [place])),
+        ForYouHeading(tr('Trending near you'), sub: place.isEmpty ? tr('Booked most this week') : place),
         TrendingRow(items: items, onOpen: _openNear),
       ],
     );
@@ -791,12 +824,12 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Top rated: a numbered list of the best liked near the customer; Popular until there are reviews.
   Widget _buildTopRated() {
     final items = _sections.topRated;
-    if (items.isEmpty) return _buildPopular();
+    if (items.isEmpty) return const SizedBox.shrink();
     final place = _placeName;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ForYouHeading(place.isEmpty ? tr('Top rated near you') : trf('Top rated in {0}', [place])),
+        ForYouHeading(tr('Top rated near you'), sub: place.isEmpty ? null : place),
         TopRatedList(items: items, onOpen: _openNear),
       ],
     );
@@ -837,6 +870,7 @@ class _HomeScreenState extends State<HomeScreen> {
           kind: nearKind(p),
           name: '${p['name'] ?? ''}',
           line: nearPriceLine(p).isNotEmpty ? nearPriceLine(p) : '${p['location'] ?? ''}',
+          section: '${p['section'] ?? 'sports'}',
           onTap: () => _openNear(p),
         ),
     ];
@@ -846,7 +880,7 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         ForYouHeading(tr('Free right now'), link: courts.isNotEmpty ? tr('See all') : null, onLink: courts.isNotEmpty ? () => _openSection('sports') : null),
         SizedBox(
-          height: 128,
+          height: 78,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -859,52 +893,60 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Popular near you: the best liked places of every section near the customer, with their photos.
-  /// Until the server answers (or when it has none), the nearest courts.
+  /// Popular near you: tall photo cards of the best liked places of every section near the
+  /// customer, with an offer ribbon where the place runs one. Until the server answers (or
+  /// when it has none), the nearest courts.
   Widget _buildPopular() {
     final venues = context.watch<VenueProvider>();
-    final place = _locationLabel == 'All Venues' ? '' : tr(_locationLabel);
-    final heading = ForYouHeading(place.isEmpty ? tr('Popular near you') : trf('Popular in {0}', [place]));
-    final near = _sections.popular;
-    if (near.isNotEmpty) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          heading,
-          for (final p in near.take(6))
-            PopularRow(
-              kind: nearKind(p),
-              name: '${p['name'] ?? ''}',
-              line: [
-                if (p['rating'] != null) '★ ${p['rating']}',
-                if (p['distance_km'] != null) trf('{0} km away', [p['distance_km']]),
-                if (nearPriceLine(p).isNotEmpty) nearPriceLine(p),
-              ].join(' · '),
-              photo: p['page'] == 'court' ? getVenueImage(p) : photoLink(p['image_url']),
-              section: '${p['section'] ?? 'sports'}',
-              onTap: () => _openNear(p),
-            ),
-        ],
-      );
-    }
-    final shown = venues.venues.take(4).toList();
-    if (shown.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        heading,
-        for (final v in shown)
-          PopularRow(
-            kind: [tr('Sports'), if (sportLabel(v['type']).isNotEmpty && sportLabel(v['type']) != 'Other') tr(sportLabel(v['type']))].join(' · '),
+    final place = _placeName;
+    final ribbons = <String, String>{
+      for (final o in _sections.offers) '${o['court_id']}': PaymentService.pick(o, 'badge'),
+    };
+    final cards = <Widget>[
+      for (final p in _sections.popular.take(10))
+        PopularCard(
+          name: '${p['name'] ?? ''}',
+          line: [
+            if (p['distance_km'] != null) trf('{0} km', [p['distance_km']]),
+            if (nearPriceLine(p).isNotEmpty) nearPriceLine(p) else nearKind(p),
+          ].join(' · '),
+          photo: p['page'] == 'court' ? getVenueImage(p) : photoLink(p['image_url']),
+          section: '${p['section'] ?? 'sports'}',
+          rating: p['rating'] is num ? p['rating'] as num : num.tryParse('${p['rating'] ?? ''}'),
+          reviews: int.tryParse('${p['reviews'] ?? 0}') ?? 0,
+          ribbon: ribbons['${p['id']}'],
+          onTap: () => _openNear(p),
+        ),
+      if (_sections.popular.isEmpty)
+        for (final v in venues.venues.take(6))
+          PopularCard(
             name: '${v['name'] ?? ''}',
             line: [
-              if (v['distance_km'] != null) trf('{0} km away', [v['distance_km']]),
+              if (v['distance_km'] != null) trf('{0} km', [v['distance_km']]),
               if (venueListRate(v) != null) trf('from {0}', [rupees(venueListRate(v))]),
             ].join(' · '),
             photo: getVenueImage(v),
             section: 'sports',
+            rating: v['rating'] is num ? v['rating'] as num : num.tryParse('${v['rating'] ?? ''}'),
+            ribbon: ribbons['${v['id']}'],
             onTap: () => _openVenue(v),
           ),
+    ];
+    if (cards.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ForYouHeading(tr('Popular near you'), sub: place.isEmpty ? null : place),
+        SizedBox(
+          height: 246,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            itemCount: cards.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (_, i) => cards[i],
+          ),
+        ),
       ],
     );
   }
@@ -916,8 +958,9 @@ class _HomeScreenState extends State<HomeScreen> {
     return SliverAppBar(
       floating: true,
       snap: true,
-      toolbarHeight: 88,
-      backgroundColor: AppColors.playerSurface,
+      // Room for the greeting alone (two lines in Tamil), so the search sits close under it.
+      toolbarHeight: inTamil ? 84 : 66,
+      backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
       flexibleSpace: SafeArea(
         bottom: false,
@@ -1133,39 +1176,39 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildSearchBar() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
       child: Row(
         children: [
           Expanded(
             child: Container(
-              height: 50,
+              height: 42,
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(25),
+                borderRadius: BorderRadius.circular(21),
                 border: Border.all(color: AppColors.playerBorder),
               ),
               child: Row(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.only(left: 16),
-                    child: Icon(AppIcons.search, size: 20, color: AppColors.textMuted),
+                    padding: const EdgeInsets.only(left: 14),
+                    child: Icon(AppIcons.search, size: 18, color: AppColors.textMuted),
                   ),
                   Expanded(
                     child: TextField(
                       controller: _searchController,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
                       decoration: InputDecoration(
                         hintText: tr('Search courts, sports, gyms...'),
                         hintStyle: TextStyle(
                           color: AppColors.textDisabled,
                           fontWeight: FontWeight.w500,
-                          fontSize: 14,
+                          fontSize: 13.5,
                         ),
                         filled: false,
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                       ),
                       onChanged: (val) {
                         context.read<VenueProvider>().setSearchText(val);
@@ -1189,7 +1232,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   width: 50,
                   decoration: BoxDecoration(
                     color: context.brand.primary,
-                    borderRadius: BorderRadius.circular(25),
+                    borderRadius: BorderRadius.circular(21),
                   ),
                   child: const Icon(AppIcons.slidersHorizontal, size: 18, color: Colors.white),
                 ),

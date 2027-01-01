@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../Push.php';
+
 require_once __DIR__ . '/../AccountLookup.php';
 
 require_once __DIR__ . '/../Models/Court.php';
@@ -147,9 +149,16 @@ class CourtController {
         $own = $db->prepare('SELECT COUNT(*) FROM court_photos WHERE court_id = ?');
         $own->execute([(int)$row['id']]);
         $cover = trim((string)($row['image_url'] ?? ''));
-        $row['own_photos'] = (int)$own->fetchColumn() + ($cover !== '' && !str_starts_with($cover, 'places/') ? 1 : 0);
+        $row['own_photos'] = (int)$own->fetchColumn() + ($cover !== '' && !Court::isMapsPhoto($cover) ? 1 : 0);
         $row['image_url']    = Court::photoUrl($row['card_photo'] ?? $row['image_url']) ?? '';
         unset($row['card_photo']);
+        // The owner sees what waits for KoCourt's approval, and that the business type is fixed.
+        $viewer = Auth::user();
+        if ($viewer && (int)$viewer['id'] === (int)$row['owner_id']) {
+            require_once __DIR__ . '/../ChangeRequests.php';
+            $row['pending_changes'] = ChangeRequests::pending($db, (int)$row['id']);
+            $row['changes_need_approval'] = ChangeRequests::needed($row);
+        }
         $row['summary']      = PlaceSummary::of($db, (int)$row['id'], (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:i:s'));
         http_response_code(200);
         echo json_encode(['court' => $row]);
@@ -696,6 +705,7 @@ class CourtController {
                 "{$courtName} is now available for booking.",
                 $courtId,
             ]);
+            Push::sendToUser((int)$uid, "{$courtName} is now on KoCourt", 'The place you asked for can be booked now.', ['type' => 'venue_live', 'app' => 'customer', 'court_id' => (string)$courtId]);
         }
     }
 
@@ -715,6 +725,20 @@ class CourtController {
         if (!is_numeric($data->hourly_rate ?? null) || (float)$data->hourly_rate <= 0) {
             http_response_code(422); echo json_encode(['message' => 'The hourly rate must be a number above zero.']); return;
         }
+        // The business type is fixed once the business is set up.
+        require_once __DIR__ . '/../ChangeRequests.php';
+        $listed = ChangeRequests::needed($old);
+        $oldType = trim((string)($old['type'] ?? ''));
+        if ($listed && isset($data->type) && $oldType !== '' && trim((string)$data->type) !== $oldType) {
+            http_response_code(409); echo json_encode(['message' => 'Your business type is set. To change it, contact the KoCourt team.']); return;
+        }
+        // Once listed, the main details (name, location, photos, description, contact) wait for
+        // KoCourt's approval: they are kept as a request and the live ones stay until then.
+        try {
+            $review = $listed ? ChangeRequests::hold($db, $old, $data, $owner_id) : null;
+        } catch (InvalidArgumentException $e) {
+            http_response_code(422); echo json_encode(['message' => $e->getMessage()]); return;
+        }
         $contactError = $this->saveContact($db, (int)$id, $data);
         if ($contactError !== null) { http_response_code(422); echo json_encode(['message' => $contactError]); return; }
         $db->prepare("UPDATE courts SET
@@ -728,7 +752,7 @@ class CourtController {
             // has no peak settings, and saving it must not reset peak hours or members-only.
             $data->name        ?? '', $data->type        ?? $old['type'],
             $data->description ?? $old['description'], $data->location ?? $old['location'],
-            $data->hourly_rate ?? 0,  $data->image_url   ?? $old['image_url'],
+            $data->hourly_rate ?? 0,  (isset($data->image_url) && !Court::isMapsPhoto($data->image_url) ? $data->image_url : $old['image_url']),
             isset($data->lat)  ? (float)$data->lat  : $old['lat'],
             isset($data->lng)  ? (float)$data->lng  : $old['lng'],
             $data->open_time          ?? $old['open_time'],
@@ -742,7 +766,11 @@ class CourtController {
             $id, $owner_id
         ]);
         http_response_code(200);
-        echo json_encode(['message' => 'Court updated.']);
+        $waiting = $review && ($review['changes'] || $review['photos']);
+        echo json_encode([
+            'message' => $waiting ? 'Saved. Changes to your name, location, photos or details show once KoCourt approves them.' : 'Court updated.',
+            'pending_changes' => $waiting ? $review : null,
+        ]);
     }
 
     // PUT /api/courts/:id/verify

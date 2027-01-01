@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../ClassBatch.php';
+require_once __DIR__ . '/../ClassPlans.php';
 
 /**
  * Classes (docs/services/CLASSES.md): batches, seats and monthly fees. The user always comes from the token.
@@ -16,6 +17,11 @@ require_once __DIR__ . '/../ClassBatch.php';
  *   GET  /students/:id                  one seat (the customer or the team)
  *   POST /students/:id/paid             the team marks the month due paid
  *   POST /students/:id/leave            the customer leaves, or the team removes {reason}
+ *   POST /students/:id/class-done       the team marks a course class done {undo?}
+ *   POST /students/:id/freeze           the member or the team freezes a paid membership {from, days}
+ *   POST /batches/:id/trial             a customer books a trial {date, name}
+ *   GET  /places/:id/trials             the coming trials (the team)
+ *   POST /trials/:id/cancel             the customer or the team cancels a trial
  */
 class ClassController
 {
@@ -42,6 +48,7 @@ class ClassController
                 return ['message' => 'Batch added.', 'batch' => $b];
             }
             if ($section === 'fees' && $method === 'GET') return ['students' => ClassBatch::fees($db, $placeId)];
+            if ($section === 'trials' && $method === 'GET') return ['trials' => ClassPlans::forPlace($db, $placeId)];
             throw new DomainException('Not found', 404);
         });
     }
@@ -59,6 +66,11 @@ class ClassController
                 $s = ClassBatch::join($db, $id, $user, $this->body(), false);
                 http_response_code(201);
                 return ['message' => 'Joined. Pay the fee at the class.', 'student' => $s];
+            }
+            if ($action === 'trial' && $method === 'POST') {
+                $t = ClassPlans::bookTrial($db, $id, $user, $this->body());
+                http_response_code(201);
+                return ['message' => $t['fee'] > 0 ? 'Trial booked. Pay at the class.' : 'Free trial booked.', 'trial' => $t];
             }
             if (!$team) throw new DomainException('Batch not found', 404);
             if ($action === null && $method === 'POST') {
@@ -81,11 +93,15 @@ class ClassController
         $this->run(function (PDO $db, array $user) use ($seg) {
             $method = $_SERVER['REQUEST_METHOD'];
             if ($seg[0] === 'classes') {
-                if (($seg[1] ?? '') === 'mine' && $method === 'GET') return ClassBatch::mine($db, $user);
+                if (($seg[1] ?? '') === 'mine' && $method === 'GET') return ClassBatch::mine($db, $user) + ['trials' => ClassPlans::mine($db, $user)];
                 throw new DomainException('Not found', 404);
             }
             $id = isset($seg[1]) && ctype_digit((string)$seg[1]) ? (int)$seg[1] : 0;
             $action = $seg[2] ?? null;
+            if ($seg[0] === 'trials') {
+                if ($action === 'cancel' && $method === 'POST') return ['message' => 'Trial cancelled.', 'trial' => ClassPlans::cancelTrial($db, $id, $user)];
+                throw new DomainException('Not found', 404);
+            }
             if ($action === null && $method === 'GET') {
                 $s = ClassBatch::student($db, $id);
                 $role = $s ? ClassBatch::role($db, $s, $user) : null;
@@ -94,6 +110,8 @@ class ClassController
             }
             if ($method !== 'POST') throw new DomainException('Method not allowed', 405);
             if ($action === 'paid') return ['message' => 'Marked paid.', 'student' => ClassBatch::paid($db, $id, $user)];
+            if ($action === 'class-done') return ['message' => 'Saved.', 'student' => ClassCourse::markClass($db, $id, $user, ($this->body()['undo'] ?? false) === true)];
+            if ($action === 'freeze') return ['message' => 'Frozen.', 'student' => ClassPlans::freeze($db, $id, $user, $this->body())];
             if ($action === 'leave') {
                 $s = ClassBatch::leave($db, $id, $user, (string)($this->body()['reason'] ?? ''));
                 return ['message' => $s['state'] === 'removed' ? 'Student removed.' : 'You have left the batch.', 'student' => $s];

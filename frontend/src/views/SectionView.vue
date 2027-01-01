@@ -9,6 +9,7 @@ import axios from 'axios'
 import { MapPin, Users, Search, X, CalendarDays, MessagesSquare, ChevronRight } from 'lucide-vue-next'
 import SectionMenu from '../components/home/SectionMenu.vue'
 import GhostList from '../components/home/GhostList.vue'
+import UpcomingStrip from '../components/home/UpcomingStrip.vue'
 import { sections, loadSections, SECTION_TABS, sectionIcon, sectionTint } from '../utils/sections'
 import { findSpot } from '../utils/where'
 import { useAuthStore } from '../stores/auth'
@@ -91,7 +92,16 @@ const open = (p) => router.push(`/places/${p.id}`)
 
 <template>
     <div class="min-h-full bg-surface pb-8">
+        <!-- Search first, under the greeting, as on Sports: narrows the list below -->
+        <!-- Slim, the same as the app, so the section cards and what is free show sooner -->
+        <label v-if="kinds.length" class="mx-4 mb-0.5 mt-1 flex h-[42px] items-center gap-2.5 rounded-full border border-outline-variant bg-white px-3.5">
+            <Search :size="18" class="shrink-0 text-outline" />
+            <input v-model="query" type="search" :placeholder="t('Search {0}…').replace('{0}', title.toLowerCase())"
+                class="min-w-0 flex-1 bg-transparent text-[13.5px] font-medium outline-none placeholder:text-outline" />
+            <button v-if="query" type="button" :aria-label="t('Clear')" class="text-outline" @click="query = ''"><X :size="18" /></button>
+        </label>
         <SectionMenu :spot="spot" />
+        <UpcomingStrip v-if="auth.isLoggedIn" />
 
         <div v-if="section && !kinds.length" class="px-5 pt-3">
             <h1 class="text-[22px] font-bold leading-tight text-on-surface">{{ title }}</h1>
@@ -100,13 +110,6 @@ const open = (p) => router.push(`/places/${p.id}`)
 
         <template v-if="kinds.length">
             <h1 class="sr-only">{{ title }}</h1>
-            <!-- Search, as on Sports: narrows the list below -->
-            <label class="mx-5 mt-2 flex h-[50px] items-center gap-3 rounded-full border border-outline-variant bg-white px-4">
-                <Search :size="20" class="shrink-0 text-outline" />
-                <input v-model="query" type="search" :placeholder="t('Search {0}…').replace('{0}', title.toLowerCase())"
-                    class="min-w-0 flex-1 bg-transparent text-[14px] font-medium outline-none placeholder:text-outline" />
-                <button v-if="query" type="button" :aria-label="t('Clear')" class="text-outline" @click="query = ''"><X :size="18" /></button>
-            </label>
 
             <!-- Free today / tomorrow / this weekend -->
             <template v-if="hasFreeRow(key)">
@@ -119,14 +122,30 @@ const open = (p) => router.push(`/places/${p.id}`)
                 </div>
                 <p v-if="!near.free_now.length" class="px-5 pt-3 text-[14px] text-on-surface-variant">
                     {{ nearLoading ? t('Checking who is free…') : t('Nothing free nearby on that day. Try another day.') }}</p>
-                <div v-else class="flex gap-2.5 overflow-x-auto px-5 pb-1 pt-3 scrollbar-hide">
-                    <button v-for="x in near.free_now" :key="x.id" type="button"
-                        class="flex h-[128px] w-[168px] shrink-0 flex-col rounded-[18px] border border-outline-variant bg-white p-3.5 text-left"
+                <!-- Big cards, as on Sports' "Free right now": swipe through up to five -->
+                <div v-else class="flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1 pt-3 scrollbar-hide">
+                    <button v-for="(x, i) in near.free_now.slice(0, 5)" :key="x.id" type="button"
+                        class="w-[calc(100%-1.5rem)] max-w-[360px] shrink-0 snap-center overflow-hidden rounded-[26px] border border-outline-variant bg-white text-left active:scale-[0.99]"
                         @click="open(x)">
-                        <span class="flex items-center gap-1.5 text-[12px] font-extrabold text-[#15803D]"><span class="h-2 w-2 rounded-full bg-[#16A34A]"></span>{{ freeWhen(x) }}</span>
-                        <span class="mt-2 truncate text-[11px] font-extrabold uppercase tracking-[0.8px] text-on-surface-variant">{{ nearKind(x) }}</span>
-                        <span class="line-clamp-2 text-[15px] font-bold leading-[1.25] text-on-surface">{{ x.name }}</span>
-                        <span class="mt-auto truncate text-[12.5px] text-on-surface-variant">{{ nearPrice(x) || x.location }}</span>
+                        <span class="relative block h-[150px]" :style="{ background: sectionTint(key).bg }">
+                            <span class="absolute inset-0 flex items-center justify-center pb-6" :style="{ color: sectionTint(key).fg }">
+                                <component :is="sectionIcon(key)" :size="48" :stroke-width="1.6" />
+                            </span>
+                            <img v-photo v-if="x.image_url" :src="x.image_url" alt="" loading="lazy" class="absolute inset-0 h-full w-full object-cover" @error="$event.target.remove()" />
+                            <span class="absolute inset-x-0 bottom-0 h-[70px] bg-gradient-to-b from-white/0 to-white"></span>
+                            <span class="absolute left-3 top-3 flex items-center gap-1.5 rounded-[13px] bg-white/90 px-2.5 py-1 text-[12px] font-extrabold text-[#047857]">
+                                <span class="h-[7px] w-[7px] rounded-full bg-[#10B981]"></span>{{ [freeWhen(x), `${i + 1} of ${Math.min(near.free_now.length, 5)}`].filter(Boolean).join(' · ') }}
+                            </span>
+                            <span v-if="nearKind(x)" class="absolute right-3 top-3 max-w-[45%] -skew-x-6 truncate rounded-md px-2 py-0.5 text-[11px] font-black uppercase italic tracking-wide"
+                                :style="{ background: sectionTint(key).bg, color: sectionTint(key).fg }">{{ nearKind(x) }}</span>
+                        </span>
+                        <span class="flex items-end gap-2.5 px-4 pb-3.5">
+                            <span class="min-w-0 flex-1">
+                                <span class="line-clamp-2 text-[21px] font-extrabold leading-[1.15] text-on-surface">{{ x.name }}</span>
+                                <span class="mt-1 block truncate text-[13px] font-semibold text-on-surface-variant">{{ [ratingLine(x), nearPrice(x), x.distance_km != null ? `${x.distance_km} km` : x.location].filter(Boolean).join(' · ') }}</span>
+                            </span>
+                            <span class="flex h-[42px] shrink-0 items-center rounded-full bg-primary px-[18px] text-[14px] font-bold text-white">{{ t('View') }}</span>
+                        </span>
                     </button>
                 </div>
             </template>

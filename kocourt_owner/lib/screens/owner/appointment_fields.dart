@@ -1,6 +1,8 @@
 // Appointments (salons, garages…): the owner's setup, menu and day. Plain logic, no
 // widgets, so it is unit-tested. See docs/services/APPOINTMENTS.md.
 
+import 'package:kocourt_shared/kocourt_shared.dart' show clock;
+
 /// Appointment kinds customers can book now. Must match the appointment kinds without a
 /// licence in backend/src/BusinessCategory.php; health care waits for a registration check.
 const appointmentKinds = {
@@ -45,14 +47,27 @@ Map<String, dynamic> appointmentSetupFields({required String atOnce, required St
 };
 
 /// The body for adding or changing a service on the menu, or the first thing wrong with it.
-({Map<String, dynamic>? body, String? error}) menuItemBody({required String name, required String minutes, required String price, bool active = true}) {
+({Map<String, dynamic>? body, String? error}) menuItemBody({required String name, required String minutes, required String price, bool active = true, String? prep, String? latestStart}) {
   final n = name.trim().replaceAll(RegExp(r'\s+'), ' ');
   if (n.length < 2 || n.length > 60) return (body: null, error: 'Name the service');
   final m = _int(minutes);
   if (m == null || m < 5 || m > 480 || m % 5 != 0) return (body: null, error: 'Say how long it takes: 5 minutes to 8 hours, in steps of 5');
   final p = num.tryParse(price.replaceAll(',', '').trim());
   if (p == null || p < 0 || p > 100000) return (body: null, error: 'Enter the price in rupees (0 for free)');
-  return (body: {'name': n, 'minutes': m, 'price': p, 'active': active}, error: null);
+  final note = prep?.trim().replaceAll(RegExp(r'\s+'), ' ');
+  if (note != null && note.length > 200) return (body: null, error: 'Keep the preparation note under 200 letters');
+  return (
+    body: {
+      'name': n,
+      'minutes': m,
+      'price': p,
+      'active': active,
+      // Only appointment services have these; a home visit's job leaves them out.
+      'prep': ?note,
+      if (prep != null) 'latest_start': latestStart ?? '',
+    },
+    error: null,
+  );
 }
 
 /// Common services for a kind, to start a menu with one tap: name, minutes, price.
@@ -114,13 +129,41 @@ List<(String, int, int)> menuSuggestions(String? kind) => switch (kind) {
   );
 }
 
-/// What a visit's mark says.
-String attendanceWord(Object? attendance) => switch ('$attendance') {
-  'arrived' => 'Arrived',
-  'done' => 'Done',
+/// What a visit's mark says. A vehicle is dropped off, made ready, then collected.
+String attendanceWord(Object? attendance, {bool dropOff = false}) => switch ('$attendance') {
+  'arrived' => dropOff ? 'Dropped off' : 'Arrived',
+  'ready' => 'Ready',
+  'done' => dropOff ? 'Collected' : 'Done',
   'no_show' => 'No-show',
   _ => '',
 };
+
+/// A garage's booking: the vehicle is left for the day (bike, car, auto, car AC service).
+bool isDropOffBooking(Map a) => a['dropoff'] == true;
+
+/// "Ready by 5:30 PM", or "Ready by about 12:30 PM" until the business has said; with the day when later.
+String readyByLine(Map a, {String Function(String) t = _same}) {
+  final start = DateTime.tryParse('${a['start'] ?? ''}'.replaceFirst(' ', 'T'));
+  final ready = DateTime.tryParse('${a['ready_by'] ?? ''}'.replaceFirst(' ', 'T'));
+  if (ready == null) return '';
+  final sameDay = start != null && start.year == ready.year && start.month == ready.month && start.day == ready.day;
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  final when = sameDay ? clock(ready) : '${t(days[ready.weekday - 1])} ${ready.day}, ${clock(ready)}';
+  return (a['ready_set'] == true ? t('Ready by {0}') : t('Ready by about {0}')).replaceAll('{0}', when);
+}
+
+String _same(String s) => s;
+
+/// The ready-by to send for a clock the business picked: on the drop-off day, or the next day when
+/// the clock is not after the drop-off ("2027-01-06 17:30").
+String readyByValue(Object? start, int hour, int minute) {
+  final s = DateTime.tryParse('$start'.replaceFirst(' ', 'T'));
+  if (s == null) return '';
+  var at = DateTime(s.year, s.month, s.day, hour, minute);
+  if (!at.isAfter(s)) at = at.add(const Duration(days: 1));
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${at.year}-${two(at.month)}-${two(at.day)} ${two(at.hour)}:${two(at.minute)}';
+}
 
 /// Which marks the business can give now: arrived and done from an hour before, no-show once started.
 List<String> marksNow(Map a, DateTime now) {
@@ -128,6 +171,15 @@ List<String> marksNow(Map a, DateTime now) {
   final start = DateTime.tryParse('${a['start'] ?? ''}'.replaceFirst(' ', 'T'));
   if (start == null) return const [];
   final current = '${a['attendance'] ?? ''}';
+  final onTheDay = !start.subtract(const Duration(hours: 1)).isAfter(now);
+  if (isDropOffBooking(a)) {
+    return [
+      if (onTheDay && current != 'arrived' && current != 'ready' && current != 'done') 'arrived',
+      if (onTheDay && current != 'ready' && current != 'done') 'ready',
+      if (onTheDay && current != 'done') 'done',
+      if (!start.isAfter(now) && current != 'no_show' && current != 'done' && current != 'arrived' && current != 'ready') 'no_show',
+    ];
+  }
   return [
     if (!start.subtract(const Duration(hours: 1)).isAfter(now) && current != 'arrived' && current != 'done') 'arrived',
     if (!start.subtract(const Duration(hours: 1)).isAfter(now) && current != 'done') 'done',
@@ -185,3 +237,97 @@ String? noTimesReason(Object? reply) => switch (reply is Map ? '${reply['closed'
   'too_long' => 'This does not fit in your opening hours.',
   _ => null,
 };
+
+// ── Clinics that give tokens ───────────────────────────────────────────────
+
+/// Kinds that can see patients by token number instead of exact times (ClinicToken::KINDS).
+const tokenKinds = {'clinic', 'dentist', 'eye_clinic', 'siddha', 'vet_clinic'};
+
+/// One token session as typed in Business setup.
+typedef TokenSessionInput = ({String name, String start, String end, String limit});
+
+/// The sessions a clinic starts with: a morning and an evening.
+const defaultTokenSessions = <TokenSessionInput>[
+  (name: 'Morning', start: '09:00', end: '13:00', limit: '30'),
+  (name: 'Evening', start: '17:00', end: '21:00', limit: '30'),
+];
+
+/// The sessions stored for a clinic, as inputs for the form; the defaults when it has none.
+List<TokenSessionInput> tokenSessionInputs(Object? tokens) {
+  final list = tokens is Map && tokens['sessions'] is List ? tokens['sessions'] as List : const [];
+  final out = <TokenSessionInput>[
+    for (final s in list)
+      if (s is Map) (name: '${s['name'] ?? ''}', start: '${s['start'] ?? ''}', end: '${s['end'] ?? ''}', limit: '${s['limit'] ?? ''}'),
+  ];
+  return out.isEmpty ? defaultTokenSessions : out;
+}
+
+int _mins(String hhmm) {
+  final p = hhmm.split(':');
+  return (int.tryParse(p.first) ?? 0) * 60 + (p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0);
+}
+
+/// The `tokens` part of PUT /places/:id/setup (null turns tokens off), or the first thing wrong.
+({Map<String, dynamic>? body, String? error}) tokenSetupFields({required bool on, required String minutes, required List<TokenSessionInput> sessions}) {
+  if (!on) return (body: null, error: null);
+  final m = _int(minutes);
+  if (m == null || m < 3 || m > 60) return (body: null, error: 'Minutes per patient: 3 to 60');
+  if (sessions.isEmpty) return (body: null, error: 'Add at least one session');
+  final out = <Map<String, dynamic>>[];
+  for (final s in sessions) {
+    final name = s.name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (name.length < 2 || name.length > 30) return (body: null, error: 'Name each session: Morning, Evening…');
+    if (_mins(s.end) - _mins(s.start) < 30) return (body: null, error: '$name must be at least 30 minutes long');
+    final limit = _int(s.limit);
+    if (limit == null || limit < 1 || limit > 200) return (body: null, error: 'Tokens in $name: 1 to 200');
+    out.add({'name': name, 'start': s.start, 'end': s.end, 'limit': limit});
+  }
+  out.sort((a, b) => '${a['start']}'.compareTo('${b['start']}'));
+  for (var i = 1; i < out.length; i++) {
+    if (_mins('${out[i]['start']}') < _mins('${out[i - 1]['end']}')) return (body: null, error: 'Sessions must not overlap');
+  }
+  return (body: {'minutes': m, 'sessions': out}, error: null);
+}
+
+/// A queue on the day screen: "Now serving 7 · 6 waiting", or "Not started · 12 tokens".
+String queueLine(Map q, {String Function(String) t = _same}) {
+  final serving = (q['serving'] as num?)?.toInt() ?? 0;
+  final taken = (q['taken'] as num?)?.toInt() ?? 0;
+  final top = ((q['next_token'] as num?)?.toInt() ?? 1) - 1;
+  if (serving <= 0) return t('Not started · {0} tokens').replaceAll('{0}', '$taken');
+  return t('Now serving {0} · {1} given').replaceAll('{0}', '$serving').replaceAll('{1}', '$top');
+}
+
+// ── People customers can pick, and a gap between customers ─────────────────
+
+/// Minutes a business can keep free after each customer (AppointmentPeople::GAPS).
+const gapChoices = [0, 5, 10, 15];
+
+/// The people stored for a business, as {id, name}.
+List<({int? id, String name})> peopleInputs(Object? people) => [
+  if (people is List)
+    for (final p in people)
+      if (p is Map) (id: (p['id'] as num?)?.toInt(), name: '${p['name'] ?? ''}'),
+];
+
+/// The people part of PUT /places/:id/setup, or the first thing wrong with it.
+({List<Map<String, dynamic>>? body, String? error}) peopleFields(List<({int? id, String name})> people) {
+  final out = <Map<String, dynamic>>[];
+  final seen = <String>{};
+  for (final p in people) {
+    final name = p.name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (name.isEmpty) continue;
+    if (name.length < 2 || name.length > 40) return (body: null, error: 'Give each person a name (2 to 40 letters)');
+    if (!seen.add(name.toLowerCase())) return (body: null, error: '$name is listed twice');
+    out.add({if (p.id != null) 'id': p.id, 'name': name});
+  }
+  if (out.length > 10) return (body: null, error: 'Up to 10 people');
+  return (body: out, error: null);
+}
+
+/// On the day's list: "with Ravi".
+String? withPerson(Map a, {String Function(String) t = _same}) {
+  final p = a['person'];
+  return p is Map ? t('with {0}').replaceAll('{0}', '${p['name']}') : null;
+}
+

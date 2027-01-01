@@ -141,4 +141,104 @@ void main() {
     expect(card.line, '10–11 AM · Hair colour · ₹500 at the shop');
     expect(card.route, '/appointments/126');
   });
+
+  test('times come by hour, taken ones kept so they show greyed', () {
+    final reply = {
+      'times': [
+        {'time': '09:00', 'free': false},
+        {'time': '09:15', 'free': true},
+        {'time': '09:30', 'free': false},
+        {'time': '09:45', 'free': true},
+        {'time': '10:00', 'free': false},
+        {'time': '10:15', 'free': false},
+        {'time': '14:30', 'free': true},
+      ],
+    };
+    final hours = slotHours(reply);
+    expect([for (final h in hours) h.hour], [9, 10, 14]);
+    expect(hours[0].times.length, 4, reason: 'every quarter-hour stays');
+    expect(hours[0].free, 2);
+    expect(hours[1].free, 0, reason: 'a full hour still shows, greyed');
+    expect(slotTimes(reply).where((t) => !t.free).length, 4);
+    expect(openHour(hours, null), 0, reason: 'opens the first hour with a free time');
+    expect(openHour(hours, '14:30'), 2, reason: 'opens the hour of the chosen time');
+    expect(openHour(slotHours({'times': [{'time': '10:00', 'free': false}, {'time': '11:00', 'free': true}]}), null), 1);
+    expect(slotHours(null), isEmpty);
+  });
+
+  test('a vehicle drop-off: ready by, pickup, its words', () {
+    expect(isDropOff({'dropoff': true}) && !isDropOff({}) && !isDropOff(null), isTrue);
+    expect(offersPickup({'dropoff': true, 'pickup': true}) && !offersPickup({'pickup': true}), isTrue);
+    expect(readyAbout('09:30', 180), '12:30 PM');
+    expect(readyAbout('16:00', 90), '5:30 PM');
+    final a = {'dropoff': true, 'start': '2027-01-06 09:30:00', 'end': '2027-01-06 12:30:00', 'ready_by': '2027-01-06 12:30:00', 'ready_set': false, 'status': 'confirmed'};
+    expect(readyLine(a), 'Ready by about 12:30 PM');
+    expect(readyLine({...a, 'ready_by': '2027-01-06 17:30:00', 'ready_set': true}), 'Ready by 5:30 PM');
+    expect(readyLine({...a, 'ready_by': '2027-01-07 11:00:00', 'ready_set': true}, now: DateTime(2027, 1, 6, 8)), 'Ready by Tomorrow, 11 AM');
+    expect(appointmentWhen(a, now: DateTime(2027, 1, 6, 8)), 'Today · drop off 9:30 AM');
+    final now = DateTime(2027, 1, 6, 8);
+    expect(appointmentState({...a, 'attendance': 'arrived'}, now: now), 'Dropped off');
+    expect(appointmentState({...a, 'attendance': 'ready'}, now: now), 'Ready to collect');
+    expect(bookBody(day: DateTime(2027, 1, 6), time: '09:30', serviceIds: [1], pickupAddress: ' 12, Gandhi Road ', dropBack: true)['pickup'], {'address': '12, Gandhi Road', 'drop': true});
+    expect(bookBody(day: DateTime(2027, 1, 6), time: '09:30', serviceIds: [1], pickupAddress: '  ').containsKey('pickup'), isFalse);
+  });
+
+  test('a clinic that gives tokens: sessions, the body and the queue', () {
+    expect(isTokenClinic({'tokens': {'minutes': 10}}) && !isTokenClinic({'tokens': null}) && !isTokenClinic(null), isTrue);
+    final reply = {'sessions': [
+      {'no': 0, 'name': 'Morning', 'state': 'open', 'next_token': 13, 'next_time': '2027-01-06 11:00:00', 'left': 17},
+      {'no': 1, 'name': 'Evening', 'state': 'full'},
+    ]};
+    final s = tokenSessions(reply);
+    expect(s.length, 2);
+    expect(tokenSessionLine(s[0]), 'Next: token 13 · about 11 AM · 17 left');
+    expect(tokenSessionLine(s[1]), 'All tokens taken');
+    expect(tokenSessionLine({'state': 'over'}), 'Over for today');
+    expect(tokenBody(day: DateTime(2027, 1, 6), session: 1, note: ' Fever '), {'date': '2027-01-06', 'session': 1, 'note': 'Fever'});
+    expect(tokenBody(day: DateTime(2027, 1, 6), session: 0, serviceIds: [4])['service_ids'], [4]);
+    expect(tokenQueueLine({'no': 13, 'serving': 0}), 'Not started yet');
+    expect(tokenQueueLine({'no': 13, 'serving': 7, 'ahead': 5}), 'Now serving token 7 · 5 ahead of you');
+    expect(tokenQueueLine({'no': 13, 'serving': 12, 'ahead': 0}), 'Now serving token 12 · you are next');
+    expect(tokenQueueLine({'no': 13, 'serving': 13}), 'Your turn now');
+    expect(appointmentWhen({'start': '2027-01-06 11:00:00', 'token': {'no': 13}}, now: DateTime(2027, 1, 6, 8)), 'Today · Token 13 · about 11 AM');
+  });
+
+  test('picking a person, or anyone free', () {
+    final people = peopleOf({'people': [{'id': 3, 'name': 'Ravi'}, {'id': 4, 'name': 'Selvi'}]});
+    expect(people.length, 2);
+    expect(peopleOf(null), isEmpty);
+    expect(withWhom(people, 4), 'with Selvi');
+    expect(withWhom(people, null), 'with anyone free');
+    expect(bookBody(day: DateTime(2027, 1, 6), time: '10:00', serviceIds: [1], personId: 3)['person_id'], 3);
+    expect(bookBody(day: DateTime(2027, 1, 6), time: '10:00', serviceIds: [1]).containsKey('person_id'), isFalse);
+  });
+
+  test('how to get ready, and how late a fasting test can start', () {
+    expect(prepNotes([{'prep': '12 hours fasting.'}, {'name': 'Thyroid'}, {'prep': '12 hours fasting.'}, {'prep': ' '}]), ['12 hours fasting.']);
+    expect(bookByLine({'latest_start': '10:30'}), 'These services start by 10:30 AM.');
+    expect(bookByLine({'latest_start': null}), isNull);
+    expect(bookByLine(null), isNull);
+  });
+
+
+  group('Book again', () {
+    test('the link carries the last services, or none', () {
+      expect(bookAgainLink({'place_id': 108, 'items': [{'id': 3, 'name': 'Haircut'}, {'id': 7, 'name': 'Shave'}]}), '/places/108?again=3,7');
+      expect(bookAgainLink({'place_id': 108, 'items': []}), '/places/108');
+      expect(bookAgainLink({'place_id': 108}), '/places/108');
+    });
+    test('the ids in the link are read, junk dropped', () {
+      expect(againIds('3,7'), [3, 7]);
+      expect(againIds(' 3 , x, -1, 0,9'), [3, 9]);
+      expect(againIds(null), isEmpty);
+    });
+    test('only services still on the menu are chosen, at most the limit', () {
+      final menu = [for (final id in [3, 7, 9]) {'id': id, 'name': 's$id'}];
+      expect(startPicks(menu, [7, 42, 3, 7], 5), [7, 3]);
+      expect(startPicks(menu, [3, 7, 9], 2), [3, 7]);
+      expect(startPicks(menu, [42], 5), isEmpty);
+      expect(startPicks([{'id': 5, 'name': 'Only'}], const [], 5), [5]);
+      expect(startPicks([{'id': 5, 'name': 'Only'}], [42], 5), [5]);
+    });
+  });
 }

@@ -64,8 +64,22 @@ const c12 = (t) => {
     return `${h % 12 === 0 ? 12 : h % 12}${mm === '00' ? '' : `:${mm}`} ${h < 12 ? 'AM' : 'PM'}`
 }
 
-/** "6 AM – 3 PM" or "4 PM – 1 AM (next day)". */
-export const sessionHours = (s) => `${c12(s?.start_time)} – ${c12(s?.end_time)}${s?.ends_next_day === true || s?.ends_next_day === 1 ? ' (next day)' : ''}`
+/** Whether a session starts on the evening before its date (a wedding package). */
+export const startsDayBefore = (s) => s?.starts_day_before === true || s?.starts_day_before === 1
+
+/** "6 AM – 3 PM", "4 PM – 1 AM (next day)" or "3 PM (day before) – 2 PM", the same as the business app. */
+export const sessionHours = (s) => (startsDayBefore(s)
+    ? `${c12(s?.start_time)} (day before) – ${c12(s?.end_time)}`
+    : `${c12(s?.start_time)} – ${c12(s?.end_time)}${s?.ends_next_day === true || s?.ends_next_day === 1 ? ' (next day)' : ''}`)
+
+/** "6 AM", "4:30 PM" from "06:00" or "16:30:00". */
+export const hour12 = c12
+
+/** Kinds whose families book a wedding from the afternoon before to the wedding afternoon. */
+export const weddingHallKinds = ['hall', 'temple_hall', 'community_hall']
+
+/** A ready-made wedding package: reception from 3 PM the day before, muhurtham, out by 2 PM. */
+export const weddingPackage = (name = 'Wedding (reception + muhurtham)') => ({ name, start_time: '15:00', end_time: '14:00', starts_day_before: true })
 
 /** A special-date rate: "₹60,000", "20% off" or "10% more". */
 export function rateWords(rate) {
@@ -103,15 +117,16 @@ export function setupBody({ category, model, capacity, details, fields, advanceP
 }
 
 /** The body for adding or changing a session, or the first thing wrong with it. */
-export function sessionBody({ name, start, end, price, spaceId = null }) {
+export function sessionBody({ name, start, end, price, spaceId = null, dayBefore = false }) {
     const n = String(name || '').trim().replace(/\s+/g, ' ')
     if (n.length < 2 || n.length > 40) return { body: null, error: 'Name the session: Morning, Evening, Full day…' }
     const s = cleanClock(start), e = cleanClock(end)
     if (!s || !e) return { body: null, error: 'Enter the start and end times, like 6 or 16:30' }
-    if (s === e) return { body: null, error: 'A session must end after it starts' }
+    if (s === e && !dayBefore) return { body: null, error: 'A session must end after it starts' }
+    if (dayBefore && e > s) return { body: null, error: 'A session can be at most 24 hours long' }
     const p = num(price)
     if (p == null || p <= 0) return { body: null, error: 'Enter the price for the session' }
-    return { body: { name: n, start_time: s, end_time: e, ends_next_day: endsNextDay(s, e), price: p, ...(spaceId ? { sub_court_id: spaceId } : {}) }, error: null }
+    return { body: { name: n, start_time: s, end_time: e, ends_next_day: !dayBefore && endsNextDay(s, e), starts_day_before: !!dayBefore, price: p, ...(spaceId ? { sub_court_id: spaceId } : {}) }, error: null }
 }
 
 /** The body for a special-date rate (a fixed price, or a percent up or down), or what is wrong. */
@@ -292,14 +307,20 @@ export function enquiryDates(e) {
 }
 
 /** The body for POST /enquiries/:id/quote, or why it can't be sent yet. */
-export function quoteBody({ price, note, hours }) {
+export const QUOTE_HOURS = [24, 48, 72, 168, 336]
+
+export function quoteBody({ price, note, hours, token = '' }) {
     const p = num(price)
     if (p == null || p <= 0) return { body: null, error: 'Enter the price for all the sessions' }
     if (p > 10000000) return { body: null, error: 'Enter the price in rupees' }
     const n = String(note || '').trim()
     if (n.length > 300) return { body: null, error: 'Keep the note under 300 characters' }
-    if (![24, 48, 72].includes(Number(hours))) return { body: null, error: 'A quote is valid for 24, 48 or 72 hours' }
-    return { body: { price: p, note: n, valid_hours: Number(hours) }, error: null }
+    if (!QUOTE_HOURS.includes(Number(hours))) return { body: null, error: 'A quote is valid for 24, 48 or 72 hours, or 7 or 14 days' }
+    // A token advance books a peak date for a small amount; the rest is the balance.
+    const tk = String(token ?? '').trim() === '' ? null : num(token)
+    if (tk !== null && (!Number.isInteger(tk) || tk < 500)) return { body: null, error: 'The token: at least ₹500, or leave it out' }
+    if (tk !== null && tk >= p) return { body: null, error: 'The token must be less than the price' }
+    return { body: { price: p, note: n, valid_hours: Number(hours), ...(tk !== null ? { token: tk } : {}) }, error: null }
 }
 
 // ── Balances ──────────────────────────────────────────────────────────────────

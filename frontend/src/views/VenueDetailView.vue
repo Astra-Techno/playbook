@@ -72,7 +72,7 @@ const menuGroups = computed(() => {
     const manage = []
     const ops = []
 
-    if (isVenueOwner.value) manage.push({ label: 'Edit Venue', desc: 'Update name, location, rate & amenities', icon: Pencil, to: `/my-venues/${vid}/edit` })
+    if (isVenueOwner.value) manage.push(model.value && model.value !== 'slot' ? { label: 'Edit business', desc: 'Name, location, starting price, photos', icon: Pencil, to: `/my-venues/${vid}/edit` } : { label: 'Edit Venue', desc: 'Update name, location, rate & amenities', icon: Pencil, to: `/my-venues/${vid}/edit` })
     if (canSetUp.value) {
         const left = missingSteps(setup.value).length
         manage.push({ label: 'Business setup', desc: left ? `${left} ${left === 1 ? 'step' : 'steps'} left before customers can book` : 'Kind, details, terms, hours and sessions', icon: SlidersHorizontal, to: `/my-venues/${vid}/setup` })

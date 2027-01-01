@@ -40,9 +40,16 @@ void main() {
     expect([for (final b in ownerBookingOrder(rows, now: now)) b['id']], [3, 2, 4, 1]);
   });
 
-  test('a confirmed booking whose hour is over reads as completed', () {
+  test('a booking that is over reads completed only once marked as came', () {
     final now = DateTime(2026, 12, 18, 12);
-    expect(ownerBookingStatus({'status': 'confirmed', 'end_time': '2026-12-17 10:00:00'}, now: now), 'completed');
+    expect(ownerBookingStatus({'status': 'confirmed', 'end_time': '2026-12-17 10:00:00'}, now: now), 'not_marked',
+        reason: 'over, but nobody marked that they came: not completed');
+    expect(ownerBookingStatus({'status': 'confirmed', 'attendance': 'checked_in', 'end_time': '2026-12-17 10:00:00'}, now: now), 'completed');
+    expect(ownerBookingStatus({'status': 'confirmed', 'attendance': 'done', 'end_time': '2026-12-17 10:00:00'}, now: now), 'completed');
+    expect(ownerBookingStatus({'status': 'confirmed', 'attendance': 'no_show', 'end_time': '2026-12-19 10:00:00'}, now: now), 'no_show');
+    expect(lateMarkOpen({'end_time': '2026-12-17 10:00:00'}, now), isTrue);
+    expect(lateMarkOpen({'end_time': '2026-12-01 10:00:00'}, now), isFalse, reason: 'more than a week ago');
+    expect(lateMarkOpen({'end_time': '2026-12-19 10:00:00'}, now), isFalse, reason: 'not over yet');
     expect(ownerBookingStatus({'status': 'confirmed', 'end_time': '2026-12-19 10:00:00'}, now: now), 'confirmed');
     expect(ownerBookingStatus({'status': 'cancelled', 'end_time': '2026-12-17 10:00:00'}, now: now), 'cancelled');
     expect(ownerBookingStatus({'status': 'confirmed', 'attendance': 'no_show', 'end_time': '2026-12-17 10:00:00'}, now: now), 'no_show');

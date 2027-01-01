@@ -3,7 +3,7 @@
 // the customer app's Bookings tab (bookings_screen.dart, places_logic.dart foldHallBookings).
 import { rupees, friendlyDay, clockRange, clock } from './format'
 import { appointmentState, visitState } from './timeslots'
-import { classState, feeLine, nextClassLine } from './classes'
+import { classState, feeLine, nextClassLine, courseProgress } from './classes'
 
 const at = (v) => (v ? new Date(String(v).replace(' ', 'T')) : null)
 
@@ -37,10 +37,12 @@ export function bookingCard(b, now = new Date()) {
     if (b.kind === 'class') {
         const s = b.class
         const next = nextClassLine(s, now)
+        // A trial has no page of its own: its place's page, where it can be cancelled.
+        if (s.trial) return { kind: 'Trial', title: s.place, state: 'Trial', route: `/places/${s.place_id}`, when: next, line: [s.batch, s.student].filter(Boolean).join(' · ') }
         return {
             kind: 'Class', title: s.place, state: classState(s), route: `/classes/${s.id}`,
             when: next ? `Next: ${next}` : s.when,
-            line: [s.batch, s.student, feeLine(s, now)].filter(Boolean).join(' · '),
+            line: [s.batch, s.student, courseProgress(s), feeLine(s, now)].filter(Boolean).join(' · '),
         }
     }
     const start = at(b.start_time), end = at(b.end_time)

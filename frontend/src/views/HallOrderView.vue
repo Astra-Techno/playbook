@@ -11,7 +11,7 @@ import TicketActions from '../components/ticket/TicketActions.vue'
 import TicketHello from '../components/ticket/TicketHello.vue'
 import { ticketTime, ticketWeekday, ticketDate, ticketTimeRange, ticketBadge, seeYouWhen, calendarLink, directionsLink, loadPass, fill } from '../utils/ticket'
 import { useToastStore } from '../stores/toast'
-import { rupees } from '../utils/format'
+import { rupees, clock } from '../utils/format'
 import { installment, paidSoFar, balanceLine, canPayBalance, refundPercentNow, orderSessionLines, orderFirstStart, dayTermLines } from '../utils/hall'
 import { pay } from '../utils/checkout'
 import { t } from '../i18n'
@@ -58,7 +58,10 @@ const ticket = computed(() => {
         start, end,
         badge: ticketBadge(cancelled.value ? 'cancelled' : 'confirmed', start, end) || '',
         facts: [
-            ...(start ? [{ label: ticketWeekday(start), value: ticketDate(start) }, { label: t('Time'), value: ticketTimeRange(start, end) }] : []),
+            // Over two days (a wedding package, an overnight session): when it starts and ends.
+            ...(start && end && start.toDateString() !== end.toDateString()
+                ? [{ label: t('Check-in'), value: `${ticketWeekday(start)} ${ticketDate(start)}, ${clock(start)}` }, { label: t('Check-out'), value: `${ticketWeekday(end)} ${ticketDate(end)}, ${clock(end)}` }]
+                : start ? [{ label: ticketWeekday(start), value: ticketDate(start) }, { label: t('Time'), value: ticketTimeRange(start, end) }] : []),
             o.value.guests ? { label: t('Guests'), value: String(o.value.guests) } : { label: t('Sessions'), value: String(count) },
         ],
     }

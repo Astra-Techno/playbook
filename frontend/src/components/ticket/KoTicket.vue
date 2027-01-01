@@ -49,8 +49,8 @@ const spaced = computed(() => (props.code.length === 8 ? `${props.code.slice(0, 
         </div>
 
         <div class="relative h-5" aria-hidden="true">
-            <span class="absolute -left-2.5 top-0 h-5 w-5 rounded-full bg-cream" />
-            <span class="absolute -right-2.5 top-0 h-5 w-5 rounded-full bg-cream" />
+            <span class="absolute -left-2.5 top-0 h-5 w-5 rounded-full bg-surface" />
+            <span class="absolute -right-2.5 top-0 h-5 w-5 rounded-full bg-surface" />
             <span class="absolute inset-x-4 top-1/2 border-t-2 border-dashed border-outline-variant" />
         </div>
 

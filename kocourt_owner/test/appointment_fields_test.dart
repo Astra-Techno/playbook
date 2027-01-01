@@ -128,4 +128,67 @@ void main() {
     ]);
     expect(timeGroups(['18:00']).map((g) => g.$1), ['Evening']);
   });
+
+  test('a vehicle drop-off: marks, ready-by line and value', () {
+    final a = {'dropoff': true, 'status': 'confirmed', 'start': '2027-01-06 09:30:00', 'ready_by': '2027-01-06 12:30:00', 'ready_set': false};
+    final now = DateTime(2027, 1, 6, 9, 0);
+    expect(marksNow(a, now), ['arrived', 'ready', 'done']);
+    expect(marksNow({...a, 'attendance': 'arrived'}, now), ['ready', 'done']);
+    expect(marksNow({...a, 'attendance': 'ready'}, now), ['done']);
+    expect(marksNow({...a, 'attendance': 'arrived'}, DateTime(2027, 1, 6, 11)), ['ready', 'done']);
+    expect(attendanceWord('arrived', dropOff: true), 'Dropped off');
+    expect(attendanceWord('done', dropOff: true), 'Collected');
+    expect(attendanceWord('arrived'), 'Arrived');
+    expect(readyByLine(a), 'Ready by about 12:30 PM');
+    expect(readyByLine({...a, 'ready_by': '2027-01-06 17:30:00', 'ready_set': true}), 'Ready by 5:30 PM');
+    expect(readyByLine({...a, 'ready_by': '2027-01-07 11:00:00', 'ready_set': true}), 'Ready by Thu 7, 11 AM');
+    expect(readyByValue('2027-01-06 09:30:00', 17, 30), '2027-01-06 17:30');
+    expect(readyByValue('2027-01-06 09:30:00', 9, 0), '2027-01-07 09:00');
+    expect(readyByValue('bad', 9, 0), '');
+  });
+
+  test('a clinic gives tokens: sessions checked, sorted, or turned off', () {
+    expect(tokenKinds.contains('dentist') && !tokenKinds.contains('salon'), isTrue);
+    expect(tokenSessionInputs(null), defaultTokenSessions);
+    expect(tokenSessionInputs({'sessions': [{'name': 'Evening', 'start': '17:00', 'end': '21:00', 'limit': 40}]}).single.limit, '40');
+    final ok = tokenSetupFields(on: true, minutes: '12', sessions: [
+      (name: ' Evening ', start: '17:00', end: '21:00', limit: '40'),
+      (name: 'Morning', start: '09:30', end: '13:00', limit: '30'),
+    ]);
+    expect(ok.error, isNull);
+    expect(ok.body, {'minutes': 12, 'sessions': [
+      {'name': 'Morning', 'start': '09:30', 'end': '13:00', 'limit': 30},
+      {'name': 'Evening', 'start': '17:00', 'end': '21:00', 'limit': 40},
+    ]});
+    expect(tokenSetupFields(on: false, minutes: '', sessions: const []), (body: null, error: null));
+    expect(tokenSetupFields(on: true, minutes: '2', sessions: defaultTokenSessions).error, 'Minutes per patient: 3 to 60');
+    expect(tokenSetupFields(on: true, minutes: '10', sessions: [(name: 'Quick', start: '09:00', end: '09:15', limit: '5')]).error, 'Quick must be at least 30 minutes long');
+    expect(tokenSetupFields(on: true, minutes: '10', sessions: [(name: 'A1', start: '09:00', end: '13:00', limit: '5'), (name: 'B1', start: '12:00', end: '15:00', limit: '5')]).error, 'Sessions must not overlap');
+    expect(queueLine({'serving': 0, 'taken': 12, 'next_token': 13}), 'Not started · 12 tokens');
+    expect(queueLine({'serving': 7, 'taken': 12, 'next_token': 14}), 'Now serving 7 · 13 given');
+  });
+
+  test('the people customers can pick, and a gap between customers', () {
+    expect(gapChoices, [0, 5, 10, 15]);
+    expect(peopleInputs([{'id': 3, 'name': 'Ravi'}]).single, (id: 3, name: 'Ravi'));
+    final ok = peopleFields([(id: 3, name: ' Ravi '), (id: null, name: 'Selvi  K'), (id: null, name: '')]);
+    expect(ok.error, isNull);
+    expect(ok.body, [{'id': 3, 'name': 'Ravi'}, {'name': 'Selvi K'}]);
+    expect(peopleFields([(id: null, name: 'Ravi'), (id: null, name: 'ravi')]).error, 'ravi is listed twice');
+    expect(peopleFields([(id: null, name: 'R')]).error, 'Give each person a name (2 to 40 letters)');
+    expect(withPerson({'person': {'id': 3, 'name': 'Ravi'}}), 'with Ravi');
+    expect(withPerson({}), isNull);
+  });
+
+  test('a service can say how to get ready, and how late it can start', () {
+    final r = menuItemBody(name: 'Fasting sugar', minutes: '15', price: '100', prep: ' 12 hours  fasting ', latestStart: '10:30');
+    expect(r.body!['prep'], '12 hours fasting');
+    expect(r.body!['latest_start'], '10:30');
+    final any = menuItemBody(name: 'Thyroid', minutes: '15', price: '300', prep: '');
+    expect(any.body!['latest_start'], '');
+    final job = menuItemBody(name: 'AC service', minutes: '60', price: '500');
+    expect(job.body!.containsKey('prep'), isFalse);
+    expect(job.body!.containsKey('latest_start'), isFalse);
+    expect(menuItemBody(name: 'X ray', minutes: '15', price: '1', prep: 'a' * 201).error, 'Keep the preparation note under 200 letters');
+  });
 }

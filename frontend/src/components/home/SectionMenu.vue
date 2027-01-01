@@ -3,10 +3,10 @@
 // Home; the others open their section page.
 import { computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { sections, loadSections, sectionIcon, SECTION_TABS } from '../../utils/sections'
+import { sections, loadSections, SECTION_TABS } from '../../utils/sections'
+import SectionCard from './SectionCard.vue'
 import { findSpot } from '../../utils/where'
-import { t, lang } from '../../i18n'
-import { Sparkle } from 'lucide-vue-next'
+import { t } from '../../i18n'
 
 const props = defineProps({ spot: { type: Object, default: null } })
 const route = useRoute()
@@ -21,14 +21,9 @@ watch(() => props.spot, (s) => { if (s) loadSections(s) })
 </script>
 
 <template>
-    <!-- The app's tiles: white cards, the open section filled purple -->
-    <nav aria-label="Sections" class="flex gap-2 overflow-x-auto px-5 pb-1 pt-1.5 scrollbar-hide">
-        <button v-for="s in rows" :key="s.key" type="button" :aria-current="current() === s.key ? 'page' : undefined"
-            class="flex h-[76px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border px-1 py-2 transition-colors active:scale-95"
-            :class="[current() === s.key ? 'border-primary bg-primary text-white' : 'border-outline-variant bg-white text-on-surface', lang === 'ta' ? 'w-[100px]' : 'w-[84px]']"
-            @click="open(s.key)">
-            <component :is="s.key === 'foryou' ? Sparkle : sectionIcon(s.key)" :size="24" :stroke-width="1.9" :class="current() === s.key ? 'text-white' : 'text-primary'" />
-            <span class="line-clamp-2 w-full text-center font-extrabold leading-[1.15]" :class="lang === 'ta' ? 'text-[11px]' : 'text-[11.5px]'">{{ t(s.key === 'foryou' ? 'For you' : SECTION_TABS[s.key] || s.label) }}</span>
-        </button>
+    <!-- The app's row: each section as a small card on its own colour, the open one ringed in navy -->
+    <nav aria-label="Sections" class="flex gap-2 overflow-x-auto px-4 pb-1 pt-1 scrollbar-hide">
+        <SectionCard v-for="s in rows" :key="s.key" :section-key="s.key" :selected="current() === s.key"
+            :label="t(s.key === 'foryou' ? 'For you' : SECTION_TABS[s.key] || s.label)" @click="open(s.key)" />
     </nav>
 </template>

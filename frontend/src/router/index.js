@@ -1,6 +1,18 @@
 import { useAuthStore } from '../stores/auth'
 import { createRouter, createWebHistory } from 'vue-router'
+import { noticeRoute } from '../utils/noticeRoute'
 import ForYouView from '../views/ForYouView.vue'
+
+/** The page that is a business's calendar, from its kind: null for a sports venue's day view. */
+export function calendarPageFor(model) {
+    return model === 'session' || model === 'quote' ? 'month' : model === 'appointment' || model === 'visit' ? 'day' : model === 'class' ? 'classes' : null
+}
+async function calendarFor(id) {
+    try {
+        const { default: axios } = await import('axios')
+        return calendarPageFor((await axios.get(`/places/${id}`)).data?.category?.model)
+    } catch { return null }
+}
 
 const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
@@ -50,7 +62,7 @@ const router = createRouter({
             path: '/search',
             name: 'search',
             component: () => import('../views/SearchView.vue'),
-            meta: { lang: true, hideHeader: true, hideBottomNav: true }
+            meta: { lang: true, hideHeader: true }
         },
         {
             // A business that is not a sports venue (those open /courts/:id).
@@ -127,7 +139,7 @@ const router = createRouter({
             path: '/my-venues/new',
             name: 'add-venue',
             component: () => import('../views/EditServiceView.vue'),
-            meta: { requiresAuth: true, title: 'Add Venue' },
+            meta: { requiresAuth: true, title: 'Add a business' },
         },
         {
             path: '/my-venues/:id/plans',
@@ -277,6 +289,12 @@ const router = createRouter({
             path: '/my-venues/:id/calendar',
             name: 'venue-calendar',
             component: () => import('../views/CalendarView.vue'),
+            // Court hours are for sports. A notice about a caterer's, a hall's or a salon's booking
+            // opens that business's own calendar, the same as the app.
+            beforeEnter: async (to) => {
+                const page = await calendarFor(to.params.id)
+                return page ? { path: `/my-venues/${to.params.id}/${page}`, replace: true } : true
+            },
             meta: { requiresAuth: true, title: 'Booking Calendar' },
         },
         {
@@ -397,6 +415,7 @@ const router = createRouter({
                 { path: '', name: 'admin', component: () => import('../admin/AdminOverview.vue'), meta: { title: 'Overview' } },
                 { path: 'businesses', name: 'admin-businesses', component: () => import('../admin/AdminBusinesses.vue'), meta: { title: 'Businesses' } },
                 { path: 'licences', name: 'admin-licences', component: () => import('../admin/AdminLicences.vue'), meta: { title: 'Licence checks' } },
+                { path: 'changes', name: 'admin-changes', component: () => import('../admin/AdminChanges.vue'), meta: { title: 'Business changes' } },
                 { path: 'bookings', name: 'admin-bookings', component: () => import('../admin/AdminBookings.vue'), meta: { title: 'Bookings' } },
                 { path: 'money', name: 'admin-money', component: () => import('../admin/AdminMoney.vue'), meta: { title: 'Money' } },
                 { path: 'users', name: 'admin-users', component: () => import('../admin/AdminUsers.vue'), meta: { title: 'Users' } },
@@ -425,6 +444,14 @@ const router = createRouter({
             name: 'notifications',
             component: () => import('../views/NotificationsView.vue'),
             meta: { requiresAuth: true, title: 'Notifications' },
+            // A push tapped while the site was closed comes here first, then goes to its page.
+            beforeEnter: (to) => {
+                if (!to.query.push) return true
+                let data
+                try { data = JSON.parse(String(to.query.push)) } catch { return { path: '/notifications' } }
+                const target = noticeRoute(data)
+                return target && target !== '/notifications' ? target : { path: '/notifications' }
+            },
         },
         {
             path: '/find-courts',

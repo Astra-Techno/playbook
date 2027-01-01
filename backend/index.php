@@ -63,6 +63,20 @@ register_shutdown_function(function () use ($_debug) {
     }
 });
 
+// Reminders and payment checks run here when the server has no cron: after the answer is
+// sent, at most once every 5 minutes (src/Jobs.php). Registered second, so it runs after the
+// fatal-error handler above.
+register_shutdown_function(function () {
+    if (!class_exists('Database')) return;
+    require_once __DIR__ . '/src/Jobs.php';
+    require_once __DIR__ . '/src/DayBooking.php';
+    try {
+        Jobs::afterResponse();
+    } catch (Throwable $e) {
+        error_log('[jobs] ' . $e->getMessage());
+    }
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Browser clients are limited to configured origins. Native clients have no
@@ -103,6 +117,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'OPTIONS') {
 
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/src/Auth.php';
+require_once __DIR__ . '/src/Notify.php';
 
 $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 
@@ -144,6 +159,12 @@ if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'home-cards') {
     (new HomeCardController())->handle($seg); exit();
 }
 
+// Changes to listed businesses wait for the KoCourt team
+if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'change-requests') {
+    require_once __DIR__ . '/src/Controllers/ChangeRequestController.php';
+    (new ChangeRequestController())->admin($seg); exit();
+}
+
 // Licence checks: electricians and health care send a licence; admins approve it
 if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'licences') {
     require_once __DIR__ . '/src/Controllers/LicenceController.php';
@@ -177,7 +198,7 @@ if (($seg[0] ?? '') === 'places' && isset($seg[1]) && ctype_digit((string)$seg[1
     (new EnquiryController())->forPlace((int)$seg[1]); exit();
 }
 // Appointments (salons, garages…): start times, booking, the business's day and menu
-if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && in_array($seg[2], ['slots', 'appointments', 'menu'], true)) {
+if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && in_array($seg[2], ['slots', 'appointments', 'menu', 'tokens'], true)) {
     require_once __DIR__ . '/src/Controllers/AppointmentController.php';
     (new AppointmentController())->forPlace((int)$seg[1], $seg); exit();
 }
@@ -186,7 +207,7 @@ if (($seg[0] ?? '') === 'appointments') {
     (new AppointmentController())->handle($seg); exit();
 }
 // Classes: batches, seats and monthly fees
-if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && in_array($seg[2], ['batches', 'fees'], true)) {
+if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && in_array($seg[2], ['batches', 'fees', 'trials'], true)) {
     require_once __DIR__ . '/src/Controllers/ClassController.php';
     (new ClassController())->forPlace((int)$seg[1], $seg); exit();
 }
@@ -194,9 +215,14 @@ if (($seg[0] ?? '') === 'batches') {
     require_once __DIR__ . '/src/Controllers/ClassController.php';
     (new ClassController())->batches($seg); exit();
 }
-if (in_array($seg[0] ?? '', ['students', 'classes'], true)) {
+if (in_array($seg[0] ?? '', ['students', 'classes', 'trials'], true)) {
     require_once __DIR__ . '/src/Controllers/ClassController.php';
     (new ClassController())->students($seg); exit();
+}
+// Booking assistant: a sentence becomes a booking ready to confirm
+if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && $seg[2] === 'assist' && !isset($seg[3])) {
+    require_once __DIR__ . '/src/Controllers/AssistController.php';
+    (new AssistController())->forPlace((int)$seg[1]); exit();
 }
 // Visits (home services): arrival windows, booking, the business's day
 if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && in_array($seg[2], ['windows', 'visits'], true)) {
@@ -411,7 +437,11 @@ if (isset($seg[0]) && $seg[0] === 'auth') {
         $db = Database::getConnection();
         // This device only: the player stays signed in on their other phones.
         Auth::revokeCurrent($db, (int)$authUser['id']);
-        $db->prepare('UPDATE users SET fcm_token = NULL WHERE id = ?')->execute([(int)$authUser['id']]);
+        // The app sends this phone's push token, so only this phone stops getting pushes.
+        $out = json_decode((string)file_get_contents('php://input'), true);
+        $pushToken = is_array($out) ? trim((string)($out['push_token'] ?? '')) : '';
+        if ($pushToken !== '') Push::forget($db, (int)$authUser['id'], $pushToken);
+        else $db->prepare('UPDATE users SET fcm_token = NULL WHERE id = ?')->execute([(int)$authUser['id']]);
         echo json_encode(['message' => 'Signed out']);
         exit();
     }

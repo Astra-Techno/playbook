@@ -11,14 +11,22 @@ const at = (t) => new Date(String(t ?? '').replace(' ', 'T'))
 // ── Menu ──────────────────────────────────────────────────────────────────────
 
 /** The body for adding or changing a service on the menu, or what is wrong. */
-export function menuItemBody({ name, minutes, price, active = true }) {
+export function menuItemBody({ name, minutes, price, active = true, prep = null, latestStart = null }) {
     const n = String(name || '').trim().replace(/\s+/g, ' ')
     if (n.length < 2 || n.length > 60) return { body: null, error: 'Name the service' }
     const m = int(minutes)
     if (m == null || m < 5 || m > 480 || m % 5 !== 0) return { body: null, error: 'Say how long it takes: 5 minutes to 8 hours, in steps of 5' }
     const p = num(price)
     if (p == null || p < 0 || p > 100000) return { body: null, error: 'Enter the price in rupees (0 for free)' }
-    return { body: { name: n, minutes: m, price: p, active: !!active }, error: null }
+    const body = { name: n, minutes: m, price: p, active: !!active }
+    // Only appointment services have these ("12 hours fasting", a fasting test by 10:30); a home visit's job leaves them out.
+    if (prep != null) {
+        const note = String(prep).trim().replace(/\s+/g, ' ')
+        if (note.length > 200) return { body: null, error: 'Keep the preparation note under 200 letters' }
+        body.prep = note
+        body.latest_start = latestStart || ''
+    }
+    return { body, error: null }
 }
 
 // ── Bookings taken by phone or at the door ────────────────────────────────────
@@ -56,7 +64,26 @@ export function phoneVisitBody({ date, window, serviceIds, address, name, phone,
 
 // ── Marks ─────────────────────────────────────────────────────────────────────
 
-export const attendanceWord = (a) => ({ arrived: 'Arrived', done: 'Done', no_show: 'No-show' }[a] || '')
+/** A mark in words. A vehicle is dropped off, made ready, then collected. */
+export const attendanceWord = (a, dropOff = false) => ({ arrived: dropOff ? 'Dropped off' : 'Arrived', ready: 'Ready', done: dropOff ? 'Collected' : 'Done', no_show: 'No-show' }[a] || '')
+
+/**
+ * The ready-by to send for a clock the business typed ("17:30" or "5:30 PM"): on the drop-off day,
+ * or the next day when it is not after the drop-off; '' when it is not a time. Same as the business app.
+ */
+export function readyByValue(start, typed) {
+    const m = String(typed || '').trim().toLowerCase().match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/)
+    const s = at(start)
+    if (!m || Number.isNaN(s.getTime())) return ''
+    let h = Number(m[1]); const min = Number(m[2] || 0)
+    if (m[3] === 'pm' && h < 12) h += 12
+    if (m[3] === 'am' && h === 12) h = 0
+    if (h > 23 || min > 59) return ''
+    const d = new Date(s.getFullYear(), s.getMonth(), s.getDate(), h, min)
+    if (d <= s) d.setDate(d.getDate() + 1)
+    const two = (n) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`
+}
 export const visitMarkWord = (a) => ({ on_the_way: 'On the way', done: 'Done', no_access: 'No one home' }[a] || '')
 
 /** Marks an appointment can get now: arrived and done from an hour before, no-show once started. */
@@ -66,6 +93,14 @@ export function marksNow(a, now = new Date()) {
     if (Number.isNaN(start.getTime())) return []
     const cur = String(a.attendance ?? '')
     const near = start.getTime() - 3600000 <= now.getTime()
+    if (a.dropoff === true) {
+        return [
+            near && !['arrived', 'ready', 'done'].includes(cur) && 'arrived',
+            near && !['ready', 'done'].includes(cur) && 'ready',
+            near && cur !== 'done' && 'done',
+            start <= now && !['no_show', 'done', 'arrived', 'ready'].includes(cur) && 'no_show',
+        ].filter(Boolean)
+    }
     return [
         near && cur !== 'arrived' && cur !== 'done' && 'arrived',
         near && cur !== 'done' && 'done',
@@ -149,3 +184,37 @@ export function seatsLine(b) {
     const seats = Number(b?.seats) || 0, taken = Number(b?.taken) || 0
     return taken >= seats ? 'Full' : `${taken} of ${seats} seats taken`
 }
+
+// ── Clinics that give tokens ─────────────────────────────────────────────────
+
+/** A queue on the day page: "Now serving 7 · 13 given", or "Not started · 12 tokens". */
+export function queueLine(q, tr = (x) => x) {
+    const serving = Number(q?.serving) || 0, taken = Number(q?.taken) || 0, top = (Number(q?.next_token) || 1) - 1
+    if (serving <= 0) return tr('Not started · {0} tokens').replace('{0}', taken)
+    return tr('Now serving {0} · {1} given').replace('{0}', serving).replace('{1}', top)
+}
+
+/** Kinds that can see patients by token number instead of exact times (ClinicToken::KINDS). */
+export const tokenKinds = ['clinic', 'dentist', 'eye_clinic', 'siddha', 'vet_clinic']
+
+/** The `tokens` part of PUT /places/:id/setup (null turns them off), or the first thing wrong. */
+export function tokenSetupFields({ on, minutes, sessions }) {
+    if (!on) return { body: null, error: null }
+    const m = Number(minutes)
+    if (!Number.isInteger(m) || m < 3 || m > 60) return { body: null, error: 'Minutes per patient: 3 to 60' }
+    if (!sessions.length) return { body: null, error: 'Add at least one session' }
+    const mins = (hhmm) => { const [h, mm = '0'] = String(hhmm).split(':'); return Number(h) * 60 + Number(mm) }
+    const out = []
+    for (const s of sessions) {
+        const name = String(s.name || '').trim().replace(/\s+/g, ' ')
+        if (name.length < 2 || name.length > 30) return { body: null, error: 'Name each session: Morning, Evening…' }
+        if (mins(s.end) - mins(s.start) < 30) return { body: null, error: `${name} must be at least 30 minutes long` }
+        const limit = Number(s.limit)
+        if (!Number.isInteger(limit) || limit < 1 || limit > 200) return { body: null, error: `Tokens in ${name}: 1 to 200` }
+        out.push({ name, start: s.start, end: s.end, limit })
+    }
+    out.sort((a, b) => a.start.localeCompare(b.start))
+    for (let i = 1; i < out.length; i++) if (mins(out[i].start) < mins(out[i - 1].end)) return { body: null, error: 'Sessions must not overlap' }
+    return { body: { minutes: m, sessions: out }, error: null }
+}
+

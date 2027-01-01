@@ -145,20 +145,30 @@ class _ServiceSheetState extends State<_ServiceSheet> {
   late final _minutes = TextEditingController(text: '${widget.item?['minutes'] ?? widget.suggestion?.$2 ?? 30}');
   late final _price = TextEditingController(text: _plain(widget.item?['price'] ?? widget.suggestion?.$3));
   late bool _active = widget.item?['active'] != false;
+  // How to get ready ("12 hours fasting"), and the latest start customers can book (null: any time).
+  late final _prep = TextEditingController(text: '${widget.item?['prep'] ?? ''}');
+  late String? _latest = widget.item?['latest_start'] as String?;
   bool _busy = false;
 
   static String _plain(Object? v) => v == null ? '' : (v is num && v % 1 == 0 ? '${v.toInt()}' : '$v');
 
   @override
   void dispose() {
-    for (final c in [_name, _minutes, _price]) {
+    for (final c in [_name, _minutes, _price, _prep]) {
       c.dispose();
     }
     super.dispose();
   }
 
   Future<void> _save() async {
-    final r = menuItemBody(name: _name.text, minutes: _minutes.text, price: _price.text, active: _active);
+    final r = menuItemBody(
+      name: _name.text,
+      minutes: _minutes.text,
+      price: _price.text,
+      active: _active,
+      prep: widget.visit ? null : _prep.text,
+      latestStart: _latest,
+    );
     if (r.error != null) {
       context.toastError(ot(r.error!));
       return;
@@ -178,6 +188,13 @@ class _ServiceSheetState extends State<_ServiceSheet> {
         setState(() => _busy = false);
       }
     }
+  }
+
+  Future<void> _pickLatest() async {
+    final parts = (_latest ?? '10:30').split(':');
+    final picked = await showTimePicker(context: context, initialTime: TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1])));
+    if (picked == null || !mounted) return;
+    setState(() => _latest = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}');
   }
 
   Future<void> _remove() async {
@@ -225,6 +242,32 @@ class _ServiceSheetState extends State<_ServiceSheet> {
           ],
         ),
         AppTextField(controller: _price, label: ot('Price (₹)'), keyboardType: TextInputType.number, inputFormatters: digits),
+        if (!widget.visit) ...[
+          AppTextField(
+            controller: _prep,
+            label: ot('How to get ready (optional)'),
+            hint: ot('12 hours fasting. Water is fine.'),
+            helperText: ot('Shown when booking, on the ticket, and the evening before.'),
+            maxLength: 200,
+            maxLines: 2,
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _pickLatest,
+                  icon: const Icon(Icons.schedule_rounded, size: 18),
+                  label: Text(_latest == null ? ot('Book any time of day') : otf('Book by {0}', [clock(DateTime(2000, 1, 1, int.parse(_latest!.split(':')[0]), int.parse(_latest!.split(':')[1])))])),
+                ),
+              ),
+              if (_latest != null) IconButton(tooltip: ot('Any time'), onPressed: () => setState(() => _latest = null), icon: const Icon(Icons.close_rounded)),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(ot('For a fasting test, customers can only book early.'), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+          ),
+        ],
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(ot('Shown to customers')),
@@ -325,6 +368,21 @@ class _AppointmentDayScreenState extends State<AppointmentDayScreen> {
     if (mounted) context.toastSuccess(ot('${res.data['message'] ?? 'Saved.'}'));
   }, ot('Could not save.'));
 
+  /// A vehicle: the business says when it will be ready; the customer is told.
+  Future<void> _readyBy(Map a) async {
+    final current = DateTime.tryParse('${a['ready_by'] ?? ''}'.replaceFirst(' ', 'T'));
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: current != null ? TimeOfDay.fromDateTime(current) : const TimeOfDay(hour: 17, minute: 0),
+      helpText: ot('Ready by'),
+    );
+    if (picked == null || !mounted) return;
+    await _act(a['id'] as int, () async {
+      final res = await Api().post('/appointments/${a['id']}/ready-by', data: {'ready_by': readyByValue(a['start'], picked.hour, picked.minute)});
+      if (mounted) context.toastSuccess(ot('${res.data['message'] ?? 'Saved.'}'));
+    }, ot('Could not save.'));
+  }
+
   Future<void> _cancel(Map a) async {
     final reason = TextEditingController();
     final ok = await showDialog<bool>(
@@ -370,6 +428,84 @@ class _AppointmentDayScreenState extends State<AppointmentDayScreen> {
     }
   }, stop ? ot('Could not stop bookings on this date.') : ot('Could not open this date again.'));
 
+  /// A clinic calls in the next token of a session; the patient is told it is their turn.
+  Future<void> _callNext(Map q) => _act(-2, () async {
+    final res = await Api().post('/places/${widget.courtId}/tokens/next', data: {'date': _date, 'session': q['no']});
+    if (mounted) context.toastSuccess(ot('${res.data['message'] ?? 'Saved.'}'));
+  }, ot('Could not call the next token.'));
+
+  /// A patient who walked in: the next token in the session, with their name.
+  Future<void> _walkIn(Map q) async {
+    final name = TextEditingController();
+    final phone = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(otf('Token {0} for a walk-in', ['${q['next_token']}'])),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppTextField(controller: name, label: ot('Patient name'), maxLength: 60),
+            AppTextField(controller: phone, label: ot('Phone (optional)'), keyboardType: TextInputType.phone, maxLength: 10),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(ot('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(ot('Give token'))),
+        ],
+      ),
+    );
+    final who = name.text.trim();
+    final tel = phone.text.trim();
+    name.dispose();
+    phone.dispose();
+    if (ok != true || !mounted) return;
+    await _act(-2, () async {
+      final res = await Api().post('/places/${widget.courtId}/tokens', data: {'date': _date, 'session': q['no'], 'customer_name': who, if (tel.isNotEmpty) 'customer_phone': tel});
+      if (mounted) context.toastSuccess(otf('Token {0} given.', ['${((res.data['appointment'] as Map?)?['token'] as Map?)?['no'] ?? ''}']));
+    }, ot('Could not give a token.'));
+  }
+
+  Widget _queueCard(Map q, bool past) {
+    final open = !past && q['state'] != 'closed';
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('${ot('${q['name']}')} · ${clockRange(q['start'], q['end'])}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 2),
+            Text(queueLine(q, t: ot), style: const TextStyle(color: AppColors.textSecondary)),
+            if (open) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: _busy != null ? null : () => _callNext(q),
+                      icon: const Icon(Icons.campaign_rounded),
+                      label: Text(ot('Call next')),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _busy != null || q['state'] == 'full' ? null : () => _walkIn(q),
+                      icon: const Icon(Icons.person_add_alt_rounded),
+                      label: Text(ot('Walk-in')),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _add() async {
     final added = await showAppSheet<bool>(
       context: context,
@@ -391,7 +527,7 @@ class _AppointmentDayScreenState extends State<AppointmentDayScreen> {
     final closed = data?['closed'] == true;
     return Scaffold(
       appBar: AppBar(title: Text(ot('Appointments'))),
-      floatingActionButton: widget.canAdd && !past && !blocked && data != null
+      floatingActionButton: widget.canAdd && !past && !blocked && data != null && (data['queues'] as List? ?? const []).isEmpty
           ? FloatingActionButton.extended(onPressed: _add, icon: const Icon(Icons.add), label: Text(ot('Add a booking')))
           : null,
       body: Column(
@@ -436,6 +572,8 @@ class _AppointmentDayScreenState extends State<AppointmentDayScreen> {
                       children: [
                         if (closed) _note(ot('You are closed on this day of the week. Change it in Business setup.')),
                         if (blocked) _note(ot('You stopped taking bookings on this date.')),
+                        for (final q in (data['queues'] as List? ?? const []))
+                          if (q is Map) _queueCard(q, past),
                         if (rows.isEmpty && !closed && !blocked)
                           Padding(
                             padding: const EdgeInsets.all(32),
@@ -476,7 +614,9 @@ class _AppointmentDayScreenState extends State<AppointmentDayScreen> {
     final cancelled = a['status'] == 'cancelled';
     final customer = a['customer'] is Map ? a['customer'] as Map : const {};
     final phone = '${customer['phone'] ?? ''}';
-    final mark = attendanceWord(a['attendance']);
+    final dropOff = isDropOffBooking(a);
+    final mark = attendanceWord(a['attendance'], dropOff: dropOff);
+    final pickup = a['pickup'] is Map ? a['pickup'] as Map : null;
     final busy = _busy == a['id'];
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -488,7 +628,13 @@ class _AppointmentDayScreenState extends State<AppointmentDayScreen> {
             Row(
               children: [
                 Text(
-                  start == null ? '' : (end == null ? clock(start) : clockRange(start, end)),
+                  start == null
+                      ? ''
+                      : a['token'] is Map
+                      ? '${otf('Token {0}', ['${(a['token'] as Map)['no']}'])} · ${otf('about {0}', [clock(start)])}'
+                      : dropOff
+                      ? otf('Drop-off {0}', [clock(start)])
+                      : (end == null ? clock(start) : clockRange(start, end)),
                   style: TextStyle(fontWeight: FontWeight.w800, decoration: cancelled ? TextDecoration.lineThrough : null),
                 ),
                 const Spacer(),
@@ -515,9 +661,24 @@ class _AppointmentDayScreenState extends State<AppointmentDayScreen> {
                 '“${a['note']}”',
                 style: const TextStyle(fontStyle: FontStyle.italic, color: AppColors.textSecondary),
               ),
+            if (withPerson(a, t: ot) != null) Text(withPerson(a, t: ot)!, style: const TextStyle(fontWeight: FontWeight.w600)),
+            if (dropOff && !cancelled) Text(readyByLine(a, t: ot), style: const TextStyle(fontWeight: FontWeight.w600)),
+            if (pickup != null)
+              Text(
+                [otf('Pick up from {0}', [pickup['address']]), if (pickup['drop'] == true) ot('drop back when ready')].join(' · '),
+                style: const TextStyle(color: AppColors.textSecondary),
+              ),
             Wrap(
               spacing: 4,
               children: [
+                if (pickup != null)
+                  TextButton.icon(
+                    onPressed: () => launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent('${pickup['address']}')}'), mode: LaunchMode.externalApplication),
+                    icon: const Icon(Icons.near_me_outlined, size: 18),
+                    label: Text(ot('Directions')),
+                  ),
+                if (widget.canAdd && dropOff && !cancelled && a['attendance'] != 'done')
+                  TextButton(onPressed: busy ? null : () => _readyBy(a), child: Text(ot(a['ready_set'] == true ? 'Change ready-by' : 'Set ready-by'))),
                 if (phone.isNotEmpty)
                   TextButton.icon(
                     onPressed: () => launchUrl(Uri.parse('tel:$phone')),
@@ -525,7 +686,7 @@ class _AppointmentDayScreenState extends State<AppointmentDayScreen> {
                     label: Text(ot('Call')),
                   ),
                 if (widget.canAdd)
-                  for (final m in marksNow(a, now)) TextButton(onPressed: busy ? null : () => _mark(a, m), child: Text(ot(attendanceWord(m)))),
+                  for (final m in marksNow(a, now)) TextButton(onPressed: busy ? null : () => _mark(a, m), child: Text(ot(attendanceWord(m, dropOff: dropOff)))),
                 if (widget.canAdd && a['can_cancel'] == true)
                   TextButton(
                     onPressed: busy ? null : () => _cancel(a),

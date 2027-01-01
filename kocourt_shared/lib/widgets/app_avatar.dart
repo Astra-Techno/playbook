@@ -30,7 +30,7 @@ class AppAvatar extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: const Color(0xFFEFE7D7),
+        color: const Color(0xFFECEEF1),
         border: Border.all(color: Colors.white, width: size >= 56 ? 3 : 2),
         boxShadow: [BoxShadow(color: brand.withValues(alpha: 0.18), blurRadius: size / 5, offset: Offset(0, size / 16))],
       ),

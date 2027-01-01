@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/PlaceLook.php';
 require_once __DIR__ . '/Appointment.php';
+require_once __DIR__ . '/VisitCare.php';
 
 /**
  * Visits (docs/services/VISITS.md): home services come to the customer for fixed-price jobs. A
@@ -62,7 +63,7 @@ final class Visit
         if (!is_numeric($km) || (int)$km != $km || (int)$km < self::MIN_AREA_KM || (int)$km > self::MAX_AREA_KM) {
             throw new InvalidArgumentException('Say how far you travel: ' . self::MIN_AREA_KM . ' to ' . self::MAX_AREA_KM . ' km');
         }
-        return $clean + ['area_km' => (int)$km];
+        return $clean + ['area_km' => (int)$km] + VisitCare::cleanSetup($b);
     }
 
     /**
@@ -159,7 +160,7 @@ final class Visit
             'area_km' => $km !== false && $km !== null ? (int)$km : null,
             'has_location' => self::base($court) !== null,
             'menu' => $out['menu'],
-        ];
+        ] + VisitCare::setupOf($db, (int)$court['id']);
     }
 
     /** Store the visit part of the setup (inside the caller's transaction). */
@@ -167,6 +168,7 @@ final class Visit
     {
         Appointment::saveSetup($db, $courtId, $clean);
         $db->prepare('UPDATE booking_profiles SET service_area_km = ? WHERE court_id = ?')->execute([$clean['area_km'], $courtId]);
+        VisitCare::save($db, $courtId, $clean);
     }
 
     /** Visits booked over [from, to): [start, end] pairs. */
@@ -193,9 +195,14 @@ final class Visit
         $space = ServiceBooking::team($db, (int)$court['id']);
         $windows = $why ? [] : self::windows($date, $open, $close, $closed, self::intervals($db, (int)$court['id'], $dayStart, $dayEnd),
             (int)($space['capacity'] ?? 1), $now, $team ? -1 : self::LEAD_MINUTES);
-        if (!$why && !$windows) $why = 'too_late';
+        // Today, an urgent visit from now, when the business takes them.
+        $care = VisitCare::setupOf($db, (int)$court['id']);
+        $urgent = $date === substr($now, 0, 10) ? VisitCare::urgentNow($care['urgent'], $now, $open, $close, $closed, $why === 'not_taking',
+            self::intervals($db, (int)$court['id'], $dayStart, $dayEnd), (int)($space['capacity'] ?? 1)) : null;
+        if (!$why && !$windows && !$urgent) $why = 'too_late';
         return ['date' => $date, 'minutes' => $picked['minutes'], 'total' => $picked['paise'] / 100, 'items' => $picked['items'],
-            'open_time' => $open, 'close_time' => $close, 'area_km' => self::areaKm($court), 'windows' => $windows, 'closed' => $why];
+            'open_time' => $open, 'close_time' => $close, 'area_km' => self::areaKm($court), 'windows' => $windows, 'closed' => $why,
+            'urgent' => $urgent, 'repeat_months' => $care['repeat_months']];
     }
 
     private static function checkDate(string $date, string $now, bool $team): void
@@ -226,8 +233,11 @@ final class Visit
         if (!$asTeam && $base === null) throw new DomainException('This business has not set its location yet', 409);
         $date = (string)($b['date'] ?? '');
         self::checkDate($date, $now, $asTeam);
-        $from = Appointment::hhmm($b['window'] ?? null, '');
-        if ($from === '') throw new InvalidArgumentException('Choose an arrival window');
+        $care = VisitCare::setupOf($db, $courtId);
+        $urgent = !empty($b['urgent']);
+        $from = $urgent ? '' : Appointment::hhmm($b['window'] ?? null, '');
+        if (!$urgent && $from === '') throw new InvalidArgumentException('Choose an arrival window');
+        $repeat = VisitCare::cleanRepeat($b['repeat_months'] ?? null, $care['repeat_months']);
         $picked = Appointment::pickItems(Appointment::menu($db, $courtId), $b['service_ids'] ?? null);
         $where = self::cleanWhere($b, $base, self::areaKm($court), $asTeam);
         $note = trim((string)($b['note'] ?? ''));
@@ -241,15 +251,28 @@ final class Visit
         }
         $open = Appointment::minutesOf(Appointment::hhmm($court['open_time'] ?? null, Appointment::OPEN));
         $close = Appointment::minutesOf(Appointment::hhmm($court['close_time'] ?? null, Appointment::CLOSE), true);
-        $startMin = Appointment::minutesOf($from);
-        if (($startMin - $open) % self::WINDOW_MINUTES !== 0 || $startMin < $open || $startMin + self::WINDOW_MINUTES > $close) {
-            throw new InvalidArgumentException('Choose one of the windows shown');
-        }
         if (in_array((int)date('w', strtotime($date)), Appointment::closedList($court['closed_days'] ?? null), true)) throw new InvalidArgumentException('Closed on ' . date('l', strtotime($date)) . 's');
-        [$start, $end] = Appointment::window($date, $startMin, self::WINDOW_MINUTES);
-        if ($asTeam ? $end <= $now : $start < date('Y-m-d H:i:s', strtotime($now) + self::LEAD_MINUTES * 60)) {
-            throw new InvalidArgumentException($asTeam ? 'That window has passed' : 'Choose a window starting at least an hour from now');
+        $fee = 0;
+        if ($urgent) {
+            // As soon as possible: from now, within the business's arrival time.
+            if ($date !== substr($now, 0, 10)) throw new InvalidArgumentException('Urgent visits are for today');
+            $u = VisitCare::urgentNow($care['urgent'], $now, Appointment::hhmm($court['open_time'] ?? null, Appointment::OPEN), Appointment::hhmm($court['close_time'] ?? null, Appointment::CLOSE),
+                Appointment::closedList($court['closed_days'] ?? null), false, [], 1);
+            if ($u === null) throw new InvalidArgumentException($care['urgent'] === null ? 'They do not take urgent jobs' : 'They are not taking urgent jobs right now. Choose a window.');
+            [$start, $end] = [$u['start'], $u['end']];
+            $fee = (int)round($u['fee'] * 100);
+        } else {
+            $startMin = Appointment::minutesOf($from);
+            if (($startMin - $open) % self::WINDOW_MINUTES !== 0 || $startMin < $open || $startMin + self::WINDOW_MINUTES > $close) {
+                throw new InvalidArgumentException('Choose one of the windows shown');
+            }
+            [$start, $end] = Appointment::window($date, $startMin, self::WINDOW_MINUTES);
+            if ($asTeam ? $end <= $now : $start < date('Y-m-d H:i:s', strtotime($now) + self::LEAD_MINUTES * 60)) {
+                throw new InvalidArgumentException($asTeam ? 'That window has passed' : 'Choose a window starting at least an hour from now');
+            }
         }
+        // The urgent charge is listed with the jobs, so the bill shows it.
+        $items = $fee > 0 ? array_merge($picked['items'], [['id' => 0, 'name' => 'Urgent visit', 'minutes' => 0, 'price' => $fee / 100]]) : $picked['items'];
         if (!SlotLock::hold($db, $courtId)) throw new DomainException('The calendar is busy. Try again.', 409);
         try {
             if (ServiceBooking::blocked($db, $courtId, "$date 00:00:00", date('Y-m-d', strtotime("$date +1 day")) . ' 00:00:00')) {
@@ -265,20 +288,20 @@ final class Visit
             $team = ServiceBooking::team($db, $courtId);
             if (!$team) throw new DomainException('This business is not set up for visits yet', 409);
             if (ServiceBooking::peak(self::intervals($db, $courtId, $start, $end), $start, $end) >= max(1, (int)$team['capacity'])) {
-                throw new DomainException($asTeam ? 'This window is full' : 'That window just filled up. Choose another.', 409);
+                throw new DomainException($urgent ? 'Everyone is busy right now. Choose a window.' : ($asTeam ? 'This window is full' : 'That window just filled up. Choose another.'), 409);
             }
             $db->prepare("INSERT INTO bookings (user_id, court_id, sub_court_id, start_time, end_time, type, total_price, status, payment_status, collection_method,
-                    guest_name, guest_phone, notes, event_type, items, venue_text, visit_lat, visit_lng)
-                    VALUES (?, ?, ?, ?, ?, 'visit', ?, 'confirmed', 'pending', 'pay_at_venue', ?, ?, ?, ?, ?, ?, ?, ?)")
-                ->execute([(int)$user['id'], $courtId, (int)$team['id'], $start, $end, $picked['paise'] / 100, $name, $phone !== '' ? $phone : null,
-                    $note !== '' ? $note : null, mb_substr(Appointment::itemsLine($picked['items']), 0, 120), json_encode($picked['items']),
-                    $where['address'], $where['lat'], $where['lng']]);
+                    guest_name, guest_phone, notes, event_type, items, venue_text, visit_lat, visit_lng, urgent, repeat_months)
+                    VALUES (?, ?, ?, ?, ?, 'visit', ?, 'confirmed', 'pending', 'pay_at_venue', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                ->execute([(int)$user['id'], $courtId, (int)$team['id'], $start, $end, ($picked['paise'] + $fee) / 100, $name, $phone !== '' ? $phone : null,
+                    $note !== '' ? $note : null, mb_substr(Appointment::itemsLine($picked['items']), 0, 120), json_encode($items),
+                    $where['address'], $where['lat'], $where['lng'], $urgent ? 1 : 0, $repeat]);
             $id = (int)$db->lastInsertId();
         } finally {
             SlotLock::release($db, $courtId);
         }
         if (!$asTeam) {
-            self::tell($db, (int)$court['owner_id'], 'New visit: ' . Appointment::itemsLine($picked['items']),
+            self::tell($db, (int)$court['owner_id'], ($urgent ? 'URGENT visit now: ' : 'New visit: ') . Appointment::itemsLine($picked['items']),
                 ($user['name'] ?? 'A customer') . ', ' . self::whenLine($start, $end) . ($where['km'] !== null ? " · {$where['km']} km" : ''), $courtId, $id);
         }
         return self::view(self::find($db, $id), $asTeam ? 'team' : 'customer');
@@ -398,6 +421,10 @@ final class Visit
             'address' => $v['venue_text'], 'lat' => $v['visit_lat'] !== null ? (float)$v['visit_lat'] : null, 'lng' => $v['visit_lng'] !== null ? (float)$v['visit_lng'] : null,
             'can_cancel' => $v['status'] === 'confirmed' && $v['start_time'] > $now,
             'contact_phone' => $v['contact_phone'], 'created_at' => $v['created_at'],
+            // As soon as possible today; and every 3 or 6 months, with the next one due.
+            'urgent' => (int)($v['urgent'] ?? 0) === 1,
+            'repeat_months' => ($v['repeat_months'] ?? null) !== null ? (int)$v['repeat_months'] : null,
+            'next_due' => ($v['repeat_months'] ?? null) !== null && $v['status'] === 'confirmed' ? VisitCare::nextDue($v['start_time'], (int)$v['repeat_months']) : null,
         ] + PlaceLook::of(Database::getConnection(), (int)$v['court_id']);
         if ($role === 'team') {
             $byPhone = ($v['guest_name'] ?? null) !== null;

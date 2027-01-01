@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../Notify.php';
+
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../config/cashfree.php';
 require_once __DIR__ . '/../PeakAccess.php';
@@ -83,6 +85,10 @@ class PaymentController {
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER     => $headers,
             CURLOPT_SSL_VERIFYPEER => true,
+            // Fail fast on a stuck connection, and use IPv4: on some hosts an IPv6 attempt stalls
+            // for seconds before falling back, which the customer sees as a slow Pay button.
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
             CURLOPT_TIMEOUT        => 15,
         ]);
 
@@ -258,6 +264,8 @@ class PaymentController {
                         $enquiryHold = $enquiryRow['hold_key'] ?? null;
                         Enquiry::release($db, $enquiryHold, $holdNow);
                     }
+                    // Trying again after cancelling the payment page: their own unpaid hold must not block them.
+                    PaymentHold::releaseOwnUnpaid($db, $user_id, $holdCourtId, $holdSlots, $holdNow);
                     $slotCheck = new Booking();
                     foreach ($holdSlots as $slot) {
                         if (!$slotCheck->isSlotAvailable($holdCourtId, $slot['start'], $slot['end'], $slot['sub_court_id'])) {
@@ -603,6 +611,8 @@ class PaymentController {
 
             // Link first booking to payment record
             $db->prepare("UPDATE payments SET reference_id = ? WHERE id = ?")->execute([$bookingIds[0], $payment['id']]);
+            $firstSlot = $slots[$fulfilled[0] ?? 0] ?? $slots[0];
+            $this->afterCommit[] = fn() => $this->tellBooked($db, $court ?: [], (int)$payment['user_id'], $bookingIds, (string)$firstSlot['start_time'], ($payload['type'] ?? '') === 'day');
             return ['http' => 200, 'json' => [
                 'message'     => count($bookingIds) . ' slot(s) booked!',
                 'booking_ids' => $bookingIds,
@@ -631,6 +641,7 @@ class PaymentController {
                 $db->prepare(
                     "UPDATE payments SET reference_id = ? WHERE id = ?"
                 )->execute([$subId, $payment['id']]);
+                $this->afterCommit[] = fn() => $this->tellMember($db, (int)$payload['court_id'], (int)$payment['user_id'], (int)$subId);
                 return ['http' => 200, 'json' => ['message' => 'Subscription activated!']];
             }
             $snapshot = json_decode($payment['commerce_snapshot'] ?? 'null', true);
@@ -647,6 +658,7 @@ class PaymentController {
         } catch (Throwable $e) {
             if ($db->inTransaction()) $db->rollBack();
             $refundQueue = [];
+            $this->afterCommit = [];
             $paymentId = (int)($payment['id'] ?? 0);
             $outcome = 'fulfilment failed before the payment was marked paid; the order is still open and will be retried';
             $recoveryError = null;
@@ -682,11 +694,69 @@ class PaymentController {
         } finally {
             if ($db->inTransaction()) $db->commit();
             if ($lockedCourt !== null) SlotLock::release($db, $lockedCourt);
+            // Pushes only for what was saved; a rolled-back order cleared the list.
+            foreach ($this->afterCommit as $tell) {
+                try { $tell(); } catch (Throwable $e) { error_log('payment notice: ' . $e->getMessage()); }
+            }
+            $this->afterCommit = [];
             foreach ($refundQueue as $refundId) {
                 try { (new RefundService($db))->process($refundId); } catch (Throwable $e) { /* scripts/payment_reconcile.php retries the outbox. */ }
             }
         }
         return $response;
+    }
+
+    /** @var list<callable> notices to send once the order is saved */
+    private array $afterCommit = [];
+
+    /** The business hears of a paid booking; the customer gets their confirmation. */
+    private function tellBooked(PDO $db, array $court, int $userId, array $bookingIds, string $start, bool $hall): void
+    {
+        if (!$court || !$bookingIds) return;
+        $courtId = (int)$court['id'];
+        $name = $this->userName($db, $userId);
+        $when = date('D, d M', strtotime($start)) . ($hall ? '' : ' at ' . date('g:i A', strtotime($start)));
+        $more = count($bookingIds) > 1 ? ' (' . count($bookingIds) . ' slots)' : '';
+        $data = ['booking_id' => (string)$bookingIds[0]];
+        if (!empty($court['owner_id'])) {
+            Notify::send($db, (int)$court['owner_id'], 'booking', 'New booking', "$name booked {$court['name']} for $when$more. Paid online.", $courtId, $data + ['app' => 'business']);
+        }
+        Push::sendToUser($userId, 'Booking confirmed', "{$court['name']}, $when$more. Show your ticket at the desk.", ['type' => 'booking', 'app' => 'customer', 'court_id' => (string)$courtId] + $data);
+    }
+
+    private function tellMember(PDO $db, int $courtId, int $userId, int $subId): void
+    {
+        $stmt = $db->prepare('SELECT name, owner_id FROM courts WHERE id = ?');
+        $stmt->execute([$courtId]);
+        $court = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$court || empty($court['owner_id'])) return;
+        Notify::send($db, (int)$court['owner_id'], 'membership', 'New member', $this->userName($db, $userId) . " bought a membership at {$court['name']}.", $courtId, ['subscription_id' => (string)$subId, 'app' => 'business']);
+    }
+
+    private function tellEntry(PDO $db, int $registrationId, bool $needsApproval): void
+    {
+        $stmt = $db->prepare('SELECT r.captain_user_id, r.team_name, t.id AS tournament_id, t.title, t.court_id
+                              FROM tournament_registrations r JOIN tournament_categories c ON c.id = r.category_id
+                              JOIN tournaments t ON t.id = c.tournament_id WHERE r.id = ?');
+        $stmt->execute([$registrationId]);
+        $e = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$e) return;
+        $who = trim((string)($e['team_name'] ?? '')) !== '' ? $e['team_name'] : $this->userName($db, (int)$e['captain_user_id']);
+        $orgs = $db->prepare('SELECT user_id FROM tournament_organizers WHERE tournament_id = ?');
+        $orgs->execute([(int)$e['tournament_id']]);
+        foreach ($orgs->fetchAll(PDO::FETCH_COLUMN) as $orgId) {
+            Notify::send($db, (int)$orgId, 'tournament', $needsApproval ? 'Entry waiting for you' : 'New entry',
+                "$who paid for {$e['title']}." . ($needsApproval ? ' Approve or decline it.' : ''),
+                $e['court_id'] !== null ? (int)$e['court_id'] : null, ['tournament_id' => (string)$e['tournament_id'], 'app' => 'business']);
+        }
+    }
+
+    private function userName(PDO $db, int $userId): string
+    {
+        $stmt = $db->prepare('SELECT name FROM users WHERE id = ?');
+        $stmt->execute([$userId]);
+        $name = trim((string)$stmt->fetchColumn());
+        return $name !== '' ? $name : 'A customer';
     }
 
     /**
@@ -919,6 +989,7 @@ class PaymentController {
         $message = ($decision['state'] ?? '') === 'pending_approval'
             ? 'Payment received. The organizer still needs to approve the entry.'
             : 'Entry confirmed.';
+        $this->afterCommit[] = fn() => $this->tellEntry($db, (int)$entry['id'], ($decision['state'] ?? '') === 'pending_approval');
         return ['http' => 200, 'json' => ['message' => $message, 'registration_id' => (int)$entry['id'], 'state' => $decision['state']]];
     }
 

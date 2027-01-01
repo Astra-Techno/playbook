@@ -283,6 +283,39 @@ List<(String, List<String>)> timeGroups(List<String> times) {
   ];
 }
 
+/// Every start time of GET /places/:id/slots, free or already taken.
+List<({String time, bool free})> slotTimes(Object? reply) {
+  final times = reply is Map ? reply['times'] : null;
+  return [
+    for (final t in (times is List ? times : const []))
+      if (t is Map && t['time'] != null) (time: '${t['time']}', free: t['free'] == true),
+  ];
+}
+
+typedef SlotHour = ({int hour, List<({String time, bool free})> times, int free});
+
+/// All times grouped by hour (taken ones too, shown greyed): one row of hours, then that hour's
+/// quarter-hours, so a whole day of 15-minute times fits in two short rows.
+List<SlotHour> slotHours(Object? reply) {
+  final byHour = <int, List<({String time, bool free})>>{};
+  for (final t in slotTimes(reply)) {
+    final h = int.tryParse(t.time.split(':').first);
+    if (h != null) (byHour[h] ??= []).add(t);
+  }
+  final hours = byHour.keys.toList()..sort();
+  return [
+    for (final h in hours) (hour: h, times: byHour[h]!, free: byHour[h]!.where((t) => t.free).length),
+  ];
+}
+
+/// The hour to open: the one holding the chosen time, else the first with a free time.
+int openHour(List<SlotHour> hours, String? chosen) {
+  final held = hours.indexWhere((h) => h.times.any((t) => t.time == chosen));
+  if (held >= 0) return held;
+  final free = hours.indexWhere((h) => h.free > 0);
+  return free >= 0 ? free : 0;
+}
+
 /// Why a day shows no times, for the customer; null when it has some free.
 String? noTimesReason(Object? reply) {
   if (reply is! Map) return null;
@@ -298,12 +331,38 @@ String? noTimesReason(Object? reply) {
 }
 
 /// The body for POST /places/:id/appointments.
-Map<String, dynamic> bookBody({required DateTime day, required String time, required List<int> serviceIds, String note = ''}) => {
+Map<String, dynamic> bookBody({required DateTime day, required String time, required List<int> serviceIds, String note = '', String? pickupAddress, bool dropBack = false, int? personId}) => {
   'date': '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}',
   'time': time,
   'service_ids': serviceIds,
   if (note.trim().isNotEmpty) 'note': note.trim(),
+  if ((pickupAddress ?? '').trim().isNotEmpty) 'pickup': {'address': pickupAddress!.trim(), 'drop': dropBack},
+  'person_id': ?personId,
 };
+
+// ── Vehicles left for the day ──────────────────────────────────────────────
+
+/// A garage where the vehicle is dropped off and collected later (bike, car, auto, car AC).
+bool isDropOff(Map? appointment) => appointment?['dropoff'] == true;
+
+/// Whether the garage says it picks vehicles up and drops them back.
+bool offersPickup(Map? appointment) => isDropOff(appointment) && appointment?['pickup'] == true;
+
+/// The clock the work should be done by, from a drop-off time and its minutes: "12:30 PM".
+String readyAbout(String hhmm, int minutes) {
+  final p = hhmm.split(':');
+  final m = (int.tryParse(p.first) ?? 0) * 60 + (p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0) + minutes;
+  return clock('${(m ~/ 60) % 24}:${(m % 60).toString().padLeft(2, '0')}');
+}
+
+/// "Ready by 5:30 PM" once the garage has said, else "Ready by about 12:30 PM"; with the day when it is not the drop-off day.
+String readyLine(Map a, {DateTime? now}) {
+  final start = _at(a['start']), ready = _at(a['ready_by']);
+  if (ready == null) return '';
+  final sameDay = start != null && start.year == ready.year && start.month == ready.month && start.day == ready.day;
+  final when = sameDay ? clock(ready) : '${trDay(ready, now: now)}, ${clock(ready)}';
+  return trf(a['ready_set'] == true ? 'Ready by {0}' : 'Ready by about {0}', [when]);
+}
 
 DateTime? _at(Object? v) => DateTime.tryParse('${v ?? ''}'.replaceFirst(' ', 'T'));
 
@@ -314,7 +373,8 @@ String appointmentState(Map a, {DateTime? now}) {
   return switch ('${a['attendance']}') {
     'done' => tr('Done'),
     'no_show' => tr('Missed'),
-    'arrived' => tr('Checked in'),
+    'arrived' => a['dropoff'] == true ? tr('Dropped off') : tr('Checked in'),
+    'ready' => tr('Ready to collect'),
     _ => (_at(a['end'])?.isBefore(n) ?? false) ? tr('Past') : tr('Booked'),
   };
 }
@@ -323,6 +383,8 @@ String appointmentState(Map a, {DateTime? now}) {
 String appointmentWhen(Map a, {DateTime? now}) {
   final start = _at(a['start']), end = _at(a['end']);
   if (start == null) return '';
+  if (a['token'] is Map) return '${trDay(start, now: now)} · ${trf('Token {0}', ['${(a['token'] as Map)['no']}'])} · ${trf('about {0}', [clock(start)])}';
+  if (a['dropoff'] == true) return '${trDay(start, now: now)} · ${trf('drop off {0}', [clock(start)])}';
   return '${trDay(start, now: now)} · ${end == null ? clock(start) : clockRange(start, end)}';
 }
 
@@ -346,3 +408,111 @@ Map<String, dynamic> appointmentFromBooking(Map b) => {
 };
 
 bool isAppointmentRow(Map b) => b['type'] == 'appointment';
+
+// ── Clinics that give tokens ───────────────────────────────────────────────
+
+/// Tokens open this many days ahead (ClinicToken::AHEAD_DAYS on the server).
+const tokenDaysAhead = 7;
+
+/// A clinic that sees patients by token number in sessions, not at exact times.
+bool isTokenClinic(Map? appointment) => appointment?['tokens'] is Map;
+
+/// The sessions of GET /places/:id/tokens.
+List<Map<String, dynamic>> tokenSessions(Object? reply) => [
+  if (reply is Map && reply['sessions'] is List)
+    for (final s in reply['sessions'] as List)
+      if (s is Map) Map<String, dynamic>.from(s),
+];
+
+/// Under a session: "Next: token 13 · about 11 AM · 17 left", or why none can be taken.
+String tokenSessionLine(Map s) => switch ('${s['state']}') {
+  'full' => tr('All tokens taken'),
+  'over' => tr('Over for today'),
+  'closed' => tr('Closed on this day'),
+  'not_taking' => tr('Not taking bookings on this date'),
+  _ => trf('Next: token {0} · about {1} · {2} left', ['${s['next_token']}', _at(s['next_time']) == null ? '' : clock(_at(s['next_time'])!), '${s['left']}']),
+};
+
+/// The body for POST /places/:id/tokens.
+Map<String, dynamic> tokenBody({required DateTime day, required int session, List<int> serviceIds = const [], String note = ''}) => {
+  'date': '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}',
+  'session': session,
+  if (serviceIds.isNotEmpty) 'service_ids': serviceIds,
+  if (note.trim().isNotEmpty) 'note': note.trim(),
+};
+
+/// On a token's ticket: who is in now. "Not started yet", "Now serving token 7 · 5 ahead of you", "Your turn".
+String tokenQueueLine(Map token) {
+  final no = (token['no'] as num?)?.toInt() ?? 0;
+  final serving = (token['serving'] as num?)?.toInt() ?? 0;
+  if (serving <= 0) return tr('Not started yet');
+  if (serving == no) return tr('Your turn now');
+  if (serving > no) return trf('Now serving token {0}', ['$serving']);
+  final ahead = (token['ahead'] as num?)?.toInt() ?? 0;
+  return '${trf('Now serving token {0}', ['$serving'])} · ${ahead == 0 ? tr('you are next') : trf('{0} ahead of you', ['$ahead'])}';
+}
+
+// ── Picking a person ───────────────────────────────────────────────────────
+
+/// The people a business lists for customers to pick: [{id, name}].
+List<Map<String, dynamic>> peopleOf(Map? appointment) => [
+  if (appointment?['people'] is List)
+    for (final p in appointment!['people'] as List)
+      if (p is Map && p['id'] is num) Map<String, dynamic>.from(p),
+];
+
+/// "with Ravi", or "with anyone free" when the customer did not mind.
+String withWhom(List<Map<String, dynamic>> people, int? personId) {
+  final p = people.where((x) => x['id'] == personId).firstOrNull;
+  return p == null ? tr('with anyone free') : trf('with {0}', ['${p['name']}']);
+}
+
+// ── Getting ready (lab tests, clinics) ─────────────────────────────────────
+
+/// How to get ready for the services, once each ("12 hours fasting. Water is fine.").
+List<String> prepNotes(Iterable items) => [
+  ...{
+    for (final m in items)
+      if (m is Map && '${m['prep'] ?? ''}'.trim().isNotEmpty) '${m['prep']}'.trim(),
+  },
+];
+
+/// "Book by 10:30 AM" for a fasting test, from the slots' latest start; null when any time is fine.
+String? bookByLine(Object? slots) {
+  final t = slots is Map ? slots['latest_start'] : null;
+  if (t is! String || !t.contains(':')) return null;
+  final p = t.split(':');
+  return trf('These services start by {0}.', [clock(DateTime(2000, 1, 1, int.parse(p[0]), int.parse(p[1])))]);
+}
+
+
+// Book again: the last visit's services travel in the link (?again=3,7), so the place page opens
+// with them chosen and only a time is left to tap.
+
+/// The place page link for Book again: the same services or jobs as [booking], when it lists them.
+String bookAgainLink(Map booking) {
+  final ids = [
+    for (final item in (booking['items'] is List ? booking['items'] as List : const []))
+      if (item is Map && item['id'] is num) (item['id'] as num).toInt(),
+  ];
+  final path = '/places/${booking['place_id']}';
+  return ids.isEmpty ? path : '$path?again=${ids.join(',')}';
+}
+
+/// The ids a Book again link carries; junk is dropped.
+List<int> againIds(String? raw) => [
+      for (final part in (raw ?? '').split(','))
+        if (int.tryParse(part.trim()) case final id? when id > 0) id,
+    ];
+
+/// What is already chosen when the place page opens: the Book again services still on the menu
+/// (at most [max]), else the only item when the menu has just one.
+List<int> startPicks(List<Map<String, dynamic>> menu, List<int> again, int max) {
+  final onMenu = {for (final m in menu) if (m['id'] is num) (m['id'] as num).toInt()};
+  final kept = <int>[];
+  for (final id in again) {
+    if (onMenu.contains(id) && !kept.contains(id) && kept.length < max) kept.add(id);
+  }
+  if (kept.isNotEmpty) return kept;
+  return menu.length == 1 && onMenu.isNotEmpty ? [onMenu.first] : [];
+}

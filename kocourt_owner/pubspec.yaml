@@ -36,6 +36,7 @@ dependencies:
   # Cashfree payment gateway
   flutter_cashfree_pg_sdk: ^2.4.0+52
   mobile_scanner: ^7.5.0
+  flutter_local_notifications: ^21.0.0
 
 dev_dependencies:
   flutter_test:

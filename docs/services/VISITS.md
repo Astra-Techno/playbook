@@ -112,3 +112,24 @@ CI (`build.yml`, `android.yml`, `ios.yml`) then passes the key to Android's mani
 ### Later
 
 - Tamil in the customer app, for appointments and visits with the rest.
+
+## 6. Urgent jobs today, and repeat visits
+
+For plumbers, electricians, locksmiths and towing, and for RO and pest-control visits that come back every few months.
+
+### Urgent today
+
+- The business turns on **Take urgent jobs today**, picks how soon it arrives (1 h, 1 h 30 min or 2 h) and an urgent charge (₹0 to ₹2000). Setup body: `urgent: {minutes, fee}` or `null`.
+- On today's windows reply, `urgent` is `{start, end, minutes, fee, free}`: from now until now plus those minutes. It is `null` on other days, before opening, in the last half hour before closing, on a closed weekday and when not taking bookings. `free` is false when every team is already out in that time.
+- The customer picks **Urgent** above the windows. The booking body sends `urgent: true` instead of `window`. The charge goes on the bill as an item "Urgent visit".
+- The business is told "URGENT visit now: …", and its day list marks it **Urgent**.
+- Refusals: "They do not take urgent jobs", "They are not taking urgent jobs right now. Choose a window.", "Everyone is busy right now. Choose a window."
+
+### Repeat visits
+
+- The business offers **Every 3 months** and/or **Every 6 months**. Setup body: `repeat_months: [3, 6]`.
+- When booking, the customer picks **How often?**: Just once, or one offered. Body: `repeat_months`.
+- The ticket shows when the next one is due (`next_due`), with **Stop** (`POST /visits/:id/repeat {months: 0}`).
+- From a week before it is due, the hourly reminders script sends once: "Time for your next visit from {place}". No reminder if they have booked there again since.
+
+Built in `backend/src/VisitCare.php` (migration 078). Tests: `tests/visit_care_test.php`, `tests/visit_care_mysql_test.php`.

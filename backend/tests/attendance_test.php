@@ -26,6 +26,15 @@ check($open['ok'] === true && $open['attendance'] === 'checked_in', 'check-in op
 $late = Attendance::decide('check_in', null, 'confirmed', $start, $end, '2026-11-02 19:00:00');
 check($late['ok'] === false, 'check-in closes when the booking ends');
 
+$cameEarly = Attendance::decide('came', null, 'confirmed', $start, $end, '2026-11-02 17:50:00');
+check($cameEarly['ok'] === false, '"came" waits for the start (the door uses check-in)');
+$cameLate = Attendance::decide('came', null, 'confirmed', $start, $end, '2026-11-04 10:00:00');
+check($cameLate['ok'] === true && $cameLate['attendance'] === 'checked_in', 'after it ended, the business can still mark that they came');
+$cameWeek = Attendance::decide('came', null, 'confirmed', $start, $end, '2026-11-09 19:01:00');
+check($cameWeek['ok'] === false, 'but not more than a week after');
+$cameTwice = Attendance::decide('came', 'no_show', 'confirmed', $start, $end, '2026-11-03 10:00:00');
+check($cameTwice['ok'] === false, 'a booking already marked a no-show is not marked again');
+
 $soon = Attendance::decide('no_show', null, 'confirmed', $start, $end, '2026-11-02 18:10:00');
 check($soon['ok'] === false, 'a no-show waits 15 minutes after the start');
 

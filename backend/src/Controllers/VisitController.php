@@ -15,6 +15,7 @@ require_once __DIR__ . '/../PlaceSetup.php';
  *   GET    /visits/:id                             one visit (the customer or the team)
  *   POST   /visits/:id/cancel                      the customer, or the business {reason}
  *   POST   /visits/:id/mark                        the business {as: on_the_way|done|no_access}
+ *   POST   /visits/:id/repeat                      the customer changes or stops the repeat {months: 0|3|6}
  */
 class VisitController
 {
@@ -64,6 +65,7 @@ class VisitController
             if ($method !== 'POST') throw new DomainException('Method not allowed', 405);
             $body = $this->body();
             if ($action === 'cancel') return ['message' => 'Visit cancelled.', 'visit' => Visit::cancel($db, $id, $user, (string)($body['reason'] ?? ''))];
+            if ($action === 'repeat') return ['message' => empty($body['months']) ? 'You will not be reminded.' : 'Saved.', 'visit' => VisitCare::setRepeat($db, $id, $user, $body['months'] ?? null)];
             if ($action === 'mark') {
                 $as = (string)($body['as'] ?? '');
                 $v = Visit::mark($db, $id, $user, $as);

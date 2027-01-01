@@ -6,7 +6,7 @@ import { X, Store, ShieldCheck, CheckCircle2, Tag, Sparkles } from 'lucide-vue-n
 import OfferSheet from './offers/OfferSheet.vue'
 import CancelSteps from './trust/CancelSteps.vue'
 import { freeTill } from '../utils/trust'
-import { review, closeReview } from '../utils/checkout'
+import { review, closeReview, payNote } from '../utils/checkout'
 import { rupees, friendlyDay } from '../utils/format'
 import { t, label } from '../i18n'
 import { fill, ticketTimeRange } from '../utils/ticket'
@@ -155,6 +155,13 @@ const stampText = computed(() => {
                 <button type="button" class="mt-1 w-full py-2 text-[14px] font-semibold text-on-surface-variant" @click="closeReview(false)">{{ t('Not now') }}</button>
             </section>
             <OfferSheet v-if="sheet" @close="sheet = false" />
+        </div>
+        <!-- While the order is made and the payment page opens: a tap on Pay never looks like nothing happened -->
+        <div v-if="payNote.text" class="fixed inset-0 z-[410] flex items-center justify-center bg-black/35" role="status" aria-live="polite">
+            <div class="mx-10 flex items-center gap-3.5 rounded-[18px] bg-white px-5 py-4 shadow-lg">
+                <span class="h-[22px] w-[22px] shrink-0 animate-spin rounded-full border-[2.6px] border-primary border-t-transparent" />
+                <span class="text-[15px] font-bold text-on-surface">{{ t(payNote.text) }}</span>
+            </div>
         </div>
     </Teleport>
 </template>

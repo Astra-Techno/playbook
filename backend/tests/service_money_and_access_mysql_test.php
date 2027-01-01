@@ -166,6 +166,19 @@ ClassBatch::join($db, $batch['id'], $tuition['owner'], ['student_name' => 'Gopi'
 check($desk($tuition) === 4200.0, 'a student added with the first month paid counts, one without does not');
 ClassBatch::leave($db, $s['id'], $customer);
 check($desk($tuition) === 4200.0, 'a student leaving does not take back what was paid');
+// A plan of months counts at the plan's price, and a course once at its full fee.
+$gym = ClassBatch::save($db, $tuition['court'](), null, ['name' => 'Yoga', 'weekdays' => range(1, 7), 'start_time' => '07:00', 'end_time' => '08:00', 'seats' => 9, 'fee' => 1000,
+    'plans' => [['months' => 3, 'fee' => 2700]]]);
+$p = ClassBatch::join($db, $gym['id'], $customer, ['student_name' => 'Kavi', 'plan_months' => 3], false);
+ClassBatch::paid($db, $p['id'], $tuition['owner']);
+check($desk($tuition) === 6900.0, 'a 3-month plan counts at its own price (got ' . $desk($tuition) . ')');
+ClassBatch::join($db, $gym['id'], $tuition['owner'], ['student_name' => 'Ravi', 'parent_name' => 'Ravi', 'plan_months' => 3, 'first_month_paid' => true], true);
+check($desk($tuition) === 9600.0, 'so does one paid at the desk on joining');
+$course = ClassBatch::save($db, $tuition['court'](), null, ['name' => 'Driving', 'weekdays' => range(1, 7), 'start_time' => '10:00', 'end_time' => '11:00', 'seats' => 9, 'fee' => 5000, 'course' => ['sessions' => 15]]);
+$c = ClassBatch::join($db, $course['id'], $customer, ['student_name' => 'Mani'], false);
+ClassBatch::paid($db, $c['id'], $tuition['owner']);
+check($desk($tuition) === 14600.0, 'a course counts once, at its full fee');
+check(refusal(fn() => ClassBatch::paid($db, $c['id'], $tuition['owner'])) !== null && $desk($tuition) === 14600.0, 'and is not paid twice');
 
 // ── 4. Admin staff who manage bookings ─────────────────────────────────────
 $staff = function (string $permissions) use ($insert): array {

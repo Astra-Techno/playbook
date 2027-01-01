@@ -1,3 +1,4 @@
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/theme.dart';
@@ -32,21 +33,36 @@ class AppNavBar extends StatelessWidget {
     final bottom = MediaQuery.paddingOf(context).bottom;
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final height = scale <= 1 ? 68.0 : 68 + (scale - 1) * 16;
+    // Customer app: a round glass pill floating over the page, as in the big booking apps.
+    final glass = !pill;
+    final radius = glass ? height / 2 : 28.0;
     return Container(
-      margin: EdgeInsets.fromLTRB(12, 0, 12, bottom + 10),
-      height: height,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      margin: EdgeInsets.fromLTRB(glass ? 16 : 12, 0, glass ? 16 : 12, bottom + 10),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 24, offset: const Offset(0, 8))],
+        borderRadius: BorderRadius.circular(radius),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: glass ? 0.12 : 0.08), blurRadius: 28, offset: const Offset(0, 10))],
       ),
-      child: Row(
-        children: [
-          for (var i = 0; i < items.length; i++)
-            Expanded(child: _Tab(item: items[i], selected: i == currentIndex, pill: pill, onTap: () => _tap(i))),
-        ],
+      // Frosted: the page shows softly through it.
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: glass ? 22 : 16, sigmaY: glass ? 22 : 16),
+          child: Container(
+            height: height,
+            padding: EdgeInsets.symmetric(horizontal: glass ? 6 : 4),
+            decoration: BoxDecoration(
+              color: glass ? const Color(0xFFF4F4F6).withValues(alpha: 0.78) : Colors.white.withValues(alpha: 0.86),
+              borderRadius: BorderRadius.circular(radius),
+              border: Border.all(color: glass ? Colors.white.withValues(alpha: 0.9) : AppColors.border, width: glass ? 1.2 : 1),
+            ),
+            child: Row(
+              children: [
+                for (var i = 0; i < items.length; i++)
+                  Expanded(child: _Tab(item: items[i], selected: i == currentIndex, pill: pill, onTap: () => _tap(i))),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -69,7 +85,9 @@ class _Tab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand.primary;
-    final color = selected ? brand : AppColors.textSecondary;
+    // Customer app: every icon and name in dark ink, the open one in navy and bold.
+    final rest = pill ? AppColors.textSecondary : AppColors.textPrimary;
+    final color = selected ? brand : rest;
     return Semantics(
       identifier: 'nav_${(item.id ?? item.label).toLowerCase()}',
       button: true,
@@ -79,7 +97,17 @@ class _Tab extends StatelessWidget {
         child: GestureDetector(
           onTap: onTap,
           behavior: HitTestBehavior.opaque,
-          child: Column(
+          // Customer app: the chosen tab, icon and name, sits on a soft cream pill.
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 1),
+            decoration: BoxDecoration(
+              // The open tab: a rounder, deeper pill holding the icon and its name.
+              color: selected && !pill ? const Color(0xFFD9D9E0) : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppRadius.full),
+            ),
+            child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               AnimatedContainer(
@@ -91,7 +119,7 @@ class _Tab extends StatelessWidget {
                   color: selected && pill ? brand : Colors.transparent,
                   borderRadius: BorderRadius.circular(AppRadius.full),
                 ),
-                child: Icon(item.icon, size: 22, color: selected ? (pill ? context.brand.onPrimary : brand) : AppColors.textSecondary),
+                child: Icon(item.icon, size: 22, color: selected ? (pill ? context.brand.onPrimary : brand) : rest),
               ),
               const SizedBox(height: 4),
               Padding(
@@ -107,6 +135,7 @@ class _Tab extends StatelessWidget {
                 ),
               ),
             ],
+          ),
           ),
         ),
       ),

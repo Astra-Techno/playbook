@@ -123,9 +123,13 @@ Map<String, dynamic> visitBookBody({
   required double lat,
   required double lng,
   String note = '',
+  bool urgent = false,
+  int? repeatMonths,
 }) => {
   'date': '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}',
-  'window': window,
+  // An urgent visit comes as soon as possible, not in a window.
+  if (urgent) 'urgent': true else 'window': window,
+  'repeat_months': ?repeatMonths,
   'service_ids': serviceIds,
   'address': address.trim().replaceAll(RegExp(r'\s+'), ' '),
   'lat': lat,
@@ -175,3 +179,37 @@ Map<String, dynamic> visitFromBooking(Map b) => {
 };
 
 bool isVisitRow(Map b) => b['type'] == 'visit';
+
+// ── Urgent visits today, and repeat visits ─────────────────────────────────
+
+/// Today's urgent visit from the windows reply: {start, end, minutes, fee, free}, or null.
+Map<String, dynamic>? urgentOf(Object? reply) {
+  final u = reply is Map ? reply['urgent'] : null;
+  return u is Map ? Map<String, dynamic>.from(u) : null;
+}
+
+/// The repeats the business offers: [3, 6].
+List<int> repeatsOffered(Object? reply) => [
+  if (reply is Map && reply['repeat_months'] is List)
+    for (final m in reply['repeat_months'] as List)
+      if (m is num) m.toInt(),
+];
+
+/// "As soon as possible, within 1 h 30 min".
+String urgentLine(Map u) {
+  final m = (u['minutes'] as num?)?.toInt() ?? 90;
+  final h = m ~/ 60;
+  final rest = m % 60;
+  final within = [if (h > 0) '$h h', if (rest > 0) '$rest min'].join(' ');
+  return trf('As soon as possible, within {0}', [within]);
+}
+
+/// "+ ₹200 urgent charge", or '' with none.
+String urgentFeeLine(Map u) {
+  final fee = num.tryParse('${u['fee'] ?? 0}') ?? 0;
+  return fee > 0 ? trf('+ {0} urgent charge', [rupees(fee)]) : '';
+}
+
+/// "Just once", "Every 3 months".
+String repeatWord(int? months) => months == null ? tr('Just once') : trf('Every {0} months', ['$months']);
+

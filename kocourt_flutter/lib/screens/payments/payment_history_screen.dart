@@ -180,7 +180,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                                     children: [
                                       Expanded(
                                         child: Text(
-                                          switch (type) { 'subscription' => tr('Membership'), 'tournament' => tr('Event entry'), _ => tr('Court booking') },
+                                          switch (type) { 'subscription' => tr('Membership'), 'tournament' => tr('Event entry'), _ => tr('Booking') },
                                           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                                         ),
                                       ),

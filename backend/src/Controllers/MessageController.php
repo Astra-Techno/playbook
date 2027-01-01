@@ -149,7 +149,7 @@ class MessageController {
             $receiver_id,
             $senderName,
             html_entity_decode($body, ENT_QUOTES), // stored escaped; a push is plain text
-            ['type' => 'message', 'booking_id' => (string)$booking_id]
+            ['type' => 'message', 'booking_id' => (string)$booking_id, 'court_id' => $this->courtOf($db, (int)$booking_id)]
         );
 
         http_response_code(201);
@@ -173,5 +173,14 @@ class MessageController {
         );
         $staff->execute([$bookingId, $userId]);
         return (bool)$staff->fetch();
+    }
+
+    /** The booking's venue, so a message to its owner opens in the business app. */
+    private function courtOf(PDO $db, int $bookingId): ?int
+    {
+        $stmt = $db->prepare('SELECT court_id FROM bookings WHERE id = ?');
+        $stmt->execute([$bookingId]);
+        $id = (int)$stmt->fetchColumn();
+        return $id > 0 ? $id : null;
     }
 }

@@ -52,6 +52,7 @@ class AccountDeletion
                 ->execute([$userId]);
             // Signed out on every device.
             self::optional($db, "DELETE FROM user_sessions WHERE user_id = ?", [$userId]);
+            self::optional($db, "DELETE FROM push_devices WHERE user_id = ?", [$userId]);
             // Games still to come: drop out of them and call off the ones they host.
             self::optional($db, "DELETE mp FROM match_participants mp JOIN match_requests mr ON mr.id = mp.match_id
                                  WHERE mp.user_id = ? AND CONCAT(mr.date, ' ', mr.start_time) > ?", [$userId, $now]);

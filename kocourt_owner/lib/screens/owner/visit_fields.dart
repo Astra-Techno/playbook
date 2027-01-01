@@ -160,3 +160,34 @@ Uri visitMapLink(Map v) {
   final query = lat is num && lng is num ? '$lat,$lng' : '${v['address'] ?? ''}';
   return Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': query});
 }
+
+// ── Urgent visits today, and repeat visits ─────────────────────────────────
+
+/// How soon an urgent visit can arrive, and the repeats a business can offer (VisitCare).
+const urgentMinuteChoices = [60, 90, 120];
+const repeatChoices = [3, 6];
+
+/// The urgent and repeat part of the setup body, or the first thing wrong with it.
+({Map<String, dynamic>? body, String? error}) visitCareFields({required bool urgentOn, required int minutes, required String fee, required Set<int> repeatMonths}) {
+  num? charge;
+  if (urgentOn) {
+    charge = fee.trim().isEmpty ? 0 : num.tryParse(fee.replaceAll(',', '').trim());
+    if (charge == null || charge < 0 || charge > 2000) return (body: null, error: 'The urgent charge is ₹0 to ₹2000');
+  }
+  return (
+    body: {
+      'urgent': urgentOn ? {'minutes': minutes, 'fee': charge} : null,
+      'repeat_months': (repeatMonths.toList()..sort()),
+    },
+    error: null,
+  );
+}
+
+/// On the day's list: "Urgent", "Every 3 months".
+List<String> visitTags(Map v, {String Function(String) t = _same}) => [
+  if (v['urgent'] == true) t('Urgent'),
+  if (v['repeat_months'] is num) t('Every {0} months').replaceAll('{0}', '${v['repeat_months']}'),
+];
+
+String _same(String s) => s;
+

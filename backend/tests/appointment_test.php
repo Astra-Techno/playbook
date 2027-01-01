@@ -80,5 +80,17 @@ check(in_array('10:30', $free($two), true) && !in_array('10:15', $free($two), tr
 check(count(Appointment::startTimes($wed, '18:00', '00:00', 60, [], [], 1, '2027-01-01 10:00:00')) === 21, 'closing at midnight runs to the end of the day');
 check(Appointment::window($wed, 23 * 60 + 30, 60) === ["$wed 23:30:00", '2027-01-07 00:30:00'], 'a visit can end after midnight');
 
+// ── Vehicle drop-offs ─────────────────────────────────────────────────────
+check(Appointment::isDropOff('bike_service') && Appointment::isDropOff('car_ac') && !Appointment::isDropOff('salon') && !Appointment::isDropOff('vehicle_wash'), 'bike, car, auto and car AC service are drop-offs; a wash is not');
+check(Appointment::offersPickup('car_service', '{"pickup":true}') && !Appointment::offersPickup('car_service', '{}') && !Appointment::offersPickup('salon', '{"pickup":true}'), 'pickup only when a garage says so');
+check(Appointment::cleanPickup(null) === null && Appointment::cleanPickup(['address' => '  ']) === null, 'no address, no pickup');
+check(Appointment::cleanPickup(['address' => " 12, Gandhi  Road,\n Sivakasi ", 'drop' => true]) === ['address' => '12, Gandhi Road, Sivakasi', 'drop' => true], 'an address is tidied, with drop back');
+check(refused(fn() => Appointment::cleanPickup(['address' => 'Home'])), 'a too-short address is refused');
+check(Appointment::cleanReadyBy('17:30', '2027-01-05 09:30:00') === '2027-01-05 17:30:00', 'ready-by as a time on the drop-off day');
+check(Appointment::cleanReadyBy('2027-01-06 11:00', '2027-01-05 09:30:00') === '2027-01-06 11:00:00', 'or the next day');
+check(refused(fn() => Appointment::cleanReadyBy('09:00', '2027-01-05 09:30:00')), 'not before the drop-off');
+check(refused(fn() => Appointment::cleanReadyBy('2027-01-20 10:00', '2027-01-05 09:30:00')), 'not more than 7 days on');
+check(refused(fn() => Appointment::cleanReadyBy('soon', '2027-01-05 09:30:00')), 'a time is needed');
+
 echo $failed ? "\n$failed failed\n" : "\nall passed\n";
 exit($failed ? 1 : 0);

@@ -9,6 +9,29 @@ import 'package:kocourt_owner/screens/owner/visit_fields.dart';
 import 'package:kocourt_owner/screens/owner/class_fields.dart';
 
 void main() {
+  test('site visit: what was asked, the times and the days before the work', () {
+    expect(siteVisit({'site_visit': null}), isNull);
+    final v = siteVisit({'site_visit': {'wanted_on': '2027-01-04', 'window': 'evening', 'at': null}})!;
+    expect((v.wanted, v.at, v.window), ('2027-01-04', null, 'evening'));
+    expect(siteVisit({'site_visit': {'at': '2027-01-04 10:30:00'}})!.at, DateTime(2027, 1, 4, 10, 30));
+    expect(visitTimes().first, '07:00');
+    expect(visitTimes().last, '21:00');
+    expect(visitTimes(), hasLength(29));
+    expect(visitStart('evening'), '16:00');
+    expect(visitStart(''), '09:00');
+    final days = visitDays({'sessions': [{'date': '2027-01-05', 'name': '9 AM'}]}, DateTime(2027, 1, 1, 18));
+    expect(days.first, DateTime(2027, 1, 1));
+    expect(days.last, DateTime(2027, 1, 5));
+  });
+
+  test('a quote can hold for 7 or 14 days and ask a token', () {
+    expect(quoteBody(price: '80000', note: '', hours: 336, token: '2000').body, {'price': 80000, 'note': '', 'valid_hours': 336, 'token': 2000});
+    expect(quoteBody(price: '80000', note: '', hours: 168).body!.containsKey('token'), isFalse);
+    expect(quoteBody(price: '80000', note: '', hours: 100).error, isNotNull);
+    expect(quoteBody(price: '80000', note: '', hours: 48, token: '400').error, 'The token: at least ₹500, or leave it out');
+    expect(quoteBody(price: '1000', note: '', hours: 48, token: '1000').error, 'The token must be less than the price');
+  });
+
   final setup = {
     'category': 'sports',
     'categories': [
@@ -53,12 +76,12 @@ void main() {
       balanceOnline: false,
       instantBooking: false,
       gstRegistered: true,
-      gstin: ' 33aaaaa0000a1z5 ',
+      gstin: ' 33aaaaa0000a1z9 ',
     );
     expect(body['capacity'], 500);
     expect(body['details'], {'ac': 'full', 'rooms': 4, 'veg_only': true});
     expect(body['advance_percent'], 25);
-    expect(body['gstin'], '33AAAAA0000A1Z5');
+    expect(body['gstin'], '33AAAAA0000A1Z9');
     expect(body['instant_booking'], isFalse);
   });
 
@@ -135,6 +158,10 @@ void main() {
     expect(endsNextDay('06:00', '15:00'), isFalse);
     expect(sessionHours({'start_time': '16:00', 'end_time': '01:00', 'ends_next_day': true}), '4 PM – 1 AM (next day)');
     expect(sessionHours({'start_time': '06:30', 'end_time': '15:00', 'ends_next_day': false}), '6:30 AM – 3 PM');
+    expect(sessionHours(weddingPackage()), '3 PM (day before) – 2 PM');
+    expect(startsDayBefore(weddingPackage()), isTrue);
+    expect(weddingHallKinds.contains('hall') && !weddingHallKinds.contains('studio'), isTrue);
+    expect(hour12('16:30:00'), '4:30 PM');
   });
 
   test('rupees use Indian grouping', () {
@@ -432,4 +459,6 @@ List<String> _jobErrors() {
     e(advance: '20')!,
     e(advance: '5')!,
   ];
+
 }
+

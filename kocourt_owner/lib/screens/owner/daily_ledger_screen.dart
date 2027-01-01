@@ -90,7 +90,7 @@ class _DailyLedgerScreenState extends State<DailyLedgerScreen> {
     final page = ledgerPage(date: bookingDay(_day), court: _court, columns: columns, bookings: _bookings, blocks: _blocks);
     final till = tillTotals(_bookings);
     return Scaffold(
-      backgroundColor: const Color(0xFFFFFDF7),
+      backgroundColor: const Color(0xFFFFFFFF),
       appBar: AppBar(
         title: Text(ot('Today’s ledger'), style: const TextStyle(fontWeight: FontWeight.w800)),
         actions: [

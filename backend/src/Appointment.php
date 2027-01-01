@@ -9,6 +9,8 @@ require_once __DIR__ . '/AdminAccess.php';
 require_once __DIR__ . '/StaffAccess.php';
 require_once __DIR__ . '/VenuePublicationPolicy.php';
 require_once __DIR__ . '/Notify.php';
+require_once __DIR__ . '/AppointmentPeople.php';
+require_once __DIR__ . '/ClinicToken.php';
 
 /**
  * Appointments (docs/services/APPOINTMENTS.md): salons, garages and the like sell fixed-price
@@ -35,7 +37,10 @@ final class Appointment
     public const MAX_PRICE = 100000;
     public const OPEN = '09:00';
     public const CLOSE = '20:00';
-    public const MARKS = ['arrived', 'done', 'no_show'];
+    public const MARKS = ['arrived', 'ready', 'done', 'no_show'];
+    /** Vehicles left for the day: a drop-off time, a ready-by time, maybe pickup and drop. */
+    public const DROPOFF_KINDS = ['bike_service', 'car_service', 'auto_service', 'car_ac'];
+    public const DROPOFF_STEP = 30;
 
     public static function isAppointment(?string $category): bool
     {
@@ -43,6 +48,43 @@ final class Appointment
     }
 
     /** Appointment kinds customers can book. A clinic or dentist is also hidden until its registration is checked (LicenceCheck). */
+    public static function isDropOff(?string $category): bool
+    {
+        return in_array((string)$category, self::DROPOFF_KINDS, true);
+    }
+
+    /** Whether the business says it offers pickup and drop (a detail in its setup). */
+    public static function offersPickup(?string $category, ?string $details): bool
+    {
+        $d = json_decode((string)$details, true);
+        return self::isDropOff($category) && is_array($d) && !empty($d['pickup']);
+    }
+
+    /** A pickup address, or null for none; an address under 10 characters is refused. */
+    public static function cleanPickup(mixed $p): ?array
+    {
+        if (!is_array($p) || trim((string)($p['address'] ?? '')) === '') return null;
+        $address = trim(preg_replace('/\s+/', ' ', (string)$p['address']));
+        if (mb_strlen($address) < 10) throw new InvalidArgumentException('Enter the full pickup address');
+        if (mb_strlen($address) > 300) throw new InvalidArgumentException('Keep the address under 300 characters');
+        return ['address' => $address, 'drop' => !empty($p['drop'])];
+    }
+
+    /**
+     * A ready-by time the business sets: "17:30" on the drop-off day, or a date and time up to
+     * 7 days later. It must be after the drop-off.
+     */
+    public static function cleanReadyBy(mixed $v, string $start): string
+    {
+        $v = trim((string)$v);
+        if (preg_match('/^\d{1,2}:\d{2}$/', $v)) $v = substr($start, 0, 10) . ' ' . self::hhmm($v, '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/', $v) || strtotime($v) === false) throw new InvalidArgumentException('Choose when it will be ready');
+        $at = date('Y-m-d H:i:00', strtotime($v));
+        if ($at <= $start) throw new InvalidArgumentException('Ready-by must be after the drop-off');
+        if (strtotime($at) > strtotime($start) + 7 * 86400) throw new InvalidArgumentException('Ready-by can be up to 7 days after the drop-off');
+        return $at;
+    }
+
     public static function bookable(?string $category): bool
     {
         return self::isAppointment($category) && BusinessCategory::bookable((string)$category);
@@ -106,7 +148,14 @@ final class Appointment
         $close = self::hhmm($b['close_time'] ?? $current['close_time'] ?? null, self::CLOSE);
         if (self::minutesOf($close, true) - self::minutesOf($open) < 60) throw new InvalidArgumentException('Close at least an hour after you open');
         $closed = array_key_exists('closed_days', $b) ? self::cleanClosedDays($b['closed_days']) : (string)($current['closed_days'] ?? '');
-        return ['at_once' => (int)$atOnce, 'open_time' => $open, 'close_time' => $close, 'closed_days' => $closed];
+        // Clinics can give tokens by session instead of exact times (ClinicToken).
+        $out = ['at_once' => (int)$atOnce, 'open_time' => $open, 'close_time' => $close, 'closed_days' => $closed];
+        if (array_key_exists('tokens', $b)) $out['tokens'] = ClinicToken::cleanSetup($b['tokens']);
+        elseif (array_key_exists('token_setup', $current)) $out['tokens'] = json_decode((string)$current['token_setup'], true) ?: null;
+        // Salons and the like: the people who take bookings, and minutes kept free after each customer.
+        if (array_key_exists('people', $b)) $out['people'] = AppointmentPeople::cleanPeople($b['people']) ?? [];
+        if (array_key_exists('gap_minutes', $b)) $out['gap_minutes'] = AppointmentPeople::cleanGap($b['gap_minutes']);
+        return $out;
     }
 
     /** One service on the menu: name, minutes and price (rupees), shown or hidden. */
@@ -121,7 +170,17 @@ final class Appointment
         $price = $b['price'] ?? null;
         if (!is_numeric($price) || (float)$price < 0 || (float)$price > self::MAX_PRICE) throw new InvalidArgumentException('Enter the price in rupees (0 for free)');
         if (array_key_exists('active', $b) && !is_bool($b['active'])) throw new InvalidArgumentException('Shown: yes or no');
-        return ['name' => $name, 'minutes' => (int)$minutes, 'price_paise' => (int)round((float)$price * 100), 'active' => array_key_exists('active', $b) ? $b['active'] : true];
+        $out = ['name' => $name, 'minutes' => (int)$minutes, 'price_paise' => (int)round((float)$price * 100), 'active' => array_key_exists('active', $b) ? $b['active'] : true];
+        // How to get ready ("12 hours fasting, water is fine"), and the latest start (a fasting test by 10:30).
+        if (array_key_exists('prep', $b)) {
+            $prep = trim(preg_replace('/\s+/u', ' ', (string)($b['prep'] ?? '')));
+            if (mb_strlen($prep) > 200) throw new InvalidArgumentException('Keep the preparation note under 200 letters');
+            $out['prep'] = $prep !== '' ? $prep : null;
+        }
+        if (array_key_exists('latest_start', $b)) {
+            $out['latest_start'] = ($b['latest_start'] ?? '') === '' || $b['latest_start'] === null ? null : self::hhmm((string)$b['latest_start'], '');
+        }
+        return $out;
     }
 
     /**
@@ -141,9 +200,13 @@ final class Appointment
             if (isset($seen[(int)$id])) throw new InvalidArgumentException('Each service once');
             $seen[(int)$id] = true;
             $m = $byId[(int)$id];
-            $items[] = ['id' => (int)$m['id'], 'name' => $m['name'], 'minutes' => (int)$m['minutes'], 'price' => (int)$m['price_paise'] / 100];
+            $items[] = ['id' => (int)$m['id'], 'name' => $m['name'], 'minutes' => (int)$m['minutes'], 'price' => (int)$m['price_paise'] / 100]
+                + (($m['prep'] ?? null) !== null ? ['prep' => $m['prep']] : []);
         }
-        return ['items' => $items, 'minutes' => array_sum(array_column($items, 'minutes')), 'paise' => (int)round(array_sum(array_column($items, 'price')) * 100)];
+        // The visit starts by the earliest "book before" time of the services picked.
+        $latest = array_filter(array_map(fn($m) => $byId[$m['id']]['latest_start'] ?? null, $items));
+        return ['items' => $items, 'minutes' => array_sum(array_column($items, 'minutes')), 'paise' => (int)round(array_sum(array_column($items, 'price')) * 100),
+            'latest_start' => $latest ? min($latest) : null];
     }
 
     /**
@@ -154,6 +217,17 @@ final class Appointment
      */
     public static function startTimes(string $date, string $open, string $close, int $minutes, array $closedDays, array $intervals, int $atOnce, string $now, int $lead = self::LEAD_MINUTES): array
     {
+        return array_map(fn($t) => ['time' => $t['time'], 'free' => $t['free']], self::startTimesBy($date, $open, $close, $minutes, $closedDays,
+            fn($start, $end) => ServiceBooking::peak($intervals, $start, $end) < max(1, $atOnce) ? true : null, $now, $lead));
+    }
+
+    /**
+     * As startTimes, with $free($start, $end) deciding each time: null when taken, else what to
+     * book (true, or a person's id). Each time also says who is free: 'person'.
+     * @return list<array{time:string, free:bool, person:int|null}>
+     */
+    public static function startTimesBy(string $date, string $open, string $close, int $minutes, array $closedDays, callable $free, string $now, int $lead = self::LEAD_MINUTES): array
+    {
         if (in_array((int)date('w', strtotime($date)), $closedDays, true)) return [];
         $from = self::minutesOf($open);
         $to = self::minutesOf($close, true);
@@ -162,7 +236,8 @@ final class Appointment
         for ($t = $from; $t + $minutes <= $to; $t += self::STEP_MINUTES) {
             [$start, $end] = self::window($date, $t, $minutes);
             if ($start < $earliest) continue;
-            $out[] = ['time' => substr($start, 11, 5), 'free' => ServiceBooking::peak($intervals, $start, $end) < max(1, $atOnce)];
+            $who = $free($start, $end);
+            $out[] = ['time' => substr($start, 11, 5), 'free' => $who !== null, 'person' => is_int($who) ? $who : null];
         }
         return $out;
     }
@@ -185,10 +260,11 @@ final class Appointment
     /** The menu, in order; only the shown services unless $all. */
     public static function menu(PDO $db, int $courtId, bool $all = false): array
     {
-        $stmt = $db->prepare('SELECT id, name, minutes, price_paise, active, sort_order FROM appointment_services WHERE court_id = ?' . ($all ? '' : ' AND active = 1') . ' ORDER BY sort_order, id');
+        $stmt = $db->prepare('SELECT id, name, minutes, price_paise, active, sort_order, prep, latest_start FROM appointment_services WHERE court_id = ?' . ($all ? '' : ' AND active = 1') . ' ORDER BY sort_order, id');
         $stmt->execute([$courtId]);
         return array_map(fn($m) => ['id' => (int)$m['id'], 'name' => $m['name'], 'minutes' => (int)$m['minutes'], 'price_paise' => (int)$m['price_paise'],
-            'price' => (int)$m['price_paise'] / 100, 'active' => (bool)$m['active'], 'sort_order' => (int)$m['sort_order']], $stmt->fetchAll(PDO::FETCH_ASSOC));
+            'price' => (int)$m['price_paise'] / 100, 'active' => (bool)$m['active'], 'sort_order' => (int)$m['sort_order'],
+            'prep' => $m['prep'] ?? null, 'latest_start' => $m['latest_start'] !== null ? substr($m['latest_start'], 0, 5) : null], $stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
     public static function saveMenuItem(PDO $db, array $court, array $b, ?int $itemId): array
@@ -200,14 +276,19 @@ final class Appointment
             $stmt->execute([$id]);
             [$count, $last] = $stmt->fetch(PDO::FETCH_NUM);
             if ((int)$count >= self::MAX_MENU) throw new InvalidArgumentException('Up to ' . self::MAX_MENU . ' services on the menu');
-            $db->prepare('INSERT INTO appointment_services (court_id, name, minutes, price_paise, active, sort_order) VALUES (?, ?, ?, ?, ?, ?)')
-                ->execute([$id, $item['name'], $item['minutes'], $item['price_paise'], (int)$item['active'], (int)$last + 1]);
+            $db->prepare('INSERT INTO appointment_services (court_id, name, minutes, price_paise, active, sort_order, prep, latest_start) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+                ->execute([$id, $item['name'], $item['minutes'], $item['price_paise'], (int)$item['active'], (int)$last + 1, $item['prep'] ?? null,
+                    isset($item['latest_start']) ? $item['latest_start'] . ':00' : null]);
         } else {
             $sort = array_key_exists('sort_order', $b) && is_numeric($b['sort_order']) ? (int)$b['sort_order'] : null;
             $upd = $db->prepare('UPDATE appointment_services SET name = ?, minutes = ?, price_paise = ?, active = ?' . ($sort !== null ? ', sort_order = ?' : '') . ' WHERE id = ? AND court_id = ?');
             $args = [$item['name'], $item['minutes'], $item['price_paise'], (int)$item['active']];
             if ($sort !== null) $args[] = $sort;
             $upd->execute(array_merge($args, [$itemId, $id]));
+            // Left out by an older app: kept as they were.
+            if (array_key_exists('prep', $item)) $db->prepare('UPDATE appointment_services SET prep = ? WHERE id = ? AND court_id = ?')->execute([$item['prep'], $itemId, $id]);
+            if (array_key_exists('latest_start', $item)) $db->prepare('UPDATE appointment_services SET latest_start = ? WHERE id = ? AND court_id = ?')
+                ->execute([$item['latest_start'] !== null ? $item['latest_start'] . ':00' : null, $itemId, $id]);
             self::itemOf($db, $id, $itemId);
         }
         return self::menu($db, $id, true);
@@ -231,48 +312,60 @@ final class Appointment
     /** What a place page and the setup show: customers at once, hours, closed weekdays, the menu. */
     public static function setup(PDO $db, array $court, bool $all = false): array
     {
-        $stmt = $db->prepare('SELECT closed_days FROM booking_profiles WHERE court_id = ?');
+        $stmt = $db->prepare('SELECT closed_days, details, token_setup FROM booking_profiles WHERE court_id = ?');
         $stmt->execute([(int)$court['id']]);
+        $profile = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
         $team = ServiceBooking::team($db, (int)$court['id']);
         return [
             'at_once' => $team ? (int)$team['capacity'] : null,
             'open_time' => self::hhmm($court['open_time'] ?? null, self::OPEN),
             'close_time' => self::hhmm($court['close_time'] ?? null, self::CLOSE),
             // '0' is Sunday: not empty.
-            'closed_days' => self::closedList(($stored = $stmt->fetchColumn()) === false ? null : $stored),
+            'closed_days' => self::closedList($profile['closed_days'] ?? null),
+            // Vehicles: customers pick when they drop off, every half hour, and may ask for pickup.
+            'dropoff' => self::isDropOff($court['category'] ?? null),
+            'pickup' => self::offersPickup($court['category'] ?? null, $profile['details'] ?? null),
+            // A clinic that gives tokens: its sessions, minutes per patient and tokens per session; null for exact times.
+            'tokens' => ClinicToken::setupOf($court['category'] ?? null, $profile['token_setup'] ?? null),
+            'can_use_tokens' => ClinicToken::isTokenKind($court['category'] ?? null),
             'menu' => array_map(fn($m) => array_diff_key($m, ['price_paise' => 1]), self::menu($db, (int)$court['id'], $all)),
+            // The people customers can pick (each serves one at a time), and minutes kept free after each customer.
+            'people' => AppointmentPeople::list($db, (int)$court['id']),
+            'gap_minutes' => AppointmentPeople::gap($db, (int)$court['id']),
         ];
     }
 
     /** Store the appointment part of the setup (inside the caller's transaction). */
     public static function saveSetup(PDO $db, int $courtId, array $clean): void
     {
-        ServiceBooking::saveTeam($db, $courtId, $clean['at_once']);
+        // With people listed, each takes one customer at a time: they are how many can be booked at once.
+        ServiceBooking::saveTeam($db, $courtId, !empty($clean['people']) ? count($clean['people']) : $clean['at_once']);
+        if (array_key_exists('people', $clean)) AppointmentPeople::save($db, $courtId, $clean['people']);
+        if (array_key_exists('gap_minutes', $clean)) AppointmentPeople::saveGap($db, $courtId, $clean['gap_minutes']);
         $db->prepare('UPDATE courts SET open_time = ?, close_time = ? WHERE id = ?')->execute([$clean['open_time'] . ':00', $clean['close_time'] . ':00', $courtId]);
         $db->prepare('UPDATE booking_profiles SET closed_days = ?, instant_booking = 1 WHERE court_id = ?')->execute([$clean['closed_days'] !== '' ? $clean['closed_days'] : null, $courtId]);
-    }
-
-    /** Appointments going on over [from, to): [start, end] pairs. */
-    private static function intervals(PDO $db, int $courtId, string $from, string $to, ?int $except = null): array
-    {
-        $stmt = $db->prepare("SELECT start_time, end_time FROM bookings WHERE court_id = ? AND status = 'confirmed' AND start_time < ? AND end_time > ?" . ($except ? ' AND id <> ?' : ''));
-        $stmt->execute(array_merge([$courtId, $to, $from], $except ? [$except] : []));
-        return array_map(fn($r) => [$r['start_time'], $r['end_time']], $stmt->fetchAll(PDO::FETCH_ASSOC));
+        if (array_key_exists('tokens', $clean)) {
+            $db->prepare('UPDATE booking_profiles SET token_setup = ? WHERE court_id = ?')->execute([!empty($clean['tokens']) ? json_encode($clean['tokens']) : null, $courtId]);
+        }
     }
 
     /** A business customers can book appointments with, with its hours; null when not. */
     public static function place(PDO $db, int $courtId): ?array
     {
-        $stmt = $db->prepare('SELECT c.*, p.closed_days FROM courts c JOIN booking_profiles p ON p.court_id = c.id WHERE c.id = ?');
+        $stmt = $db->prepare('SELECT c.*, p.closed_days, p.details, p.token_setup FROM courts c JOIN booking_profiles p ON p.court_id = c.id WHERE c.id = ?');
         $stmt->execute([$courtId]);
         $court = $stmt->fetch(PDO::FETCH_ASSOC);
         return $court && self::isAppointment($court['category']) ? $court : null;
     }
 
     /** GET /places/:id/slots: start times on a date for the picked services. */
-    public static function slots(PDO $db, array $court, string $date, mixed $serviceIds, string $now, bool $team = false): array
+    public static function slots(PDO $db, array $court, string $date, mixed $serviceIds, string $now, bool $team = false, mixed $person = null): array
     {
         self::checkDate($date, $now, $team);
+        // A token clinic gives tokens by session (GET /places/:id/tokens), not times.
+        if (ClinicToken::setupOf($court['category'] ?? null, $court['token_setup'] ?? null)) {
+            return ['date' => $date, 'dropoff' => false, 'minutes' => 0, 'total' => 0, 'items' => [], 'times' => [], 'closed' => 'tokens'];
+        }
         $picked = self::pickItems(self::menu($db, (int)$court['id']), $serviceIds);
         $open = self::hhmm($court['open_time'] ?? null, self::OPEN);
         $close = self::hhmm($court['close_time'] ?? null, self::CLOSE);
@@ -283,12 +376,31 @@ final class Appointment
         if (in_array((int)date('w', strtotime($date)), $closed, true)) $why = 'closed';
         elseif (ServiceBooking::blocked($db, (int)$court['id'], $dayStart, $dayEnd)) $why = 'not_taking';
         $space = ServiceBooking::team($db, (int)$court['id']);
+        $people = AppointmentPeople::list($db, (int)$court['id']);
+        $personId = self::personAsked($people, $person);
+        $gap = AppointmentPeople::gap($db, (int)$court['id']);
+        $rows = AppointmentPeople::rows($db, (int)$court['id'], $dayStart, $dayEnd);
         // The business can fit a walk-in in now; a customer books from LEAD_MINUTES ahead.
-        $times = $why ? [] : self::startTimes($date, $open, $close, $picked['minutes'], $closed, self::intervals($db, (int)$court['id'], $dayStart, $dayEnd),
-            (int)($space['capacity'] ?? 1), $now, $team ? -self::STEP_MINUTES : self::LEAD_MINUTES);
+        $times = $why ? [] : self::startTimesBy($date, $open, $close, $picked['minutes'], $closed,
+            fn($start, $end) => AppointmentPeople::freeAt($rows, $start, $end, $gap, $people, $personId, (int)($space['capacity'] ?? 1)),
+            $now, $team ? -self::STEP_MINUTES : self::LEAD_MINUTES);
+        if (!$people) $times = array_map(fn($t) => ['time' => $t['time'], 'free' => $t['free']], $times);
+        // A fasting test and the like: customers start by the service's "book before" time.
+        if (!$team && $picked['latest_start'] !== null) $times = array_values(array_filter($times, fn($t) => $t['time'] <= $picked['latest_start']));
+        // A vehicle is dropped off on the hour or half hour; the shop's team can take one any time.
+        if (!$team && self::isDropOff($court['category'] ?? null)) $times = array_values(array_filter($times, fn($t) => self::minutesOf($t['time']) % self::DROPOFF_STEP === 0));
         if (!$why && !$times) $why = substr($now, 0, 10) === $date ? 'too_late' : 'too_long';
-        return ['date' => $date, 'minutes' => $picked['minutes'], 'total' => $picked['paise'] / 100, 'items' => $picked['items'],
-            'open_time' => $open, 'close_time' => $close, 'times' => $times, 'closed' => $why];
+        return ['date' => $date, 'dropoff' => self::isDropOff($court['category'] ?? null), 'minutes' => $picked['minutes'], 'total' => $picked['paise'] / 100, 'items' => $picked['items'],
+            'open_time' => $open, 'close_time' => $close, 'times' => $times, 'closed' => $why,
+            'people' => $people, 'person' => $personId, 'gap_minutes' => $gap, 'latest_start' => $picked['latest_start']];
+    }
+
+    /** The person a customer asked for: their id, or null for anyone free. */
+    private static function personAsked(array $people, mixed $person): ?int
+    {
+        if ($person === null || $person === '' || $person === 'any' || $person === 0 || $person === '0') return null;
+        if (!is_numeric($person) || !in_array((int)$person, array_column($people, 'id'), true)) throw new InvalidArgumentException('Choose someone from the list, or anyone free');
+        return (int)$person;
     }
 
     private static function checkDate(string $date, string $now, bool $team): void
@@ -315,6 +427,7 @@ final class Appointment
             if (!VenuePublicationPolicy::bookable($court)) throw new InvalidArgumentException(VenuePublicationPolicy::closedMessage($court));
             if ((int)$court['owner_id'] === (int)$user['id']) throw new InvalidArgumentException('This is your own business');
         }
+        if (ClinicToken::setupOf($court['category'] ?? null, $court['token_setup'] ?? null)) throw new InvalidArgumentException('This clinic gives tokens. Choose a session.');
         $date = (string)($b['date'] ?? '');
         self::checkDate($date, $now, $asTeam);
         $time = self::hhmm($b['time'] ?? null, '');
@@ -329,8 +442,17 @@ final class Appointment
             $phone = preg_replace('/\D/', '', (string)($b['customer_phone'] ?? ''));
             if ($phone !== '' && strlen($phone) !== 10) throw new InvalidArgumentException('The mobile number has 10 digits');
         }
+        $dropOff = self::isDropOff($court['category'] ?? null);
+        $pickup = null;
+        if ($dropOff && isset($b['pickup'])) {
+            $pickup = self::cleanPickup($b['pickup']);
+            if ($pickup && !self::offersPickup($court['category'], $court['details'] ?? null)) throw new InvalidArgumentException('This business does not offer pickup');
+        }
         $startMin = self::minutesOf($time);
-        if (!$asTeam && $startMin % self::STEP_MINUTES !== 0) throw new InvalidArgumentException('Choose one of the times shown');
+        if (!$asTeam && $picked['latest_start'] !== null && $time > $picked['latest_start']) {
+            throw new InvalidArgumentException('Book this by ' . date('g:i A', strtotime($picked['latest_start'])) . '. Choose an earlier time.');
+        }
+        if (!$asTeam && $startMin % ($dropOff ? self::DROPOFF_STEP : self::STEP_MINUTES) !== 0) throw new InvalidArgumentException('Choose one of the times shown');
         [$start, $end] = self::window($date, $startMin, $picked['minutes']);
         $open = self::minutesOf(self::hhmm($court['open_time'] ?? null, self::OPEN));
         $close = self::minutesOf(self::hhmm($court['close_time'] ?? null, self::CLOSE), true);
@@ -353,27 +475,37 @@ final class Appointment
             }
             $team = ServiceBooking::team($db, $courtId);
             if (!$team) throw new DomainException('This business is not set up for appointments yet', 409);
-            if (ServiceBooking::peak(self::intervals($db, $courtId, $start, $end), $start, $end) >= max(1, (int)$team['capacity'])) {
-                throw new DomainException($asTeam ? 'Every chair is taken at that time' : 'That time was just taken. Choose another.', 409);
+            $people = AppointmentPeople::list($db, $courtId);
+            $asked = self::personAsked($people, $b['person_id'] ?? null);
+            $gap = AppointmentPeople::gap($db, $courtId);
+            $rows = AppointmentPeople::rows($db, $courtId, date('Y-m-d H:i:s', strtotime($start) - 1440 * 60), date('Y-m-d H:i:s', strtotime($end) + 1440 * 60));
+            $who = AppointmentPeople::freeAt($rows, $start, $end, $gap, $people, $asked, (int)$team['capacity']);
+            if ($who === null) {
+                $name = $asked !== null ? array_column($people, 'name', 'id')[$asked] : null;
+                throw new DomainException($name !== null ? "$name is busy at that time. Choose another time, or anyone free." : ($asTeam ? 'Every chair is taken at that time' : 'That time was just taken. Choose another.'), 409);
             }
+            $personId = is_int($who) ? $who : null;
             $db->prepare("INSERT INTO bookings (user_id, court_id, sub_court_id, start_time, end_time, type, total_price, status, payment_status, collection_method,
-                    guest_name, guest_phone, notes, event_type, items) VALUES (?, ?, ?, ?, ?, 'appointment', ?, 'confirmed', 'pending', 'pay_at_venue', ?, ?, ?, ?, ?)")
+                    guest_name, guest_phone, notes, event_type, items, pickup_address, drop_back, person_id) VALUES (?, ?, ?, ?, ?, 'appointment', ?, 'confirmed', 'pending', 'pay_at_venue', ?, ?, ?, ?, ?, ?, ?, ?)")
                 ->execute([(int)$user['id'], $courtId, (int)$team['id'], $start, $end, $picked['paise'] / 100, $name, $phone !== '' ? $phone : null,
-                    $note !== '' ? $note : null, mb_substr(self::itemsLine($picked['items']), 0, 120), json_encode($picked['items'])]);
+                    $note !== '' ? $note : null, mb_substr(self::itemsLine($picked['items']), 0, 120), json_encode($picked['items']),
+                    $pickup['address'] ?? null, !empty($pickup['drop']) ? 1 : 0, $personId]);
             $id = (int)$db->lastInsertId();
         } finally {
             SlotLock::release($db, $courtId);
         }
         if (!$asTeam) {
-            self::tell($db, (int)$court['owner_id'], 'New appointment: ' . self::itemsLine($picked['items']),
-                ($user['name'] ?? 'A customer') . ', ' . date('D j M, g:i A', strtotime($start)), $courtId, $id);
+            self::tell($db, (int)$court['owner_id'], ($dropOff ? 'New drop-off: ' : 'New appointment: ') . self::itemsLine($picked['items']),
+                ($user['name'] ?? 'A customer') . ', ' . date('D j M, g:i A', strtotime($start))
+                . ($personId !== null ? ' with ' . array_column($people, 'name', 'id')[$personId] . ($asked === null ? ' (anyone free)' : '') : '')
+                . ($pickup ? '. Pickup from ' . $pickup['address'] : ''), $courtId, $id);
         }
         return self::view($db, self::find($db, $id), $asTeam ? 'team' : 'customer');
     }
 
     public static function find(PDO $db, int $id): ?array
     {
-        $stmt = $db->prepare("SELECT b.*, c.name AS place, c.owner_id, c.category, c.location, c.lat, c.lng, c.contact_phone, u.name AS user_name, u.phone AS user_phone
+        $stmt = $db->prepare("SELECT b.*, c.name AS place, c.owner_id, c.category, c.location, c.lat, c.lng, c.contact_phone, (SELECT token_setup FROM booking_profiles bp WHERE bp.court_id = c.id) AS token_setup, (SELECT name FROM appointment_people ap WHERE ap.id = b.person_id) AS person_name, u.name AS user_name, u.phone AS user_phone
             FROM bookings b JOIN courts c ON c.id = b.court_id LEFT JOIN users u ON u.id = b.user_id WHERE b.id = ? AND b.type = 'appointment'");
         $stmt->execute([$id]);
         return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
@@ -417,12 +549,33 @@ final class Appointment
         $a = self::find($db, $id);
         if (!$a || self::role($db, $a, $user) !== 'team') throw new DomainException('Appointment not found', 404);
         if (!in_array($as, self::MARKS, true)) throw new InvalidArgumentException('Mark it arrived, done or no-show');
+        if ($as === 'ready' && !self::isDropOff($a['category'])) throw new InvalidArgumentException('Mark it arrived, done or no-show');
         if ($a['status'] !== 'confirmed') throw new DomainException('This appointment is cancelled', 409);
         $now = DayBooking::now();
         if ($as === 'no_show' && $a['start_time'] > $now) throw new DomainException('Mark a no-show once the time has started', 409);
         if ($as !== 'no_show' && strtotime($a['start_time']) - 3600 > strtotime($now)) throw new DomainException('Mark it on the day, from an hour before', 409);
         // Done means paid at the business: it counts in the owner's desk total from now. A payment already recorded keeps its time.
         $db->prepare("UPDATE bookings SET attendance = ?, collected_at = CASE WHEN collection_method IN ('cash', 'external_upi') THEN collected_at ELSE ? END WHERE id = ?")->execute([$as, $as === 'done' ? $now : null, $id]);
+        if ($as === 'ready' && ($a['guest_name'] ?? null) === null) {
+            self::tell($db, (int)$a['user_id'], $a['place'] . ': your vehicle is ready',
+                (int)$a['drop_back'] === 1 ? "{$a['event_type']} is done. It will be brought back to you." : "{$a['event_type']} is done. Collect it and pay at the shop.", (int)$a['court_id'], $id);
+        }
+        return self::view($db, self::find($db, $id), 'team');
+    }
+
+    /** POST /appointments/:id/ready-by {ready_by}: the business says when a vehicle will be ready; the customer is told. */
+    public static function setReadyBy(PDO $db, int $id, array $user, mixed $readyBy): array
+    {
+        $a = self::find($db, $id);
+        if (!$a || self::role($db, $a, $user) !== 'team') throw new DomainException('Appointment not found', 404);
+        if (!self::isDropOff($a['category'])) throw new InvalidArgumentException('Only vehicle drop-offs have a ready-by time');
+        if ($a['status'] !== 'confirmed') throw new DomainException('This appointment is cancelled', 409);
+        $at = self::cleanReadyBy($readyBy, $a['start_time']);
+        $db->prepare('UPDATE bookings SET ready_by = ? WHERE id = ?')->execute([$at, $id]);
+        if (($a['guest_name'] ?? null) === null) {
+            $day = substr($at, 0, 10) === substr($a['start_time'], 0, 10) ? date('g:i A', strtotime($at)) : date('D j M, g:i A', strtotime($at));
+            self::tell($db, (int)$a['user_id'], $a['place'] . ": ready by $day", "{$a['event_type']}. We will tell you when it is ready.", (int)$a['court_id'], $id);
+        }
         return self::view($db, self::find($db, $id), 'team');
     }
 
@@ -430,15 +583,17 @@ final class Appointment
     public static function day(PDO $db, array $court, string $date): array
     {
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) throw new InvalidArgumentException('Choose a date');
-        $stmt = $db->prepare("SELECT b.*, c.name AS place, c.owner_id, c.category, c.location, c.lat, c.lng, c.contact_phone, u.name AS user_name, u.phone AS user_phone
+        $stmt = $db->prepare("SELECT b.*, c.name AS place, c.owner_id, c.category, c.location, c.lat, c.lng, c.contact_phone, (SELECT token_setup FROM booking_profiles bp WHERE bp.court_id = c.id) AS token_setup, (SELECT name FROM appointment_people ap WHERE ap.id = b.person_id) AS person_name, u.name AS user_name, u.phone AS user_phone
             FROM bookings b JOIN courts c ON c.id = b.court_id LEFT JOIN users u ON u.id = b.user_id
             WHERE b.court_id = ? AND b.type = 'appointment' AND b.start_time >= ? AND b.start_time < ? ORDER BY b.start_time, b.id");
         $stmt->execute([(int)$court['id'], "$date 00:00:00", date('Y-m-d', strtotime("$date +1 day")) . ' 00:00:00']);
         $rows = array_map(fn($a) => self::view($db, $a, 'team'), $stmt->fetchAll(PDO::FETCH_ASSOC));
         $live = array_filter($rows, fn($r) => $r['status'] === 'confirmed');
+        // A token clinic: each session's queue, with who is in now and Call next.
+        $queues = ClinicToken::setupOf($court['category'] ?? null, $court['token_setup'] ?? null) ? ClinicToken::day($db, $court, $date, DayBooking::now(), true)['sessions'] : null;
         $closed = in_array((int)date('w', strtotime($date)), self::closedList($court['closed_days'] ?? null), true);
         return [
-            'date' => $date, 'appointments' => $rows,
+            'date' => $date, 'appointments' => $rows, 'queues' => $queues,
             'count' => count($live), 'total' => array_sum(array_column($live, 'total')),
             'done' => count(array_filter($live, fn($r) => $r['attendance'] === 'done')),
             'closed' => $closed,
@@ -457,7 +612,7 @@ final class Appointment
     public static function mine(PDO $db, array $user): array
     {
         $now = DayBooking::now();
-        $stmt = $db->prepare("SELECT b.*, c.name AS place, c.owner_id, c.category, c.location, c.lat, c.lng, c.contact_phone, NULL AS user_name, NULL AS user_phone
+        $stmt = $db->prepare("SELECT b.*, c.name AS place, c.owner_id, c.category, c.location, c.lat, c.lng, c.contact_phone, (SELECT token_setup FROM booking_profiles bp WHERE bp.court_id = c.id) AS token_setup, (SELECT name FROM appointment_people ap WHERE ap.id = b.person_id) AS person_name, NULL AS user_name, NULL AS user_phone
             FROM bookings b JOIN courts c ON c.id = b.court_id
             WHERE b.user_id = ? AND b.type = 'appointment' AND b.guest_name IS NULL ORDER BY b.start_time DESC LIMIT 100");
         $stmt->execute([(int)$user['id']]);
@@ -481,6 +636,16 @@ final class Appointment
             'location' => $a['location'], 'lat' => $a['lat'], 'lng' => $a['lng'], 'contact_phone' => $a['contact_phone'],
             'created_at' => $a['created_at'],
         ] + PlaceLook::of($db, (int)$a['court_id']);
+        if (($token = ClinicToken::viewPart($db, $a)) !== null) $out['token'] = $token;
+        // The person serving them, at a salon that lists its people.
+        if (($a['person_name'] ?? null) !== null) $out['person'] = ['id' => (int)$a['person_id'], 'name' => $a['person_name']];
+        if (self::isDropOff($a['category'])) {
+            // The business's own time once set, else the end of the work as an estimate.
+            $out['dropoff'] = true;
+            $out['ready_by'] = ($a['ready_by'] ?? null) ?: $a['end_time'];
+            $out['ready_set'] = ($a['ready_by'] ?? null) !== null;
+            $out['pickup'] = ($a['pickup_address'] ?? null) !== null ? ['address' => $a['pickup_address'], 'drop' => (int)($a['drop_back'] ?? 0) === 1] : null;
+        }
         if ($role === 'team') {
             $walkIn = ($a['guest_name'] ?? null) !== null;
             $out['source'] = $walkIn ? 'business' : 'app';
@@ -502,6 +667,12 @@ final class Appointment
             if ($sent) $n++;
         }
         return $n;
+    }
+
+    /** A notification and a push about one appointment, for ClinicToken too. */
+    public static function notify(PDO $db, int $userId, string $title, string $body, int $courtId, int $id): void
+    {
+        self::tell($db, $userId, $title, $body, $courtId, $id);
     }
 
     private static function tell(PDO $db, int $userId, string $title, string $body, int $courtId, int $id): void

@@ -3,9 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../screens/app_shell.dart';
 import '../screens/owner/owner_copy.dart';
+import '../screens/owner/booking_detail_screen.dart';
 import '../screens/login/login_screen.dart';
 import '../screens/owner/owner_dashboard_screen.dart';
 import '../screens/owner/venue_detail_screen.dart';
+import '../screens/owner/business_calendar.dart';
 import '../screens/owner/edit_venue_screen.dart';
 import '../screens/owner/manage_plans_screen.dart';
 import '../screens/owner/venue_earnings_screen.dart';
@@ -15,11 +17,11 @@ import '../screens/owner/venue_members_screen.dart';
 import '../screens/owner/staff_screen.dart';
 import '../screens/owner/pricing_screen.dart';
 import '../screens/owner/offers_screen.dart';
-import '../screens/owner/calendar_screen.dart';
 import '../screens/owner/block_slots_screen.dart';
 import '../screens/chat/chat_screen.dart';
 import '../screens/chat/chat_threads_screen.dart';
 import '../screens/notifications/notifications_screen.dart';
+import '../screens/owner/customer_help_screen.dart';
 import '../screens/owner/scan_check_in_screen.dart';
 import '../screens/admin/admin_screen.dart';
 import '../screens/admin/ledger_screen.dart';
@@ -52,7 +54,7 @@ CustomTransitionPage<void> _slideFadePage(Widget child, GoRouterState state) {
     key: state.pageKey,
     // Keyed by path: going from /courts/1 to /courts/2 reuses the page, and without
     // this the screen kept showing the first id's data.
-    child: KeyedSubtree(key: ValueKey(state.uri.path), child: child),
+    child: KeyedSubtree(key: ValueKey(state.uri.path), child: _BackHome(child: child)),
     transitionDuration: const Duration(milliseconds: 320),
     reverseTransitionDuration: const Duration(milliseconds: 280),
     transitionsBuilder: pushPageTransition,
@@ -107,7 +109,8 @@ GoRouter createOwnerRouter(AuthProvider auth) {
       ),
       GoRoute(
         path: '/venues/:id/calendar',
-        builder: (_, state) => CalendarScreen(
+        // Each kind of business gets its own calendar: a caterer's month, a salon's day, court hours for sports.
+        builder: (_, state) => BusinessCalendarScreen(
           courtId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
         ),
       ),
@@ -185,8 +188,19 @@ GoRouter createOwnerRouter(AuthProvider auth) {
         ),
       ),
 
+      // One booking, opened from a "Did they come?" notice.
+      GoRoute(
+        path: '/booking/:id',
+        builder: (_, state) => BookingDetailScreen(bookingId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0),
+      ),
+
       // Notifications
       GoRoute(path: '/notifications', builder: (context, state) => const NotificationsScreen()),
+      // A customer's help chat, opened from its push.
+      GoRoute(
+        path: '/help/:id',
+        builder: (context, state) => CustomerHelpChatScreen(chatId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0),
+      ),
       GoRoute(path: '/scan', pageBuilder: (_, state) => _slideFadePage(const ScanCheckInScreen(), state)),
 
       // Admin
@@ -202,4 +216,23 @@ GoRouter createOwnerRouter(AuthProvider auth) {
       ),
     ],
   );
+}
+
+/// A page opened with nothing under it (from a notification) goes back to the first tab
+/// instead of closing the app.
+class _BackHome extends StatelessWidget {
+  const _BackHome({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final below = Navigator.of(context).canPop();
+    return PopScope(
+      canPop: below,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) GoRouter.of(context).go('/');
+      },
+      child: child,
+    );
+  }
 }

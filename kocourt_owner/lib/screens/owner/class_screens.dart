@@ -169,12 +169,17 @@ class _ClassBatchesScreenState extends State<ClassBatchesScreen> {
                     Text(
                       [
                         _seats(b),
-                        otf('{0} a month', [rupees(b['fee'])]),
+                        b['course'] is Map ? otf('{0} for the course', [rupees(b['fee'])]) : otf('{0} a month', [rupees(b['fee'])]),
                         if (b['mode'] == 'online') ot('Online'),
                         if ('${b['for_whom'] ?? ''}'.isNotEmpty) '${b['for_whom']}',
                       ].join(' · '),
                       style: const TextStyle(color: AppColors.textSecondary),
                     ),
+                    if (courseLine(b, ot).isNotEmpty || plansLine(b, ot, rupees).isNotEmpty || trialLine(b, ot, rupees).isNotEmpty)
+                      Text(
+                        [courseLine(b, ot), plansLine(b, ot, rupees), trialLine(b, ot, rupees)].where((x) => x.isNotEmpty).join(' · '),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
                   ],
                 ),
               ),
@@ -210,10 +215,21 @@ class _BatchSheetState extends State<BatchSheet> {
   late String? _startsOn = widget.batch?['starts_on'] as String?;
   late bool _open = widget.batch?['status'] != 'closed';
   bool _busy = false;
+  // Gyms: 3, 6 and 12 months for one price, freezing, and a trial day.
+  late final Map<int, TextEditingController> _plans = {
+    for (final m in planMonths) m: TextEditingController(text: planPricesOf(widget.batch)[m] ?? ''),
+  };
+  late final _freeze = TextEditingController(text: '${widget.batch?['freeze_days'] ?? 0}');
+  late bool _trialOn = widget.batch?['trial'] is Map;
+  late final _trialFee = TextEditingController(text: widget.batch?['trial'] is Map ? '${((widget.batch!['trial'] as Map)['fee'] as num?)?.round() ?? 0}' : '');
+  // Driving schools, music and dance: a course of a set number of classes for one price.
+  late bool _courseOn = widget.batch?['course'] is Map;
+  late final _sessions = TextEditingController(text: widget.batch?['course'] is Map ? '${(widget.batch!['course'] as Map)['sessions'] ?? ''}' : '');
+  late final _courseNote = TextEditingController(text: widget.batch?['course'] is Map ? '${(widget.batch!['course'] as Map)['note'] ?? ''}' : '');
 
   @override
   void dispose() {
-    for (final c in [_name, _forWhom, _seats, _fee]) {
+    for (final c in [_name, _forWhom, _seats, _fee, _freeze, _trialFee, _sessions, _courseNote, ..._plans.values]) {
       c.dispose();
     }
     super.dispose();
@@ -257,10 +273,21 @@ class _BatchSheetState extends State<BatchSheet> {
       context.toastError(ot(r.error!));
       return;
     }
+    final p = batchPlanFields(prices: {for (final e in _plans.entries) e.key: e.value.text}, freezeDays: _freeze.text, trialOn: _trialOn, trialFee: _trialFee.text);
+    if (p.error != null) {
+      final months = RegExp(r'\d+ months').hasMatch(p.error!) ? RegExp(r'\d+').firstMatch(p.error!)!.group(0)! : null;
+      context.toastError(months != null ? otf('Give the price for {0} months in rupees', [months]) : ot(p.error!));
+      return;
+    }
+    final c = courseFields(on: _courseOn, sessions: _sessions.text, note: _courseNote.text);
+    if (c.error != null) {
+      context.toastError(ot(c.error!));
+      return;
+    }
     setState(() => _busy = true);
     try {
       final id = widget.batch?['id'];
-      await Api().post(id == null ? '/places/${widget.courtId}/batches' : '/batches/$id', data: r.body);
+      await Api().post(id == null ? '/places/${widget.courtId}/batches' : '/batches/$id', data: {...r.body!, ...p.body!, ...c.body!});
       if (!mounted) return;
       HapticFeedback.mediumImpact();
       context.toastSuccess(id == null ? ot('Batch added.') : ot('Batch saved.'));
@@ -315,7 +342,7 @@ class _BatchSheetState extends State<BatchSheet> {
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: AppTextField(controller: _fee, label: ot('Fee a month (₹)'), keyboardType: TextInputType.number),
+              child: AppTextField(controller: _fee, label: _courseOn ? ot('Course fee (₹)') : ot('Fee a month (₹)'), keyboardType: TextInputType.number),
             ),
           ],
         ),
@@ -339,6 +366,45 @@ class _BatchSheetState extends State<BatchSheet> {
             if (_startsOn != null) IconButton(tooltip: ot('Already running'), onPressed: () => setState(() => _startsOn = null), icon: const Icon(Icons.close)),
           ],
         ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(ot('A course of set classes')),
+          subtitle: Text(ot('Like 15 driving classes for one price, paid once. You mark each class done.')),
+          value: _courseOn,
+          onChanged: (v) => setState(() => _courseOn = v),
+        ),
+        if (_courseOn) ...[
+          AppTextField(controller: _sessions, label: ot('Number of classes'), keyboardType: TextInputType.number),
+          AppTextField(controller: _courseNote, label: ot('What it includes (optional)'), hint: ot('LLR included, study material…'), maxLength: 120),
+        ],
+        if (!_courseOn) ...[
+        Text(ot('Longer plans (optional)'), style: const TextStyle(fontWeight: FontWeight.w700)),
+        Text(ot('For gyms: members pay for 3, 6 or 12 months at once, usually for less.'), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        Row(
+          children: [
+            for (final m in planMonths) ...[
+              if (m != planMonths.first) const SizedBox(width: 8),
+              Expanded(
+                child: AppTextField(controller: _plans[m]!, label: otf('{0} months (₹)', ['$m']), keyboardType: TextInputType.number),
+              ),
+            ],
+          ],
+        ),
+        AppTextField(
+          controller: _freeze,
+          label: ot('Freeze days allowed'),
+          helperText: ot('A paid member can pause for this many days each time they pay. 0 for none.'),
+          keyboardType: TextInputType.number,
+        ),
+        ],
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(ot('Offer a trial day')),
+          subtitle: Text(ot('One trial per person, on a class day in the next two weeks.')),
+          value: _trialOn,
+          onChanged: (v) => setState(() => _trialOn = v),
+        ),
+        if (_trialOn) AppTextField(controller: _trialFee, label: ot('Trial price (₹)'), helperText: ot('0 for free, up to ₹2000. Paid at the class.'), keyboardType: TextInputType.number),
         if (editing)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -365,6 +431,7 @@ class BatchStudentsScreen extends StatefulWidget {
 
 class _BatchStudentsScreenState extends State<BatchStudentsScreen> {
   List<Map<String, dynamic>>? _students;
+  List<Map<String, dynamic>> _trials = const [];
   String? _error;
   int? _busy;
 
@@ -377,14 +444,55 @@ class _BatchStudentsScreenState extends State<BatchStudentsScreen> {
   Future<void> _load() async {
     try {
       final res = await Api().get('/batches/${widget.batch['id']}/students');
+      var trials = _trials;
+      try {
+        final t = await Api().get('/places/${widget.batch['place_id']}/trials');
+        trials = [for (final r in rowsOf(t.data, 'trials')) if (r['batch_id'] == widget.batch['id']) r];
+      } catch (_) {
+        // Trials are extra: the students still show.
+      }
       if (!mounted) return;
       setState(() {
         _students = rowsOf(res.data, 'students');
+        _trials = trials;
         _error = null;
       });
     } catch (e) {
       if (mounted) setState(() => _error = Api.failureMessage(e, fallback: ot('Could not load the students.')));
     }
+  }
+
+  Widget _trialCard(Map<String, dynamic> t) {
+    final who = t['customer'] is Map ? t['customer'] as Map : const {};
+    final phone = '${who['phone'] ?? ''}';
+    final fee = (t['fee'] as num?) ?? 0;
+    return Card(
+      margin: const EdgeInsets.only(top: 6),
+      child: ListTile(
+        title: Text('${t['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text([otDay(DateTime.parse('${t['date']}')), fee > 0 ? otf('Trial {0}', [rupees(fee)]) : ot('Free trial')].join(' · ')),
+        trailing: Wrap(
+          children: [
+            if (phone.isNotEmpty) IconButton(tooltip: ot('Call'), onPressed: () => launchUrl(Uri.parse('tel:$phone')), icon: const Icon(Icons.call_outlined)),
+            if (widget.canEdit && t['can_cancel'] == true)
+              IconButton(tooltip: ot('Cancel trial'), onPressed: _busy == -(t['id'] as int) ? null : () => _cancelTrial(t), icon: const Icon(Icons.close)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _cancelTrial(Map<String, dynamic> t) async {
+    setState(() => _busy = -(t['id'] as int));
+    try {
+      await Api().post('/trials/${t['id']}/cancel', data: const {});
+      if (!mounted) return;
+      context.toastSuccess(ot('Trial cancelled.'));
+      await _load();
+    } catch (e) {
+      if (mounted) context.toastError(Api.failureMessage(e, fallback: ot('Could not save.')));
+    }
+    if (mounted) setState(() => _busy = null);
   }
 
   Future<void> _add() async {
@@ -423,6 +531,11 @@ class _BatchStudentsScreenState extends State<BatchStudentsScreen> {
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
+                  if (_trials.isNotEmpty) ...[
+                    Text(ot('Trials coming'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    for (final t in _trials) _trialCard(t),
+                    const SizedBox(height: 8),
+                  ],
                   if (students.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(32),
@@ -479,6 +592,76 @@ class StudentCard extends StatelessWidget {
     onBusy(false);
   }
 
+  /// A course class is done ([undo]: take the last one back).
+  Future<void> _classDone(BuildContext context, bool undo) async {
+    onBusy(true);
+    try {
+      await Api().post('/students/${student['id']}/class-done', data: {'undo': undo});
+      if (!context.mounted) return;
+      HapticFeedback.selectionClick();
+      context.toastSuccess(undo ? ot('Taken back.') : ot('Class marked done.'));
+      await onChanged();
+    } catch (e) {
+      if (context.mounted) context.toastError(Api.failureMessage(e, fallback: ot('Could not save.')));
+    }
+    onBusy(false);
+  }
+
+  /// A member asks at the desk to pause: from today or tomorrow, for some days.
+  Future<void> _freeze(BuildContext context) async {
+    final left = ((student['freeze'] as Map?)?['left'] as num?)?.toInt() ?? 0;
+    final days = TextEditingController(text: '${left < 7 ? left : 7}');
+    var tomorrow = false;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, setLocal) => AlertDialog(
+          title: Text(otf('Freeze {0}?', ['${student['student']}'])),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(otf('Up to {0} days. The paid-until day moves on by the days frozen.', ['$left'])),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                children: [
+                  ChoiceChip(label: Text(ot('From today')), selected: !tomorrow, onSelected: (_) => setLocal(() => tomorrow = false)),
+                  ChoiceChip(label: Text(ot('From tomorrow')), selected: tomorrow, onSelected: (_) => setLocal(() => tomorrow = true)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              AppTextField(controller: days, label: ot('Days'), keyboardType: TextInputType.number),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: Text(ot('Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(ot('Freeze'))),
+          ],
+        ),
+      ),
+    );
+    final typed = days.text;
+    days.dispose();
+    if (ok != true || !context.mounted) return;
+    final now = DateTime.now();
+    final r = freezeBody(from: _ymd(tomorrow ? now.add(const Duration(days: 1)) : now), days: typed, left: left);
+    if (r.error != null) {
+      context.toastError(otf('Freeze for 1 to {0} days', ['$left']));
+      return;
+    }
+    onBusy(true);
+    try {
+      await Api().post('/students/${student['id']}/freeze', data: r.body);
+      if (!context.mounted) return;
+      context.toastSuccess(ot('Frozen.'));
+      await onChanged();
+    } catch (e) {
+      if (context.mounted) context.toastError(Api.failureMessage(e, fallback: ot('Could not save.')));
+    }
+    onBusy(false);
+  }
+
   Future<void> _remove(BuildContext context) async {
     final reason = TextEditingController();
     final fromApp = student['source'] == 'app';
@@ -526,6 +709,9 @@ class StudentCard extends StatelessWidget {
     final state = '${s['fee_state']}';
     final due = DateTime.tryParse('${s['due_on'] ?? ''}');
     final late = state == 'due' || state == 'overdue';
+    final months = (s['plan_months'] as num?)?.toInt() ?? 1;
+    final f = s['freeze'];
+    final frozen = f is Map && f['until'] != null ? f : null;
     final feeLine = switch (state) {
       'paid' => due == null ? ot('Paid') : otf('Paid until {0}', [otDay(due, relative: false)]),
       'first' => due == null ? ot(feeWord(state)) : otf('First fee on {0}', [otDay(due, relative: false)]),
@@ -551,11 +737,21 @@ class StudentCard extends StatelessWidget {
               style: TextStyle(color: state == 'overdue' ? AppColors.error : (late ? AppColors.accentDark : AppColors.secondary), fontWeight: FontWeight.w700),
             ),
             if (showBatch) Text('${s['batch']}', style: const TextStyle(color: AppColors.textSecondary)),
+            if (courseProgress(s, ot).isNotEmpty) Text(courseProgress(s, ot), style: const TextStyle(fontWeight: FontWeight.w700)),
+            if (frozen != null)
+              Text(
+                otf('Frozen {0} to {1}', [otDay(DateTime.parse('${frozen['from']}'), relative: false), otDay(DateTime.parse('${frozen['until']}'), relative: false)]),
+                style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w700),
+              ),
             Text(
               [
                 otf('Parent: {0}', ['${parent['name'] ?? '-'}']),
                 if (s['source'] == 'business') ot('By phone'),
-                otf('{0} a month', [rupees(s['fee'])]),
+                s['course'] is Map
+                    ? otf('{0} for the course', [rupees(s['fee'])])
+                    : months > 1
+                    ? otf('{0}-month plan {1}', ['$months', rupees(s['plan_fee'])])
+                    : otf('{0} a month', [rupees(s['fee'])]),
               ].join(' · '),
               style: const TextStyle(color: AppColors.textSecondary),
             ),
@@ -568,11 +764,17 @@ class StudentCard extends StatelessWidget {
                     icon: const Icon(Icons.call_outlined, size: 18),
                     label: Text(ot('Call')),
                   ),
-                if (canEdit && (s['fee'] as num? ?? 0) > 0)
+                if (canEdit && s['course'] is Map && s['state'] == 'active')
+                  TextButton(onPressed: busy ? null : () => _classDone(context, false), child: Text(ot('Class done'))),
+                if (canEdit && s['course'] is Map && ((s['course'] as Map)['done'] as num? ?? 0) > 0)
+                  TextButton(onPressed: busy ? null : () => _classDone(context, true), child: Text(ot('Undo last class'))),
+                if (canEdit && (s['fee'] as num? ?? 0) > 0 && !(s['course'] is Map && state == 'paid'))
                   TextButton(
                     onPressed: busy ? null : () => _paid(context),
                     child: Text(late || state == 'first' ? ot('Mark fee paid') : ot('Paid next month')),
                   ),
+                if (canEdit && s['can_freeze'] == true)
+                  TextButton(onPressed: busy ? null : () => _freeze(context), child: Text(ot('Freeze'))),
                 if (canEdit)
                   TextButton(
                     onPressed: busy ? null : () => _remove(context),
@@ -604,6 +806,7 @@ class _AddStudentSheetState extends State<AddStudentSheet> {
   final _phone = TextEditingController();
   bool _paid = false;
   bool _busy = false;
+  int _plan = 1;
 
   @override
   void dispose() {
@@ -621,7 +824,7 @@ class _AddStudentSheetState extends State<AddStudentSheet> {
     }
     setState(() => _busy = true);
     try {
-      await Api().post('/batches/${widget.batch['id']}/students', data: r.body);
+      await Api().post('/batches/${widget.batch['id']}/students', data: {...r.body!, 'plan_months': _plan});
       if (!mounted) return;
       HapticFeedback.mediumImpact();
       context.toastSuccess(ot('Student added.'));
@@ -635,7 +838,9 @@ class _AddStudentSheetState extends State<AddStudentSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final fee = widget.batch['fee'] as num? ?? 0;
+    final plans = [for (final p in (widget.batch['plans'] as List? ?? const [])) if (p is Map) p];
+    final chosen = plans.where((p) => p['months'] == _plan).firstOrNull;
+    final fee = chosen != null ? chosen['fee'] as num : widget.batch['fee'] as num? ?? 0;
     return FormSheet(
       title: ot('Add a student'),
       subtitle: '${widget.batch['name']} · ${ot('By phone or at the door')}',
@@ -657,12 +862,31 @@ class _AddStudentSheetState extends State<AddStudentSheet> {
         ),
         AppTextField(controller: _parent, label: ot('Parent or name to call (optional)'), maxLength: 60),
         PhoneField(controller: _phone, label: ot('Mobile number (optional)')),
+        if (plans.isNotEmpty)
+          Wrap(
+            spacing: 6,
+            children: [
+              ChoiceChip(label: Text(otf('{0} a month', [rupees(widget.batch['fee'])])), selected: _plan == 1, onSelected: (_) => setState(() => _plan = 1)),
+              for (final p in plans)
+                ChoiceChip(
+                  label: Text('${otf('{0} months', ['${p['months']}'])} ${rupees(p['fee'])}'),
+                  selected: _plan == p['months'],
+                  onSelected: (_) => setState(() => _plan = (p['months'] as num).toInt()),
+                ),
+            ],
+          ),
         if (fee > 0)
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             value: _paid,
             onChanged: (v) => setState(() => _paid = v ?? false),
-            title: Text(otf('First month paid ({0})', [rupees(fee)])),
+            title: Text(
+              widget.batch['course'] is Map
+                  ? otf('Course fee paid ({0})', [rupees(fee)])
+                  : _plan > 1
+                  ? otf('Plan paid ({0})', [rupees(fee)])
+                  : otf('First month paid ({0})', [rupees(fee)]),
+            ),
           ),
       ],
     );

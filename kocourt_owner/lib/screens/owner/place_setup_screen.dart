@@ -10,6 +10,7 @@ import 'licence_fields.dart';
 import 'licence_screen.dart';
 import 'owner_copy.dart';
 import 'place_fields.dart';
+import 'section_look.dart';
 
 /// Setting up a hall, farm house or studio: what it is, its details and terms, its sessions
 /// and their prices, and special-date rates (muhurtham days, seasons).
@@ -29,6 +30,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
   bool _saving = false;
 
   String? _category;
+  String? _sector;
   bool _startApplied = false;
   final _capacity = TextEditingController();
   final _advance = TextEditingController();
@@ -37,11 +39,23 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
   final _eventsAtOnce = TextEditingController();
   final _priceFrom = TextEditingController();
   final _areaKm = TextEditingController();
+  // A home service: urgent jobs today (how soon, the extra charge), and repeat visits it offers.
+  bool _urgentOn = false;
+  int _urgentMinutes = 90;
+  final _urgentFee = TextEditingController();
+  final Set<int> _repeat = {};
   final _atOnce = TextEditingController();
   String _open = '09:00';
   String _close = '20:00';
   final Set<int> _closedDays = {};
   int _menuCount = 0;
+  // A clinic can give tokens by session instead of exact times.
+  bool _tokensOn = false;
+  final _tokenMinutes = TextEditingController(text: '10');
+  final List<_TokenRow> _tokenRows = [];
+  // Salons and the like: the people customers can pick, and minutes kept free after each customer.
+  final List<({int? id, TextEditingController name})> _people = [];
+  int _gap = 0;
   final Map<String, Object?> _details = {};
   final Map<String, TextEditingController> _numbers = {};
   bool _balanceOnline = false;
@@ -56,8 +70,14 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
 
   @override
   void dispose() {
-    for (final c in [_capacity, _advance, _dueDays, _gstin, _eventsAtOnce, _priceFrom, _areaKm, _atOnce, ..._numbers.values]) {
+    for (final c in [_capacity, _advance, _dueDays, _gstin, _eventsAtOnce, _priceFrom, _areaKm, _urgentFee, _atOnce, _tokenMinutes, ..._numbers.values]) {
       c.dispose();
+    }
+    for (final r in _tokenRows) {
+      r.dispose();
+    }
+    for (final p in _people) {
+      p.name.dispose();
     }
     super.dispose();
   }
@@ -101,6 +121,10 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
     final gst = data['gst'] is Map ? data['gst'] as Map : const {};
     _gst = gst['registered'] == true;
     _gstin.text = '${gst['gstin'] ?? ''}';
+    // A GST change waiting for the KoCourt team shows as asked.
+    final asked = data['pending_changes'] is Map && data['pending_changes']['changes'] is Map ? data['pending_changes']['changes'] as Map : const {};
+    if (asked.containsKey('gst_registered')) _gst = asked['gst_registered'] == true;
+    if (asked.containsKey('gstin')) _gstin.text = '${asked['gstin'] ?? ''}';
     final service = data['service'] is Map ? data['service'] as Map : const {};
     String text(Object? v) => v == null ? '' : '${v is num && v % 1 == 0 ? v.toInt() : v}';
     _eventsAtOnce.text = text(service['events_at_once'] ?? 1);
@@ -114,6 +138,22 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
       ..clear()
       ..addAll([for (final d in (appointment['closed_days'] as List? ?? const [])) if (d is num) d.toInt()]);
     _menuCount = (appointment['menu'] as List? ?? const []).where((m) => m is Map && m['active'] == true).length;
+    final tokens = appointment['tokens'];
+    _tokensOn = tokens is Map;
+    _tokenMinutes.text = tokens is Map ? '${tokens['minutes'] ?? 10}' : '10';
+    for (final r in _tokenRows) {
+      r.dispose();
+    }
+    for (final p in _people) {
+      p.name.dispose();
+    }
+    _people
+      ..clear()
+      ..addAll([for (final p in peopleInputs(appointment['people'])) (id: p.id, name: TextEditingController(text: p.name))]);
+    _gap = (appointment['gap_minutes'] as num?)?.toInt() ?? 0;
+    _tokenRows
+      ..clear()
+      ..addAll([for (final i in tokenSessionInputs(tokens)) _TokenRow(i, ot)]);
     // A home service: the same hours and menu, with visits per window and how far it travels.
     final visit = data['visit'];
     if (visit is Map) {
@@ -124,6 +164,13 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
         ..clear()
         ..addAll([for (final d in (visit['closed_days'] as List? ?? const [])) if (d is num) d.toInt()]);
       _areaKm.text = text(visit['area_km'] ?? 10);
+      final urgent = visit['urgent'];
+      _urgentOn = urgent is Map;
+      _urgentMinutes = urgent is Map ? (urgent['minutes'] as num?)?.toInt() ?? 90 : 90;
+      _urgentFee.text = urgent is Map ? text(urgent['fee']) : '';
+      _repeat
+        ..clear()
+        ..addAll([for (final m in (visit['repeat_months'] as List? ?? const [])) if (m is num) m.toInt()]);
       _menuCount = (visit['menu'] as List? ?? const []).where((m) => m is Map && m['active'] == true).length;
     }
     // A new home service starts at the usual travel distance, as picking its chip does.
@@ -161,6 +208,21 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
     for (final f in fields) {
       if (f['type'] == 'number') _details['${f['key']}'] = _number('${f['key']}').text.trim();
     }
+    final tokens = tokenSetupFields(on: _tokensOn, minutes: _tokenMinutes.text, sessions: [for (final r in _tokenRows) r.input]);
+    if (tokenKinds.contains(_category) && tokens.error != null) {
+      context.toastError(ot(tokens.error!));
+      return;
+    }
+    final people = peopleFields([for (final p in _people) (id: p.id, name: p.name.text)]);
+    final care = visitCareFields(urgentOn: _urgentOn, minutes: _urgentMinutes, fee: _urgentFee.text, repeatMonths: _repeat);
+    if (_visit && care.error != null) {
+      context.toastError(ot(care.error!));
+      return;
+    }
+    if (_appointment && people.error != null) {
+      context.toastError(ot(people.error!));
+      return;
+    }
     setState(() => _saving = true);
     try {
       final res = await Api().put(
@@ -180,9 +242,19 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
           eventsAtOnce: _eventsAtOnce.text,
           priceFrom: _priceFrom.text,
           areaKm: _areaKm.text,
-          appointment: _appointment ? appointmentSetupFields(atOnce: _atOnce.text, openTime: _open, closeTime: _close, closedDays: _closedDays) : null,
+          appointment: _appointment
+              ? {
+                  ...appointmentSetupFields(atOnce: _atOnce.text, openTime: _open, closeTime: _close, closedDays: _closedDays),
+                  if (tokenKinds.contains(_category)) 'tokens': tokens.body,
+                  if (!(tokenKinds.contains(_category) && _tokensOn)) 'people': people.body,
+                  if (!(tokenKinds.contains(_category) && _tokensOn)) 'gap_minutes': _gap,
+                }
+              : null,
           visit: _visit
-              ? visitSetupFields(perWindow: _atOnce.text, openTime: _open, closeTime: _close, closedDays: _closedDays, areaKm: _areaKm.text)
+              ? {
+                  ...visitSetupFields(perWindow: _atOnce.text, openTime: _open, closeTime: _close, closedDays: _closedDays, areaKm: _areaKm.text),
+                  ...?care.body,
+                }
               : null,
         ),
       );
@@ -250,6 +322,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
                       _terms(),
                       _section(ot('GST')),
                       _gstCard(),
+                      _gstNote(),
                     ],
                     const SizedBox(height: 16),
                     FilledButton(
@@ -344,60 +417,137 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
 
   String _label(Map c) => ownerLanguage.value == 'ta' && (c['label_ta'] ?? '') != '' ? '${c['label_ta']}' : '${c['label']}';
 
+  /// Every kind this setup serves, in the server's order.
+  List<Map<String, dynamic>> get _allKinds => [
+        ...sessionCategories(_setup),
+        ...serviceCategories(_setup),
+        ...appointmentCategories(_setup),
+        ...visitCategories(_setup),
+        ...classCategories(_setup),
+      ];
+
+  String _sectorLabel(Map c) =>
+      ownerLanguage.value == 'ta' && '${c['sector_label_ta'] ?? ''}' != '' ? '${c['sector_label_ta']}' : '${c['sector_label'] ?? ''}';
+
+  void _pickKind(Map<String, dynamic> c) => setState(() {
+        if (_category != c['key']) _details.clear();
+        _category = '${c['key']}';
+        // A new home service starts at the usual travel distance, as the server does.
+        if (c['model'] == 'visit' && _areaKm.text.trim().isEmpty) _areaKm.text = '10';
+      });
+
+  /// Category, then sub category, in the colours customers see. Once the business is sent for
+  /// review or listed, its type is fixed: only the KoCourt team changes it.
   Widget _kinds() {
-    Widget chips(List<Map<String, dynamic>> kinds) => Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final c in kinds)
-          ChoiceChip(
-            label: Text(_label(c)),
-            selected: _category == c['key'],
-            onSelected: (_) => setState(() {
-              if (_category != c['key']) _details.clear();
-              _category = '${c['key']}';
-              // A new home service starts at the usual travel distance, as the server does.
-              if (c['model'] == 'visit' && _areaKm.text.trim().isEmpty) _areaKm.text = '10';
-            }),
+    final kinds = _allKinds;
+    final current = categoryOf(_setup, _category);
+    if (_setup?['type_locked'] == true && current != null) {
+      final sector = '${current['sector'] ?? ''}';
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _fixedKind(ot('Category'), SectionOption(section: sector, label: _sectorLabel(current))),
+          _fixedKind(ot('Sub category'), SectionOption(section: sector, label: _label(current), icon: kindIcon(current['icon'], sector))),
+          Row(
+            children: [
+              Icon(Icons.lock_outline, size: 14, color: AppColors.textMuted),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(ot('Your business type is set. To change it, contact the KoCourt team.'),
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+              ),
+            ],
           ),
-      ],
-    );
-    final services = serviceCategories(_setup);
-    final appointments = appointmentCategories(_setup);
-    final visits = visitCategories(_setup);
-    final classes = classCategories(_setup);
-    const note = TextStyle(fontSize: 13, color: AppColors.textSecondary);
+        ],
+      );
+    }
+    final sectors = <String, String>{};
+    for (final c in kinds) {
+      sectors.putIfAbsent('${c['sector']}', () => _sectorLabel(c));
+    }
+    _sector ??= current == null ? null : '${current['sector']}';
+    final subKinds = [for (final c in kinds) if ('${c['sector']}' == _sector) c];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(ot('A place rented by the session'), style: note),
-        const SizedBox(height: 6),
-        chips(sessionCategories(_setup)),
-        if (services.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Text(ot('A wedding or event service, priced for each job'), style: note),
-          const SizedBox(height: 6),
-          chips(services),
-        ],
-        if (appointments.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Text(ot('A salon, garage or similar, booked by time'), style: note),
-          const SizedBox(height: 6),
-          chips(appointments),
-        ],
-        if (visits.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Text(ot("A home service that goes to the customer's address"), style: note),
-          const SizedBox(height: 6),
-          chips(visits),
-        ],
-        if (classes.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Text(ot('Classes in batches, with a monthly fee'), style: note),
-          const SizedBox(height: 6),
-          chips(classes),
-        ],
+        _kindDropdown(
+          key: const ValueKey('setup-sector'),
+          label: ot('Category'),
+          hint: ot('Choose a category'),
+          value: sectors.containsKey(_sector) ? _sector : null,
+          items: [for (final e in sectors.entries) DropdownMenuItem(value: e.key, child: SectionOption(section: e.key, label: e.value))],
+          onChanged: (v) => setState(() {
+            if (v == _sector) return;
+            _sector = v;
+            _category = null;
+            _details.clear();
+          }),
+        ),
+        if (subKinds.isNotEmpty)
+          _kindDropdown(
+            key: ValueKey('setup-sub-$_sector'),
+            label: ot('Sub category'),
+            hint: ot('Choose a sub category'),
+            value: subKinds.any((c) => c['key'] == _category) ? _category : null,
+            items: [
+              for (final c in subKinds)
+                DropdownMenuItem(
+                  value: '${c['key']}',
+                  child: SectionOption(section: '${c['sector']}', label: _label(c), icon: kindIcon(c['icon'], '${c['sector']}')),
+                ),
+            ],
+            onChanged: (v) => _pickKind(subKinds.firstWhere((c) => c['key'] == v)),
+          ),
+        Text(ot('Choose carefully: once your business is sent for review, the type cannot be changed.'),
+            style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
       ],
+    );
+  }
+
+  Widget _kindDropdown({Key? key, required String label, required String hint, required String? value, required List<DropdownMenuItem<String>> items, required ValueChanged<String?> onChanged}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: DropdownButtonFormField<String>(
+          key: key,
+          initialValue: value,
+          isExpanded: true,
+          itemHeight: 56,
+          menuMaxHeight: 460,
+          borderRadius: BorderRadius.circular(14),
+          items: items,
+          onChanged: onChanged,
+          hint: Text(hint),
+          decoration: InputDecoration(labelText: label),
+        ),
+      );
+
+  Widget _fixedKind(String label, Widget value) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: InputDecorator(decoration: InputDecoration(labelText: label, enabled: false), child: value),
+      );
+
+  bool get _gstWaiting {
+    final changes = _setup?['pending_changes'] is Map ? (_setup!['pending_changes'] as Map)['changes'] : null;
+    return changes is Map && (changes.containsKey('gst_registered') || changes.containsKey('gstin'));
+  }
+
+  Widget _gstNote() {
+    if (!_gstWaiting && _setup?['type_locked'] != true) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: _gstWaiting
+          ? Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(color: AppColors.amber.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(12)),
+              child: Row(
+                children: [
+                  const Icon(Icons.hourglass_top_rounded, size: 16, color: Color(0xFFB45309)),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(ot('GST change waiting for KoCourt approval'), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.primary))),
+                ],
+              ),
+            )
+          : Text(ot('Once listed, GST changes are checked by the KoCourt team.'), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
     );
   }
 
@@ -457,7 +607,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppTextField(
+        if (_visit || _people.isEmpty) AppTextField(
           controller: _atOnce,
           label: _visit ? ot('Visits you can make in each window') : ot('Customers you serve at once'),
           helperText: _visit
@@ -475,6 +625,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           ),
+          ..._visitCareForm(),
         ],
         const SizedBox(height: 12),
         Text(_visit ? ot('Working hours') : ot('Opening hours'), style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
@@ -505,8 +656,181 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
               ),
           ],
         ),
+        if (!_visit && tokenKinds.contains(_category)) ..._tokenForm(),
+        if (!_visit && !(tokenKinds.contains(_category) && _tokensOn)) ..._peopleForm(),
       ],
     );
+  }
+
+  /// Tokens: patients take a number in a session, with an estimated time, instead of an exact time.
+  List<Widget> _tokenForm() => [
+    const SizedBox(height: 12),
+    SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      value: _tokensOn,
+      onChanged: (v) => setState(() => _tokensOn = v),
+      title: Text(ot('Give tokens instead of times'), style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: Text(ot('Patients take a token number for a session and see an estimated time. You call them in order.')),
+    ),
+    if (_tokensOn) ...[
+      AppTextField(
+        controller: _tokenMinutes,
+        label: ot('Minutes per patient'),
+        helperText: ot('Used for the estimated time: token 5 with 10 minutes is about 40 minutes after the start.'),
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      ),
+      const SizedBox(height: 10),
+      for (final r in _tokenRows)
+        Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: AppTextField(controller: r.name, label: ot('Session'))),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 96,
+                      child: AppTextField(controller: r.limit, label: ot('Tokens'), keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly]),
+                    ),
+                    IconButton(
+                      tooltip: ot('Remove'),
+                      onPressed: _tokenRows.length < 2 ? null : () => setState(() => _tokenRows.remove(r..dispose())),
+                      icon: const Icon(Icons.delete_outline_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(child: OutlinedButton(onPressed: () => _pickTokenTime(r, true), child: Text('${ot('Starts')} ${_clockOf(r.start)}'))),
+                    const SizedBox(width: 8),
+                    Expanded(child: OutlinedButton(onPressed: () => _pickTokenTime(r, false), child: Text('${ot('Ends')} ${_clockOf(r.end)}'))),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      if (_tokenRows.length < 3)
+        TextButton.icon(
+          onPressed: () => setState(() => _tokenRows.add(_TokenRow((name: '', start: '14:00', end: '16:00', limit: '20'), ot))),
+          icon: const Icon(Icons.add_rounded),
+          label: Text(ot('Add a session')),
+        ),
+    ],
+  ];
+
+  /// Urgent jobs today, and repeat visits every 3 or 6 months.
+  List<Widget> _visitCareForm() => [
+    const SizedBox(height: 8),
+    SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(ot('Take urgent jobs today')),
+      subtitle: Text(ot('Customers can ask for a visit as soon as possible, while you are open.')),
+      value: _urgentOn,
+      onChanged: (v) => setState(() => _urgentOn = v),
+    ),
+    if (_urgentOn) ...[
+      Text(ot('You arrive within'), style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+      const SizedBox(height: 6),
+      Wrap(
+        spacing: 6,
+        children: [
+          for (final m in urgentMinuteChoices)
+            ChoiceChip(label: Text(durationWord(m)), selected: _urgentMinutes == m, onSelected: (_) => setState(() => _urgentMinutes = m)),
+        ],
+      ),
+      const SizedBox(height: 8),
+      AppTextField(
+        controller: _urgentFee,
+        label: ot('Urgent charge (₹)'),
+        helperText: ot('Added to the bill. 0 for none, up to ₹2000.'),
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      ),
+    ],
+    const SizedBox(height: 8),
+    Text(ot('Repeat visits'), style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+    const SizedBox(height: 6),
+    Wrap(
+      spacing: 6,
+      children: [
+        for (final m in repeatChoices)
+          FilterChip(
+            label: Text(otf('Every {0} months', ['$m'])),
+            selected: _repeat.contains(m),
+            onSelected: (on) => setState(() => on ? _repeat.add(m) : _repeat.remove(m)),
+          ),
+      ],
+    ),
+    const SizedBox(height: 4),
+    Text(ot('For RO or pest control: customers are reminded a week before the next visit is due.'), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+  ];
+
+  /// Who takes bookings (customers pick one, or anyone free), and a gap after each customer.
+  List<Widget> _peopleForm() => [
+    const SizedBox(height: 16),
+    Text(ot('Who takes bookings?'), style: const TextStyle(fontWeight: FontWeight.w700)),
+    const SizedBox(height: 2),
+    Text(
+      _people.isEmpty
+          ? ot('Optional. Add the people who serve customers, and customers can pick one or anyone free.')
+          : ot('Each person serves one customer at a time, so this sets how many can book at once.'),
+      style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+    ),
+    const SizedBox(height: 6),
+    for (final p in _people)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(
+          children: [
+            Expanded(child: AppTextField(controller: p.name, label: ot('Name'), maxLength: 40)),
+            IconButton(
+              tooltip: ot('Remove'),
+              onPressed: () => setState(() => _people.remove(p..name.dispose())),
+              icon: const Icon(Icons.delete_outline_rounded),
+            ),
+          ],
+        ),
+      ),
+    if (_people.length < 10)
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: () => setState(() => _people.add((id: null, name: TextEditingController()))),
+          icon: const Icon(Icons.person_add_alt_rounded),
+          label: Text(ot('Add a person')),
+        ),
+      ),
+    const SizedBox(height: 12),
+    Text(ot('Gap between customers'), style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+    const SizedBox(height: 6),
+    Wrap(
+      spacing: 6,
+      children: [
+        for (final g in gapChoices)
+          ChoiceChip(
+            label: Text(g == 0 ? ot('None') : otf('{0} min', ['$g'])),
+            selected: _gap == g,
+            onSelected: (_) => setState(() => _gap = g),
+          ),
+      ],
+    ),
+    const SizedBox(height: 4),
+    Text(ot('Kept free after each customer, for cleaning or setting up.'), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+  ];
+
+  Future<void> _pickTokenTime(_TokenRow r, bool start) async {
+    final parts = (start ? r.start : r.end).split(':');
+    final picked = await showTimePicker(context: context, initialTime: TimeOfDay(hour: int.tryParse(parts[0]) ?? 9, minute: int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 0));
+    if (picked == null || !mounted) return;
+    final v = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+    setState(() => start ? r.start = v : r.end = v);
   }
 
   Widget _menuCard() {
@@ -661,7 +985,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
           AppTextField(
             controller: _gstin,
             label: ot('GSTIN'),
-            hint: '33AAAAA0000A1Z5',
+            hint: '33AAAAA0000A1Z9',
             maxLength: 15,
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9A-Za-z]')), _Upper()],
           ),
@@ -688,22 +1012,32 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
             margin: const EdgeInsets.only(bottom: 8),
             child: ListTile(
               title: Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(sessionHours(s, nextDay: ot('next day'))),
+              subtitle: Text(sessionHours(s, nextDay: ot('next day'), dayBefore: ot('day before'))),
               trailing: Text(inr(s['price']), style: const TextStyle(fontWeight: FontWeight.w700)),
               onTap: () => _editSession(s),
             ),
           ),
         OutlinedButton.icon(onPressed: () => _editSession(null), icon: const Icon(Icons.add), label: Text(ot('Add a session'))),
+        // Weddings run from the reception the evening before to the muhurtham: one ready-made session.
+        if (weddingHallKinds.contains(_category) && !rows.any(startsDayBefore)) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => _editSession(null, preset: weddingPackage(name: ot('Wedding (reception + muhurtham)'))),
+            icon: const Icon(Icons.favorite_border),
+            label: Text(ot('Add a wedding package')),
+          ),
+        ],
       ],
     );
   }
 
-  Future<void> _editSession(Map<String, dynamic>? s) async {
+  Future<void> _editSession(Map<String, dynamic>? s, {Map<String, dynamic>? preset}) async {
     final changed = await showAppSheet<bool>(
       context: context,
       builder: (_) => _SessionSheet(
         courtId: widget.courtId,
         session: s,
+        preset: preset,
         spaces: [
           for (final x in (_setup?['spaces'] as List? ?? const []))
             if (x is Map) Map<String, dynamic>.from(x),
@@ -784,17 +1118,20 @@ class _Upper extends TextInputFormatter {
 class _SessionSheet extends StatefulWidget {
   final int courtId;
   final Map<String, dynamic>? session;
+  final Map<String, dynamic>? preset; // a new session filled in, such as a wedding package
   final List<Map<String, dynamic>> spaces;
-  const _SessionSheet({required this.courtId, required this.session, required this.spaces});
+  const _SessionSheet({required this.courtId, required this.session, required this.spaces, this.preset});
 
   @override
   State<_SessionSheet> createState() => _SessionSheetState();
 }
 
 class _SessionSheetState extends State<_SessionSheet> {
-  late final _name = TextEditingController(text: widget.session?['name'] ?? '');
-  late final _start = TextEditingController(text: widget.session?['start_time'] ?? '');
-  late final _end = TextEditingController(text: widget.session?['end_time'] ?? '');
+  late final Map _from = widget.session ?? widget.preset ?? const {};
+  late final _name = TextEditingController(text: '${_from['name'] ?? ''}');
+  late final _start = TextEditingController(text: '${_from['start_time'] ?? ''}');
+  late final _end = TextEditingController(text: '${_from['end_time'] ?? ''}');
+  late bool _dayBefore = startsDayBefore(_from);
   late final _price = TextEditingController(text: widget.session == null ? '' : '${(widget.session!['price'] as num).round()}');
   late int? _space = widget.session?['sub_court_id'] as int?;
   bool _busy = false;
@@ -819,7 +1156,8 @@ class _SessionSheetState extends State<_SessionSheet> {
       'name': _name.text.trim(),
       'start_time': start,
       'end_time': end,
-      'ends_next_day': endsNextDay(start, end),
+      'ends_next_day': !_dayBefore && endsNextDay(start, end),
+      'starts_day_before': _dayBefore,
       'price': num.tryParse(_price.text.trim()),
       'sub_court_id': _space,
     };
@@ -880,7 +1218,22 @@ class _SessionSheetState extends State<_SessionSheet> {
             ),
           ],
         ),
-        if (start != null && end != null && endsNextDay(start, end))
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          value: _dayBefore,
+          onChanged: (v) => setState(() => _dayBefore = v),
+          title: Text(ot('Starts the day before')),
+          subtitle: Text(ot('For a wedding: the reception the evening before, the muhurtham on the date booked.')),
+        ),
+        if (_dayBefore && start != null && end != null)
+          Text(
+            otf('Starts at {0} the day before and ends at {1} on the date booked. Prices for that date apply.', [
+              hour12(start),
+              hour12(end),
+            ]),
+            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          )
+        else if (start != null && end != null && endsNextDay(start, end))
           Text(ot('Ends the next day'), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
         AppTextField(controller: _price, label: ot('Price (₹)'), keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly]),
         if (widget.spaces.length > 1)
@@ -1026,3 +1379,22 @@ class _RateSheetState extends State<_RateSheet> {
     );
   }
 }
+
+/// One token session being edited in Business setup.
+class _TokenRow {
+  _TokenRow(TokenSessionInput i, String Function(String) t)
+      : name = TextEditingController(text: t(i.name)),
+        limit = TextEditingController(text: i.limit),
+        start = i.start,
+        end = i.end;
+  final TextEditingController name;
+  final TextEditingController limit;
+  String start;
+  String end;
+  TokenSessionInput get input => (name: name.text, start: start, end: end, limit: limit.text);
+  void dispose() {
+    name.dispose();
+    limit.dispose();
+  }
+}
+

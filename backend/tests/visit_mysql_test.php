@@ -77,7 +77,9 @@ $court = fn() => Visit::place($db, $id) ?? (function () use ($db, $id) { $s = $d
 // An electrician sets up like any visit business, but stays hidden until its licence is checked.
 $electrician = PlaceSetup::save($db, $court(), $owner, ['category' => 'electrician', 'per_window' => 1]);
 check(in_array('licence', $electrician['ready'], true) && !VenuePublicationPolicy::visible($court()), 'an electrician waits for the licence check, hidden');
-$setup = PlaceSetup::save($db, $court(), $owner, ['category' => 'ac_service', 'per_window' => 1, 'open_time' => '09:00', 'close_time' => '19:00', 'closed_days' => [$closedDay], 'area_km' => 8]);
+// The business type is fixed once listed; the KoCourt team changes it.
+$kocourt = ['id' => $owner['id'], 'name' => 'KoCourt team', 'role' => 'admin'];
+$setup = PlaceSetup::save($db, $court(), $kocourt, ['category' => 'ac_service', 'per_window' => 1, 'open_time' => '09:00', 'close_time' => '19:00', 'closed_days' => [$closedDay], 'area_km' => 8]);
 check($setup['visit']['per_window'] === 1 && $setup['visit']['area_km'] === 8 && $setup['visit']['closed_days'] === [$closedDay] && $setup['visit']['has_location'], 'setup: visits per window, distance, closed day');
 check($setup['ready'] === ['menu'] && (bool)$setup['profile']['instant_booking'], 'not ready without a menu; booked at once');
 Appointment::saveMenuItem($db, $court(), ['name' => 'AC service', 'minutes' => 60, 'price' => 599], null);
@@ -165,7 +167,7 @@ check(str_contains((string)refusal(fn() => Visit::mark($db, $soon, $owner, 'on_t
 check(refusal(fn() => Visit::mark($db, $soon, $priya, 'done')) === 'Visit not found', 'only the team marks');
 
 // ── Kind and upgrade ───────────────────────────────────────────────────────
-check(str_contains((string)refusal(fn() => PlaceSetup::save($db, $court(), $owner, ['category' => 'salon', 'at_once' => 1])), 'bookings still to come'), 'no switching kind with visits ahead');
+check(str_contains((string)refusal(fn() => PlaceSetup::save($db, $court(), $kocourt, ['category' => 'salon', 'at_once' => 1])), 'bookings still to come'), 'no switching kind with visits ahead');
 // The upgrade runs the files again over every type of booking without losing one.
 DayBookingSchema::ensure($db);
 check($db->query("SELECT type FROM bookings WHERE id = {$v1['id']}")->fetchColumn() === 'visit', 'running the upgrade again keeps visits');

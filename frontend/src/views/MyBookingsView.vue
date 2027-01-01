@@ -9,7 +9,8 @@ import {
     CheckCircle2, XCircle, AlertCircle,
     Trophy, Star, X, Loader2, Share2, MessageCircle
 } from 'lucide-vue-next'
-import { ChevronRight } from 'lucide-vue-next'
+import { ChevronRight, MessagesSquare } from 'lucide-vue-next'
+import { myEnquiries, enquiriesLine, canPayQuote } from '../utils/hall'
 import ChatSheet from '../components/ChatSheet.vue'
 import { foldHallBookings, isSportsRow, bookingCard } from '../utils/bookingRows'
 import { classRows } from '../utils/classes'
@@ -17,6 +18,7 @@ import KoCard from '../components/KoCard.vue'
 import NextTicket from '../components/ticket/NextTicket.vue'
 import TicketStub from '../components/ticket/TicketStub.vue'
 import { walletEntry } from '../utils/ticket'
+import { reviewTarget, claimPrompt } from '../utils/reviewPrompt'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -31,6 +33,9 @@ async function refreshRefunds() {
     catch { refundError.value = 'Could not load refund status. Please retry.' }
 }
 const loading = ref(true)
+// Enquiries and quotes (halls, caterers, decorators): a bar that opens them, as in the app.
+const enquiries = ref([])
+const quoteToPay = computed(() => enquiries.value.some((e) => canPayQuote(e)))
 const activeFilter = ref('upcoming')
 const cancellingId = ref(null)
 
@@ -117,6 +122,7 @@ onMounted(async () => {
         // Every kind in one list: a hall booking's sessions as one card, and the classes.
         let classes = []
         try { classes = classRows((await axios.get('/classes/mine')).data) } catch { /* bookings still show */ }
+        try { enquiries.value = myEnquiries((await axios.get('/enquiries/mine')).data) } catch { /* bookings still show */ }
         bookings.value = [...foldHallBookings(res.data.records || []), ...classes]
         autoPromptReview()
     } catch (err) {
@@ -130,20 +136,11 @@ onMounted(async () => {
 
 // Auto-show rating prompt for first unreviewed, non-dismissed past booking (within 30 days)
 const autoPromptReview = () => {
-    const reviewed  = storedReviewed()
-    const dismissed = storedDismissed()
-    const now       = new Date()
-    const cutoff    = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
-    const target    = bookings.value.find(b =>
-        isSportsRow(b) &&
-        b.status !== 'cancelled' &&
-        parseLocal(b.start_time) < now &&
-        parseLocal(b.start_time) >= cutoff &&
-        !reviewed.has(String(b.id)) &&
-        !dismissed.has(String(b.id))
-    )
+    const target = reviewTarget(bookings.value, storedReviewed(), storedDismissed())
     if (!target) return
     setTimeout(() => {
+        // One prompt per visit: not again when another page already asked.
+        if (ratingModal.value.show || !claimPrompt(auth.user?.id)) return
         ratingModal.value = { show: true, booking: target, rating: 0, comment: '', loading: false, auto: true }
     }, 1200)
 }
@@ -187,12 +184,12 @@ const submitRating = async () => {
             court_id: booking.court_id, user_id: auth.user?.id,
             booking_id: booking.id, rating, comment,
         })
-        toast.success('Thanks for your review!')
+        toast.success(t('Thanks for your review!'))
         saveReviewed(String(booking.id))
         reviewedIds.value = storedReviewed()
         ratingModal.value.show = false
     } catch (err) {
-        toast.error(err.response?.data?.message || 'Failed to submit review')
+        toast.error(err.response?.data?.message || t('Failed to submit review'))
     } finally {
         ratingModal.value.loading = false
     }
@@ -245,6 +242,16 @@ const openChat = (booking) => {
             <p v-for="refund in (allRefunds ? refunds : refunds.slice(0, 3))" :key="refund.id" class="break-all">INR {{ Number(refund.amount).toFixed(2) }} · {{ refund.status.replaceAll('_',' ') }}<span class="block text-xs text-on-surface-variant">{{ refund.reference }}</span></p>
             <button v-if="refunds.length > 3" type="button" class="underline" @click="allRefunds = !allRefunds">{{ allRefunds ? 'Show fewer' : `Show all ${refunds.length}` }}</button>
         </section>
+        <button v-if="enquiries.length" type="button" data-test="bookings-enquiries" @click="router.push('/enquiries')"
+            class="mx-5 mt-4 w-[calc(100%-2.5rem)] flex items-center gap-3 rounded-2xl px-4 py-3 text-left ring-1"
+            :class="quoteToPay ? 'bg-amber-brand/15 ring-amber-brand' : 'bg-white ring-slate-200'">
+            <MessagesSquare :size="20" class="text-primary shrink-0" />
+            <span class="flex-1 min-w-0">
+                <span class="block text-[15px] font-extrabold text-on-surface">{{ t('Your enquiries') }}</span>
+                <span class="block text-[13px] font-semibold" :class="quoteToPay ? 'text-on-surface' : 'text-on-surface-variant'">{{ enquiriesLine(enquiries, t) }}</span>
+            </span>
+            <ChevronRight :size="18" class="text-outline shrink-0" />
+        </button>
         <!-- Content -->
         <div class="px-5 py-5 pb-4">
             <!-- Loading -->
@@ -304,7 +311,7 @@ const openChat = (booking) => {
                 <KoCard v-else
                     :sport="booking.status === 'cancelled' ? null : booking.court_type"
                     :kicker="cardKicker(booking)"
-                    :title="booking.court_name || 'Court booking'"
+                    :title="booking.court_name || t('Booking')"
                     :meta="`${formatDate(booking.start_time)} · ${formatTime(booking.start_time)} – ${formatTime(booking.end_time)}`"
                     :badge="formatHour(booking.start_time)"
                     :stats="cardStats(booking)"
@@ -325,7 +332,7 @@ const openChat = (booking) => {
                                 {{ t('Cancel booking') }}
                             </button>
                             <template v-else>
-                                <button v-if="!reviewedIds.has(String(booking.id))"
+                                <button v-if="!reviewedIds.has(String(booking.id)) && booking.reviewed !== true"
                                     @click="openRatingModal(booking)"
                                     class="flex items-center gap-1 text-xs font-semibold px-3 py-2 rounded-xl bg-white text-ending border border-outline-variant">
                                     <Star :size="11" /> {{ t('Rate court') }}

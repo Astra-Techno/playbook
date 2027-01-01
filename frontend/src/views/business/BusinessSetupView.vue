@@ -7,13 +7,17 @@ import { t, label } from '../../i18n'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
-import { AlertCircle, CheckCircle2, Pencil, Trash2, Plus, X } from 'lucide-vue-next'
+import { AlertCircle, CheckCircle2, Pencil, Trash2, Plus, X, Lock, Hourglass } from 'lucide-vue-next'
 import { useToastStore } from '../../stores/toast'
+import IconSelect from '../../components/ui/IconSelect.vue'
+import { sectionIcon, sectionTint } from '../../utils/sections'
+import { kindIcon } from '../../utils/near'
 import {
-    kindGroups, categoryOf, detailFields, missingSteps, setupBody, sessionBody, rateBody, sessionHours, rateWords,
+    kindGroups, categoryOf, detailFields, missingSteps, setupBody, sessionBody, rateBody, sessionHours, rateWords, startsDayBefore, hour12, weddingHallKinds, weddingPackage,
     cleanClock, optionWord, WEEKDAYS, untilWords,
 } from '../../utils/business'
 import { rupees } from '../../utils/format'
+import { tokenKinds, tokenSetupFields } from '../../utils/businessDay'
 
 const route = useRoute()
 const router = useRouter()
@@ -34,13 +38,25 @@ const category = computed(() => categoryOf(setup.value, f.category))
 const model = computed(() => category.value?.model || 'slot')
 const fields = computed(() => detailFields(category.value))
 const groups = computed(() => kindGroups(setup.value))
+// Category, then sub category, in the colours customers see. Once the business is sent for review
+// or listed, the type is fixed: only the KoCourt team changes it.
+const sector = ref('')
+const locked = computed(() => !!setup.value?.type_locked && !!category.value)
+const look = (section, icon) => ({ icon: icon || sectionIcon(section), ...sectionTint(section) })
+const sectorRows = computed(() => groups.value.map(g => ({ value: g.key, label: label(g), ...look(g.key) })))
+const kindRows = computed(() => (groups.value.find(g => g.key === sector.value)?.kinds || [])
+    .map(k => ({ value: k.key, label: label(k), ...look(k.sector, kindIcon(k.icon, k.sector)) })))
+function pickSector(v) { if (v !== (category.value?.sector || '')) { f.category = ''; f.details = {} } }
 const missing = computed(() => missingSteps(setup.value))
+const gstWaiting = computed(() => ['gst_registered', 'gstin'].some(k => k in (setup.value?.pending_changes?.changes || {})))
 const savedModel = computed(() => categoryOf(setup.value, setup.value?.category)?.model || 'slot')
 const hasSessions = computed(() => savedModel.value === 'session')
 
 function fill(d) {
     setup.value = d
-    f.category = d.category || ''
+    // Just added: the sub category chosen on the add page.
+    f.category = (d.category && d.category !== 'sports' ? d.category : route.query.category) || d.category || ''
+    sector.value = categoryOf(d, f.category)?.sector || ''
     const p = d.profile || {}
     f.capacity = p.capacity ?? ''
     f.details = { ...(p.details || {}) }
@@ -50,12 +66,25 @@ function fill(d) {
     f.instantBooking = !!p.instant_booking
     f.gstRegistered = !!d.gst?.registered
     f.gstin = d.gst?.gstin || ''
+    // A GST change waiting for the KoCourt team shows as asked.
+    const asked = d.pending_changes?.changes || {}
+    if ('gst_registered' in asked) f.gstRegistered = !!asked.gst_registered
+    if ('gstin' in asked) f.gstin = asked.gstin || ''
     if (d.service) Object.assign(f.service, { eventsAtOnce: String(d.service.events_at_once ?? 1), priceFrom: d.service.price_from ?? '', areaKm: String(d.service.area_km ?? '') })
     const h = d.appointment || d.visit
     if (h) {
         Object.assign(f.hours, { openTime: h.open_time || '09:00', closeTime: h.close_time || '19:00', closedDays: [...(h.closed_days || [])] })
         if (d.appointment) f.hours.atOnce = String(d.appointment.at_once ?? 1)
-        if (d.visit) Object.assign(f.hours, { perWindow: String(d.visit.per_window ?? 1), areaKm: String(d.visit.area_km ?? '') })
+        team.people = (d.appointment?.people || []).map(p => ({ id: p.id, name: p.name }))
+        team.gap = Number(d.appointment?.gap_minutes) || 0
+        const tk = d.appointment?.tokens
+        tokens.on = !!tk
+        tokens.minutes = String(tk?.minutes ?? 10)
+        tokens.sessions = tk?.sessions?.length ? tk.sessions.map(x => ({ ...x, limit: String(x.limit) })) : defaultSessions()
+        if (d.visit) {
+            Object.assign(f.hours, { perWindow: String(d.visit.per_window ?? 1), areaKm: String(d.visit.area_km ?? '') })
+            Object.assign(care, { urgentOn: !!d.visit.urgent, minutes: d.visit.urgent?.minutes ?? 90, fee: d.visit.urgent ? String(d.visit.urgent.fee ?? 0) : '', repeat: [...(d.visit.repeat_months || [])] })
+        }
     }
 }
 
@@ -68,6 +97,30 @@ onMounted(load)
 
 const fail = (e, fallback) => toast.error(e.response?.data?.message || e.response?.data?.error || fallback)
 
+// A clinic can give tokens by session instead of exact times.
+const defaultSessions = () => [{ name: 'Morning', start: '09:00', end: '13:00', limit: '30' }, { name: 'Evening', start: '17:00', end: '21:00', limit: '30' }]
+const tokens = reactive({ on: false, minutes: '10', sessions: defaultSessions() })
+const canTokens = computed(() => model.value === 'appointment' && tokenKinds.includes(f.category))
+// Salons and the like: the people customers can pick, and minutes kept free after each customer.
+const team = reactive({ people: [], gap: 0 })
+const canPeople = computed(() => model.value === 'appointment' && !(canTokens.value && tokens.on))
+const GAPS = [0, 5, 10, 15]
+// A home service: urgent jobs today (how soon, an extra charge), and repeat visits it offers.
+const care = reactive({ urgentOn: false, minutes: 90, fee: '', repeat: [] })
+function toggleRepeat(m) { care.repeat = care.repeat.includes(m) ? care.repeat.filter(x => x !== m) : [...care.repeat, m].sort() }
+function peopleBody() {
+    const out = [], seen = new Set()
+    for (const p of team.people) {
+        const name = String(p.name || '').trim().replace(/\s+/g, ' ')
+        if (!name) continue
+        if (name.length < 2 || name.length > 40) return { error: 'Give each person a name (2 to 40 letters)' }
+        if (seen.has(name.toLowerCase())) return { error: `${name} is listed twice` }
+        seen.add(name.toLowerCase())
+        out.push(p.id != null ? { id: p.id, name } : { name })
+    }
+    return { body: out }
+}
+
 async function save() {
     if (!f.category) { toast.error('Choose what kind of business this is'); return }
     if (model.value === 'appointment' || model.value === 'visit') {
@@ -79,6 +132,23 @@ async function save() {
     busy.value = true
     try {
         const body = model.value === 'slot' ? { category: f.category } : setupBody({ ...f, model: model.value, fields: fields.value })
+        if (canTokens.value) {
+            const tk = tokenSetupFields({ on: tokens.on, minutes: tokens.minutes, sessions: tokens.sessions.map(x => ({ ...x, start: cleanClock(x.start) || x.start, end: cleanClock(x.end) || x.end })) })
+            if (tk.error) { toast.error(t(tk.error)); return }
+            body.tokens = tk.body
+        }
+        if (model.value === 'visit') {
+            const fee = care.fee === '' ? 0 : Number(care.fee)
+            if (care.urgentOn && (!Number.isFinite(fee) || fee < 0 || fee > 2000)) { toast.error(t('The urgent charge is ₹0 to ₹2000')); return }
+            body.urgent = care.urgentOn ? { minutes: care.minutes, fee } : null
+            body.repeat_months = care.repeat
+        }
+        if (canPeople.value) {
+            const pb = peopleBody()
+            if (pb.error) { toast.error(t(pb.error)); return }
+            body.people = pb.body
+            body.gap_minutes = team.gap
+        }
         const res = await axios.put(`/places/${id.value}/setup`, body)
         toast.success(res.data?.message || 'Saved.')
         await load()
@@ -91,11 +161,17 @@ function toggleDay(d) {
 }
 
 // ── Sessions ────────────────────────────────────────────────────────────────
-const sessionForm = ref(null) // { id?, name, start, end, price, spaceId }
+const sessionForm = ref(null) // { id?, name, start, end, price, spaceId, dayBefore }
 const openSession = (s = null) => {
     sessionForm.value = s
-        ? { id: s.id, name: s.name, start: s.start_time, end: s.end_time, price: String(s.price ?? ''), spaceId: s.sub_court_id || '' }
-        : { name: '', start: '', end: '', price: '', spaceId: '' }
+        ? { id: s.id, name: s.name, start: s.start_time, end: s.end_time, price: String(s.price ?? ''), spaceId: s.sub_court_id || '', dayBefore: startsDayBefore(s) }
+        : { name: '', start: '', end: '', price: '', spaceId: '', dayBefore: false }
+}
+// Weddings run from the reception the evening before to the muhurtham: one ready-made session.
+const offersWedding = computed(() => weddingHallKinds.includes(f.value.category) && !(setup.value?.sessions || []).some(x => x.active !== false && startsDayBefore(x)))
+const openWedding = () => {
+    const w = weddingPackage(t('Wedding (reception + muhurtham)'))
+    sessionForm.value = { name: w.name, start: w.start_time, end: w.end_time, price: '', spaceId: '', dayBefore: true }
 }
 async function saveSession() {
     const r = sessionBody({ ...sessionForm.value, spaceId: sessionForm.value.spaceId || null })
@@ -158,12 +234,16 @@ const rateDates = (r) => (r.date_from === r.date_to ? untilWords(r.date_from) : 
             <form class="mt-5 space-y-6" @submit.prevent="save">
                 <section>
                     <h2 class="bs-h">{{ t('What kind of business') }}</h2>
-                    <select v-model="f.category" class="input-field" :aria-label="t('Kind of business')">
-                        <option value="" disabled>{{ t('Choose…') }}</option>
-                        <optgroup v-for="g in groups" :key="g.key" :label="label(g)">
-                            <option v-for="k in g.kinds" :key="k.key" :value="k.key">{{ label(k) }}</option>
-                        </optgroup>
-                    </select>
+                    <div v-if="locked" class="space-y-3">
+                        <IconSelect :model-value="'c'" :options="[{ value: 'c', label: label(category, 'sector_label'), ...look(category.sector) }]" :label="t('Category')" disabled />
+                        <IconSelect :model-value="'k'" :options="[{ value: 'k', label: label(category), ...look(category.sector, kindIcon(category.icon, category.sector)) }]" :label="t('Sub category')" disabled />
+                        <p class="flex items-center gap-1.5 text-[12.5px] text-on-surface-variant"><Lock :size="13" />{{ t('Your business type is set. To change it, contact the KoCourt team.') }}</p>
+                    </div>
+                    <div v-else class="space-y-3">
+                        <IconSelect v-model="sector" @change="pickSector" :options="sectorRows" :label="t('Category')" :placeholder="t('Choose a category')" />
+                        <IconSelect v-if="kindRows.length" :key="'sub-' + sector" v-model="f.category" :options="kindRows" :label="t('Sub category')" :placeholder="t('Choose a sub category')" />
+                        <p class="text-[12.5px] text-on-surface-variant">{{ t('Choose carefully: once your business is sent for review, the type cannot be changed.') }}</p>
+                    </div>
                     <p v-if="category && category.licence" class="mt-1.5 text-[12.5px] text-on-surface-variant">{{ t('This kind needs a licence checked by KoCourt before customers can find you.') }}</p>
                 </section>
 
@@ -217,6 +297,62 @@ const rateDates = (r) => (r.date_from === r.date_to ? untilWords(r.date_from) : 
                                 class="h-9 rounded-full border px-3 text-[13px] font-semibold" :class="f.hours.closedDays.includes(i) ? 'border-on-surface bg-on-surface text-white' : 'border-surface-variant/70 text-on-surface'" @click="toggleDay(i)">{{ w }}</button>
                         </div>
                         <label v-if="model === 'visit'" class="bs-l mt-3 block w-1/3">{{ t('Travel up to km') }}<input v-model="f.hours.areaKm" class="input-field mt-1" inputmode="numeric" /></label>
+                        <template v-if="model === 'visit'">
+                            <label class="mt-4 flex items-start gap-3 text-[14px] text-on-surface">
+                                <input v-model="care.urgentOn" type="checkbox" class="mt-1 h-4 w-4 accent-primary" />
+                                <span><span class="font-semibold">{{ t('Take urgent jobs today') }}</span><br /><span class="text-[12.5px] text-on-surface-variant">{{ t('Customers can ask for a visit as soon as possible, while you are open.') }}</span></span>
+                            </label>
+                            <template v-if="care.urgentOn">
+                                <p class="bs-l mt-2">{{ t('You arrive within') }}</p>
+                                <div class="mt-1 flex flex-wrap gap-1.5">
+                                    <button v-for="m in [60, 90, 120]" :key="m" type="button" :aria-pressed="care.minutes === m"
+                                        class="h-9 rounded-full border px-3 text-[13px] font-semibold" :class="care.minutes === m ? 'border-on-surface bg-on-surface text-white' : 'border-surface-variant/70 text-on-surface'"
+                                        @click="care.minutes = m">{{ t(durationWord(m)) }}</button>
+                                </div>
+                                <label class="bs-l mt-2 block w-1/2">{{ t('Urgent charge (₹)') }}<input v-model="care.fee" class="input-field mt-1" inputmode="numeric" placeholder="0" /></label>
+                                <p class="mt-1 text-[12px] text-on-surface-variant">{{ t('Added to the bill. 0 for none, up to ₹2000.') }}</p>
+                            </template>
+                            <p class="bs-l mt-4">{{ t('Repeat visits') }}</p>
+                            <div class="mt-1 flex flex-wrap gap-1.5">
+                                <button v-for="m in [3, 6]" :key="m" type="button" :aria-pressed="care.repeat.includes(m)"
+                                    class="h-9 rounded-full border px-3 text-[13px] font-semibold" :class="care.repeat.includes(m) ? 'border-on-surface bg-on-surface text-white' : 'border-surface-variant/70 text-on-surface'"
+                                    @click="toggleRepeat(m)">{{ t('Every {0} months').replace('{0}', m) }}</button>
+                            </div>
+                            <p class="mt-1 text-[12px] text-on-surface-variant">{{ t('For RO or pest control: customers are reminded a week before the next visit is due.') }}</p>
+                        </template>
+                        <template v-if="canPeople">
+                            <p class="mt-4 text-[14px] font-semibold text-on-surface">{{ t('Who takes bookings?') }}</p>
+                            <p class="text-[12.5px] text-on-surface-variant">{{ team.people.length ? t('Each person serves one customer at a time, so this sets how many can book at once.') : t('Optional. Add the people who serve customers, and customers can pick one or anyone free.') }}</p>
+                            <div v-for="(p, i) in team.people" :key="i" class="mt-2 flex items-center gap-2">
+                                <input v-model="p.name" class="input-field flex-1" maxlength="40" :placeholder="t('Name')" />
+                                <button type="button" class="rounded-full p-2 hover:bg-surface-container" :aria-label="t('Remove')" @click="team.people.splice(i, 1)"><Trash2 :size="16" /></button>
+                            </div>
+                            <button v-if="team.people.length < 10" type="button" class="mt-2 inline-flex items-center gap-1 text-[13.5px] font-bold text-primary" @click="team.people.push({ id: null, name: '' })"><Plus :size="15" />{{ t('Add a person') }}</button>
+                            <p class="bs-l mt-4">{{ t('Gap between customers') }}</p>
+                            <div class="mt-1 flex flex-wrap gap-1.5">
+                                <button v-for="g in GAPS" :key="g" type="button" :aria-pressed="team.gap === g"
+                                    class="h-9 rounded-full border px-3 text-[13px] font-semibold" :class="team.gap === g ? 'border-on-surface bg-on-surface text-white' : 'border-surface-variant/70 text-on-surface'"
+                                    @click="team.gap = g">{{ g ? t('{0} min').replace('{0}', g) : t('None') }}</button>
+                            </div>
+                            <p class="mt-1 text-[12px] text-on-surface-variant">{{ t('Kept free after each customer, for cleaning or setting up.') }}</p>
+                        </template>
+                        <template v-if="canTokens">
+                            <label class="mt-4 flex items-start gap-3 text-[14px] text-on-surface">
+                                <input v-model="tokens.on" type="checkbox" class="mt-1 h-4 w-4 accent-primary" />
+                                <span><span class="font-semibold">{{ t('Give tokens instead of times') }}</span><br /><span class="text-[12.5px] text-on-surface-variant">{{ t('Patients take a token number for a session and see an estimated time. You call them in order.') }}</span></span>
+                            </label>
+                            <template v-if="tokens.on">
+                                <label class="bs-l mt-3 block w-1/2">{{ t('Minutes per patient') }}<input v-model="tokens.minutes" class="input-field mt-1" inputmode="numeric" /></label>
+                                <div v-for="(x, i) in tokens.sessions" :key="i" class="mt-2 grid grid-cols-[1.3fr_1fr_1fr_0.75fr_auto] items-end gap-1.5">
+                                    <label class="bs-l">{{ t('Session') }}<input v-model="x.name" class="input-field mt-1 !px-2" /></label>
+                                    <label class="bs-l">{{ t('Starts') }}<input v-model="x.start" class="input-field mt-1 !px-1 text-center" placeholder="9:00" /></label>
+                                    <label class="bs-l">{{ t('Ends') }}<input v-model="x.end" class="input-field mt-1 !px-1 text-center" placeholder="13:00" /></label>
+                                    <label class="bs-l">{{ t('Tokens') }}<input v-model="x.limit" class="input-field mt-1 !px-1 text-center" inputmode="numeric" /></label>
+                                    <button type="button" class="mb-1 rounded-full p-2 hover:bg-surface-container disabled:opacity-30" :disabled="tokens.sessions.length < 2" :aria-label="t('Remove')" @click="tokens.sessions.splice(i, 1)"><Trash2 :size="16" /></button>
+                                </div>
+                                <button v-if="tokens.sessions.length < 3" type="button" class="mt-2 inline-flex items-center gap-1 text-[13.5px] font-bold text-primary" @click="tokens.sessions.push({ name: '', start: '14:00', end: '16:00', limit: '20' })"><Plus :size="15" />{{ t('Add a session') }}</button>
+                            </template>
+                        </template>
                     </section>
 
                     <section v-if="model === 'session' || model === 'quote'">
@@ -233,6 +369,8 @@ const rateDates = (r) => (r.date_from === r.date_to ? untilWords(r.date_from) : 
                         <h2 class="bs-h">GST</h2>
                         <label class="flex items-center gap-2 text-[14px] text-on-surface"><input v-model="f.gstRegistered" type="checkbox" class="h-5 w-5 accent-primary" />{{ t('Registered for GST') }}</label>
                         <label v-if="f.gstRegistered" class="bs-l mt-2 block">GSTIN<input v-model="f.gstin" class="input-field mt-1 uppercase" maxlength="15" /></label>
+                        <p v-if="gstWaiting" class="mt-2 flex items-center gap-1.5 rounded-xl bg-amber-100/70 px-3 py-2 text-[12.5px] font-semibold text-amber-900"><Hourglass :size="14" />{{ t('GST change waiting for KoCourt approval') }}</p>
+                        <p v-else-if="setup?.type_locked" class="mt-1.5 text-[12px] text-on-surface-variant">{{ t('Once listed, GST changes are checked by the KoCourt team.') }}</p>
                     </section>
                 </template>
 
@@ -259,6 +397,7 @@ const rateDates = (r) => (r.date_from === r.date_to ? untilWords(r.date_from) : 
                         </li>
                         <li v-if="!setup.sessions.some(x => x.active !== false)" class="p-4 text-[13.5px] text-on-surface-variant">{{ t('No sessions yet.') }}</li>
                     </ul>
+                    <button v-if="offersWedding" type="button" class="btn-secondary mt-3 w-full" @click="openWedding">{{ t('Add a wedding package') }}</button>
                 </section>
 
                 <section class="mt-8">
@@ -306,7 +445,12 @@ const rateDates = (r) => (r.date_from === r.date_to ? untilWords(r.date_from) : 
                         <label class="bs-l">{{ t('Ends') }}<input v-model="sessionForm.end" class="input-field mt-1" placeholder="15" /></label>
                         <label class="bs-l">{{ t('Price ₹') }}<input v-model="sessionForm.price" class="input-field mt-1" inputmode="numeric" /></label>
                     </div>
-                    <p v-if="cleanClock(sessionForm.start) && cleanClock(sessionForm.end)" class="mt-1.5 text-[12.5px] text-on-surface-variant">{{ sessionHours({ start_time: cleanClock(sessionForm.start), end_time: cleanClock(sessionForm.end), ends_next_day: cleanClock(sessionForm.end) <= cleanClock(sessionForm.start) }) }}</p>
+                    <label class="mt-3 flex items-start gap-3 text-[14px] text-on-surface">
+                        <input v-model="sessionForm.dayBefore" type="checkbox" class="mt-1 h-4 w-4 accent-primary" />
+                        <span><span class="font-semibold">{{ t('Starts the day before') }}</span><br /><span class="text-[12.5px] text-on-surface-variant">{{ t('For a wedding: the reception the evening before, the muhurtham on the date booked.') }}</span></span>
+                    </label>
+                    <p v-if="sessionForm.dayBefore && cleanClock(sessionForm.start) && cleanClock(sessionForm.end)" class="mt-1.5 text-[12.5px] text-on-surface-variant">{{ t('Starts at {0} the day before and ends at {1} on the date booked. Prices for that date apply.').replace('{0}', hour12(cleanClock(sessionForm.start))).replace('{1}', hour12(cleanClock(sessionForm.end))) }}</p>
+                    <p v-else-if="cleanClock(sessionForm.start) && cleanClock(sessionForm.end)" class="mt-1.5 text-[12.5px] text-on-surface-variant">{{ sessionHours({ start_time: cleanClock(sessionForm.start), end_time: cleanClock(sessionForm.end), ends_next_day: cleanClock(sessionForm.end) <= cleanClock(sessionForm.start) }) }}</p>
                     <label v-if="setup.spaces.length" class="bs-l mt-3 block">{{ t('Hall or space') }}
                         <select v-model="sessionForm.spaceId" class="input-field mt-1"><option value="">{{ t('The whole place') }}</option><option v-for="sp in setup.spaces" :key="sp.id" :value="sp.id">{{ sp.name }}</option></select>
                     </label>

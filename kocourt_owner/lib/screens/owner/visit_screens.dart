@@ -280,6 +280,8 @@ class _VisitDayScreenState extends State<VisitDayScreen> {
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             Text([v['services'], rupees(v['total'])].where((s) => '$s'.isNotEmpty).join(' · '), style: const TextStyle(color: AppColors.textSecondary)),
+            if (visitTags(v, t: ot).isNotEmpty)
+              Text(visitTags(v, t: ot).join(' · '), style: TextStyle(fontWeight: FontWeight.w700, color: v['urgent'] == true ? AppColors.error : AppColors.textPrimary)),
             if (address.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),

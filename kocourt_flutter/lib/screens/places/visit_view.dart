@@ -5,7 +5,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
-import 'appointment_logic.dart' show durationWord;
+import 'appointment_logic.dart' show bookAgainLink, durationWord;
 import 'visit_logic.dart';
 import 'visit_pin_screen.dart';
 import '../../core/lang.dart';
@@ -27,7 +27,13 @@ class VisitConfirmSheet extends StatefulWidget {
     this.placeLat,
     this.placeLng,
     this.areaKm,
+    this.urgent,
+    this.repeats = const [],
   });
+  /// Today's urgent visit, when the customer picked "as soon as possible".
+  final Map<String, dynamic>? urgent;
+  /// The repeats the business offers (every 3 or 6 months).
+  final List<int> repeats;
   final int placeId;
   final Map place;
   final DateTime day;
@@ -54,6 +60,7 @@ class _VisitConfirmSheetState extends State<VisitConfirmSheet> {
   bool get _gps => _source == 'gps';
   bool _locating = false;
   bool _busy = false;
+  int? _repeat;
 
   @override
   void initState() {
@@ -74,7 +81,7 @@ class _VisitConfirmSheetState extends State<VisitConfirmSheet> {
     setState(() => _locating = true);
     try {
       var perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+      if (perm == LocationPermission.denied) perm = await askInTurn(Geolocator.requestPermission);
       if (!mounted) return;
       if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
         context.toastError(tr('Allow location for KoCourt in your phone settings, or book from Home with your area chosen.'));
@@ -141,6 +148,8 @@ class _VisitConfirmSheetState extends State<VisitConfirmSheet> {
           lat: _lat!,
           lng: _lng!,
           note: _note.text,
+          urgent: widget.urgent != null,
+          repeatMonths: _repeat,
         ),
       );
       if (!mounted) return;
@@ -160,15 +169,29 @@ class _VisitConfirmSheetState extends State<VisitConfirmSheet> {
     final line = reachLine(r, widget.areaKm);
     return FormSheet(
       title: tr('Book this visit?'),
-      subtitle: '${widget.place['name']}\n${trDay(widget.day)}, arriving ${clockRange(widget.from, widget.to)}',
+      subtitle: widget.urgent != null
+          ? '${widget.place['name']}\n${tr('Today')}, ${urgentLine(widget.urgent!).toLowerCase()}'
+          : '${widget.place['name']}\n${trDay(widget.day)}, arriving ${clockRange(widget.from, widget.to)}',
       submitLabel: _busy ? tr('Booking…') : tr('Book visit'),
       onSubmit: _busy || !r.inArea ? null : _send,
       children: [
         Text(widget.services, style: const TextStyle(fontWeight: FontWeight.w700)),
         Text(
-          trf('{0} to pay after the work. Nothing to pay now. Extra parts or work are agreed with you first.', [rupees(widget.total)]),
+          trf('{0} to pay after the work. Nothing to pay now. Extra parts or work are agreed with you first.', [rupees(widget.total + (widget.urgent != null ? (num.tryParse('${widget.urgent!['fee'] ?? 0}') ?? 0) : 0))]),
           style: const TextStyle(color: AppColors.textSecondary),
         ),
+        if (widget.urgent != null && urgentFeeLine(widget.urgent!).isNotEmpty) Text(urgentFeeLine(widget.urgent!), style: const TextStyle(color: AppColors.textSecondary)),
+        if (widget.repeats.isNotEmpty) ...[
+          Text(tr('How often?'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final m in <int?>[null, ...widget.repeats])
+                ChoiceChip(label: Text(repeatWord(m)), selected: _repeat == m, onSelected: (_) => setState(() => _repeat = m)),
+            ],
+          ),
+          if (_repeat != null) Text(tr('We remind you a week before the next visit is due.'), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        ],
         AppTextField(controller: _address, label: tr('Address'), hint: tr('House number, street, area, landmark'), maxLength: 200, maxLines: 2),
         Container(
           padding: const EdgeInsets.all(12),
@@ -283,6 +306,46 @@ class _VisitScreenState extends State<VisitScreen> {
     }
   }
 
+  /// Every 3 or 6 months: when the next visit is due, and a way to stop the reminder.
+  Widget _repeatBox(Map<String, dynamic> v) {
+    final due = DateTime.tryParse('${v['next_due']}');
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: AppColors.cream, borderRadius: BorderRadius.circular(12)),
+      child: Row(
+        children: [
+          const Icon(Icons.autorenew_rounded),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '${repeatWord((v['repeat_months'] as num).toInt())}. ${due == null ? '' : trf('Next one due {0}; we remind you a week before.', [ticketDate(due)])}',
+              style: const TextStyle(fontSize: 13.5),
+            ),
+          ),
+          TextButton(onPressed: _busy ? null : _stopRepeat, child: Text(tr('Stop'))),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _stopRepeat() async {
+    final id = _v?['id'];
+    setState(() => _busy = true);
+    try {
+      final res = await Api().post('/visits/$id/repeat', data: {'months': 0});
+      if (!mounted) return;
+      context.toastSuccess(tr('You will not be reminded.'));
+      setState(() {
+        _v = Map<String, dynamic>.from(res.data['visit'] as Map);
+        _busy = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      context.toastError(Api.failureMessage(e, fallback: tr('Could not change it.')));
+      setState(() => _busy = false);
+    }
+  }
+
   /// They come to the customer: nothing to scan, so the ticket says when they arrive.
   Widget _ticket(Map<String, dynamic> v) {
     final start = ticketTime(v['start']);
@@ -298,7 +361,8 @@ class _VisitScreenState extends State<VisitScreen> {
       dimmed: !live,
       facts: [
         if (start != null) TicketFact(ticketWeekday(start), ticketDate(start)),
-        if (start != null) TicketFact(tr('Arrives'), ticketTimeRange(start, end)),
+        if (start != null) TicketFact(v['urgent'] == true ? tr('Urgent') : tr('Arrives'), ticketTimeRange(start, end)),
+        if (v['repeat_months'] is num) TicketFact(tr('Repeat'), trf('{0} months', ['${v['repeat_months']}'])),
         TicketFact(tr('To pay'), rupees(v['total'])),
       ],
       noQr: live ? tr('They come to your address') : null,
@@ -325,6 +389,10 @@ class _VisitScreenState extends State<VisitScreen> {
                 padding: const EdgeInsets.all(20),
                 children: [
                   _ticket(v),
+                  if (v['next_due'] != null) ...[
+                    const SizedBox(height: 12),
+                    _repeatBox(v),
+                  ],
                   const SizedBox(height: 16),
                   TicketActions(actions: [
                     if (live && start != null)
@@ -401,7 +469,7 @@ class _VisitScreenState extends State<VisitScreen> {
                       child: Text(_busy ? tr('Cancelling…') : tr('Cancel visit')),
                     ),
                   if (v['status'] != 'confirmed' && v['place_id'] != null)
-                    FilledButton(onPressed: () => context.push('/places/${v['place_id']}'), child: Text(tr('Book again'))),
+                    FilledButton(onPressed: () => context.push(bookAgainLink(v)), child: Text(tr('Book again'))),
                 ],
               ),
             ),

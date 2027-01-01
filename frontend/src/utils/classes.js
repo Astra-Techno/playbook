@@ -30,6 +30,7 @@ const ordinal = (n) => (n >= 11 && n <= 13 ? `${n}th` : `${n}${{ 1: 'st', 2: 'nd
 export function joinFeeLine(b, today = new Date()) {
     const fee = Number(b?.fee) || 0
     if (fee <= 0) return 'There is no fee for this batch.'
+    if (b?.course) return `Pay ${rupees(fee)} at the class, once, for ${b.course.sessions} classes.`
     const t = day(today)
     const first = firstFeeDay(b, t)
     const when = first.getTime() === t.getTime() ? 'today' : `on ${friendlyDay(first, t)}`
@@ -37,13 +38,13 @@ export function joinFeeLine(b, today = new Date()) {
 }
 
 /** The body for POST /batches/:id/join, or what is wrong with it. */
-export function joinBody({ student, age }) {
+export function joinBody({ student, age, plan = 1 }) {
     const s = String(student || '').trim().replace(/\s+/g, ' ')
     if (s.length < 2 || s.length > 60) return { body: null, error: "Enter the student's name" }
     const a = String(age || '').trim()
     const n = a === '' ? null : (/^\d+$/.test(a) ? Number(a) : NaN)
     if (a !== '' && (Number.isNaN(n) || n < 2 || n > 99)) return { body: null, error: 'Age: 2 to 99, or leave it out' }
-    return { body: { student_name: s, student_age: n }, error: null }
+    return { body: { student_name: s, student_age: n, ...(plan > 1 ? { plan_months: plan } : {}) }, error: null }
 }
 
 /** The next class of a batch or a student: "Mon 28 Dec, 5–6 PM". */
@@ -62,9 +63,9 @@ export function feeLine(s, now = new Date()) {
     const on = due ? dayInLine(due, now) : ''
     switch (String(s?.fee_state)) {
         case 'paid': return due ? `Fee paid until ${on}` : 'Fee paid'
-        case 'first': return `First fee ${rupees(s.fee)} due ${on}`
-        case 'due': return `Fee ${rupees(s.fee)} due ${on}`
-        case 'overdue': return `Fee ${rupees(s.fee)} overdue since ${on}`
+        case 'first': return `First fee ${rupees(payFee(s))} due ${on}`
+        case 'due': return `Fee ${rupees(payFee(s))} due ${on}`
+        case 'overdue': return `Fee ${rupees(payFee(s))} overdue since ${on}`
         default: return ''
     }
 }
@@ -73,6 +74,7 @@ export function feeLine(s, now = new Date()) {
 export function classState(s) {
     if (s?.state === 'left') return 'Left'
     if (s?.state === 'removed') return 'Removed'
+    if (s?.state === 'finished') return 'Finished'
     return { due: 'Fee due', overdue: 'Fee overdue' }[s?.fee_state] || 'In the batch'
 }
 
@@ -85,6 +87,58 @@ export function classRows(reply) {
     })
     return [
         ...(Array.isArray(reply?.active) ? reply.active : []).filter(Boolean).map(s => row(s, true)),
+        // A booked trial: a class row too, with its day as the next class.
+        ...(Array.isArray(reply?.trials) ? reply.trials : []).filter(Boolean).map(tr => ({
+            kind: 'class', class: { ...tr, trial: true, student: tr.name, state: 'active', next: { start: tr.start, end: tr.end } },
+            status: 'confirmed', start_time: tr.start || '', end_time: tr.end || '',
+        })),
         ...(Array.isArray(reply?.past) ? reply.past : []).filter(Boolean).map(s => row(s, false)),
     ]
 }
+
+// ── Gym plans by months, freezing and trials ─────────────────────────────────
+
+/** What one payment is: the plan's price for 3, 6 or 12 months, or the monthly fee. */
+export const payFee = (s) => (Number(s?.plan_months) > 1 && s?.plan_fee != null ? Number(s.plan_fee) : Number(s?.fee) || 0)
+
+/** A batch's longer plans: [{months, fee, per_month}]. */
+export const plansOf = (b) => (Array.isArray(b?.plans) ? b.plans.filter(p => p && p.months) : [])
+
+/** "Trial ₹100", "Free trial", or '' with none (English; the page translates). */
+export function trialWords(b) {
+    if (!b?.trial || typeof b.trial !== 'object') return ''
+    return Number(b.trial.fee) > 0 ? `Trial ${rupees(b.trial.fee)}` : 'Free trial'
+}
+
+/** The body for POST /batches/:id/trial, or what is wrong. */
+export function trialBody({ date, name }) {
+    if (!date) return { body: null, error: 'Choose a day' }
+    const n = String(name || '').trim().replace(/\s+/g, ' ')
+    if (n.length < 2 || n.length > 60) return { body: null, error: 'Enter the name of who is coming' }
+    return { body: { date, name: n }, error: null }
+}
+
+/** The freeze body {from, days}, or what is wrong: `left` days are allowed. */
+export function freezeBody({ from, days, left }) {
+    const d = Number(days)
+    if (!Number.isInteger(d) || d < 1 || d > left) return { body: null, error: `Freeze for 1 to ${left} days` }
+    return { body: { from, days: d }, error: null }
+}
+
+// ── Courses of a set number of classes ──────────────────────────────────────
+
+/** A batch's price: "₹4,500 for 15 classes" for a course, else "₹1,300 a month" (English; the page translates). */
+export function batchFee(b) {
+    const fee = Number(b?.fee) || 0
+    if (!b?.course) return fee > 0 ? `${rupees(fee)} a month` : 'Free'
+    return fee > 0 ? `${rupees(fee)} for ${b.course.sessions} classes` : `${b.course.sessions} classes, free`
+}
+
+/** A student's course: "4 of 15 classes done · 11 left", "Finished: all 15 classes", or ''. */
+export function courseProgress(s) {
+    const c = s?.course
+    if (!c) return ''
+    if (s.state === 'finished') return `Finished: all ${c.sessions} classes`
+    return `${c.done} of ${c.sessions} classes done · ${c.left} left`
+}
+

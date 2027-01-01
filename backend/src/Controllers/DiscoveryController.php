@@ -28,7 +28,21 @@ class DiscoveryController
         try {
             if ($seg[0] === 'search' && $method === 'GET') {
                 $what = $seg[1] ?? '';
-                if ($what === '') { $this->out(200, Discovery::search($db, Discovery::filters($_GET), $coord('lat'), $coord('lng'), $now)); return; }
+                if ($what === '') {
+                    $f = Discovery::filters($_GET);
+                    $found = Discovery::search($db, $f, $coord('lat'), $coord('lng'), $now);
+                    // Places on Google Maps that are not on KoCourt yet, below the KoCourt results.
+                    $found['google'] = [];
+                    if ($coord('lat') !== null && $coord('lng') !== null && empty($_GET['google_off'])) {
+                        try {
+                            require_once __DIR__ . '/PlacesController.php';
+                            $found['google'] = (new PlacesController())->forSearch($f['q'], $f['section'], $coord('lat'), $coord('lng'));
+                        } catch (Throwable $e) {
+                            // The KoCourt results still go back.
+                        }
+                    }
+                    $this->out(200, $found); return;
+                }
                 if ($what === 'suggest') { $this->out(200, Discovery::suggest($db, (string)($_GET['q'] ?? ''), $coord('lat'), $coord('lng'))); return; }
                 if ($what === 'trending') { $this->out(200, ['trending' => Discovery::trending($db, $coord('lat'), $coord('lng'))]); return; }
             }

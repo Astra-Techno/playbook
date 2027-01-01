@@ -42,13 +42,13 @@ export async function loadSections(spot) {
 
 /** Icon tint per section: a soft square behind a deeper icon (same as the customer app). */
 const TINTS = {
-    sports: ['#E6F4EA', '#15803D'], venues: ['#EFE7D7', '#16284C'], events: ['#FDECF3', '#BE185D'],
+    sports: ['#E6F4EA', '#15803D'], venues: ['#ECEEF1', '#16284C'], events: ['#FDECF3', '#BE185D'],
     home: ['#FEF3E2', '#B45309'], beauty: ['#FCE8EF', '#9D174D'], health: ['#E6F7F5', '#0F766E'],
     learning: ['#EEF0FF', '#4338CA'], vehicles: ['#E8F0FE', '#1D4ED8'], repairs: ['#F1F1F4', '#3F3B4A'],
     everyday: ['#FEF9C3', '#854D0E'], pets: ['#ECFCCB', '#3F6212'],
 }
 export const sectionTint = (key) => {
-    const [bg, fg] = TINTS[key] || ['#EFE7D7', '#0E1A33']
+    const [bg, fg] = TINTS[key] || ['#ECEEF1', '#0E1A33']
     return { bg, fg }
 }
 

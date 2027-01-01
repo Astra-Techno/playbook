@@ -186,7 +186,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   Future<bool> _placeForClaims(VenueProvider venues) async {
     try {
       var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied) permission = await askInTurn(Geolocator.requestPermission);
       if (permission == LocationPermission.whileInUse || permission == LocationPermission.always) {
         final here = await Geolocator.getLastKnownPosition() ??
             await Geolocator.getCurrentPosition(
@@ -212,7 +212,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.surfaceWhite,
       // The deep purple header of the approved design, as in the customer app.
       appBar: AppBar(
         backgroundColor: context.brand.primaryDark,

@@ -59,12 +59,13 @@ WalletEntry walletEntry(Map<String, dynamic> b) {
     final overdue = s['fee_state'] == 'overdue', due = s['fee_state'] == 'due';
     return WalletEntry(
       name: text(s['place']),
-      route: '/classes/${s['id']}',
+      // A trial has no page of its own: its place's page.
+      route: s['trial'] == true ? '/places/${s['place_id']}' : '/classes/${s['id']}',
       start: ticketTime(next['start']),
       end: ticketTime(next['end']),
       kind: text(s['kind']),
       line: [text(s['batch']), text(s['student'])].where((v) => v.isNotEmpty).join(' · '),
-      chip: overdue || due ? feeLine(s) : tr('In the batch'),
+      chip: s['trial'] == true ? tr('Trial') : (overdue || due ? feeLine(s) : tr('In the batch')),
       tone: overdue || due ? ChipTone.warn : ChipTone.good,
       photo: text(s['photo']),
     );
@@ -279,7 +280,7 @@ class TicketStub extends StatelessWidget {
                 children: [
                   Container(
                     width: 64,
-                    color: const Color(0xFFF3EDE1),
+                    color: const Color(0xFFF4F5F7),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: s == null
                         ? const Icon(Icons.event_rounded, color: AppColors.primary)

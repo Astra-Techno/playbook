@@ -95,10 +95,10 @@ export function walletEntry(b) {
         const s = b.class
         const owing = s.fee_state === 'overdue' || s.fee_state === 'due'
         return {
-            name: text(s.place), route: `/classes/${s.id}`,
+            name: text(s.place), route: s.trial ? `/places/${s.place_id}` : `/classes/${s.id}`,
             start: ticketTime(s.next?.start), end: ticketTime(s.next?.end), kind: text(s.kind),
             line: [text(s.batch), text(s.student)].filter(Boolean).join(' · '),
-            chip: owing ? feeLine(s) || t('Fee due') : t('In the batch'), tone: owing ? 'warn' : 'good',
+            chip: s.trial ? t('Trial') : owing ? feeLine(s) || t('Fee due') : t('In the batch'), tone: owing ? 'warn' : 'good',
             photo: text(s.photo), passId: null,
         }
     }

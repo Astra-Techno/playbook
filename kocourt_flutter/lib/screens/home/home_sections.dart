@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
@@ -8,7 +9,7 @@ import 'sections_logic.dart';
 import 'ghost_places.dart' show placesToShow;
 import 'widgets/ghost_card.dart';
 import '../places/places_body.dart';
-import 'section_art.dart';
+import 'for_you.dart' show ForYouHeading, SectionCard;
 import 'section_landing.dart';
 import '../../core/lang.dart';
 
@@ -134,7 +135,7 @@ class SectionMenu extends StatefulWidget {
 }
 
 class _SectionMenuState extends State<SectionMenu> {
-  static double get _tile => (inTamil ? 84 : 72) + 8.0; // tile width + 8 padding
+  static double get _tile => SectionCard.width + SectionCard.gap;
   final _scroll = ScrollController();
   String? _shown;
 
@@ -164,84 +165,37 @@ class _SectionMenuState extends State<SectionMenu> {
   @override
   Widget build(BuildContext context) {
     final sections = widget.sections;
-    final brand = context.brand;
     return ListenableBuilder(
       listenable: Listenable.merge([sections, homeSection]),
       builder: (context, _) {
         // For you comes first, so the landing is always one tap back.
         final rows = [<String, dynamic>{'key': 'foryou'}, ...sections.sections];
         _reveal(rows);
-        return SizedBox(
-          height: inTamil ? 100 : 96,
-          child: ListView(
-            controller: _scroll,
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
-            children: [
-              for (final s in rows)
-                Builder(
-                  builder: (context) {
-                    final key = '${s['key']}';
-                    final on = homeSection.value == key;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Semantics(
-                        button: true,
-                        selected: on,
-                        identifier: 'section_$key',
-                        label: sectionTab(key),
-                        excludeSemantics: true,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () {
-                            if (on) return;
-                            HapticFeedback.selectionClick();
-                            chooseHomeSection(key);
-                          },
-                          // The section's drawing on its lavender square, the name under it, and a
-                          // short bar under the chosen one: light, like a tab, not a solid block.
-                          child: SizedBox(
-                            // Tamil words are longer: a wider tile keeps each on whole lines.
-                            width: inTamil ? 84 : 72,
-                            child: Column(
-                              children: [
-                                AnimatedContainer(
-                                  duration: const Duration(milliseconds: 160),
-                                  width: 54,
-                                  height: 54,
-                                  padding: const EdgeInsets.all(2),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(color: on ? brand.primary : Colors.transparent, width: 2),
-                                  ),
-                                  child: SectionArt(
-                                    sectionKey: key,
-                                    fallbackIcon: sectionIcon(key),
-                                    radius: 13,
-                                    padding: 5,
-                                  ),
-                                ),
-                                const SizedBox(height: 5),
-                                Text(
-                                  sectionTab(key),
-                                  textAlign: TextAlign.center,
-                                  maxLines: 2,
-                                  style: TextStyle(
-                                    fontSize: inTamil ? 10.5 : 11.5,
-                                    height: 1.15,
-                                    fontWeight: on ? FontWeight.w800 : FontWeight.w600,
-                                    color: on ? brand.primary : AppColors.playerInk,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
+        return Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 4),
+          child: SizedBox(
+            height: SectionCard.height,
+            child: ListView.separated(
+              controller: _scroll,
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: rows.length,
+              separatorBuilder: (_, _) => const SizedBox(width: SectionCard.gap),
+              itemBuilder: (context, i) {
+                final key = '${rows[i]['key']}';
+                final on = homeSection.value == key;
+                return SectionCard(
+                  sectionKey: key,
+                  label: sectionTab(key),
+                  selected: on,
+                  onTap: () {
+                    if (on) return;
+                    HapticFeedback.selectionClick();
+                    chooseHomeSection(key);
                   },
-                ),
-            ],
+                );
+              },
+            ),
           ),
         );
       },
@@ -292,69 +246,71 @@ class _UpcomingStripState extends State<UpcomingStrip> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 6, 12, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(tr('Upcoming'), style: AppFonts.display(fontSize: 18, color: brand.ink)),
-              ),
-              TextButton(onPressed: () => context.push('/bookings'), child: Text(tr('All bookings'))),
-            ],
-          ),
-        ),
+        ForYouHeading(tr('Upcoming'), link: tr('All bookings'), onLink: () => context.push('/bookings')),
         SizedBox(
-          height: 112,
+          height: 80,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             itemCount: _items.length,
             separatorBuilder: (_, _) => const SizedBox(width: 10),
             itemBuilder: (context, i) {
-              final c = upcomingCard(_items[i]);
+              final item = _items[i];
+              final c = upcomingCard(item);
+              final start = DateTime.tryParse('${item['start'] ?? ''}'.replaceFirst(' ', 'T'));
               final accent = c.urgent ? AppColors.accentDark : brand.primary;
               return Semantics(
                 button: true,
                 label: '${c.top}, ${c.title}, ${c.line}',
                 excludeSemantics: true,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: c.route == null ? null : () => context.push(c.route!).then((_) => _load()),
-                  child: Container(
-                    width: 236,
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                    decoration: BoxDecoration(
-                      color: c.urgent ? AppColors.accent.withValues(alpha: 0.14) : Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: c.urgent ? AppColors.accentDark.withValues(alpha: 0.5) : AppColors.playerBorder),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          c.top,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: accent),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          c.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                        ),
-                        if (c.line.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            c.line,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                child: Material(
+                  color: c.urgent ? const Color(0xFFFFF4DF) : Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: c.route == null ? null : () => context.push(c.route!).then((_) => _load()),
+                    child: Container(
+                      width: 272,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: c.urgent ? AppColors.accentDark.withValues(alpha: 0.45) : AppColors.playerBorder),
+                      ),
+                      child: Row(
+                        children: [
+                          // A ticket stub: the day and month, in navy, or amber when it needs the customer.
+                          Container(
+                            width: 54,
+                            height: 58,
+                            decoration: BoxDecoration(color: c.urgent ? AppColors.amber : brand.primary, borderRadius: BorderRadius.circular(13)),
+                            child: start == null
+                                ? Icon(Icons.receipt_long_rounded, color: c.urgent ? brand.primary : AppColors.amber)
+                                : Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text('${start.day}',
+                                          style: TextStyle(fontSize: 21, height: 1.05, fontWeight: FontWeight.w800, color: c.urgent ? brand.primary : Colors.white)),
+                                      Text(DateFormat('MMM').format(start).toUpperCase(),
+                                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: c.urgent ? brand.primary : AppColors.amber)),
+                                    ],
+                                  ),
                           ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(c.top, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: accent)),
+                                Text(c.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: brand.ink)),
+                                if (c.line.isNotEmpty)
+                                  Text(c.line, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted, size: 20),
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -440,27 +396,17 @@ Future<List<Map<String, dynamic>>> fetchSectionPlaces(BuildContext context, Stri
 /// A section's landing below the menu, laid out like Sports: a search, what is free and
 /// popular, the customer's bookings, then the businesses on KoCourt near them (to book or send
 /// an enquiry) by kind, and the ones on Google Maps that are not on KoCourt yet.
-class SectionLanding extends StatefulWidget {
-  const SectionLanding({super.key, required this.section});
+/// A section's landing below the shared top (header, search, section row, Upcoming), laid out
+/// like Sports: the big "Free right now" cards, your bookings, popular, then every place.
+class SectionLanding extends StatelessWidget {
+  const SectionLanding({super.key, required this.section, this.query = ''});
   final Map<String, dynamic> section;
 
-  @override
-  State<SectionLanding> createState() => _SectionLandingState();
-}
-
-class _SectionLandingState extends State<SectionLanding> {
-  final _search = TextEditingController();
-  String _query = '';
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
+  /// What the customer typed in the search at the top of the page.
+  final String query;
 
   @override
   Widget build(BuildContext context) {
-    final section = widget.section;
     final key = '${section['key']}';
     final kinds = sectionKinds(section);
     final label = section['label'] != null ? trLabel(section) : sectionTab(key);
@@ -468,9 +414,8 @@ class _SectionLandingState extends State<SectionLanding> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (kinds.isNotEmpty) ...[
-          SectionSearchBar(controller: _search, hint: trf('Search {0}…', [label.toLowerCase()]), onChanged: (v) => setState(() => _query = v)),
           SectionHighlights(key: ValueKey('highlights_$key'), section: key, label: label),
-          PlacesBody(key: ValueKey('places_${key}_${kinds.join(',')}'), services: key != 'venues', kinds: kinds, query: _query),
+          PlacesBody(key: ValueKey('places_${key}_${kinds.join(',')}'), services: key != 'venues', kinds: kinds, query: query),
         ] else
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
@@ -499,26 +444,27 @@ class SectionSearchBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
+      // Slim, so the section cards and what is free show sooner.
       child: Container(
-        height: 50,
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(25), border: Border.all(color: AppColors.playerBorder)),
+        height: 42,
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(21), border: Border.all(color: AppColors.playerBorder)),
         child: Row(
           children: [
-            const Padding(padding: EdgeInsets.only(left: 16), child: Icon(AppIcons.search, size: 20, color: AppColors.textMuted)),
+            const Padding(padding: EdgeInsets.only(left: 14), child: Icon(AppIcons.search, size: 18, color: AppColors.textMuted)),
             Expanded(
               child: TextField(
                 controller: controller,
                 onChanged: onChanged,
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
                 decoration: InputDecoration(
                   hintText: hint,
-                  hintStyle: const TextStyle(color: AppColors.textDisabled, fontWeight: FontWeight.w500, fontSize: 14),
+                  hintStyle: const TextStyle(color: AppColors.textDisabled, fontWeight: FontWeight.w500, fontSize: 13.5),
                   filled: false,
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                 ),
               ),
             ),

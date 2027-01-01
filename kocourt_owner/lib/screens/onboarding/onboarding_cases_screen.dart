@@ -128,7 +128,7 @@ class _OnboardingCasesScreenState extends State<OnboardingCasesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.surfaceWhite,
       appBar: AppBar(
         title: Text(ot('Venue setups'), style: const TextStyle(fontWeight: FontWeight.w800)),
         actions: [

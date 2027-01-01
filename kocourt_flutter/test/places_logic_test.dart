@@ -4,6 +4,31 @@ import 'package:kocourt/screens/notifications/notification_groups.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 
 void main() {
+  test('home work: a site visit before the quote', () {
+    final dates = [ServiceDate('2027-01-10', from: '09:00', to: '18:00')];
+    final r = serviceEnquiryBody(
+      dates: dates,
+      eventType: 'Paint a 2BHK house',
+      guests: '',
+      message: '',
+      venueText: '12 Gandhi Road, Sivakasi',
+      homeWork: true,
+      siteVisit: (date: '2027-01-04', window: 'morning'),
+    );
+    expect(r.body!['site_visit'], {'date': '2027-01-04', 'window': 'morning'});
+    expect(r.body!['venue_text'], '12 Gandhi Road, Sivakasi');
+    final late = serviceEnquiryBody(dates: dates, eventType: 'Tiles', guests: '', message: '', venueText: 'Home, Sivakasi', siteVisit: (date: '2027-01-11', window: 'evening'));
+    expect(late.error, 'The site visit must be before the work starts');
+    expect(serviceEnquiryBody(dates: dates, eventType: 'Tiles', guests: '', message: '', homeWork: true).error, 'Enter the address of the site');
+    expect(serviceEnquiryBody(dates: dates, eventType: 'Tiles', guests: '', message: '', venueText: 'Home, Sivakasi').body!.containsKey('site_visit'), isFalse);
+    final days = siteVisitDays('2027-01-03', DateTime(2027, 1, 1, 20));
+    expect(days, [DateTime(2027, 1, 1), DateTime(2027, 1, 2), DateTime(2027, 1, 3)]);
+    expect(siteVisitDays('2027-03-01', DateTime(2027, 1, 1)), hasLength(15));
+    expect(siteVisitLine({'site_visit': null}), isNull);
+    expect(siteVisitLine({'site_visit': {'wanted_on': '2027-01-04', 'window': 'morning', 'at': null}}), contains('Waiting for a time'));
+    expect(siteVisitLine({'site_visit': {'wanted_on': '2027-01-04', 'window': 'morning', 'at': '2027-01-04 10:30:00'}}), startsWith('Site visit: '));
+  });
+
   test('card facts read like a sentence', () {
     expect(
       placeFacts({'capacity': 600, 'category': 'hall', 'details': {'ac': 'full', 'rooms': 8, 'veg_only': true}}),
@@ -260,7 +285,7 @@ void main() {
     expect(hall.error, isNull);
     expect(hall.body, {
       'dates': [
-        {'date': '2027-02-14', 'from': '06:00', 'to': '22:00'},
+        {'date': '2027-02-14', 'from': '06:00', 'to': '23:00'},
         {'date': '2027-02-15', 'from': '17:00', 'to': '23:00'},
       ],
       'event_type': 'Wedding',
@@ -288,5 +313,48 @@ void main() {
     expect(halls, hasLength(1));
     expect(halls.first.placeId, 7);
     expect(halls.first.dates, ['2027-02-13', '2027-02-14']);
+  });
+
+  test('a wedding package is booked on the wedding date though it starts the day before', () {
+    final pkg = {'date': '2027-03-21', 'session_id': 7, 'name': 'Wedding', 'start': '2027-03-20 15:00:00', 'end': '2027-03-21 14:00:00'};
+    expect(sessionDate(pkg), '2027-03-21');
+    expect(sessionTimes(pkg), '3 PM the day before – 2 PM');
+    final body = enquiryBody(sessions: [pkg], eventType: 'Wedding', guests: '', message: '').body!;
+    expect(body['sessions'], [{'date': '2027-03-21', 'session_id': 7}]);
+    final evening = {'start': '2027-03-20 16:00:00', 'end': '2027-03-21 01:00:00'};
+    expect(sessionDate(evening), '2027-03-20', reason: 'an older reply without a date uses the start');
+    expect(sessionTimes(evening), '4 PM–1 AM (next day)');
+    expect(sessionTimes({'date': '2027-03-20', 'start': '2027-03-20 06:00:00', 'end': '2027-03-20 15:00:00'}), '6 AM–3 PM');
+  });
+
+  test('My bookings says what the enquiries need: quotes to pay first', () {
+    final now = DateTime(2027, 1, 10, 12);
+    final quote = {'status': 'quoted', 'quote': {'expires_at': '2027-01-12 12:00:00'}};
+    expect(enquiriesLine([quote, {'status': 'new'}, {'status': 'new'}], now), '1 quote to pay · 2 waiting for a reply');
+    expect(enquiriesLine([quote, quote], now), '2 quotes to pay');
+    expect(enquiriesLine([{'status': 'booked'}, {'status': 'declined'}], now), 'All answered', reason: 'nothing open');
+  });
+
+  test('a function plans its dates and meals from the main date', () {
+    final wedding = functionPlan('Wedding', '2027-01-27');
+    expect([for (final d in wedding) '${d.date} ${d.part} ${d.from}-${d.to}'], ['2027-01-26 Reception 17:00-23:00', '2027-01-27 Muhurtham 06:00-16:00']);
+    // The reception day is taken: only the muhurtham day is planned.
+    expect(functionPlan('Wedding', '2027-01-27', open: (d) => d != '2027-01-26').map((d) => d.date), ['2027-01-27']);
+    expect(functionPlan('Birthday', '2027-03-05').single.toJson(), {'date': '2027-03-05', 'from': '17:00', 'to': '23:00'});
+    expect(planNote(wedding), contains('Reception: Dinner'));
+    expect(planNote(wedding), contains('Muhurtham: Breakfast + Lunch'));
+  });
+
+  test('meals turn on and off; the last one stays; other time keeps the hours', () {
+    final d = ServiceDate('2027-01-27', meals: ['lunch']);
+    d.toggleMeal('lunch');
+    expect(d.meals, {'lunch'});
+    d.toggleMeal('dinner');
+    expect('${d.from}-${d.to}', '11:00-23:00');
+    d.ownTime();
+    expect(d.custom, isTrue);
+    expect('${d.from}-${d.to}', '11:00-23:00');
+    expect(ServiceDate('2027-01-28').meals, {'breakfast', 'lunch', 'dinner'});
+    expect(ServiceDate('2027-01-28', from: '09:30', to: '13:00').custom, isTrue);
   });
 }

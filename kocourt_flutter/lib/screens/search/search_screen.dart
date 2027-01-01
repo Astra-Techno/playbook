@@ -14,12 +14,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/lang.dart';
 import '../home/for_you.dart';
 import '../home/home_sections.dart';
+import '../home/widgets/ghost_card.dart' show GhostRow;
 import '../home/section_art.dart';
 import '../home/sections_logic.dart';
 import 'search_logic.dart';
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key, this.sections = const [], this.initialQuery, this.initialSection});
+  const SearchScreen({super.key, this.sections = const [], this.initialQuery, this.initialSection, this.asTab = false});
+  /// Opened as the Search tab of the bottom bar: no back button, and the keyboard
+  /// waits for a tap so recent and popular searches show first.
+  final bool asTab;
   /// The sections near the customer, from Home; fetched here when Home had none.
   final List<Map<String, dynamic>> sections;
   final String? initialQuery, initialSection;
@@ -47,6 +51,8 @@ class _SearchScreenState extends State<SearchScreen> {
   SearchFilters _filters = const SearchFilters();
   List<Map<String, dynamic>>? _results;
   int _total = 0;
+  // Places on Google Maps that match but are not on KoCourt yet, shown below the results.
+  List<Map<String, dynamic>> _google = const [];
   bool _failed = false;
   int _asked = 0;
 
@@ -63,7 +69,7 @@ class _SearchScreenState extends State<SearchScreen> {
     if (q.isNotEmpty || _section != null) {
       _text.text = q;
       _search(q, remember: false);
-    } else {
+    } else if (!widget.asTab) {
       _focus.requestFocus();
     }
   }
@@ -177,6 +183,8 @@ class _SearchScreenState extends State<SearchScreen> {
       final rows = data['results'];
       setState(() {
         _results = rows is List ? [for (final r in rows) if (r is Map) Map<String, dynamic>.from(r)] : [];
+        final google = data['google'];
+        _google = google is List ? [for (final r in google) if (r is Map) Map<String, dynamic>.from(r)] : const [];
         _total = data['total'] is num ? (data['total'] as num).toInt() : _results!.length;
       });
     } catch (_) {
@@ -226,11 +234,17 @@ class _SearchScreenState extends State<SearchScreen> {
       body = _startView();
     }
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: AppColors.surfaceWhite,
       body: SafeArea(
         bottom: false,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (widget.asTab)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 2),
+                child: Text(tr('Search'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.primary)),
+              ),
             _searchBar(),
             Expanded(child: body),
           ],
@@ -241,10 +255,10 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Widget _searchBar() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
+      padding: EdgeInsets.fromLTRB(widget.asTab ? 20 : 8, 8, widget.asTab ? 20 : 12, 8),
       child: Row(
         children: [
-          IconButton(
+          if (!widget.asTab) IconButton(
             tooltip: tr('Back'),
             icon: const Icon(Icons.arrow_back_rounded),
             color: AppColors.primary,
@@ -347,20 +361,58 @@ class _SearchScreenState extends State<SearchScreen> {
           ]),
           const SizedBox(height: 24),
         ],
-        _heading(tr('Browse')),
+        _heading(tr('Popular searches')),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        LayoutBuilder(builder: (context, box) {
+          final w = (box.maxWidth - 10) / 2;
+          return Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final q in popularSearches)
+                SizedBox(
+                  width: w,
+                  child: _PickCard(label: q.label, section: q.section, onTap: () => _search(q.label, section: q.section)),
+                ),
+            ],
+          );
+        }),
+        const SizedBox(height: 24),
+        _heading(tr('All sections')),
+        const SizedBox(height: 10),
+        GridView.count(
+          crossAxisCount: 4,
+          shrinkWrap: true,
+          padding: EdgeInsets.zero,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 8,
+          childAspectRatio: inTamil ? 0.68 : 0.74,
           children: [
             for (final s in _sections)
-              _Pill(
+              Semantics(
+                button: true,
                 label: sectionTab('${s['key']}'),
-                icon: sectionIcon('${s['key']}'),
-                onTap: () => _search('', section: '${s['key']}', remember: false),
+                excludeSemantics: true,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => _search('', section: '${s['key']}', remember: false),
+                  child: Column(
+                    children: [
+                      AspectRatio(aspectRatio: 1, child: _SectionArtTile(section: '${s['key']}', padding: 10)),
+                      const SizedBox(height: 6),
+                      Text(sectionTab('${s['key']}'),
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: inTamil ? 10.5 : 12, height: 1.2, fontWeight: FontWeight.w600, color: AppColors.primary)),
+                    ],
+                  ),
+                ),
               ),
           ],
         ),
+        if (widget.asTab) const SizedBox(height: 100),
       ],
     );
   }
@@ -489,7 +541,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 )
               : results == null
                   ? const Center(child: CircularProgressIndicator())
-                  : results.isEmpty
+                  : results.isEmpty && _google.isEmpty
                       ? _Message(
                           text: _filters.count > 0 ? tr('Nothing matches these filters.') : tr('Nothing found near you. Try another word.'),
                           action: _filters.count > 0 ? tr('Clear filters') : null,
@@ -497,17 +549,30 @@ class _SearchScreenState extends State<SearchScreen> {
                         )
                       : RefreshIndicator(
                           onRefresh: _load,
-                          child: ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-                            itemCount: results.length + (_total > results.length ? 1 : 0),
-                            separatorBuilder: (_, _) => const SizedBox(height: 10),
-                            itemBuilder: (_, i) => i == results.length
-                                ? Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 8),
-                                    child: Text(trf('Showing {0} of {1}. Add a filter to see fewer.', [results.length, _total]),
-                                        textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-                                  )
-                                : SearchResultCard(item: results[i], onTap: () => _open(results[i])),
+                          child: ListView(
+                            padding: EdgeInsets.fromLTRB(20, 4, 20, widget.asTab ? 110 : 32),
+                            children: [
+                              for (final r in results) ...[SearchResultCard(item: r, onTap: () => _open(r)), const SizedBox(height: 10)],
+                              if (_total > results.length)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 8),
+                                  child: Text(trf('Showing {0} of {1}. Add a filter to see fewer.', [results.length, _total]),
+                                      textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                                ),
+                              // Not bookable here yet: call them, get directions, or ask them to join.
+                              if (_google.isNotEmpty && _filters.count == 0) ...[
+                                Padding(
+                                  padding: EdgeInsets.only(top: results.isEmpty ? 4 : 14, bottom: 2),
+                                  child: Text(tr('On Google Maps'), style: AppFonts.display(fontSize: 18)),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: Text(tr('Not on KoCourt yet. Call them, or ask them to join so you can book here.'),
+                                      style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                                ),
+                                for (final p in _google) ...[GhostRow(place: p), const SizedBox(height: 10)],
+                              ],
+                            ],
                           ),
                         ),
         ),
@@ -519,7 +584,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final picked = await showModalBottomSheet<SearchFilters>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.cream,
+      backgroundColor: AppColors.surfaceWhite,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (_) => SearchFiltersSheet(
         initial: _filters,
@@ -965,4 +1030,69 @@ class _Message extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// What people search for most, and the section each belongs to.
+List<({String label, String section})> get popularSearches => [
+  (label: tr('Haircut'), section: 'beauty'),
+  (label: tr('AC service'), section: 'home'),
+  (label: tr('Wedding hall'), section: 'venues'),
+  (label: tr('Badminton'), section: 'sports'),
+  (label: tr('Bike service'), section: 'vehicles'),
+  (label: tr('Caterer'), section: 'events'),
+];
+
+/// A section's drawing on its own soft tint.
+class _SectionArtTile extends StatelessWidget {
+  const _SectionArtTile({required this.section, this.padding = 8});
+  final String section;
+  final double padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = sectionTint(section);
+    return Container(
+      padding: EdgeInsets.all(padding),
+      decoration: BoxDecoration(color: t.bg, borderRadius: BorderRadius.circular(18)),
+      child: sectionArtKeys.contains(section)
+          ? SvgPicture.asset('assets/sections/$section.svg', fit: BoxFit.contain)
+          : Icon(sectionIcon(section), size: 24, color: t.fg),
+    );
+  }
+}
+
+/// A popular search: the section's drawing and the words.
+class _PickCard extends StatelessWidget {
+  const _PickCard({required this.label, required this.section, required this.onTap});
+  final String label, section;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 60),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.playerBorder)),
+          child: Row(
+            children: [
+              SizedBox(width: 40, height: 40, child: _SectionArtTile(section: section, padding: 6)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.primary)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

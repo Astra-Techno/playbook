@@ -25,6 +25,11 @@ bool isServiceBusiness(Object? category) => serviceKinds.contains('$category');
 /// Booked through enquiries and quotes: a place by the session, or a service priced per job.
 bool isEnquiryBusiness(Object? category) => isSessionPlace(category) || isServiceBusiness(category);
 
+/// Any business that is not a sports venue booked by the hour: halls, services,
+/// appointments, home visits and classes. These have no sport, amenities or hourly rate.
+bool isOtherBusiness(Object? category) =>
+    isEnquiryBusiness(category) || isAppointmentBusiness(category) || isVisitBusiness(category) || isClassBusiness(category);
+
 int? _int(Object? v) => v is int ? v : (v is num ? v.toInt() : int.tryParse('${v ?? ''}'));
 double? _num(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
 
@@ -157,16 +162,30 @@ String? cleanClock(String text) {
 /// A session that ends at or before it starts runs past midnight.
 bool endsNextDay(String start, String end) => end.compareTo(start) <= 0;
 
-/// "6 AM – 3 PM" or "4 PM – 1 AM (next day)".
-String sessionHours(Map session, {String nextDay = 'next day'}) {
-  String c(Object? t) {
-    final parts = '${t ?? ''}'.split(':');
-    final h = int.tryParse(parts.first) ?? 0;
-    final m = parts.length > 1 ? parts[1] : '00';
-    final h12 = h % 12 == 0 ? 12 : h % 12;
-    return '$h12${m == '00' ? '' : ':$m'} ${h < 12 ? 'AM' : 'PM'}';
-  }
+/// "6 AM", "4:30 PM" from "06:00" or "16:30:00".
+String hour12(Object? t) {
+  final parts = '${t ?? ''}'.split(':');
+  final h = int.tryParse(parts.first) ?? 0;
+  final m = parts.length > 1 ? parts[1] : '00';
+  final h12 = h % 12 == 0 ? 12 : h % 12;
+  return '$h12${m == '00' ? '' : ':$m'} ${h < 12 ? 'AM' : 'PM'}';
+}
 
+/// Kinds whose families book a wedding from the afternoon before to the wedding afternoon.
+const weddingHallKinds = {'hall', 'temple_hall', 'community_hall'};
+
+/// A ready-made wedding package: reception from 3 PM the day before, muhurtham, out by 2 PM.
+Map<String, dynamic> weddingPackage({String name = 'Wedding (reception + muhurtham)'}) =>
+    {'name': name, 'start_time': '15:00', 'end_time': '14:00', 'starts_day_before': true};
+
+/// Whether a session starts on the evening before its date (a wedding package).
+bool startsDayBefore(Map session) => session['starts_day_before'] == true || session['starts_day_before'] == 1;
+
+/// "6 AM – 3 PM", "4 PM – 1 AM (next day)" or "3 PM (day before) – 2 PM".
+String sessionHours(Map session, {String nextDay = 'next day', String dayBefore = 'day before'}) {
+  const c = hour12;
+
+  if (startsDayBefore(session)) return '${c(session['start_time'])} ($dayBefore) – ${c(session['end_time'])}';
   final next = session['ends_next_day'] == true || session['ends_next_day'] == 1;
   return '${c(session['start_time'])} – ${c(session['end_time'])}${next ? ' ($nextDay)' : ''}';
 }
@@ -422,12 +441,53 @@ List<(String, List<String>)> enquiryDates(Map e) {
 }
 
 /// The body for POST /enquiries/:id/quote, or why it can't be sent yet.
-({Map<String, dynamic>? body, String? error}) quoteBody({required String price, required String note, required int hours}) {
+/// Home work: the site visit the customer asked for, or the time set. Null when there is none.
+({String? wanted, DateTime? at, String window})? siteVisit(Map e) {
+  final v = e['site_visit'];
+  if (v is! Map) return null;
+  return (
+    wanted: v['wanted_on'] == null ? null : '${v['wanted_on']}',
+    at: DateTime.tryParse('${v['at'] ?? ''}'.replaceFirst(' ', 'T')),
+    window: '${v['window'] ?? ''}',
+  );
+}
+
+/// Visit times every half hour from 7 AM to 9 PM, as "HH:MM".
+List<String> visitTimes() => [
+  for (var m = 7 * 60; m <= 21 * 60; m += 30) '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}',
+];
+
+/// The first time to offer for a part of the day the customer asked for.
+String visitStart(String window) => switch (window) {
+  'afternoon' => '12:00',
+  'evening' => '16:00',
+  _ => '09:00',
+};
+
+/// Days the business can visit: today up to 14 days, before the first job date.
+List<DateTime> visitDays(Map e, DateTime today) {
+  final first = enquiryDates(e).map((d) => DateTime.parse(d.$1)).fold<DateTime?>(null, (a, b) => a == null || b.isBefore(a) ? b : a);
+  final day = DateTime(today.year, today.month, today.day);
+  return [
+    for (var i = 0; i <= 14; i++)
+      if (first == null || !day.add(Duration(days: i)).isAfter(first)) day.add(Duration(days: i)),
+  ];
+}
+
+/// How long a quote holds the dates: 24, 48 or 72 hours, or 7 or 14 days for peak dates.
+const quoteHours = [24, 48, 72, 168, 336];
+
+({Map<String, dynamic>? body, String? error}) quoteBody({required String price, required String note, required int hours, String token = ''}) {
   final p = num.tryParse(price.replaceAll(',', '').trim());
   if (p == null || p <= 0) return (body: null, error: 'Enter the price for all the sessions');
   if (note.trim().length > 300) return (body: null, error: 'Keep the note under 300 characters');
-  if (![24, 48, 72].contains(hours)) return (body: null, error: 'A quote is valid for 24, 48 or 72 hours');
-  return (body: {'price': p, 'note': note.trim(), 'valid_hours': hours}, error: null);
+  if (!quoteHours.contains(hours)) return (body: null, error: 'A quote is valid for 24, 48 or 72 hours, or 7 or 14 days');
+  // A token advance books a peak date for a small amount; the rest is the balance.
+  final t = token.replaceAll(',', '').trim();
+  final tk = t.isEmpty ? null : int.tryParse(t);
+  if (t.isNotEmpty && (tk == null || tk < 500)) return (body: null, error: 'The token: at least ₹500, or leave it out');
+  if (tk != null && tk >= p) return (body: null, error: 'The token must be less than the price');
+  return (body: {'price': p, 'note': note.trim(), 'valid_hours': hours, 'token': ?tk}, error: null);
 }
 
 /// Balances from GET /places/:id/balances.

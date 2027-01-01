@@ -20,7 +20,10 @@ import '../../core/lang.dart';
 /// place takes instant bookings.
 class PlaceScreen extends StatefulWidget {
   final int placeId;
-  const PlaceScreen({super.key, required this.placeId});
+
+  /// From Book again: the services or jobs of the last visit, already chosen.
+  final List<int> again;
+  const PlaceScreen({super.key, required this.placeId, this.again = const []});
 
   @override
   State<PlaceScreen> createState() => _PlaceScreenState();
@@ -138,7 +141,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
     // A home service books like an appointment, by arrival window at the customer's address.
     // A class business shows its batches to join.
     if (_data!['class'] != null) return ClassPlaceView(placeId: widget.placeId, data: _data!, fields: _fields, onChanged: _load);
-    if (_data!['appointment'] != null || _data!['visit'] != null) return AppointmentView(placeId: widget.placeId, data: _data!, fields: _fields);
+    if (_data!['appointment'] != null || _data!['visit'] != null) return AppointmentView(placeId: widget.placeId, data: _data!, fields: _fields, again: widget.again);
     if (_data!['service'] != null) return ServiceView(placeId: widget.placeId, data: _data!, fields: _fields);
     final facts = placeFacts({
       'capacity': null,
@@ -387,7 +390,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
     final day = _days[key];
     final state = dayState(day);
     final open = _openDate == key;
-    final pickedHere = _picked.values.any((s) => '${s['start']}'.startsWith(key));
+    final pickedHere = _picked.values.any((s) => sessionDate(s) == key);
     final color = switch (state) {
       'free' => AppColors.secondary,
       'some' => AppColors.accentDark,
@@ -479,10 +482,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
                   ? (on) => setState(() => on == true ? _picked['${s['start']}'] = Map<String, dynamic>.from(s) : _picked.remove('${s['start']}'))
                   : null,
               title: Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(
-                '${clockRange(DateTime.parse('${s['start']}'.replaceFirst(' ', 'T')), DateTime.parse('${s['end']}'.replaceFirst(' ', 'T')))}'
-                '${'${s['end']}'.substring(0, 10) != date ? ' (next day)' : ''}',
-              ),
+              subtitle: Text(sessionTimes(s)),
               secondary: s['status'] == 'free'
                   ? Text(rupees(s['price']), style: const TextStyle(fontWeight: FontWeight.w800))
                   : Text(
@@ -623,7 +623,7 @@ class _EventSheetState extends State<_EventSheet> {
         widget.placeName,
         ...enquiryLines({
           'sessions': [
-            for (final s in widget.sessions) {'date': '${s['start']}'.substring(0, 10), 'name': s['name']},
+            for (final s in widget.sessions) {'date': sessionDate(s), 'name': s['name']},
           ],
         }),
       ],
@@ -647,7 +647,7 @@ class _EventSheetState extends State<_EventSheet> {
       title: tr('Your event'),
       subtitle: enquiryLines({
         'sessions': [
-          for (final s in widget.sessions) {'date': '${s['start']}'.substring(0, 10), 'name': s['name']},
+          for (final s in widget.sessions) {'date': sessionDate(s), 'name': s['name']},
         ],
       }).join('\n'),
       submitLabel: _busy ? tr('Please wait…') : (widget.instant ? tr('Ask the place first') : tr('Send enquiry')),

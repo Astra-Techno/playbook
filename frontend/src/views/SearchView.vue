@@ -3,11 +3,12 @@
 // Empty: recent searches (kept in this browser), trending near you, browse by section.
 // Typing: kinds and places as you type. Submitted: results with quick chips, a sort and a filters sheet.
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import GhostList from '../components/home/GhostList.vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import { ArrowLeft, ChevronDown, History, MapPin, Search, SlidersHorizontal, TrendingUp, X } from 'lucide-vue-next'
 import { t, label, lang } from '../i18n'
-import { sections, loadSections, sectionIcon, sectionTint, SECTION_TABS } from '../utils/sections'
+import { sections, loadSections, sectionIcon, sectionTint, sectionArt, SECTION_TABS } from '../utils/sections'
 import { findSpot } from '../utils/where'
 import ResultCard from '../components/saved/ResultCard.vue'
 import {
@@ -19,6 +20,17 @@ import {
 const route = useRoute()
 const router = useRouter()
 const tab = (key) => t(SECTION_TABS[key] || key)
+// The bottom bar's Search tab; a search opened from a page (?q= or ?section=) gets a back arrow.
+const asTab = !route.query.q && !route.query.section
+// What people search for most, and the section each belongs to (the same as the app's).
+const POPULAR = [
+    { label: 'Haircut', section: 'beauty' },
+    { label: 'AC service', section: 'home' },
+    { label: 'Wedding hall', section: 'venues' },
+    { label: 'Badminton', section: 'sports' },
+    { label: 'Bike service', section: 'vehicles' },
+    { label: 'Caterer', section: 'events' },
+]
 
 const input = ref(null)
 const text = ref('')
@@ -40,6 +52,8 @@ const section = ref(null)
 const filters = ref(noFilters())
 const results = ref(null)
 const total = ref(0)
+// Places on Google Maps that match but are not on KoCourt yet, below the results.
+const google = ref([])
 const failed = ref(false)
 let asked = 0
 
@@ -89,6 +103,7 @@ const load = async () => {
         const res = await axios.get('/search', { params: params(filters.value) })
         if (ask !== asked) return
         results.value = res.data?.results || []
+        google.value = res.data?.google || []
         total.value = Number(res.data?.total) || results.value.length
     } catch {
         if (ask === asked) failed.value = true
@@ -183,10 +198,11 @@ watch(lang, () => { if (query.value != null) load() })
 </script>
 
 <template>
-    <div class="min-h-full bg-cream pb-16">
-        <!-- Search box -->
-        <div class="sticky top-0 z-20 flex items-center gap-1 bg-cream px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
-            <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-primary" :aria-label="t('Back')" @click="router.back()">
+    <div class="min-h-full bg-cream pb-28">
+        <!-- The Search tab: its title, then the box. Opened from a page (?q= or ?section=), a back arrow instead. -->
+        <h1 v-if="asTab" class="px-5 pt-[max(0.875rem,env(safe-area-inset-top))] text-[22px] font-extrabold text-primary">{{ t('Search') }}</h1>
+        <div class="sticky top-0 z-20 flex items-center gap-1 bg-cream pb-2" :class="asTab ? 'px-5 pt-2' : 'px-2 pt-[max(0.5rem,env(safe-area-inset-top))]'">
+            <button v-if="!asTab" type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-primary" :aria-label="t('Back')" @click="router.back()">
                 <ArrowLeft :size="22" />
             </button>
             <div class="flex h-12 flex-1 items-center gap-2.5 rounded-2xl border-[1.5px] border-primary bg-white px-3.5">
@@ -226,10 +242,24 @@ watch(lang, () => { if (query.value != null) load() })
                     </button>
                 </div>
             </template>
-            <h2 class="mb-2 mt-6 text-[12px] font-extrabold uppercase tracking-[1px] text-[#6B7280]">{{ t('Browse') }}</h2>
-            <div class="flex flex-wrap gap-2">
-                <button v-for="s in sections" :key="s.key" type="button" class="flex items-center gap-1.5 rounded-full border border-outline-variant bg-white px-3.5 py-2 text-[14px] font-semibold text-on-surface" @click="search('', { inSection: s.key, keep: false })">
-                    <component :is="sectionIcon(s.key)" :size="16" class="text-on-surface-variant" />{{ tab(s.key) }}
+            <h2 class="mb-2 mt-6 text-[12px] font-extrabold uppercase tracking-[1px] text-[#6B7280]">{{ t('Popular searches') }}</h2>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button v-for="q in POPULAR" :key="q.label" type="button" class="flex min-h-[60px] items-center gap-2.5 rounded-[14px] border border-outline-variant bg-white p-2.5 text-left" @click="search(t(q.label), { inSection: q.section })">
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl p-1.5" :style="{ background: sectionTint(q.section).bg }">
+                        <img v-if="sectionArt(q.section)" :src="sectionArt(q.section)" alt="" class="h-full w-full object-contain" />
+                        <component :is="sectionIcon(q.section)" v-else :size="20" :style="{ color: sectionTint(q.section).fg }" />
+                    </span>
+                    <span class="line-clamp-2 text-[13.5px] font-bold text-primary">{{ t(q.label) }}</span>
+                </button>
+            </div>
+            <h2 class="mb-2.5 mt-6 text-[12px] font-extrabold uppercase tracking-[1px] text-[#6B7280]">{{ t('All sections') }}</h2>
+            <div class="grid grid-cols-4 gap-x-2 gap-y-3">
+                <button v-for="s in sections" :key="s.key" type="button" class="flex flex-col items-center gap-1.5 text-center active:scale-95" @click="search('', { inSection: s.key, keep: false })">
+                    <span class="flex aspect-square w-full items-center justify-center rounded-[18px] p-2.5" :style="{ background: sectionTint(s.key).bg }">
+                        <img v-if="sectionArt(s.key)" :src="sectionArt(s.key)" alt="" class="h-full w-full object-contain" />
+                        <component :is="sectionIcon(s.key)" v-else :size="24" :style="{ color: sectionTint(s.key).fg }" />
+                    </span>
+                    <span class="line-clamp-2 w-full font-semibold leading-[1.2] text-primary" :class="lang === 'ta' ? 'text-[9.5px]' : 'text-[12px]'">{{ tab(s.key) }}</span>
                 </button>
             </div>
         </div>
@@ -288,7 +318,7 @@ watch(lang, () => { if (query.value != null) load() })
                 <div v-else-if="results == null" class="space-y-2.5">
                     <div v-for="i in 4" :key="i" class="h-[110px] animate-pulse rounded-[18px] bg-white/70"></div>
                 </div>
-                <div v-else-if="!results.length" class="py-16 text-center">
+                <div v-else-if="!results.length && !google.length" class="py-16 text-center">
                     <p class="text-[15px] text-on-surface-variant">{{ filterCount(filters) ? t('Nothing matches these filters.') : t('Nothing found near you. Try another word.') }}</p>
                     <button v-if="filterCount(filters)" type="button" class="btn-secondary mt-3" @click="setFilters({ ...noFilters(), sort: filters.sort })">{{ t('Clear filters') }}</button>
                 </div>
@@ -297,6 +327,9 @@ watch(lang, () => { if (query.value != null) load() })
                     <p v-if="total > results.length" class="py-2 text-center text-[13px] text-on-surface-variant">
                         {{ t('Showing {0} of {1}. Add a filter to see fewer.').replace('{0}', results.length).replace('{1}', total) }}
                     </p>
+                    <!-- Not bookable here yet: call them, get directions, or ask them to join -->
+                    <GhostList v-if="google.length && !filterCount(filters)" class="!mt-4 !px-0" :list="google"
+                        :title="t('On Google Maps')" :line="t('Not on KoCourt yet. Call them, or ask them to join so you can book here.')" />
                 </div>
             </div>
         </div>

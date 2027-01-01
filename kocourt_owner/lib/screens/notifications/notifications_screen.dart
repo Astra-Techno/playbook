@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../owner/alert_fields.dart';
-import '../owner/customer_help_screen.dart';
+import 'package:go_router/go_router.dart';
+import '../../core/push.dart';
 import '../owner/owner_copy.dart';
 
 class NotificationsScreen extends StatefulWidget {
@@ -145,11 +146,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             HapticFeedback.lightImpact();
                             _markRead(n['id']);
                           }
-                          // A customer asked for help (step 6): open that chat to answer it.
-                          final helpId = n['type'] == 'help' ? int.tryParse('${n['help_id'] ?? ''}') : null;
-                          if (helpId != null) {
-                            Navigator.push(context, MaterialPageRoute(builder: (_) => CustomerHelpChatScreen(chatId: helpId)));
-                          }
+                          // The same place its push opens: the booking's calendar, the chat, the business.
+                          final route = ownerNoticeRoute(n);
+                          if (route != null && route != '/notifications') context.push(route);
                         },
                         child: ExcludeSemantics(
                         child: Container(

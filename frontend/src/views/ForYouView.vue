@@ -1,12 +1,12 @@
 <script setup>
-// Home, "For you": the approved home design (purple header with search, a swiping banner,
-// upcoming bookings, sections, free right now, picture cards by need, popular near you).
+// Home, "For you": the approved "KoCourt new home" design (a slim light top, the coloured
+// section row, one big banner, popular photo cards, upcoming, free right now, offers…).
 // Sports, which used to be Home, is /sports; the other sections are /sections/:key.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
 import {
-    MapPin, ChevronDown, Bell, Search, LayoutGrid, Heart, Wrench, Flower2, Trophy,
+    MapPin, ChevronRight, Bell, Heart, Wrench, Flower2, Trophy,
     PartyPopper, House, GraduationCap, Star,
 } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
@@ -14,8 +14,9 @@ import { useNotificationsStore } from '../stores/notifications'
 import { t, label, lang } from '../i18n'
 import { recall, remember } from '../utils/swr'
 import { sections, loadSections, sectionIcon, sectionTint, sectionArt, SECTION_TABS } from '../utils/sections'
+import SectionCard from '../components/home/SectionCard.vue'
 import { findSpot } from '../utils/where'
-import { rupees } from '../utils/format'
+import { rupees, greetingFor } from '../utils/format'
 import { freeWhen, nearPrice, nearKind } from '../utils/near'
 import { playTarget, ensureStrips, strips, nextFreeHour, hourLabel } from '../utils/playTime'
 import UpcomingStrip from '../components/home/UpcomingStrip.vue'
@@ -31,16 +32,9 @@ const spot = ref(null)
 const courts = ref([])
 
 const first = computed(() => (auth.isLoggedIn ? (auth.user?.name || '').split(' ')[0] : ''))
-const greeting = computed(() => (first.value ? t('What do you need today, {0}?').replace('{0}', first.value) : t('What do you need today?')))
+const greeting = computed(() => greetingFor(new Date(), first.value))
 const tab = (key) => t(SECTION_TABS[key] || key)
 const open = (key) => router.push(key === 'sports' ? '/sports' : `/sections/${key}`)
-
-const quick = [
-    { label: 'Haircut', section: 'beauty' },
-    { label: 'AC service', section: 'home' },
-    { label: 'Wedding hall', section: 'venues' },
-    { label: 'Badminton', section: 'sports' },
-]
 
 // ── Banner: one slide per section near the customer (sports always) ──
 const ALL_SLIDES = [
@@ -63,11 +57,6 @@ const onTrack = () => {
 const goSlide = (i) => track.value?.scrollTo({ left: i * track.value.clientWidth, behavior: 'smooth' })
 let timer = null
 
-// ── Sections grid ──
-const grid = computed(() => {
-    const all = sections.value
-    return all.length > 8 ? all.slice(0, 7) : all
-})
 const showAll = ref(false)
 
 
@@ -152,19 +141,24 @@ const slideCount = computed(() => banners.value.length || slides.value.length)
 const freeCards = computed(() => [
     ...freeNow.value.slice(0, 3).map(x => ({
         key: `c${x.c.id}`, when: `${t('Free')} ${hourLabel(x.h)}`, kind: sportName(x.c) || t('Sports'), name: x.c.name,
-        line: rateOf(x.c) != null ? t('{0} an hour').replace('{0}', rupees(rateOf(x.c))) : x.c.location, to: `/courts/${x.c.id}`,
+        line: rateOf(x.c) != null ? t('{0} an hour').replace('{0}', rupees(rateOf(x.c))) : x.c.location, to: `/courts/${x.c.id}`, section: 'sports',
     })),
-    ...near.value.free_now.map(x => ({ key: `p${x.id}`, when: freeWhen(x), kind: nearKind(x), name: x.name, line: nearPrice(x) || x.location, to: nearLink(x) })),
+    ...near.value.free_now.map(x => ({ key: `p${x.id}`, when: freeWhen(x), kind: nearKind(x), name: x.name, line: nearPrice(x) || x.location, to: nearLink(x), section: x.section || 'sports' })),
 ].slice(0, 8))
+// An offer's badge ("20% OFF") per place, for the ribbon on its photo card.
+const ribbons = computed(() => Object.fromEntries(offers.value.map(o => [String(o.court_id ?? o.place?.id), label(o, 'badge')])))
 const popularCards = computed(() => near.value.popular.length
-    ? near.value.popular.slice(0, 6).map(x => ({
-        key: `n${x.id}`, kind: nearKind(x), name: x.name, section: x.section || 'sports', photo: x.image_url || '',
-        line: [x.rating != null ? `★ ${x.rating}` : '', x.distance_km != null ? t('{0} km away').replace('{0}', x.distance_km) : '', nearPrice(x)].filter(Boolean).join(' · '),
+    ? near.value.popular.slice(0, 10).map(x => ({
+        key: `n${x.id}`, name: x.name, section: x.section || 'sports', photo: x.image_url || '',
+        rating: Number(x.rating) > 0 ? x.rating : null, reviews: Number(x.reviews) || 0, ribbon: ribbons.value[String(x.id)] || '',
+        line: [x.distance_km != null ? t('{0} km').replace('{0}', x.distance_km) : '', nearPrice(x) || nearKind(x)].filter(Boolean).join(' · '),
         to: nearLink(x),
     }))
-    : courts.value.slice(0, 4).map(c => ({
-        key: `c${c.id}`, kind: [t('Sports'), sportName(c)].filter(Boolean).join(' · '), name: c.name, section: 'sports', photo: photoOf(c),
-        line: [c.location, rateOf(c) != null ? t('from {0}').replace('{0}', rupees(rateOf(c))) : ''].filter(Boolean).join(' · '), to: `/courts/${c.id}`,
+    : courts.value.slice(0, 6).map(c => ({
+        key: `c${c.id}`, name: c.name, section: 'sports', photo: photoOf(c),
+        rating: Number(c.rating) > 0 ? c.rating : null, reviews: 0, ribbon: ribbons.value[String(c.id)] || '',
+        line: [c.distance_km != null ? t('{0} km').replace('{0}', c.distance_km) : '', rateOf(c) != null ? t('from {0}').replace('{0}', rupees(rateOf(c))) : ''].filter(Boolean).join(' · '),
+        to: `/courts/${c.id}`,
     })))
 
 const fetchCourts = async () => {
@@ -209,42 +203,43 @@ onUnmounted(() => clearInterval(timer))
 
 <template>
     <div class="min-h-full bg-surface pb-28">
-        <!-- Purple header -->
-        <header class="rounded-b-[28px] bg-gradient-to-br from-[#22396B] to-primary px-5 pb-3.5 text-white" :style="{ paddingTop: 'max(0.5rem, env(safe-area-inset-top, 0px))' }">
+        <!-- Slim light top: greeting, area, bell and avatar. Search is in the bottom bar. -->
+        <header class="px-5 pb-1 pr-4" :style="{ paddingTop: 'max(0.75rem, calc(env(safe-area-inset-top, 0px) + 0.5rem))' }">
             <div class="flex items-center gap-2">
-                <button type="button" class="flex min-h-[44px] min-w-0 flex-1 items-center gap-1.5 text-left" @click="router.push('/sports')">
-                    <MapPin :size="17" class="shrink-0 text-amber-brand" />
-                    <span class="truncate text-[14px] font-bold">{{ place || t('Near you') }}</span>
-                    <ChevronDown :size="17" class="shrink-0 text-[#E3C68C]" />
-                </button>
-                <LangSwitch class="shrink-0" />
+                <h1 class="min-w-0 flex-1 truncate font-extrabold leading-[1.2] tracking-[-0.2px] text-primary" :class="lang === 'ta' ? 'text-[19px]' : 'text-[22px]'">{{ greeting }}</h1>
                 <button v-if="auth.isLoggedIn" type="button" :aria-label="t('Open notifications')"
-                    class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10" @click="router.push('/notifications')">
+                    class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-primary shadow-[0_1px_6px_rgba(22,40,76,0.10)]" @click="router.push('/notifications')">
                     <Bell :size="20" />
-                    <span v-if="notifications.count > 0" class="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-primary-dark bg-red-500"></span>
+                    <span v-if="notifications.count > 0" class="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-white bg-red-500"></span>
                 </button>
                 <button v-if="auth.isLoggedIn" type="button" :aria-label="t('Profile')"
-                    class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white text-[17px] font-extrabold text-primary-dark" @click="router.push('/profile')">
+                    class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-[16px] font-extrabold text-white" @click="router.push('/profile')">
                     <img v-if="auth.user?.avatar_url" :src="auth.user.avatar_url" alt="" class="h-full w-full object-cover" />
                     <span v-else>{{ (first || '?')[0].toUpperCase() }}</span>
                 </button>
-                <button v-else type="button" class="h-11 shrink-0 rounded-full bg-white px-4 text-[14px] font-extrabold text-primary-dark" @click="router.push('/login')">{{ t('Sign in') }}</button>
+                <button v-else type="button" class="h-11 shrink-0 rounded-full bg-primary px-4 text-[14px] font-extrabold text-white" @click="router.push('/login')">{{ t('Sign in') }}</button>
             </div>
-            <h1 class="truncate text-[19px] font-extrabold leading-[1.25] tracking-[-0.2px]">{{ greeting }}</h1>
-            <button type="button" class="mt-2.5 flex h-12 w-full items-center gap-2.5 rounded-2xl bg-white px-3.5 text-left" @click="router.push('/search')">
-                <Search :size="20" class="shrink-0 text-primary" />
-                <span class="truncate text-[15px] text-on-surface-variant">{{ t('Salon, AC repair, wedding hall…') }}</span>
-            </button>
-            <div class="-mx-5 mt-2.5 flex gap-2 overflow-x-auto px-5 scrollbar-hide">
-                <button v-for="q in quick" :key="q.label" type="button" class="min-h-8 shrink-0 whitespace-nowrap rounded-full bg-white/15 px-3 text-[13px] font-semibold" @click="open(q.section)">{{ t(q.label) }}</button>
+            <div class="flex items-center gap-2">
+                <button type="button" class="flex min-h-8 min-w-0 flex-1 items-center gap-1 text-left text-[#B45309]" :aria-label="t('Location: {0}. Change').replace('{0}', place || t('Near you'))" @click="router.push('/sports')">
+                    <MapPin :size="15" class="shrink-0" />
+                    <span class="truncate text-[13.5px] font-bold">{{ place || t('Near you') }}</span>
+                    <ChevronRight :size="17" class="shrink-0" />
+                </button>
+                <LangSwitch class="shrink-0 scale-90" />
             </div>
         </header>
 
+        <!-- The section row: each section as a small card on its own colour, the same as the app -->
+        <nav class="flex gap-2 overflow-x-auto px-4 pb-3 pt-1.5 scrollbar-hide" :aria-label="t('All sections')">
+            <SectionCard v-for="s in sections" :key="s.key" :section-key="s.key" :label="tab(s.key)" @click="open(s.key)" />
+            <SectionCard v-if="sections.length > 4" section-key="all" :label="t('All')" @click="showAll = true" />
+        </nav>
+
         <!-- Swiping banner -->
-        <section class="mt-[18px]" :aria-label="t('Highlights')">
+        <section class="mt-3.5" :aria-label="t('Highlights')">
             <div ref="track" class="flex snap-x snap-mandatory overflow-x-auto scrollbar-hide" @scroll.passive="onTrack">
                 <div v-for="(b, i) in banners" :key="`b${b.id ?? i}`" class="w-full shrink-0 snap-center px-5">
-                    <button type="button" class="relative flex h-[232px] w-full flex-col overflow-hidden rounded-3xl py-[16px] pl-[18px] pr-[128px] text-left text-white" :style="{ background: toneBg(b.tone) }" @click="open(b.section)">
+                    <button type="button" class="relative flex h-[200px] w-full flex-col overflow-hidden rounded-3xl py-[16px] pl-[18px] pr-[128px] text-left text-white" :style="{ background: toneBg(b.tone) }" @click="open(b.section)">
                         <img v-if="sectionArt(b.art || b.section)" :src="sectionArt(b.art || b.section)" alt="" class="pointer-events-none absolute bottom-3 right-2.5 h-[118px] w-[118px] object-contain" />
                         <span v-if="cardText(b, 'badge')" class="relative self-start truncate rounded-md bg-amber-brand px-2 py-1 text-[11px] font-extrabold tracking-[0.8px] text-primary">{{ cardText(b, 'badge') }}</span>
                         <span class="relative mt-auto line-clamp-2 text-[22px] font-extrabold leading-[1.12] tracking-[-0.3px]">{{ cardText(b, 'title') }}</span>
@@ -253,7 +248,7 @@ onUnmounted(() => clearInterval(timer))
                     </button>
                 </div>
                 <div v-for="(s, i) in (banners.length ? [] : slides)" :key="i" class="w-full shrink-0 snap-center px-5">
-                    <button type="button" class="relative flex h-[232px] w-full flex-col overflow-hidden rounded-3xl p-[18px] text-left text-white" :style="{ background: s.bg }" @click="open(s.section)">
+                    <button type="button" class="relative flex h-[200px] w-full flex-col overflow-hidden rounded-3xl p-[18px] text-left text-white" :style="{ background: s.bg }" @click="open(s.section)">
                         <component :is="s.icon" :size="170" :stroke-width="1.2" class="pointer-events-none absolute -right-5 -top-2 text-white/15" />
                         <span class="self-start rounded-md bg-amber-brand px-2 py-1 text-[11px] font-extrabold tracking-[0.8px] text-primary">{{ t(s.badge) }}</span>
                         <span class="mt-auto line-clamp-2 text-[24px] font-extrabold leading-[1.1] tracking-[-0.3px]">{{ t(s.title) }}</span>
@@ -268,24 +263,53 @@ onUnmounted(() => clearInterval(timer))
             </div>
         </section>
 
+        <!-- Popular near you: tall photo cards, an offer ribbon where the place runs one -->
+        <template v-if="popularCards.length">
+            <div class="px-5 pb-2.5 pt-[22px]">
+                <h2 class="truncate text-[18.5px] font-extrabold text-on-surface">{{ t('Popular near you') }}</h2>
+                <p v-if="place" class="truncate text-[12.5px] text-on-surface-variant">{{ place }}</p>
+            </div>
+            <div class="flex gap-3 overflow-x-auto px-5 pb-1 scrollbar-hide">
+                <button v-for="c in popularCards" :key="c.key" type="button" class="w-[148px] shrink-0 text-left" :aria-label="[c.name, c.line, c.ribbon].filter(Boolean).join(', ')" @click="router.push(c.to)">
+                    <span class="relative flex h-[190px] w-full items-center justify-center overflow-hidden rounded-2xl p-7" :style="{ background: sectionTint(c.section).bg }">
+                        <img v-if="sectionArt(c.section)" :src="sectionArt(c.section)" alt="" class="h-full w-full object-contain" />
+                        <component :is="sectionIcon(c.section)" v-else :size="40" :style="{ color: sectionTint(c.section).fg }" />
+                        <img v-photo v-if="c.photo" :src="c.photo" alt="" class="absolute inset-0 h-full w-full object-cover" @error="$event.target.remove()" />
+                        <span v-if="c.rating" class="absolute inset-x-0 bottom-0 bg-gradient-to-b from-transparent to-[#0E1A33]/85 px-2.5 pb-2 pt-[18px] text-[12px] font-bold text-white">★ {{ c.reviews ? `${c.rating} · ${c.reviews}` : c.rating }}</span>
+                        <span v-if="c.ribbon" class="absolute right-0 top-0 rounded-bl-[10px] bg-amber-brand px-[9px] py-[5px] text-[11px] font-extrabold text-primary">{{ c.ribbon }}</span>
+                    </span>
+                    <span class="mt-2 line-clamp-2 text-[14px] font-bold leading-[1.25] text-on-surface">{{ c.name }}</span>
+                    <span class="block truncate text-[12px] text-on-surface-variant">{{ c.line }}</span>
+                </button>
+            </div>
+        </template>
+
         <UpcomingStrip v-if="auth.isLoggedIn" />
         <BookAgainCard v-if="auth.isLoggedIn" />
 
-        <!-- Browse by section -->
-        <h2 class="px-5 pb-2.5 pt-6 text-[19px] font-extrabold text-on-surface">{{ t('Browse by section') }}</h2>
-        <div class="grid grid-cols-4 gap-x-2.5 gap-y-3 px-5">
-            <button v-for="s in grid" :key="s.key" type="button" class="flex flex-col items-center gap-1.5 text-center active:scale-95" @click="open(s.key)">
-                <span class="flex aspect-square w-full items-center justify-center rounded-[18px] bg-[#EFE7D7] p-2">
-                    <img v-if="sectionArt(s.key)" :src="sectionArt(s.key)" alt="" class="h-full w-full object-contain" loading="lazy" />
-                    <component :is="sectionIcon(s.key)" v-else :size="30" :stroke-width="1.8" class="text-[#16284C]" />
-                </span>
-                <span class="line-clamp-2 w-full font-semibold leading-[1.2] text-on-surface" :class="lang === 'ta' ? 'text-[9.5px] tracking-[-0.2px]' : 'text-[12px]'">{{ tab(s.key) }}</span>
-            </button>
-            <button v-if="sections.length > 8" type="button" class="flex flex-col items-center gap-1.5 text-center active:scale-95" @click="showAll = true">
-                <span class="flex aspect-square w-full items-center justify-center rounded-[18px] bg-[#EFE7D7] text-[#16284C]"><LayoutGrid :size="30" :stroke-width="1.8" /></span>
-                <span class="line-clamp-2 w-full font-semibold leading-[1.2] text-on-surface" :class="lang === 'ta' ? 'text-[9.5px] tracking-[-0.2px]' : 'text-[12px]'">{{ t('All {0} sections').replace('{0}', sections.length) }}</span>
-            </button>
-        </div>
+
+        <!-- Free right now -->
+        <template v-if="freeCards.length">
+            <div class="flex items-center px-5 pb-2.5 pt-[22px]">
+                <h2 class="flex-1 truncate text-[18.5px] font-extrabold text-on-surface">{{ t('Free right now') }}</h2>
+                <button v-if="freeNow.length" type="button" class="flex items-center text-[13.5px] font-bold text-primary" @click="router.push('/sports')">{{ t('See all') }}<ChevronRight :size="17" /></button>
+            </div>
+            <div class="flex gap-2.5 overflow-x-auto px-5 pb-1 scrollbar-hide">
+                <button v-for="x in freeCards" :key="x.key" type="button"
+                    class="flex w-[264px] shrink-0 items-center gap-3 rounded-[18px] border border-outline-variant bg-white p-3 text-left"
+                    @click="router.push(x.to)">
+                    <span class="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[14px] p-2" :style="{ background: sectionTint(x.section).bg }">
+                        <img v-if="sectionArt(x.section)" :src="sectionArt(x.section)" alt="" class="h-full w-full object-contain" />
+                        <component :is="sectionIcon(x.section)" v-else :size="22" :style="{ color: sectionTint(x.section).fg }" />
+                    </span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block truncate text-[15px] font-bold text-on-surface">{{ x.name }}</span>
+                        <span class="block truncate text-[12.5px] text-on-surface-variant">{{ [x.kind, x.line].filter(Boolean).join(' · ') }}</span>
+                        <span class="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-[#DCFCE7] px-2 py-[3px] text-[11.5px] font-extrabold text-[#15803D]"><span class="h-1.5 w-1.5 rounded-full bg-[#16A34A]"></span>{{ x.when }}</span>
+                    </span>
+                </button>
+            </div>
+        </template>
 
         <!-- Offers for you: the same row as the app's -->
         <template v-if="offers.length">
@@ -318,7 +342,10 @@ onUnmounted(() => clearInterval(timer))
 
         <!-- Trending: booked most this week -->
         <template v-if="home.trending.length">
-            <h2 class="px-5 pb-2.5 pt-6 text-[19px] font-extrabold text-on-surface">{{ place ? t('Trending in {0}').replace('{0}', place) : t('Trending near you') }}</h2>
+            <div class="px-5 pb-2.5 pt-[22px]">
+                <h2 class="truncate text-[18.5px] font-extrabold text-on-surface">{{ t('Trending near you') }}</h2>
+                <p v-if="place || t('Booked most this week')" class="truncate text-[12.5px] text-on-surface-variant">{{ place || t('Booked most this week') }}</p>
+            </div>
             <div class="flex gap-3 overflow-x-auto px-5 pb-1 scrollbar-hide">
                 <button v-for="x in home.trending" :key="`t${x.id}`" type="button"
                     class="flex w-[196px] shrink-0 flex-col overflow-hidden rounded-[18px] border border-outline-variant bg-white pb-3 text-left" @click="router.push(nearLink(x))">
@@ -348,24 +375,6 @@ onUnmounted(() => clearInterval(timer))
             </div>
         </template>
 
-        <!-- Free right now -->
-        <template v-if="freeCards.length">
-            <div class="flex items-end px-5 pb-2.5 pt-6">
-                <h2 class="flex-1 text-[19px] font-extrabold text-on-surface">{{ t('Free right now') }}</h2>
-                <button v-if="freeNow.length" type="button" class="text-[13px] font-bold text-primary" @click="router.push('/sports')">{{ t('See all') }}</button>
-            </div>
-            <div class="flex gap-2.5 overflow-x-auto px-5 pb-1 scrollbar-hide">
-                <button v-for="x in freeCards" :key="x.key" type="button"
-                    class="flex h-[128px] w-[168px] shrink-0 flex-col rounded-[18px] border border-outline-variant bg-white p-3.5 text-left"
-                    @click="router.push(x.to)">
-                    <span class="flex items-center gap-1.5 text-[12px] font-extrabold text-[#15803D]"><span class="h-2 w-2 rounded-full bg-[#16A34A]"></span>{{ x.when }}</span>
-                    <span class="mt-2 truncate text-[11px] font-extrabold uppercase tracking-[0.8px] text-on-surface-variant">{{ x.kind }}</span>
-                    <span class="line-clamp-2 text-[15px] font-bold leading-[1.25] text-on-surface">{{ x.name }}</span>
-                    <span class="mt-auto truncate text-[12.5px] text-on-surface-variant">{{ x.line }}</span>
-                </button>
-            </div>
-        </template>
-
         <!-- What are you planning? (until the server sends collections) -->
         <template v-if="!home.collections.length">
         <div class="px-5 pb-2.5 pt-6">
@@ -387,7 +396,10 @@ onUnmounted(() => clearInterval(timer))
 
         <!-- Top rated near you: a numbered list -->
         <template v-if="home.top_rated.length">
-            <h2 class="px-5 pb-2.5 pt-6 text-[19px] font-extrabold text-on-surface">{{ place ? t('Top rated in {0}').replace('{0}', place) : t('Top rated near you') }}</h2>
+            <div class="px-5 pb-2.5 pt-[22px]">
+                <h2 class="truncate text-[18.5px] font-extrabold text-on-surface">{{ t('Top rated near you') }}</h2>
+                <p v-if="place" class="truncate text-[12.5px] text-on-surface-variant">{{ place }}</p>
+            </div>
             <div class="mx-5 divide-y divide-outline-variant rounded-[18px] border border-outline-variant bg-white">
                 <button v-for="(x, i) in home.top_rated" :key="`r${x.id}`" type="button" class="flex w-full items-center gap-3 px-3.5 py-2.5 text-left" @click="router.push(nearLink(x))">
                     <span class="w-6 shrink-0 text-[22px] font-extrabold text-primary">{{ i + 1 }}</span>
@@ -402,24 +414,6 @@ onUnmounted(() => clearInterval(timer))
                     <span class="shrink-0 rounded-lg bg-free-container px-2 py-1 text-[12.5px] font-extrabold text-free">{{ x.rating }} ★</span>
                 </button>
             </div>
-        </template>
-
-        <!-- Popular near you: every section (until there are reviews) -->
-        <template v-if="!home.top_rated.length && popularCards.length">
-            <div class="flex items-end px-5 pb-1 pt-6">
-                <h2 class="flex-1 text-[19px] font-extrabold text-on-surface">{{ place ? t('Popular in {0}').replace('{0}', place) : t('Popular near you') }}</h2>
-            </div>
-            <button v-for="c in popularCards" :key="c.key" type="button" class="flex w-full items-center gap-3.5 px-5 py-[7px] text-left" @click="router.push(c.to)">
-                <span class="relative flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-2xl" :style="{ background: sectionTint(c.section).fg }">
-                    <component :is="sectionIcon(c.section)" :size="30" class="text-white" />
-                    <img v-photo v-if="c.photo" :src="c.photo" alt="" class="absolute inset-0 h-full w-full object-cover" @error="$event.target.remove()" />
-                </span>
-                <span class="min-w-0 flex-1">
-                    <span class="block truncate text-[11px] font-extrabold uppercase tracking-[0.8px]" :style="{ color: sectionTint(c.section).fg }">{{ c.kind }}</span>
-                    <span class="block truncate text-[16px] font-bold text-on-surface">{{ c.name }}</span>
-                    <span class="mt-0.5 block truncate text-[13px] text-on-surface-variant">{{ c.line }}</span>
-                </span>
-            </button>
         </template>
 
         <!-- All sections sheet -->

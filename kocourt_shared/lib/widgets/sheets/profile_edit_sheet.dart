@@ -115,7 +115,7 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
                 children: [
                   CircleAvatar(
                     radius: 40,
-                    backgroundColor: AppColors.surface,
+                    backgroundColor: AppColors.creamDeep,
                     backgroundImage: auth.avatarUrl != null ? NetworkImage(auth.avatarUrl!) : null,
                     child: auth.avatarUrl == null
                         ? Text(

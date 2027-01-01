@@ -288,7 +288,7 @@ class _PostEventScreenState extends State<_PostEventScreen> {
       ..._eventSports,
     ];
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.surfaceWhite,
       appBar: AppBar(title: Text(ot('Post an event'), style: TextStyle(fontWeight: FontWeight.w800))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),

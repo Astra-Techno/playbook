@@ -8,7 +8,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import { BadgeCheck, Clock, Home, Zap, Smartphone, IndianRupee, Mail, Wallet } from 'lucide-vue-next'
-import { rupees, clockRange } from '../utils/format'
+import { rupees, clockRange, clock } from '../utils/format'
 import { hhmm, weekday } from '../utils/when'
 import { detailLines, termsLine, licenceLine, bookingModel } from '../utils/place'
 import { t, label, lang } from '../i18n'
@@ -34,7 +34,8 @@ const category = computed(() => data.value?.category || {})
 const profile = computed(() => data.value?.profile || {})
 const model = computed(() => bookingModel(data.value))
 const broken = ref([])
-const photos = computed(() => [place.value.image_url, ...(place.value.photos || []).map(p => p?.url || p)].filter(src => src && !broken.value.includes(src)))
+// Cover first, then the gallery, without repeats (the cover is often the gallery's first photo too).
+const photos = computed(() => [...new Set([place.value.image_url, ...(place.value.photos || []).map(p => p?.url || p)])].filter(src => src && !broken.value.includes(src)))
 const details = computed(() => detailLines(profile.value.details, fields.value, t))
 const terms = computed(() => termsLine(profile.value, lang.value === 'ta'))
 const licence = computed(() => licenceLine(place.value.licence))
@@ -42,6 +43,8 @@ const hours = computed(() => data.value?.appointment || data.value?.visit || nul
 const menu = computed(() => (hours.value?.menu || []).filter(m => m.active !== false))
 const sessions = computed(() => data.value?.sessions || [])
 const batches = computed(() => data.value?.class?.batches || [])
+// Only courses (like 15 driving classes): their fee is paid once, not each month.
+const onlyCourses = computed(() => batches.value.length > 0 && batches.value.every(b => b.course))
 
 async function load() {
     data.value = null
@@ -71,7 +74,9 @@ onMounted(load)
 watch(() => route.params.id, (id) => { if (id) load() })
 
 const closedDays = computed(() => (hours.value?.closed_days || []).map(weekday).join(', '))
-const sessionTime = (s) => clockRange(`2000-01-01 ${s.start_time}`, `2000-01-01 ${s.end_time}`) + (s.ends_next_day ? ' (next day)' : '')
+const sessionTime = (s) => (s.starts_day_before
+    ? `${clock(`2000-01-01 ${s.start_time}`)} ${t('the day before')} – ${clock(`2000-01-01 ${s.end_time}`)}`
+    : clockRange(`2000-01-01 ${s.start_time}`, `2000-01-01 ${s.end_time}`) + (s.ends_next_day ? ` ${t('(next day)')}` : ''))
 const booksHere = computed(() => (model.value === 'session' && sessions.value.length > 0) || model.value === 'quote'
     || ((model.value === 'appointment' || model.value === 'visit') && menu.value.length > 0)
     || (model.value === 'class' && batches.value.length > 0))
@@ -97,9 +102,9 @@ const where = computed(() => (model.value === 'visit'
 const bar = computed(() => ({
     session: { unit: t('a session'), note: profile.value.instant_booking ? t('Book online') : t('Free to enquire'), label: t('Check dates') },
     quote: { unit: '', note: t('Free to enquire'), label: t('Check dates') },
-    appointment: { unit: '', note: t('Pay at the shop'), label: t('Book a time') },
+    appointment: hours.value?.tokens ? { unit: '', note: t('Pay at the clinic'), label: t('Take a token') } : { unit: '', note: t('Pay at the shop'), label: t('Book a time') },
     visit: { unit: '', note: t('Pay after the work'), label: t('Book a visit') },
-    class: { unit: t('a month'), note: t('Pay at the class'), label: t('See batches') },
+    class: { unit: onlyCourses.value ? t('for the course') : t('a month'), note: t('Pay at the class'), label: t('See batches') },
 }[model.value] || null))
 const know = computed(() => {
     const rows = []
@@ -115,9 +120,9 @@ const know = computed(() => {
         rows.push({ icon: Clock, title: `${hhmm(hours.value.open_time)} – ${hhmm(hours.value.close_time)}`, sub: closedDays.value ? `${t('Closed on')} ${closedDays.value}` : '' })
         rows.push(model.value === 'visit'
             ? { icon: Wallet, title: t('Pay after the work'), sub: t('Pick a day and when they should arrive') }
-            : { icon: Wallet, title: t('Pay at the shop'), sub: t('Book a time in the app') })
+            : hours.value?.tokens ? { icon: Wallet, title: t('Pay at the clinic'), sub: t('Take a token in the app') } : { icon: Wallet, title: t('Pay at the shop'), sub: t('Book a time in the app') })
     }
-    if (model.value === 'class') rows.push({ icon: Wallet, title: t('Pay the fee at the class'), sub: t('Each month, to the teacher') })
+    if (model.value === 'class') rows.push({ icon: Wallet, title: t('Pay the fee at the class'), sub: onlyCourses.value ? t('Once for the course, to the teacher') : t('Each month, to the teacher') })
     return rows
 })
 const bookAt = ref(null)
@@ -216,8 +221,8 @@ const howToPay = computed(() => ({
 
                 <!-- Booking on the web: halls by the session, services by the date -->
                 <HallBooking v-if="model === 'session' && sessions.length" ref="hall" :place="place" :spaces="data.spaces || []" :instant="!!profile.instant_booking" :look="{ kind: label(category), photo: photos[0] || '' }" />
-                <ServiceBooking v-if="model === 'quote'" :place="place" :kind="category.key || ''" />
-                <TimeBooking v-if="(model === 'appointment' || model === 'visit') && hours && menu.length" :place="place" :hours="hours" :visit="model === 'visit'" />
+                <ServiceBooking v-if="model === 'quote'" :place="place" :kind="category.key || ''" :site-visit="data?.service?.site_visit === true" />
+                <TimeBooking v-if="(model === 'appointment' || model === 'visit') && hours && (menu.length || hours.tokens)" :place="place" :hours="hours" :visit="model === 'visit'" />
             </div>
 
             <section v-if="place.description" class="place-block">

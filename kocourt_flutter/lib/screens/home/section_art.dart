@@ -8,24 +8,26 @@ const sectionArtKeys = {
 };
 
 /// The soft lavender behind every section drawing.
-const sectionTileColor = Color(0xFFEFE7D7);
+const sectionTileColor = Color(0xFFECEEF1);
 
 /// A section's drawing on a soft lavender rounded square, the same for every
 /// section so the grid reads as one set. A section with no drawing shows its icon.
 class SectionArt extends StatelessWidget {
-  const SectionArt({super.key, required this.sectionKey, required this.fallbackIcon, this.radius = 18, this.padding = 8});
+  const SectionArt({super.key, required this.sectionKey, required this.fallbackIcon, this.radius = 18, this.padding = 8, this.box = true});
 
   final String sectionKey;
   final IconData fallbackIcon;
   final double radius;
   final double padding;
+  /// false: the drawing alone, with no square behind it (the Home section row).
+  final bool box;
 
   @override
   Widget build(BuildContext context) {
     return AspectRatio(
       aspectRatio: 1,
       child: DecoratedBox(
-        decoration: BoxDecoration(color: sectionTileColor, borderRadius: BorderRadius.circular(radius)),
+        decoration: BoxDecoration(color: box ? sectionTileColor : null, borderRadius: BorderRadius.circular(radius)),
         child: Padding(
           padding: EdgeInsets.all(padding),
           child: sectionArtKeys.contains(sectionKey)

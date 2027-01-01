@@ -76,10 +76,12 @@ $setup = PlaceSetup::save($db, $court(), $owner, ['category' => 'salon', 'at_onc
 check($setup['appointment']['at_once'] === 2 && $setup['appointment']['open_time'] === '09:00' && $setup['appointment']['closed_days'] === [$closedDay], 'setup: chairs, hours, closed day');
 check($setup['ready'] === ['menu'], 'not ready without a menu');
 // A dentist sets up like any appointment business, but stays hidden until its registration is checked.
-$dentist = PlaceSetup::save($db, $court(), $owner, ['category' => 'dentist', 'at_once' => 1]);
+// The business type is fixed once listed; the KoCourt team changes it.
+$kocourt = ['id' => $owner['id'], 'name' => 'KoCourt team', 'role' => 'admin'];
+$dentist = PlaceSetup::save($db, $court(), $kocourt, ['category' => 'dentist', 'at_once' => 1]);
 check(in_array('licence', $dentist['ready'], true) && $dentist['licence']['state'] === 'none' && !$dentist['licence']['cleared'], 'a dentist waits for the registration check');
 check(!VenuePublicationPolicy::visible($court()), 'and customers cannot find it meanwhile');
-PlaceSetup::save($db, $court(), $owner, ['category' => 'salon', 'at_once' => 2]);
+PlaceSetup::save($db, $court(), $kocourt, ['category' => 'salon', 'at_once' => 2]);
 Appointment::saveMenuItem($db, $court(), ['name' => 'Haircut', 'minutes' => 30, 'price' => 150], null);
 Appointment::saveMenuItem($db, $court(), ['name' => 'Shave', 'minutes' => 15, 'price' => 60], null);
 $menu = Appointment::saveMenuItem($db, $court(), ['name' => 'Old style', 'minutes' => 20, 'price' => 90], null);
@@ -165,8 +167,43 @@ $s->execute([$kumar['id']]);
 check(str_starts_with((string)$s->fetchColumn(), 'Appointment at '), 'the reminder says when');
 check(Appointment::reminders($db, $now) === 0, 'and only once');
 
+// ── A garage: drop-off times every half hour, pickup, ready-by and "ready" ──
+$gOwner = $user('Garage owner');
+$gid = $insert('courts', ['owner_id' => $gOwner['id'], 'name' => 'Speed Motors', 'location' => 'Sivakasi', 'hourly_rate' => 0, 'category' => 'sports',
+    'open_time' => '06:00:00', 'close_time' => '23:00:00', 'publication_state' => 'live', 'accepting_bookings' => 1]);
+$garage = fn() => Appointment::place($db, $gid) ?? (function () use ($db, $gid) { $s = $db->prepare('SELECT * FROM courts WHERE id = ?'); $s->execute([$gid]); return $s->fetch(PDO::FETCH_ASSOC); })();
+$gSetup = PlaceSetup::save($db, $garage(), $gOwner, ['category' => 'bike_service', 'at_once' => 3, 'open_time' => '09:00', 'close_time' => '19:00', 'details' => ['pickup' => true]]);
+check($gSetup['appointment']['dropoff'] === true && $gSetup['appointment']['pickup'] === true, 'a bike service is a drop-off and offers pickup');
+$gMenu = Appointment::saveMenuItem($db, $garage(), ['name' => 'General service', 'minutes' => 180, 'price' => 900], null);
+$general = $gMenu[0]['id'];
+$gTimes = array_column(Appointment::slots($db, $garage(), $date, [$general], $now)['times'], 'time');
+check($gTimes[0] === '09:00' && $gTimes[1] === '09:30' && !in_array('09:15', $gTimes, true) && end($gTimes) === '16:00', 'drop-off times every half hour, the work done by closing');
+$dropBook = fn(array $who, string $time, ?array $pickup = null) => Appointment::book($db, $garage(), $who, ['date' => $date, 'time' => $time, 'service_ids' => [$general]] + ($pickup ? ['pickup' => $pickup] : []), false);
+check(refusal(fn() => $dropBook($ravi, '09:15')) === 'Choose one of the times shown', 'not at a quarter past');
+$d1 = $dropBook($ravi, '09:30', ['address' => '12, Gandhi Road, Sivakasi', 'drop' => true]);
+check($d1['dropoff'] === true && $d1['ready_by'] === "$date 12:30:00" && $d1['ready_set'] === false, 'ready by about the end of the work until the garage says');
+check($d1['pickup'] === ['address' => '12, Gandhi Road, Sivakasi', 'drop' => true], 'pickup from an address, brought back');
+$s->execute([$gOwner['id']]);
+check($s->fetchColumn() === 'New drop-off: General service', 'the garage is told of the drop-off');
+$r = Appointment::setReadyBy($db, $d1['id'], $gOwner, '17:30');
+check($r['ready_by'] === "$date 17:30:00" && $r['ready_set'] === true, 'the garage sets ready-by');
+$s->execute([$ravi['id']]);
+check($s->fetchColumn() === 'Speed Motors: ready by 5:30 PM', 'and the customer is told');
+check(refusal(fn() => Appointment::setReadyBy($db, $d1['id'], $ravi, '18:00')) === 'Appointment not found', 'only the garage sets it');
+check(refusal(fn() => Appointment::setReadyBy($db, $k['id'], $owner, '18:00')) === 'Only vehicle drop-offs have a ready-by time', 'a haircut has no ready-by');
+check(refusal(fn() => Appointment::mark($db, $k['id'], $owner, 'ready')) === 'Mark it arrived, done or no-show', 'nor a ready mark');
+$gPast = $insert('bookings', ['user_id' => $priya['id'], 'court_id' => $gid, 'sub_court_id' => (int)ServiceBooking::team($db, $gid)['id'], 'start_time' => date('Y-m-d H:i:s', strtotime($now) - 3600),
+    'end_time' => date('Y-m-d H:i:s', strtotime($now) + 3600), 'type' => 'appointment', 'total_price' => 900, 'status' => 'confirmed', 'payment_status' => 'pending',
+    'collection_method' => 'pay_at_venue', 'event_type' => 'General service', 'items' => '[]']);
+check(Appointment::mark($db, $gPast, $gOwner, 'ready')['attendance'] === 'ready', 'the garage marks it ready');
+$s->execute([$priya['id']]);
+check($s->fetchColumn() === 'Speed Motors: your vehicle is ready', 'the customer is told to collect it');
+PlaceSetup::save($db, $garage(), $gOwner, ['details' => ['pickup' => false]]);
+check(refusal(fn() => $dropBook($kumar, '10:00', ['address' => '4, Bazaar Street, Sivakasi'])) === 'This business does not offer pickup', 'no pickup when the garage does not offer it');
+check($dropBook($kumar, '10:00')['pickup'] === null, 'a plain drop-off still books');
+
 // The kind cannot change while appointments are ahead.
-check(str_contains((string)refusal(fn() => PlaceSetup::save($db, $court(), $owner, ['category' => 'caterer', 'events_at_once' => 1])), 'bookings still to come'), 'no switching kind with appointments ahead');
+check(str_contains((string)refusal(fn() => PlaceSetup::save($db, $court(), $kocourt, ['category' => 'caterer', 'events_at_once' => 1])), 'bookings still to come'), 'no switching kind with appointments ahead');
 
 echo $failed ? "\n$failed failed\n" : "\nall passed\n";
 exit($failed ? 1 : 0);

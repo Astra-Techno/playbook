@@ -206,17 +206,17 @@ class PlaceController
         $stmt = $db->prepare('SELECT id, name, description, capacity, image_url FROM sub_courts WHERE court_id = ? ORDER BY sort_order, id');
         $stmt->execute([(int)$c['id']]);
         $spaces = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        $stmt = $db->prepare('SELECT id, sub_court_id, name, start_time, end_time, ends_next_day, price FROM hall_sessions WHERE court_id = ? AND active = 1 ORDER BY sort_order, start_time, id');
+        $stmt = $db->prepare('SELECT id, sub_court_id, name, start_time, end_time, ends_next_day, starts_day_before, price FROM hall_sessions WHERE court_id = ? AND active = 1 ORDER BY sort_order, start_time, id');
         $stmt->execute([(int)$c['id']]);
         $sessions = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        $stmt = $db->prepare('SELECT url FROM court_photos WHERE court_id = ? ORDER BY sort_order, id');
+        $stmt = $db->prepare('SELECT url FROM court_photos WHERE court_id = ? AND pending = 0 ORDER BY sort_order, id');
         $stmt->execute([(int)$c['id']]);
         $photos = array_values(array_filter(array_map([Court::class, 'photoUrl'], $stmt->fetchAll(PDO::FETCH_COLUMN))));
         $category = BusinessCategory::ALL[$c['category']];
         return [
             'place' => [
                 'id' => (int)$c['id'], 'name' => $c['name'], 'description' => $c['description'], 'location' => $c['location'],
-                'landmark' => $c['landmark'], 'lat' => $c['lat'], 'lng' => $c['lng'], 'image_url' => Court::photoUrl($c['image_url']) ?? ($photos[0] ?? null),
+                'landmark' => $c['landmark'], 'lat' => $c['lat'], 'lng' => $c['lng'], 'image_url' => Court::coverOf($c['image_url'], $photos),
                 'contact_phone' => $c['contact_phone'], 'accepting_bookings' => (int)($c['accepting_bookings'] ?? 1) === 1,
                 'photos' => $photos,
                 'is_verified' => (int)($c['is_verified'] ?? 0) === 1,
@@ -237,6 +237,7 @@ class PlaceController
             'service' => ServiceBooking::isService($c['category']) ? [
                 'price_from' => $c['price_from_paise'] !== null ? (int)$c['price_from_paise'] / 100 : null,
                 'area_km' => $c['service_area_km'] !== null ? (int)$c['service_area_km'] : null,
+                'site_visit' => ServiceBooking::asksSiteVisit($c['category']),
             ] : null,
             'appointment' => Appointment::isAppointment($c['category']) ? Appointment::setup($db, $c) : null,
             'visit' => Visit::isVisit($c['category']) ? Visit::setup($db, $c) : null,
@@ -245,7 +246,7 @@ class PlaceController
             'sessions' => array_map(fn($s) => [
                 'id' => (int)$s['id'], 'sub_court_id' => $s['sub_court_id'] !== null ? (int)$s['sub_court_id'] : null,
                 'name' => $s['name'], 'start_time' => $s['start_time'], 'end_time' => $s['end_time'],
-                'ends_next_day' => (bool)$s['ends_next_day'], 'price' => (float)$s['price'],
+                'ends_next_day' => (bool)$s['ends_next_day'], 'starts_day_before' => (bool)$s['starts_day_before'], 'price' => (float)$s['price'],
             ], $sessions),
         ];
     }

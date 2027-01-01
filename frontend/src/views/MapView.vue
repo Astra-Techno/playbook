@@ -386,7 +386,7 @@ const refreshAvailability = () => {
                                 <span class="truncate">{{ selected.location || t('Location not set') }}</span>
                             </div>
                         </div>
-                        <div class="flex items-center gap-1 shrink-0 bg-amber-50 px-2 py-1 rounded-lg">
+                        <div class="flex items-center gap-1 shrink-0 bg-cream px-2 py-1 rounded-lg">
                             <Star :size="13" class="text-ending fill-amber-400" />
                             <span class="text-xs font-bold text-ending">4.8</span>
                         </div>

@@ -68,7 +68,8 @@ class _BookAgainCardState extends State<BookAgainCard> {
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
         decoration: BoxDecoration(
-          color: AppColors.primary,
+          // A soft cream card with navy text, not a solid block: colour only on the label and button.
+          color: AppColors.cream,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Column(
@@ -76,16 +77,16 @@ class _BookAgainCardState extends State<BookAgainCard> {
           children: [
             Row(
               children: [
-                const Icon(Icons.replay_rounded, size: 16, color: AppColors.amber),
+                const Icon(Icons.replay_rounded, size: 16, color: AppColors.warningDark),
                 const SizedBox(width: 6),
                 Text(tr('Book again').toUpperCase(),
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1, color: AppColors.amber)),
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1, color: AppColors.warningDark)),
               ],
             ),
             const SizedBox(height: 6),
-            Text(againTitle(a), style: const TextStyle(fontSize: 18, height: 1.25, fontWeight: FontWeight.w800, color: Colors.white)),
+            Text(againTitle(a), style: const TextStyle(fontSize: 18, height: 1.25, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
             const SizedBox(height: 4),
-            Text(againLine(a), style: TextStyle(fontSize: 13.5, height: 1.35, color: Colors.white.withValues(alpha: 0.82))),
+            Text(againLine(a), style: TextStyle(fontSize: 13.5, height: 1.35, color: AppColors.textSecondary)),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -105,7 +106,7 @@ class _BookAgainCardState extends State<BookAgainCard> {
                   child: Text(againButton(a)),
                 ),
                 TextButton(
-                  style: TextButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(0, 44)),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.primary, minimumSize: const Size(0, 44)),
                   onPressed: _notNow,
                   child: Text(tr('Not now')),
                 ),

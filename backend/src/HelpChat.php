@@ -264,7 +264,7 @@ class HelpChat
     {
         try {
             Notify::row($db, $userId, 'help', $title, $body, $courtId, ['help_id' => $chatId]);
-            Push::sendToUser($userId, $title, $body, ['type' => 'help', 'help_id' => $chatId]);
+            Push::sendToUser($userId, $title, $body, ['type' => 'help', 'help_id' => $chatId, 'court_id' => $courtId]);
         } catch (Throwable $e) { /* a missed note never stops the chat */ }
     }
 }

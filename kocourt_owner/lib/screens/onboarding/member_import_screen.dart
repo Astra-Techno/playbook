@@ -109,7 +109,7 @@ class _MemberImportScreenState extends State<MemberImportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.surfaceWhite,
       appBar: AppBar(title: Text(ot('Members from the ledger'), style: const TextStyle(fontWeight: FontWeight.w800))),
       bottomNavigationBar: _loading
           ? null

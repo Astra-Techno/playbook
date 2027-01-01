@@ -167,6 +167,11 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
           Text([e['event_type'], if (e['guests'] != null) trf('{0} guests', [e['guests']])].join(' · '), style: const TextStyle(color: AppColors.textSecondary)),
           const SizedBox(height: 6),
           for (final line in enquiryLines(e)) Text(line, style: const TextStyle(fontWeight: FontWeight.w600)),
+          if (siteVisitLine(e) case final visit?)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(visit, style: TextStyle(fontWeight: FontWeight.w700, color: context.brand.primary)),
+            ),
           // A service comes to the family's event: where.
           if ('${e['venue'] ?? ''}'.trim().isNotEmpty) Text(trf('At {0}', [e['venue']]), style: const TextStyle(color: AppColors.textSecondary)),
           if (quote != null && status != 'withdrawn' && status != 'declined') ...[
@@ -193,6 +198,11 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
               Text(
                 '“${quote['note']}”',
                 style: const TextStyle(fontStyle: FontStyle.italic, color: AppColors.textSecondary),
+              ),
+            if (payable && quote['token'] is num)
+              Text(
+                trf('Pay a token of {0} now to book the date. The rest is due later.', [rupees(quote['token'])]),
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
               ),
             if (payable && expires != null)
               Text(
@@ -228,7 +238,7 @@ class _MyEnquiriesScreenState extends State<MyEnquiriesScreen> {
                 if (payable)
                   FilledButton(
                     onPressed: _busy == null ? () => _pay(e) : null,
-                    child: Text(_busy == e['id'] ? tr('Please wait…') : tr('Pay advance to book')),
+                    child: Text(_busy == e['id'] ? tr('Please wait…') : quote?['token'] is num ? trf('Pay {0} token to book', [rupees(quote!['token'])]) : tr('Pay advance to book')),
                   ),
                 TextButton(onPressed: _busy == null ? () => _withdraw(e) : null, child: Text(tr('Withdraw'))),
               ],

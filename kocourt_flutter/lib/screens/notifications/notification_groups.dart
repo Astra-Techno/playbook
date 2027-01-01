@@ -58,6 +58,10 @@ String? notificationRoute(Map<String, dynamic> n) {
       // Added to someone else's game: their booking is not in your list, so open its pass.
       return id('booking_id') != null ? '/booking-confirmation/${id('booking_id')}' : '/bookings';
     case 'booking':
+      // A paid booking's push carries it: open its ticket.
+      return id('booking_id') != null ? '/booking-confirmation/${id('booking_id')}' : '/bookings';
+    case 'refund':
+      return '/payment-history';
     case 'cancellation':
     case 'invite':
     case 'slot_chat':
@@ -76,7 +80,7 @@ String? notificationRoute(Map<String, dynamic> n) {
     case 'message':
       return id('booking_id') != null ? '/chat/${id('booking_id')}' : '/messages';
     case 'tournament':
-      return '/events';
+      return id('tournament_id') != null ? '/events/${id('tournament_id')}' : '/events';
     case 'membership':
     case 'subscription':
       return '/subscriptions';

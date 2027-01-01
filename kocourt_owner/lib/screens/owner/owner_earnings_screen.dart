@@ -96,7 +96,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.surfaceWhite,
       appBar: AppBar(
         title: Text(ot('Earnings')),
         actions: [

@@ -169,7 +169,7 @@ num listedTotal(List<Map> sessions) => sessions.fold<num>(0, (sum, s) => sum + (
     body: {
       'sub_court_id': ?spaceId,
       'sessions': [
-        for (final s in sessions) {'date': '${s['start']}'.substring(0, 10), 'session_id': s['session_id']},
+        for (final s in sessions) {'date': sessionDate(s), 'session_id': s['session_id']},
       ],
       'event_type': event,
       'guests': ?n,
@@ -207,6 +207,18 @@ String enquiryWord(String status) =>
 
 bool enquiryOpen(Map e) => e['status'] == 'new' || e['status'] == 'quoted';
 
+/// The line under "Your enquiries" on My bookings: what needs the customer first.
+/// "1 quote to pay · 2 waiting for a reply", or "All answered" when nothing is open.
+String enquiriesLine(List<Map<String, dynamic>> rows, DateTime now) {
+  final pay = rows.where((e) => canPayQuote(e, now)).length;
+  final waiting = rows.where((e) => e['status'] == 'new').length;
+  final parts = [
+    if (pay > 0) trf(pay == 1 ? '{0} quote to pay' : '{0} quotes to pay', [pay]),
+    if (waiting > 0) trf('{0} waiting for a reply', [waiting]),
+  ];
+  return parts.isEmpty ? tr('All answered') : parts.join(' · ');
+}
+
 /// A quote can be paid while it is open and has not run out.
 bool canPayQuote(Map e, DateTime now) {
   if (e['status'] != 'quoted' || e['quote'] is! Map) return false;
@@ -222,6 +234,24 @@ DateTime? firstStart(Map e) {
     if (d != null && (best == null || d.isBefore(best))) best = d;
   }
   return best;
+}
+
+/// The date a calendar session is booked on. A wedding package starts the day before it.
+String sessionDate(Map s) {
+  final d = '${s['date'] ?? ''}';
+  return d.length == 10 ? d : '${s['start'] ?? ''}'.padRight(10).substring(0, 10).trim();
+}
+
+/// A session's hours on its date: "6 AM – 3 PM", "4 PM – 1 AM (next day)",
+/// or for a wedding package "3 PM the day before – 2 PM".
+String sessionTimes(Map s) {
+  final a = DateTime.tryParse('${s['start']}'.replaceFirst(' ', 'T'));
+  final b = DateTime.tryParse('${s['end']}'.replaceFirst(' ', 'T'));
+  if (a == null || b == null) return '';
+  final date = sessionDate(s);
+  final from = '${s['start']}'.substring(0, 10), to = '${s['end']}'.substring(0, 10);
+  if (from.compareTo(date) < 0) return '${clock(a)} ${tr('the day before')} – ${clock(b)}';
+  return '${clockRange(a, b)}${to.compareTo(date) > 0 ? ' ${tr('(next day)')}' : ''}';
 }
 
 /// Dates and sessions of an enquiry, one line per date: "Sat 20 Mar 2027 · Morning, Evening".
@@ -429,14 +459,97 @@ String serviceDayState(Map? day) {
 }
 
 /// One date the family wants the service: the day and the hours of their event.
+/// The meals of a function day, in order: (key, words, from, to). A day's hours run from its
+/// first chosen meal to its last; no meal chosen means hours of the family's own.
+const mealTimes = [
+  ('breakfast', 'Breakfast', '06:00', '11:00'),
+  ('lunch', 'Lunch', '11:00', '16:00'),
+  ('dinner', 'Dinner', '17:00', '23:00'),
+];
+
+/// The functions a family picks first, and what each usually needs: (days from the main date,
+/// the part of the function, its meals). A wedding is the reception dinner the evening before,
+/// then the muhurtham breakfast and the lunch on the day.
+const functionPlans = <String, List<(int, String, List<String>)>>{
+  'Wedding': [(-1, 'Reception', ['dinner']), (0, 'Muhurtham', ['breakfast', 'lunch'])],
+  'Reception': [(0, 'Reception', ['dinner'])],
+  'Engagement': [(0, 'Engagement', ['lunch'])],
+  'Housewarming': [(0, 'Housewarming', ['breakfast', 'lunch'])],
+  'Birthday': [(0, 'Birthday', ['dinner'])],
+  'Naming ceremony': [(0, 'Naming ceremony', ['lunch'])],
+  'Puberty function': [(0, 'Puberty function', ['lunch'])],
+  'Party': [(0, 'Party', ['dinner'])],
+  'Meeting': [(0, 'Meeting', ['lunch'])],
+};
+
+/// The dates a function needs from its main date, skipping days already past or taken
+/// ([open] says whether a date can be booked).
+List<ServiceDate> functionPlan(String function, String mainDate, {bool Function(String date)? open}) {
+  final main = DateTime.parse(mainDate);
+  final out = <ServiceDate>[];
+  for (final (offset, part, m) in functionPlans[function] ?? const <(int, String, List<String>)>[]) {
+    final d = DateTime(main.year, main.month, main.day + offset);
+    final key = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    if (offset != 0 && open != null && !open(key)) continue;
+    out.add(ServiceDate(key, meals: m, part: part));
+  }
+  return out;
+}
+
 class ServiceDate {
-  ServiceDate(this.date, {this.from = '06:00', this.to = '22:00'});
+  /// With [from] and [to]: hours of the family's own. Otherwise the [meals] given, or all three.
+  ServiceDate(this.date, {String? from, String? to, Iterable<String>? meals, this.part = ''})
+      : meals = {...?meals},
+        _from = from ?? '06:00',
+        _to = to ?? '23:00' {
+    if (meals == null && from == null && to == null) this.meals.addAll(const ['breakfast', 'lunch', 'dinner']);
+  }
   final String date;
-  String from;
-  String to;
+  /// The meals chosen, or empty for hours of the family's own ("Other time").
+  final Set<String> meals;
+  /// The part of the function on this day ("Reception", "Muhurtham"), or ''.
+  String part;
+  String _from;
+  String _to;
+
+  bool get custom => meals.isEmpty;
+  List<(String, String, String, String)> get _chosen => [for (final m in mealTimes) if (meals.contains(m.$1)) m];
+  String get from => custom ? _from : _chosen.first.$3;
+  String get to => custom ? _to : _chosen.last.$4;
+  set from(String v) => _from = v;
+  set to(String v) => _to = v;
+
+  /// Turns a meal on or off; the last meal cannot be turned off (use [ownTime] instead).
+  void toggleMeal(String key) {
+    if (meals.contains(key)) {
+      if (meals.length > 1) meals.remove(key);
+    } else {
+      meals.add(key);
+    }
+  }
+
+  /// Hours of the family's own, starting from the hours shown now.
+  void ownTime() {
+    _from = from;
+    _to = to;
+    meals.clear();
+  }
+
+  /// "Breakfast + Lunch", in the chosen language; '' for hours of their own.
+  String get mealsLine => [for (final m in _chosen) tr(m.$2)].join(' + ');
 
   bool get nextDay => to.compareTo(from) <= 0;
   Map<String, String> toJson() => {'date': date, 'from': from, 'to': to};
+}
+
+/// The plan for the business, one line a day: "Sat 25 Jan · Reception: Dinner". Empty when
+/// every day is hours of the family's own with no part.
+String planNote(List<ServiceDate> dates) {
+  final lines = [
+    for (final d in dates)
+      if (d.part.isNotEmpty || !d.custom) '${trDay(DateTime.parse(d.date))}${d.part.isEmpty ? '' : ' · ${tr(d.part)}'}: ${d.custom ? hoursLine(d.from, d.to) : d.mealsLine}',
+  ];
+  return lines.join('\n');
 }
 
 /// "6 AM – 2 PM", or "6 PM – 1 AM (next day)", from two 'HH:MM'.
@@ -478,20 +591,23 @@ List<({int placeId, String name, List<String> dates})> bookedHalls(List<Map<Stri
   required String message,
   int? venueCourtId,
   String venueText = '',
+  ({String date, String window})? siteVisit,
+  bool homeWork = false,
 }) {
   if (dates.isEmpty) return (body: null, error: tr('Choose at least one date'));
   if (dates.length > 7) return (body: null, error: tr('Choose up to 7 dates'));
   final event = eventType.trim();
-  if (event.length < 2) return (body: null, error: tr('Say what the event is'));
+  if (event.length < 2) return (body: null, error: tr(homeWork ? 'Say what work you need' : 'Say what the event is'));
   if (event.length > 60) return (body: null, error: tr('Keep the event under 60 characters'));
   final g = guests.trim();
   final n = g.isEmpty ? null : int.tryParse(g);
   if (g.isNotEmpty && (n == null || n <= 0 || n > 100000)) return (body: null, error: tr('Enter the number of guests'));
   final where = venueText.trim();
-  if (venueCourtId == null && where.length < 3) return (body: null, error: tr('Say where the event is: your hall, or an address'));
+  if (venueCourtId == null && where.length < 3) return (body: null, error: tr(homeWork ? 'Enter the address of the site' : 'Say where the event is: your hall, or an address'));
   if (where.length > 200) return (body: null, error: tr('Keep the address under 200 characters'));
   if (message.trim().length > 500) return (body: null, error: tr('Keep the message under 500 characters'));
   final sorted = [...dates]..sort((a, b) => a.date.compareTo(b.date));
+  if (siteVisit != null && siteVisit.date.compareTo(sorted.first.date) > 0) return (body: null, error: tr('The site visit must be before the work starts'));
   return (
     body: {
       'dates': [for (final d in sorted) d.toJson()],
@@ -499,9 +615,40 @@ List<({int placeId, String name, List<String> dates})> bookedHalls(List<Map<Stri
       'guests': ?n,
       if (venueCourtId != null) 'venue_court_id': venueCourtId else 'venue_text': where,
       if (message.trim().isNotEmpty) 'message': message.trim(),
+      if (siteVisit != null) 'site_visit': {'date': siteVisit.date, 'window': siteVisit.window},
     },
     error: null,
   );
+}
+
+// ── Site visit before the quote (painters, masons, CCTV, solar…) ─────────────
+
+/// The parts of the day a customer can ask for, with their hours (ServiceBooking::VISIT_WINDOWS).
+const visitWindows = [('morning', '9 AM – 12 PM'), ('afternoon', '12 – 4 PM'), ('evening', '4 – 7 PM')];
+
+/// "Morning" from "morning"; Tamil has no capitals and is left as it is.
+String capitalised(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+/// Days for the visit: today to 14 days ahead, on or before the first work date.
+List<DateTime> siteVisitDays(String firstWorkDate, DateTime now) {
+  final first = DateTime.parse(firstWorkDate);
+  final today = DateTime(now.year, now.month, now.day);
+  return [
+    for (var i = 0; i <= 14; i++)
+      if (!today.add(Duration(days: i)).isAfter(first)) today.add(Duration(days: i)),
+  ];
+}
+
+/// "Site visit: Sat 3 Jan, 10:30 AM", or what was asked while the business has not set a time.
+String? siteVisitLine(Map e) {
+  final v = e['site_visit'];
+  if (v is! Map) return null;
+  final at = DateTime.tryParse('${v['at'] ?? ''}'.replaceFirst(' ', 'T'));
+  if (at != null) return trf('Site visit: {0}, {1}', [trDay(at), clock(at)]);
+  final on = DateTime.tryParse('${v['wanted_on'] ?? ''}');
+  if (on == null) return null;
+  final label = visitWindows.where((w) => w.$1 == v['window']).map((w) => tr(w.$1)).firstOrNull ?? '';
+  return trf('Site visit asked for {0}, {1}. Waiting for a time.', [trDay(on), label]);
 }
 
 // ── One enquiry to several businesses ──────────────────────────────────────

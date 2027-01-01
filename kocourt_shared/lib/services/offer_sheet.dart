@@ -29,7 +29,7 @@ Future<ReviewedQuote?> showOfferSheet(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    backgroundColor: AppColors.cream,
+    backgroundColor: AppColors.surfaceWhite,
     builder: (_) => OfferSheet(quote: quote, payload: payload, requote: requote, placeName: placeName),
   );
 }

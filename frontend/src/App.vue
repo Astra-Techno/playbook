@@ -3,7 +3,7 @@ import { t, lang } from './i18n'
 import { ref, watch, useTemplateRef, onMounted } from 'vue'
 import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import {
-    CalendarDays, User,
+    CalendarDays, User, Search,
     CheckCircle2, XCircle, Info,
     House, MessageCircle,
     Star, X, Loader2
@@ -12,7 +12,11 @@ import axios from 'axios'
 import { useAuthStore } from './stores/auth'
 import { useToastStore } from './stores/toast'
 import PayReview from './components/PayReview.vue'
+import { reviewTarget, claimPrompt } from './utils/reviewPrompt'
 import { useNotificationsStore } from './stores/notifications'
+import { useNewOrdersStore } from './stores/newOrders'
+import NewOrderBanner from './components/NewOrderBanner.vue'
+import { enableWebPush, listenForPushes } from './utils/webPush'
 import AppHeader from './components/AppHeader.vue'
 import AdminBar from './components/AdminBar.vue'
 
@@ -23,6 +27,7 @@ const notifications = useNotificationsStore()
 // Fetch notifications when user logs in; clear on logout
 watch(() => auth.user?.id, async (uid) => {
     if (uid) {
+        enableWebPush() // renews this browser's push if it was turned on before; never asks
         await notifications.fetch(uid)
         notifications.venueAlerts.filter(n => !n.read_at).forEach(n => {
             toastStore.info(n.type === 'booking_invite' ? '🏸 ' + n.title : n.title)
@@ -35,6 +40,20 @@ watch(() => auth.user?.id, async (uid) => {
 
 const route   = useRoute()
 const router  = useRouter()
+// A push while the site is in front: a banner, and the bell's count refreshes.
+// On a business page the new-order popup shows it instead, so it never shows twice.
+const newOrders = useNewOrdersStore()
+listenForPushes(router, (title, body) => {
+    if (auth.user?.id) notifications.fetch(auth.user.id)
+    if (newOrders.active) { newOrders.checkNow(); return }
+    toastStore.info(body ? `${title}: ${body}` : title)
+})
+// The business pages watch for new orders (bookings, enquiries, payments) every few seconds.
+const isBusinessPage = (path) => path.startsWith('/my-venues') || path.startsWith('/ledger')
+watch([() => route.path, () => auth.user?.id], ([path, uid]) => {
+    if (uid && isBusinessPage(path)) newOrders.start(uid, (to) => router.push(to))
+    else newOrders.stop()
+}, { immediate: true })
 const mainEl  = useTemplateRef('mainEl')
 const pageMotion = ref('page-fade')
 const tabPaths = new Set(['/', '/feed', '/matches', '/bookings', '/profile'])
@@ -65,7 +84,23 @@ onMounted(() => { if (auth.isLoggedIn) auth.refreshUser() })
 
 watch(() => route.path, () => {
     if (mainEl.value) mainEl.value.scrollTop = 0
+    navShown.value = true
 })
+
+// Like the big booking apps: the bottom bar hides while the page scrolls down, and shows again
+// on scrolling up, when scrolling stops, and always near the top.
+const navShown = ref(true)
+let lastTop = 0
+let navTimer = null
+function onMainScroll(e) {
+    const top = e.target.scrollTop
+    const delta = top - lastTop
+    lastTop = top
+    clearTimeout(navTimer)
+    if (top <= 80 || delta < -2) { navShown.value = true; return }
+    if (delta > 2) navShown.value = false
+    navTimer = setTimeout(() => { navShown.value = true }, 450)
+}
 
 const isActive = (path) =>
     path === '/' ? route.path === '/' || route.path === '/sports' || route.name === 'section' : route.path.startsWith(path)
@@ -78,36 +113,28 @@ const toastBg   = { success: 'bg-free', error: 'bg-red-600', info: 'bg-primary' 
 const reviewPrompt = ref({ show: false, booking: null, rating: 0, comment: '', loading: false })
 let sessionChecked = false   // only fetch once per page load
 
-const parseLocal = (dt) => { const [d, t] = String(dt).split(' '); return new Date(`${d}T${t || '00:00:00'}`) }
-
 const lsReviewed  = () => `reviewed_bookings_${auth.user?.id}`
 const lsDismissed = () => `dismissed_reviews_${auth.user?.id}`
 const getSet      = (key) => new Set(JSON.parse(localStorage.getItem(key) || '[]'))
 const addToSet    = (key, id) => { const s = getSet(key); s.add(String(id)); localStorage.setItem(key, JSON.stringify([...s])) }
 
+// My Bookings asks for itself; the admin pages never ask.
+const promptHere = () => route.path !== '/bookings' && !route.path.startsWith('/admin') && !auth.isAdminTeam
+
 const checkReviewPrompt = async () => {
-    if (sessionChecked || !auth.isLoggedIn || auth.isAdminTeam || route.path.startsWith('/admin')) return
-    // /bookings page already handles it
-    if (route.path === '/bookings') { sessionChecked = true; return }
+    if (sessionChecked || !auth.isLoggedIn) return
     sessionChecked = true
+    // On a fresh load the route is "/" until the router has read the address: wait for it,
+    // or a visit to /bookings would get this prompt and My Bookings' own (two at once).
+    await router.isReady()
+    if (!promptHere()) return
 
     try {
         const res = await axios.get(`/bookings?user_id=${auth.user?.id}`)
-        const now     = new Date()
-        const cutoff  = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
-        const reviewed  = getSet(lsReviewed())
-        const dismissed = getSet(lsDismissed())
-        const target = (res.data.records || []).find(b =>
-            b.status !== 'cancelled' &&
-            parseLocal(b.start_time) < now &&
-            parseLocal(b.start_time) >= cutoff &&
-            !reviewed.has(String(b.id)) &&
-            !dismissed.has(String(b.id))
-        )
+        const target = reviewTarget(res.data.records, getSet(lsReviewed()), getSet(lsDismissed()))
         if (!target) return
         setTimeout(() => {
-            // Not over the admin dashboard, nor for the admin team (their role may arrive late).
-            if (auth.isAdminTeam || route.path.startsWith('/admin')) return
+            if (!promptHere() || !claimPrompt(auth.user?.id)) return
             reviewPrompt.value = { show: true, booking: target, rating: 0, comment: '', loading: false }
         }, 2000)
     } catch { /* silent */ }
@@ -136,11 +163,11 @@ const submitPromptRating = async () => {
             court_id: booking.court_id, user_id: auth.user?.id,
             booking_id: booking.id, rating, comment,
         })
-        toastStore.success('Thanks for your review!')
+        toastStore.success(t('Thanks for your review!'))
         addToSet(lsReviewed(), booking.id)
         reviewPrompt.value.show = false
     } catch (err) {
-        toastStore.error(err.response?.data?.message || 'Failed to submit review')
+        toastStore.error(err.response?.data?.message || t('Failed to submit review'))
     } finally {
         reviewPrompt.value.loading = false
     }
@@ -154,6 +181,7 @@ const submitPromptRating = async () => {
         <!-- Toast overlay -->
         <div class="absolute z-[200] space-y-2 pointer-events-none top-[max(1rem,calc(env(safe-area-inset-top,0px)+0.5rem))]"
             :class="route.meta.wide ? 'right-4 left-4 sm:left-auto sm:w-96' : 'inset-x-4'">
+            <NewOrderBanner />
             <TransitionGroup
                 enter-active-class="transition duration-250 ease-out"
                 enter-from-class="opacity-0 -translate-y-2 scale-95"
@@ -175,7 +203,7 @@ const submitPromptRating = async () => {
         <AdminBar />
 
         <!-- Page content -->
-        <main ref="mainEl" class="relative flex-1 min-h-0 scrollbar-hide overscroll-y-contain touch-pan-y overflow-x-clip"
+        <main ref="mainEl" @scroll.passive="onMainScroll" class="relative flex-1 min-h-0 scrollbar-hide overscroll-y-contain touch-pan-y overflow-x-clip"
             :class="[
                 route.meta.fullScreen ? 'overflow-hidden' : 'overflow-y-auto',
                 auth.isLoggedIn && !route.meta.fullScreen && !route.meta.hideBottomNav
@@ -190,7 +218,7 @@ const submitPromptRating = async () => {
 
             <!-- Public compliance links: visible without an account and crawlable by payment providers. -->
             <footer v-if="!auth.isLoggedIn && !route.meta.fullScreen" class="border-t border-gray-100 bg-white px-5 py-5 text-center">
-                <p class="mb-3 text-xs font-semibold text-on-surface-variant">KoCourt sports venue booking</p>
+                <p class="mb-3 text-xs font-semibold text-on-surface-variant">{{ t('KoCourt: book anything near you') }}</p>
                 <div class="flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs font-semibold text-on-surface-variant">
                     <RouterLink to="/terms" class="underline underline-offset-4">Terms</RouterLink>
                     <RouterLink to="/privacy" class="underline underline-offset-4">Privacy</RouterLink>
@@ -202,20 +230,22 @@ const submitPromptRating = async () => {
             </footer>
         </main>
 
-        <!-- Bottom nav: floating white bar, the open tab in purple (as in the customer app) -->
+        <!-- Bottom nav: a round glass pill floating over the page, the open tab on its own pill (as in the customer app) -->
         <nav v-if="auth.isLoggedIn && !route.meta.hideBottomNav"
-            class="absolute inset-x-3 z-50 flex h-[66px] items-center justify-around rounded-[24px] border border-outline-variant bg-white px-1
-                   shadow-[0_8px_24px_rgba(26,21,48,0.10)]"
+            class="absolute inset-x-4 z-50 flex h-[68px] items-center justify-around rounded-full border border-white/90 bg-[#F4F4F6]/[0.78] px-1.5 backdrop-blur-xl
+                   shadow-[0_10px_28px_rgba(0,0,0,0.12)] transition-transform duration-200 ease-out"
+            :class="navShown ? 'translate-y-0' : 'translate-y-[160%]'"
             :style="{ bottom: 'max(0.625rem, env(safe-area-inset-bottom, 0px))' }">
 
             <RouterLink v-for="item in [
                 { to: '/',         icon: House,         label: 'Home'     },
                 { to: '/bookings', icon: CalendarDays,  label: 'Bookings' },
+                { to: '/search',   icon: Search,        label: 'Search'   },
                 { to: '/chats',    icon: MessageCircle, label: 'Chats'    },
                 { to: '/profile',  icon: User,          label: 'Profile'  },
             ]" :key="item.to" :to="item.to"
-                class="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 transition-all active:scale-90"
-                :class="isActive(item.to) ? 'text-primary' : 'text-on-surface-variant'">
+                class="mx-px my-1.5 flex h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-full transition-all active:scale-90"
+                :class="isActive(item.to) ? 'bg-[#D9D9E0] text-primary' : 'text-on-surface'">
                 <component :is="item.icon" :size="22"
                     :stroke-width="isActive(item.to) ? 2.4 : 1.8" />
                 <span class="max-w-full truncate px-0.5" :class="[isActive(item.to) ? 'font-bold' : 'font-semibold', lang === 'ta' ? 'text-[9.5px]' : 'text-[11.5px]']">{{ t(item.label) }}</span>
@@ -235,8 +265,8 @@ const submitPromptRating = async () => {
                 <div class="w-full rounded-t-3xl bg-white px-5 pt-5 pb-[max(2.5rem,calc(env(safe-area-inset-bottom,0px)+1.5rem))]">
                     <div class="flex items-center justify-between mb-1">
                         <div>
-                            <p class="text-[10px] font-bold text-on-surface uppercase tracking-wider mb-0.5">How was your session?</p>
-                            <h3 class="font-bold text-on-surface text-base">Rate Your Experience</h3>
+                            <p class="text-[10px] font-bold text-on-surface uppercase tracking-wider mb-0.5">{{ t('How was your session?') }}</p>
+                            <h3 class="font-bold text-on-surface text-base">{{ t('Rate Your Experience') }}</h3>
                         </div>
                         <button @click="dismissPrompt" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
                             <X :size="16" class="text-on-surface-variant" />
@@ -252,14 +282,14 @@ const submitPromptRating = async () => {
                         </button>
                     </div>
 
-                    <textarea v-model="reviewPrompt.comment" placeholder="Share your experience (optional)..." class="input-field resize-none mb-4" rows="3" />
+                    <textarea v-model="reviewPrompt.comment" :placeholder="t('Share your experience (optional)...')" class="input-field resize-none mb-4" rows="3" />
 
                     <div class="flex gap-3">
-                        <button @click="dismissPrompt" class="btn-ghost flex-1">Not Now</button>
+                        <button @click="dismissPrompt" class="btn-ghost flex-1">{{ t('Not Now') }}</button>
                         <button @click="submitPromptRating" :disabled="!reviewPrompt.rating || reviewPrompt.loading"
                             class="btn-primary flex-1 flex items-center justify-center gap-2">
                             <Loader2 v-if="reviewPrompt.loading" :size="16" class="animate-spin" />
-                            <template v-else>Submit Review</template>
+                            <template v-else>{{ t('Submit Review') }}</template>
                         </button>
                     </div>
                 </div>
