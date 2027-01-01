@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
 import 'appointment_logic.dart';
+import 'ask_box.dart';
 import 'licence_badge.dart';
 import 'places_logic.dart' show detailLines, travelLine;
 import 'visit_logic.dart';
@@ -138,6 +139,36 @@ class _AppointmentViewState extends State<AppointmentView> {
     );
     if (picked != null && mounted) _pickDay(picked);
   }
+
+  /// The booking assistant's reply: choose what it understood, load that day's free times, and open the
+  /// usual confirm sheet when it found a free time. Whatever it could not tell is left to pick below.
+  Future<void> _applyAsk(Map<String, dynamic> reply) async {
+    final fill = (reply['prefill'] as Map?) ?? const {};
+    final ids = [for (final i in (fill['services'] as List? ?? const [])) if (i is num) i.toInt()];
+    final date = DateTime.tryParse('${fill['date'] ?? ''}');
+    final at = fill['time'] ?? fill['window'];
+    setState(() {
+      if (ids.isNotEmpty) _picked..clear()..addAll(ids.take(maxServices));
+      if (date != null) _day = date;
+      _time = null;
+      _hour = null;
+    });
+    await _loadTimes();
+    if (!mounted) return;
+    final missing = (reply['missing'] as List? ?? const []).map((m) => '$m').toSet();
+    if (at != null && _picked.isNotEmpty && (at == _urgentTime || _freeNow.contains('$at'))) {
+      setState(() => _time = '$at');
+      return _book();
+    }
+    context.toastInfo(missing.contains('services')
+        ? (_visit ? tr('Pick the jobs you need below.') : tr('Pick the services you want below.'))
+        : missing.contains('session')
+            ? tr('Pick a session below.')
+            : tr('No free time then. Pick one below.'));
+  }
+
+  /// The free times (or visit windows) of the loaded day.
+  List<String> get _freeNow => _visit ? [for (final w in windowsOf(_slots)) if (w.free) w.from] : freeTimes(_slots);
 
   Future<void> _book() async {
     if (!context.read<AuthProvider>().isLoggedIn) {
@@ -283,6 +314,12 @@ class _AppointmentViewState extends State<AppointmentView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             if (menu.isNotEmpty) ...[
+                              AskBox(
+                                placeId: widget.placeId,
+                                hint: _visit ? tr('e.g. fan repair tomorrow morning') : _tokens ? tr('e.g. tomorrow morning') : tr('e.g. haircut tomorrow evening'),
+                                onReply: _applyAsk,
+                              ),
+                              const SizedBox(height: 20),
                               PlaceHeading(_visit ? tr('Choose jobs') : _tokens ? tr('Services (optional)') : tr('Choose services')),
                               const SizedBox(height: 8),
                               for (final m in menu) _serviceRow(m),
