@@ -9,7 +9,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-vue-next'
 import { useAuthStore } from '../../stores/auth'
 import { useToastStore } from '../../stores/toast'
 import { friendlyDay } from '../../utils/format'
-import { monthWeeks, calendarDays, serviceDayState, serviceEnquiryBody, hoursLine, eventSessions, eventSessionOf, eventTypes, bookedHalls, myEnquiries, otherChoices, maxSeveral, ym, ymd, visitWindows, siteVisitDays } from '../../utils/hall'
+import { monthWeeks, calendarDays, serviceDayState, serviceEnquiryBody, hoursLine, mealTimes, functionPlans, functionPlan, serviceDate, toggleMeal, syncHours, planNote, eventTypes, bookedHalls, myEnquiries, otherChoices, maxSeveral, ym, ymd, visitWindows, siteVisitDays } from '../../utils/hall'
 import { savedSpot } from '../../utils/where'
 import { t, lang } from '../../i18n'
 
@@ -52,23 +52,35 @@ watch(month, load)
 const shift = (n) => { month.value = new Date(month.value.getFullYear(), month.value.getMonth() + n, 1) }
 const state = (d) => (d ? serviceDayState(days.value[ymd(d)]) : 'none')
 const isPicked = (d) => dates.value.some(x => x.date === ymd(d))
+// The function chosen first ("Wedding"…), which plans the dates and meals; null for none.
+const fn = ref(null)
+const open = (key) => key >= ymd(today) && (!days.value[key] || serviceDayState(days.value[key]) === 'free')
+function plan(main) { dates.value = functionPlan(fn.value, main, open) }
 function toggle(d) {
-    if (state(d) !== 'free') return
+    if (state(d) !== 'free' && !isPicked(d)) return
     const key = ymd(d)
     if (isPicked(d)) dates.value = dates.value.filter(x => x.date !== key)
+    // The first date of a known function brings the whole plan (a wedding adds the reception).
+    else if (!dates.value.length && functionPlans[fn.value]) plan(key)
     else if (dates.value.length >= 7) toast.error('Choose up to 7 dates')
     else {
-        // A new date starts with the hours of the last one chosen: most events keep the same times.
+        // A new date starts with the meals (or hours) of the last one chosen: most events keep them.
         const last = dates.value.at(-1)
-        dates.value = [...dates.value, { date: key, from: last?.from ?? '06:00', to: last?.to ?? '22:00', custom: last?.custom ?? false }].sort((a, b) => a.date.localeCompare(b.date))
+        const next = !last ? serviceDate(key) : last.meals.length ? serviceDate(key, last.meals) : { date: key, meals: [], part: '', from: last.from, to: last.to }
+        dates.value = [...dates.value, next].sort((a, b) => a.date.localeCompare(b.date))
     }
 }
-const sessionOf = (d) => (d.custom ? null : eventSessionOf(d.from, d.to))
-function useSession(d, s) { d.from = s[2]; d.to = s[3]; d.custom = false }
+function pickFunction(f) {
+    fn.value = fn.value === f ? null : f
+    // Dates already chosen are planned again around the main (last) date.
+    if (dates.value.length && functionPlans[fn.value]) plan(dates.value.map(x => x.date).sort().at(-1))
+}
+function mealTap(d, key) { if (!d.meals.length) { d.meals = [key]; syncHours(d) } else toggleMeal(d, key) }
 
 async function next() {
     if (!auth.isLoggedIn) { router.push({ path: '/login', query: { back: route.fullPath } }); return }
     sheet.value = true
+    if (fn.value) form.value.event = fn.value
     visit.value = { on: false, date: visitDays.value[1] || visitDays.value[0] || '', window: 'morning' }
     if (homeWork.value) return
     const wanted = new Set(dates.value.map(d => d.date))
@@ -91,7 +103,7 @@ function toggleAlso(id) {
 }
 
 async function send() {
-    const r = serviceEnquiryBody({ dates: dates.value, eventType: form.value.event, guests: form.value.guests, message: form.value.message, venueCourtId: homeWork.value ? null : hall.value, venueText: form.value.where,
+    const r = serviceEnquiryBody({ dates: dates.value, eventType: form.value.event, guests: form.value.guests, message: [planNote(dates.value, t, (x) => friendlyDay(`${x} 00:00:00`)), form.value.message.trim()].filter(Boolean).join('\n'), venueCourtId: homeWork.value ? null : hall.value, venueText: form.value.where,
         homeWork: homeWork.value, siteVisit: homeWork.value && visit.value.on && visit.value.date ? { date: visit.value.date, window: visit.value.window } : null })
     if (r.error) { toast.error(r.error); return }
     busy.value = true
@@ -116,7 +128,14 @@ async function send() {
 
 <template>
     <section class="mt-6 px-5" aria-labelledby="sv-h">
-        <h2 id="sv-h" class="mb-2.5 text-[17px] font-bold text-on-surface">{{ t('Pick your dates') }}</h2>
+        <template v-if="!homeWork">
+            <h2 class="mb-2.5 text-[17px] font-bold text-on-surface">{{ t("What's the function?") }}</h2>
+            <div class="mb-5 flex flex-wrap gap-1.5">
+                <button v-for="f in Object.keys(functionPlans)" :key="f" type="button" class="sv-chip" :class="{ on: fn === f }" :aria-pressed="fn === f" @click="pickFunction(f)">{{ t(f) }}</button>
+            </div>
+        </template>
+        <h2 id="sv-h" class="text-[17px] font-bold text-on-surface">{{ fn === 'Wedding' ? t('Pick the muhurtham date') : fn ? t('Pick the date') : t('Pick your dates') }}</h2>
+        <p class="mb-2.5 text-[13px] text-on-surface-variant">{{ fn === 'Wedding' ? t('We add the reception the evening before. Change any meal below.') : fn ? t('We fill in the usual meals. Change them below if needed.') : t('Tap the dates of your event, then send one enquiry. They reply with a price.') }}</p>
         <div class="rounded-2xl border border-surface-variant/50 p-3">
             <div class="mb-2 flex items-center justify-between">
                 <button type="button" class="sv-nav" :disabled="!canGoBack" aria-label="Previous month" @click="shift(-1)"><ChevronLeft :size="18" /></button>
@@ -142,13 +161,13 @@ async function send() {
 
         <ul v-if="dates.length" class="mt-3 space-y-2">
             <li v-for="d in dates" :key="d.date" class="flex flex-wrap items-center gap-2 rounded-2xl border border-surface-variant/50 p-3">
-                <p class="w-full text-[14.5px] font-bold text-on-surface sm:w-auto sm:flex-1">{{ friendlyDay(`${d.date} 00:00:00`) }}</p>
-                <!-- One tap for the usual parts of the day; "Other time" opens the two clocks. -->
+                <p class="w-full text-[14.5px] font-bold text-on-surface sm:w-auto sm:flex-1">{{ friendlyDay(`${d.date} 00:00:00`) }}<template v-if="d.part"> · {{ t(d.part) }}</template></p>
+                <!-- Meals on or off (a day can have breakfast and lunch); "Other time" opens the clocks. -->
                 <div class="flex w-full flex-wrap gap-1.5">
-                    <button v-for="s in eventSessions" :key="s[0]" type="button" class="sv-chip" :class="{ on: sessionOf(d) === s[0] }" :aria-pressed="sessionOf(d) === s[0]" @click="useSession(d, s)">{{ t(s[1]) }}</button>
-                    <button type="button" class="sv-chip" :class="{ on: sessionOf(d) === null }" :aria-pressed="sessionOf(d) === null" @click="d.custom = true">{{ t('Other time') }}</button>
+                    <button v-for="m in mealTimes" :key="m[0]" type="button" class="sv-chip" :class="{ on: d.meals.includes(m[0]) }" :aria-pressed="d.meals.includes(m[0])" @click="mealTap(d, m[0])">{{ t(m[1]) }}</button>
+                    <button type="button" class="sv-chip" :class="{ on: !d.meals.length }" :aria-pressed="!d.meals.length" @click="d.meals = []">{{ t('Other time') }}</button>
                 </div>
-                <template v-if="sessionOf(d) === null">
+                <template v-if="!d.meals.length">
                     <select v-model="d.from" class="sv-time" :aria-label="`From, ${d.date}`"><option v-for="x in times" :key="x" :value="x">{{ hoursLine(x, x).split(' – ')[0] }}</option></select>
                     <span class="text-[13px] text-on-surface-variant">{{ t('to') }}</span>
                     <select v-model="d.to" class="sv-time" :aria-label="`To, ${d.date}`"><option v-for="x in times" :key="x" :value="x">{{ hoursLine(x, x).split(' – ')[0] }}</option></select>

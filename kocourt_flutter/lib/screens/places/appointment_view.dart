@@ -497,6 +497,7 @@ class _AppointmentViewState extends State<AppointmentView> {
                     : () {
                         HapticFeedback.selectionClick();
                         setState(() => _session = (x['no'] as num).toInt());
+                        _book();
                       },
                 child: Container(
                   padding: const EdgeInsets.all(14),
@@ -668,6 +669,7 @@ class _AppointmentViewState extends State<AppointmentView> {
               ? () {
                   HapticFeedback.selectionClick();
                   setState(() => _time = _urgentTime);
+                  _book();
                 }
               : null,
           child: Container(
@@ -719,6 +721,7 @@ class _AppointmentViewState extends State<AppointmentView> {
                 ? (_) {
                     HapticFeedback.selectionClick();
                     setState(() => _time = w.from);
+                    _book();
                   }
                 : null,
           ),

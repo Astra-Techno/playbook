@@ -285,7 +285,7 @@ void main() {
     expect(hall.error, isNull);
     expect(hall.body, {
       'dates': [
-        {'date': '2027-02-14', 'from': '06:00', 'to': '22:00'},
+        {'date': '2027-02-14', 'from': '06:00', 'to': '23:00'},
         {'date': '2027-02-15', 'from': '17:00', 'to': '23:00'},
       ],
       'event_type': 'Wedding',
@@ -335,15 +335,26 @@ void main() {
     expect(enquiriesLine([{'status': 'booked'}, {'status': 'declined'}], now), 'All answered', reason: 'nothing open');
   });
 
-  test('event sessions stand in for the two clocks', () {
-    final d = ServiceDate('2027-01-27');
-    expect(d.session, 'full');
-    d.useSession('dinner');
-    expect(d.toJson(), {'date': '2027-01-27', 'from': '17:00', 'to': '23:00'});
-    expect(d.session, 'dinner');
-    d.custom = true;
-    expect(d.session, isNull);
-    expect(ServiceDate('2027-01-28', from: '09:30', to: '13:00').session, isNull);
-    expect(eventSessionOf('11:00', '16:00'), 'lunch');
+  test('a function plans its dates and meals from the main date', () {
+    final wedding = functionPlan('Wedding', '2027-01-27');
+    expect([for (final d in wedding) '${d.date} ${d.part} ${d.from}-${d.to}'], ['2027-01-26 Reception 17:00-23:00', '2027-01-27 Muhurtham 06:00-16:00']);
+    // The reception day is taken: only the muhurtham day is planned.
+    expect(functionPlan('Wedding', '2027-01-27', open: (d) => d != '2027-01-26').map((d) => d.date), ['2027-01-27']);
+    expect(functionPlan('Birthday', '2027-03-05').single.toJson(), {'date': '2027-03-05', 'from': '17:00', 'to': '23:00'});
+    expect(planNote(wedding), contains('Reception: Dinner'));
+    expect(planNote(wedding), contains('Muhurtham: Breakfast + Lunch'));
+  });
+
+  test('meals turn on and off; the last one stays; other time keeps the hours', () {
+    final d = ServiceDate('2027-01-27', meals: ['lunch']);
+    d.toggleMeal('lunch');
+    expect(d.meals, {'lunch'});
+    d.toggleMeal('dinner');
+    expect('${d.from}-${d.to}', '11:00-23:00');
+    d.ownTime();
+    expect(d.custom, isTrue);
+    expect('${d.from}-${d.to}', '11:00-23:00');
+    expect(ServiceDate('2027-01-28').meals, {'breakfast', 'lunch', 'dinner'});
+    expect(ServiceDate('2027-01-28', from: '09:30', to: '13:00').custom, isTrue);
   });
 }

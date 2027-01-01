@@ -240,7 +240,7 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
                 <template v-else>
                     <button v-for="x in sessions" :key="x.no" type="button" :disabled="x.state !== 'open'" :aria-pressed="session === x.no"
                         class="mb-2 flex w-full items-center gap-3 rounded-2xl border bg-white p-3.5 text-left disabled:opacity-60"
-                        :class="session === x.no ? 'border-2 border-primary bg-primary/5' : 'border-surface-variant/60'" @click="session = x.no">
+                        :class="session === x.no ? 'border-2 border-primary bg-primary/5' : 'border-surface-variant/60'" @click="session = x.no; next()">
                         <span class="min-w-0 flex-1">
                             <span class="block text-[15px] font-bold text-on-surface">{{ t(x.name) }} · {{ clockRange(x.start, x.end) }}</span>
                             <span class="block text-[13px]" :class="x.state === 'open' ? 'text-secondary' : 'text-on-surface-variant'">{{ tokenSessionLine(x, t) }}</span>
@@ -253,7 +253,7 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
             <div v-else-if="loading" class="grid grid-cols-4 gap-2"><div v-for="i in 8" :key="i" class="h-10 animate-pulse rounded-xl bg-surface-container" /></div>
             <template v-else-if="visit && urgent">
                 <button type="button" class="mb-3 flex w-full items-center gap-3 rounded-2xl border p-3.5 text-left disabled:opacity-50" :disabled="!urgent.free" :aria-pressed="urgentOn"
-                    :class="urgentOn ? 'border-2 border-amber-brand bg-amber-brand/15' : 'border-surface-variant/60 bg-white'" @click="time = 'urgent'">
+                    :class="urgentOn ? 'border-2 border-amber-brand bg-amber-brand/15' : 'border-surface-variant/60 bg-white'" @click="time = 'urgent'; next()">
                     <Zap :size="20" class="shrink-0 text-on-surface" />
                     <span class="min-w-0 flex-1">
                         <span class="block text-[15px] font-bold text-on-surface">{{ t('Urgent') }}</span>
@@ -267,7 +267,7 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
                 <div v-else class="grid grid-cols-2 gap-2">
                     <button v-for="w in windows" :key="w.from" type="button" :disabled="!w.free" :aria-pressed="time === w.from"
                         class="h-12 rounded-xl border text-[14px] font-semibold disabled:line-through disabled:opacity-40"
-                        :class="time === w.from ? 'border-primary bg-primary text-white' : 'border-surface-variant/60 text-on-surface'" @click="time = w.from">{{ clock(w.from) }} – {{ clock(w.to) }}</button>
+                        :class="time === w.from ? 'border-primary bg-primary text-white' : 'border-surface-variant/60 text-on-surface'" @click="time = w.from; next()">{{ clock(w.from) }} – {{ clock(w.to) }}</button>
                 </div>
             </template>
             <p v-else-if="reason" class="rounded-2xl bg-surface-container-low p-4 text-[14px] text-on-surface-variant">{{ t(reason) }}</p>
@@ -275,7 +275,7 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
                 <div class="grid grid-cols-2 gap-2">
                     <button v-for="w in windows" :key="w.from" type="button" :disabled="!w.free" :aria-pressed="time === w.from"
                         class="h-12 rounded-xl border text-[14px] font-semibold disabled:line-through disabled:opacity-40"
-                        :class="time === w.from ? 'border-primary bg-primary text-white' : 'border-surface-variant/60 text-on-surface'" @click="time = w.from">{{ clock(w.from) }} – {{ clock(w.to) }}</button>
+                        :class="time === w.from ? 'border-primary bg-primary text-white' : 'border-surface-variant/60 text-on-surface'" @click="time = w.from; next()">{{ clock(w.from) }} – {{ clock(w.to) }}</button>
                 </div>
             </template>
             <template v-else>
