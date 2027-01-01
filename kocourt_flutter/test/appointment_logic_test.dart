@@ -219,4 +219,5 @@ void main() {
     expect(bookByLine({'latest_start': null}), isNull);
     expect(bookByLine(null), isNull);
   });
+
 }

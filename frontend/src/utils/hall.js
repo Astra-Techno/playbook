@@ -58,6 +58,65 @@ export function serviceDayState(day) {
 }
 
 /** "6 AM – 2 PM", or "6 PM – 1 AM (next day)", from two 'HH:MM'. */
+// The meals of a function day, in order: [key, words, from, to]. A day's hours run from its first
+// chosen meal to its last; no meal chosen means hours of the family's own (same as the app).
+export const mealTimes = [
+    ['breakfast', 'Breakfast', '06:00', '11:00'],
+    ['lunch', 'Lunch', '11:00', '16:00'],
+    ['dinner', 'Dinner', '17:00', '23:00'],
+]
+
+// The functions a family picks first, and what each usually needs: [days from the main date,
+// the part of the function, its meals]. A wedding is the reception dinner the evening before,
+// then the muhurtham breakfast and lunch on the day.
+export const functionPlans = {
+    Wedding: [[-1, 'Reception', ['dinner']], [0, 'Muhurtham', ['breakfast', 'lunch']]],
+    Reception: [[0, 'Reception', ['dinner']]],
+    Engagement: [[0, 'Engagement', ['lunch']]],
+    Housewarming: [[0, 'Housewarming', ['breakfast', 'lunch']]],
+    Birthday: [[0, 'Birthday', ['dinner']]],
+    'Naming ceremony': [[0, 'Naming ceremony', ['lunch']]],
+    'Puberty function': [[0, 'Puberty function', ['lunch']]],
+    Party: [[0, 'Party', ['dinner']]],
+    Meeting: [[0, 'Meeting', ['lunch']]],
+}
+
+// Sets a date's from/to from its meals (left alone for hours of the family's own).
+export function syncHours(d) {
+    const chosen = mealTimes.filter(m => d.meals.includes(m[0]))
+    if (chosen.length) { d.from = chosen[0][2]; d.to = chosen.at(-1)[3] }
+    return d
+}
+
+export const serviceDate = (date, meals = ['breakfast', 'lunch', 'dinner'], part = '') => syncHours({ date, meals: [...meals], part, from: '06:00', to: '23:00' })
+
+// Turns a meal on or off; the last meal stays (use "Other time" instead).
+export function toggleMeal(d, key) {
+    if (d.meals.includes(key)) { if (d.meals.length > 1) d.meals = d.meals.filter(m => m !== key) } else d.meals = [...d.meals, key]
+    return syncHours(d)
+}
+
+// The dates a function needs from its main date, skipping days not open (open(date) says).
+export function functionPlan(fn, mainDate, open = () => true) {
+    const [y, m, d] = mainDate.split('-').map(Number)
+    const out = []
+    for (const [offset, part, meals] of functionPlans[fn] || []) {
+        const day = new Date(y, m - 1, d + offset)
+        const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
+        if (offset !== 0 && !open(key)) continue
+        out.push(serviceDate(key, meals, part))
+    }
+    return out
+}
+
+// The plan for the business, one line a day: "Sat 25 Jan · Reception: Dinner".
+export function planNote(dates, t = (x) => x, dayWord = (x) => x) {
+    return dates.filter(d => d.part || d.meals.length).map(d => {
+        const meals = mealTimes.filter(m => d.meals.includes(m[0])).map(m => t(m[1])).join(' + ')
+        return `${dayWord(d.date)}${d.part ? ` · ${t(d.part)}` : ''}: ${meals || hoursLine(d.from, d.to)}`
+    }).join('\n')
+}
+
 export function hoursLine(from, to) {
     const c = (t) => {
         const [h, m = '00'] = String(t).split(':')

@@ -31,6 +31,10 @@ class _ServiceViewState extends State<ServiceView> {
   /// Chosen dates, by 'YYYY-MM-DD', each with the hours of the event.
   final Map<String, ServiceDate> _picked = {};
 
+  /// The function chosen first ("Wedding"…), which plans the dates and meals; null for none.
+  String? _function;
+  bool get _homeWork => _service['site_visit'] == true;
+
   Map get _place => (widget.data['place'] as Map?) ?? const {};
   Map get _profile => (widget.data['profile'] as Map?) ?? const {};
   Map get _category => (widget.data['category'] as Map?) ?? const {};
@@ -69,16 +73,44 @@ class _ServiceViewState extends State<ServiceView> {
     _loadMonth();
   }
 
+  /// Whether a date can still be booked: not past, and free (a month not loaded yet counts as free).
+  bool _open(String key) {
+    final now = DateTime.now();
+    if (key.compareTo(ymd(DateTime(now.year, now.month, now.day))) < 0) return false;
+    return _days[key] == null || serviceDayState(_days[key]) == 'free';
+  }
+
+  void _plan(String mainDate) {
+    _picked.clear();
+    for (final d in functionPlan(_function!, mainDate, open: _open)) {
+      _picked[d.date] = d;
+    }
+  }
+
   void _toggle(String date) {
     setState(() {
       if (_picked.remove(date) != null) return;
+      // The first date of a known function brings the whole plan (a wedding adds the reception).
+      if (_picked.isEmpty && functionPlans.containsKey(_function)) return _plan(date);
       if (_picked.length >= 7) {
         context.toastError(tr('Choose up to 7 dates'));
         return;
       }
-      // A new date starts with the hours of the last one chosen: most events keep the same times.
+      // A new date starts with the meals (or hours) of the last one chosen: most events keep them.
       final last = _picked.values.isEmpty ? null : _picked.values.last;
-      _picked[date] = ServiceDate(date, from: last?.from ?? '06:00', to: last?.to ?? '22:00');
+      _picked[date] = last == null
+          ? ServiceDate(date)
+          : last.custom
+              ? ServiceDate(date, from: last.from, to: last.to)
+              : ServiceDate(date, meals: last.meals);
+    });
+  }
+
+  void _pickFunction(String? f) {
+    setState(() {
+      _function = f;
+      // Dates already chosen are planned again around the main (last) date.
+      if (_picked.isNotEmpty && functionPlans.containsKey(f)) _plan((_picked.keys.toList()..sort()).last);
     });
   }
 
@@ -139,10 +171,27 @@ class _ServiceViewState extends State<ServiceView> {
                     key: _calendarKey,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      PlaceHeading(tr('Pick your dates')),
+                      if (!_homeWork) ...[
+                        PlaceHeading(tr("What's the function?")),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final f in functionPlans.keys)
+                              ChoiceChip(label: Text(tr(f)), selected: _function == f, onSelected: (on) => _pickFunction(on ? f : null)),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+                      ],
+                      PlaceHeading(_function == 'Wedding' ? tr('Pick the muhurtham date') : _function != null ? tr('Pick the date') : tr('Pick your dates')),
                       const SizedBox(height: 2),
                       Text(
-                        tr('Tap the dates of your event, set the hours, then send one enquiry. They reply with a price.'),
+                        _function == 'Wedding'
+                            ? tr('We add the reception the evening before. Change any meal below.')
+                            : _function != null
+                                ? tr('We fill in the usual meals. Change them below if needed.')
+                                : tr('Tap the dates of your event, then send one enquiry. They reply with a price.'),
                         style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
                       ),
                       const SizedBox(height: 8),
@@ -338,16 +387,37 @@ class _ServiceViewState extends State<ServiceView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(trDay(DateTime.parse(d.date)), style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(d.part.isEmpty ? trDay(DateTime.parse(d.date)) : '${trDay(DateTime.parse(d.date))} · ${tr(d.part)}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                // Meals on or off (a day can have breakfast and lunch); "Other time" opens the clocks.
                 Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 6,
                   children: [
-                    TextButton(onPressed: () => _pickTime(d, true), child: Text(hoursLine(d.from, d.from).split(' – ').first)),
-                    Text(tr('to')),
-                    TextButton(onPressed: () => _pickTime(d, false), child: Text(hoursLine(d.to, d.to).split(' – ').first)),
-                    if (d.nextDay) Text(tr('(next day)'), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    for (final m in mealTimes)
+                      FilterChip(
+                        label: Text(tr(m.$2)),
+                        selected: d.meals.contains(m.$1),
+                        onSelected: (_) => setState(() => d.custom ? d.meals.add(m.$1) : d.toggleMeal(m.$1)),
+                      ),
+                    ChoiceChip(label: Text(tr('Other time')), selected: d.custom, onSelected: (_) => setState(d.ownTime)),
                   ],
                 ),
+                if (d.custom)
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      TextButton(onPressed: () => _pickTime(d, true), child: Text(hoursLine(d.from, d.from).split(' – ').first)),
+                      Text(tr('to')),
+                      TextButton(onPressed: () => _pickTime(d, false), child: Text(hoursLine(d.to, d.to).split(' – ').first)),
+                      if (d.nextDay) Text(tr('(next day)'), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    ],
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(hoursLine(d.from, d.to), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  ),
               ],
             ),
           ),
@@ -399,6 +469,8 @@ class _ServiceViewState extends State<ServiceView> {
         kind: '${_category['key'] ?? ''}',
         kindLabel: trLabel(_category),
         siteVisit: _service['site_visit'] == true,
+        event: _function == null ? null : tr(_function!),
+        planNote: planNote(dates),
         lat: double.tryParse('${_place['lat'] ?? ''}'),
         lng: double.tryParse('${_place['lng'] ?? ''}'),
       ),
@@ -447,8 +519,14 @@ class _ServiceEnquirySheet extends StatefulWidget {
     this.lat,
     this.lng,
     this.siteVisit = false,
+    this.event,
+    this.planNote = '',
   });
   final bool siteVisit;
+  /// The function chosen on the page, filled in already.
+  final String? event;
+  /// The days, parts and meals, put before the family's own message for the business.
+  final String planNote;
   final int placeId;
   final List<ServiceDate> dates;
   final String kind;
@@ -478,6 +556,7 @@ class _ServiceEnquirySheetState extends State<_ServiceEnquirySheet> {
   @override
   void initState() {
     super.initState();
+    if (widget.event != null) _event.text = widget.event!;
     if (!widget.siteVisit) _loadHalls();
     _loadOthers();
   }
@@ -532,7 +611,7 @@ class _ServiceEnquirySheetState extends State<_ServiceEnquirySheet> {
       dates: widget.dates,
       eventType: _event.text,
       guests: _guests.text,
-      message: _message.text,
+      message: [widget.planNote, _message.text.trim()].where((x) => x.isNotEmpty).join('\n'),
       venueCourtId: widget.siteVisit ? null : _hall,
       venueText: _where.text,
       homeWork: widget.siteVisit,

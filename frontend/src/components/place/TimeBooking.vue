@@ -11,7 +11,7 @@ import { useToastStore } from '../../stores/toast'
 import { rupees, clock, clockRange } from '../../utils/format'
 import { savedSpot } from '../../utils/where'
 import {
-    maxServices, menuOf, closedDaysOf, bookingDays, firstOpenDay, picked, freeTimes, slotHours, openHour, noTimesReason,
+    maxServices, menuOf, closedDaysOf, bookingDays, firstOpenDay, picked, freeTimes, timeGroups, slotHours, openHour, noTimesReason,
     bookBody, windowsOf, noWindowsReason, reach, reachLine, addressError, visitBookBody, durationWord, ymd,
     isDropOff, offersPickup, readyAbout, isTokenClinic, tokenDaysAhead, tokenSessions, tokenSessionLine, tokenBody, peopleOf, withWhom, prepNotes, bookByLine, urgentOf, repeatsOffered, urgentLine, repeatWord,
 } from '../../utils/timeslots'
@@ -68,6 +68,9 @@ const hours = computed(() => (props.visit ? [] : slotHours(reply.value)))
 const hourPick = ref(null) // index of the hour shown; null opens one with free times
 const shownHour = computed(() => Math.min(Math.max(hourPick.value ?? openHour(hours.value, time.value), 0), Math.max(hours.value.length - 1, 0)))
 const quarters = computed(() => hours.value[shownHour.value]?.times || [])
+// Salons, garages and clinics by time: a day, then that day's free times; a tap books.
+const quickMode = computed(() => !props.visit && !tokens.value)
+const groups = computed(() => (quickMode.value ? timeGroups(freeTimes(reply.value)) : []))
 const freeWord = (n) => (n ? `${n} ${t('free')}` : t('Full'))
 const windows = computed(() => windowsOf(reply.value))
 const reason = computed(() => (props.visit ? noWindowsReason(reply.value) : noTimesReason(reply.value)))
@@ -106,6 +109,8 @@ async function loadTimes() {
 watch([ids, day, person], loadTimes)
 watch(day, () => { session.value = null })
 if (tokens.value) loadTimes()
+// Only one thing on the menu: it is already chosen, so the free times show at once.
+else if (menu.value.length === 1 && menu.value[0]?.id != null) ids.value = [menu.value[0].id]
 
 function next() {
     if (!auth.isLoggedIn) { router.push({ path: '/login', query: { back: route.fullPath } }); return }
@@ -178,7 +183,35 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
         </ul>
         </template>
 
-        <template v-if="ids.length && people.length">
+        <template v-if="ids.length && quickMode">
+            <h2 class="mb-2 mt-5 text-[17px] font-bold text-on-surface">{{ t('Choose a day') }}</h2>
+            <div class="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 scrollbar-hide" role="listbox" :aria-label="t('Choose a day')">
+                <button v-for="d in days" :key="ymd(d.day)" type="button" role="option" :aria-selected="ymd(day) === ymd(d.day)" :disabled="d.closed"
+                    class="flex w-14 shrink-0 flex-col items-center rounded-2xl border py-2 disabled:opacity-35"
+                    :class="ymd(day) === ymd(d.day) ? 'border-primary bg-primary text-white' : 'border-surface-variant/60'" @click="day = d.day">
+                    <span class="text-[11px] font-semibold opacity-80">{{ dayWord(d.day) }}</span>
+                    <span class="text-[18px] font-bold leading-tight">{{ d.day.getDate() }}</span>
+                    <span v-if="d.closed" class="text-[10px]">{{ t('Shut') }}</span>
+                </button>
+            </div>
+            <h2 class="mb-2 mt-5 text-[17px] font-bold text-on-surface">{{ dropOff ? t('When will you drop it off?') : t('Choose a time') }}</h2>
+            <p v-if="bookBy" class="-mt-1 mb-2 flex items-center gap-1 text-[13px] text-on-surface"><Clock :size="13" class="text-on-surface-variant" />{{ bookBy }}</p>
+            <div v-if="loading && !reply" class="h-1 overflow-hidden rounded bg-surface-container"><div class="h-full w-1/3 animate-pulse bg-primary" /></div>
+            <p v-else-if="reason" class="text-[14px] text-on-surface-variant">{{ t(reason) }}</p>
+            <!-- Only the free times of that day, by morning, afternoon and evening: a tap books. -->
+            <template v-else>
+            <div v-for="[label, list] in groups" :key="label" class="mb-2">
+                <p class="mb-2 mt-1 text-[13px] font-bold text-on-surface-variant">{{ t(label) }}</p>
+                <div class="grid grid-cols-4 gap-2">
+                    <button v-for="x in list" :key="x" type="button" :aria-pressed="time === x"
+                        class="h-10 rounded-[10px] border text-[13.5px] font-semibold tabular-nums transition-colors"
+                        :class="time === x ? 'border-primary bg-primary text-white' : 'border-[#E3DCCD] bg-white text-on-surface'"
+                        @click="time = x; next()">{{ clock(x) }}</button>
+                </div>
+            </div>
+            </template>
+        </template>
+        <template v-if="ids.length && people.length && !quickMode">
             <h2 class="mb-2 mt-5 text-[17px] font-bold text-on-surface">{{ t('Who would you like?') }}</h2>
             <div class="flex flex-wrap gap-2" role="radiogroup" :aria-label="t('Who would you like?')">
                 <button v-for="p in [null, ...people]" :key="p?.id ?? 'any'" type="button" role="radio" :aria-checked="person === (p?.id ?? null)"
@@ -187,7 +220,7 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
                     @click="person = p?.id ?? null; time = null">{{ p ? p.name : t('Anyone free') }}</button>
             </div>
         </template>
-        <template v-if="ids.length || tokens">
+        <template v-if="(ids.length || tokens) && !quickMode">
             <h2 class="mb-2 mt-5 text-[17px] font-bold text-on-surface">{{ t('Choose a day') }}</h2>
             <div class="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 scrollbar-hide" role="listbox" :aria-label="t('Choose a day')">
                 <button v-for="d in days" :key="ymd(d.day)" type="button" role="option" :aria-selected="ymd(day) === ymd(d.day)" :disabled="d.closed"
@@ -207,7 +240,7 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
                 <template v-else>
                     <button v-for="x in sessions" :key="x.no" type="button" :disabled="x.state !== 'open'" :aria-pressed="session === x.no"
                         class="mb-2 flex w-full items-center gap-3 rounded-2xl border bg-white p-3.5 text-left disabled:opacity-60"
-                        :class="session === x.no ? 'border-2 border-primary bg-primary/5' : 'border-surface-variant/60'" @click="session = x.no">
+                        :class="session === x.no ? 'border-2 border-primary bg-primary/5' : 'border-surface-variant/60'" @click="session = x.no; next()">
                         <span class="min-w-0 flex-1">
                             <span class="block text-[15px] font-bold text-on-surface">{{ t(x.name) }} · {{ clockRange(x.start, x.end) }}</span>
                             <span class="block text-[13px]" :class="x.state === 'open' ? 'text-secondary' : 'text-on-surface-variant'">{{ tokenSessionLine(x, t) }}</span>
@@ -220,7 +253,7 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
             <div v-else-if="loading" class="grid grid-cols-4 gap-2"><div v-for="i in 8" :key="i" class="h-10 animate-pulse rounded-xl bg-surface-container" /></div>
             <template v-else-if="visit && urgent">
                 <button type="button" class="mb-3 flex w-full items-center gap-3 rounded-2xl border p-3.5 text-left disabled:opacity-50" :disabled="!urgent.free" :aria-pressed="urgentOn"
-                    :class="urgentOn ? 'border-2 border-amber-brand bg-amber-brand/15' : 'border-surface-variant/60 bg-white'" @click="time = 'urgent'">
+                    :class="urgentOn ? 'border-2 border-amber-brand bg-amber-brand/15' : 'border-surface-variant/60 bg-white'" @click="time = 'urgent'; next()">
                     <Zap :size="20" class="shrink-0 text-on-surface" />
                     <span class="min-w-0 flex-1">
                         <span class="block text-[15px] font-bold text-on-surface">{{ t('Urgent') }}</span>
@@ -234,7 +267,7 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
                 <div v-else class="grid grid-cols-2 gap-2">
                     <button v-for="w in windows" :key="w.from" type="button" :disabled="!w.free" :aria-pressed="time === w.from"
                         class="h-12 rounded-xl border text-[14px] font-semibold disabled:line-through disabled:opacity-40"
-                        :class="time === w.from ? 'border-primary bg-primary text-white' : 'border-surface-variant/60 text-on-surface'" @click="time = w.from">{{ clock(w.from) }} – {{ clock(w.to) }}</button>
+                        :class="time === w.from ? 'border-primary bg-primary text-white' : 'border-surface-variant/60 text-on-surface'" @click="time = w.from; next()">{{ clock(w.from) }} – {{ clock(w.to) }}</button>
                 </div>
             </template>
             <p v-else-if="reason" class="rounded-2xl bg-surface-container-low p-4 text-[14px] text-on-surface-variant">{{ t(reason) }}</p>
@@ -242,7 +275,7 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
                 <div class="grid grid-cols-2 gap-2">
                     <button v-for="w in windows" :key="w.from" type="button" :disabled="!w.free" :aria-pressed="time === w.from"
                         class="h-12 rounded-xl border text-[14px] font-semibold disabled:line-through disabled:opacity-40"
-                        :class="time === w.from ? 'border-primary bg-primary text-white' : 'border-surface-variant/60 text-on-surface'" @click="time = w.from">{{ clock(w.from) }} – {{ clock(w.to) }}</button>
+                        :class="time === w.from ? 'border-primary bg-primary text-white' : 'border-surface-variant/60 text-on-surface'" @click="time = w.from; next()">{{ clock(w.from) }} – {{ clock(w.to) }}</button>
                 </div>
             </template>
             <template v-else>
@@ -262,7 +295,7 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
                         :aria-label="q.free ? clock(q.time) : `${clock(q.time)}, ${t('Taken')}`"
                         class="h-10 rounded-[10px] border text-[13.5px] font-semibold tabular-nums transition-colors"
                         :class="time === q.time ? 'border-primary bg-primary text-white' : q.free ? 'border-[#E3DCCD] bg-white text-on-surface' : 'cursor-not-allowed border-[#F1F1F4] bg-[#F1F1F4] text-on-surface-variant line-through'"
-                        @click="time = q.time">{{ clock(q.time) }}</button>
+                        @click="time = q.time; next()">{{ clock(q.time) }}</button>
                 </div>
                 <div class="mt-2.5 flex items-center gap-4 text-[12px] text-on-surface-variant">
                     <span class="flex items-center gap-1.5"><i class="inline-block h-3.5 w-3.5 rounded border border-[#E3DCCD] bg-white" />{{ t('Free') }}</span>

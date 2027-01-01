@@ -459,14 +459,97 @@ String serviceDayState(Map? day) {
 }
 
 /// One date the family wants the service: the day and the hours of their event.
+/// The meals of a function day, in order: (key, words, from, to). A day's hours run from its
+/// first chosen meal to its last; no meal chosen means hours of the family's own.
+const mealTimes = [
+  ('breakfast', 'Breakfast', '06:00', '11:00'),
+  ('lunch', 'Lunch', '11:00', '16:00'),
+  ('dinner', 'Dinner', '17:00', '23:00'),
+];
+
+/// The functions a family picks first, and what each usually needs: (days from the main date,
+/// the part of the function, its meals). A wedding is the reception dinner the evening before,
+/// then the muhurtham breakfast and the lunch on the day.
+const functionPlans = <String, List<(int, String, List<String>)>>{
+  'Wedding': [(-1, 'Reception', ['dinner']), (0, 'Muhurtham', ['breakfast', 'lunch'])],
+  'Reception': [(0, 'Reception', ['dinner'])],
+  'Engagement': [(0, 'Engagement', ['lunch'])],
+  'Housewarming': [(0, 'Housewarming', ['breakfast', 'lunch'])],
+  'Birthday': [(0, 'Birthday', ['dinner'])],
+  'Naming ceremony': [(0, 'Naming ceremony', ['lunch'])],
+  'Puberty function': [(0, 'Puberty function', ['lunch'])],
+  'Party': [(0, 'Party', ['dinner'])],
+  'Meeting': [(0, 'Meeting', ['lunch'])],
+};
+
+/// The dates a function needs from its main date, skipping days already past or taken
+/// ([open] says whether a date can be booked).
+List<ServiceDate> functionPlan(String function, String mainDate, {bool Function(String date)? open}) {
+  final main = DateTime.parse(mainDate);
+  final out = <ServiceDate>[];
+  for (final (offset, part, m) in functionPlans[function] ?? const <(int, String, List<String>)>[]) {
+    final d = DateTime(main.year, main.month, main.day + offset);
+    final key = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    if (offset != 0 && open != null && !open(key)) continue;
+    out.add(ServiceDate(key, meals: m, part: part));
+  }
+  return out;
+}
+
 class ServiceDate {
-  ServiceDate(this.date, {this.from = '06:00', this.to = '22:00'});
+  /// With [from] and [to]: hours of the family's own. Otherwise the [meals] given, or all three.
+  ServiceDate(this.date, {String? from, String? to, Iterable<String>? meals, this.part = ''})
+      : meals = {...?meals},
+        _from = from ?? '06:00',
+        _to = to ?? '23:00' {
+    if (meals == null && from == null && to == null) this.meals.addAll(const ['breakfast', 'lunch', 'dinner']);
+  }
   final String date;
-  String from;
-  String to;
+  /// The meals chosen, or empty for hours of the family's own ("Other time").
+  final Set<String> meals;
+  /// The part of the function on this day ("Reception", "Muhurtham"), or ''.
+  String part;
+  String _from;
+  String _to;
+
+  bool get custom => meals.isEmpty;
+  List<(String, String, String, String)> get _chosen => [for (final m in mealTimes) if (meals.contains(m.$1)) m];
+  String get from => custom ? _from : _chosen.first.$3;
+  String get to => custom ? _to : _chosen.last.$4;
+  set from(String v) => _from = v;
+  set to(String v) => _to = v;
+
+  /// Turns a meal on or off; the last meal cannot be turned off (use [ownTime] instead).
+  void toggleMeal(String key) {
+    if (meals.contains(key)) {
+      if (meals.length > 1) meals.remove(key);
+    } else {
+      meals.add(key);
+    }
+  }
+
+  /// Hours of the family's own, starting from the hours shown now.
+  void ownTime() {
+    _from = from;
+    _to = to;
+    meals.clear();
+  }
+
+  /// "Breakfast + Lunch", in the chosen language; '' for hours of their own.
+  String get mealsLine => [for (final m in _chosen) tr(m.$2)].join(' + ');
 
   bool get nextDay => to.compareTo(from) <= 0;
   Map<String, String> toJson() => {'date': date, 'from': from, 'to': to};
+}
+
+/// The plan for the business, one line a day: "Sat 25 Jan · Reception: Dinner". Empty when
+/// every day is hours of the family's own with no part.
+String planNote(List<ServiceDate> dates) {
+  final lines = [
+    for (final d in dates)
+      if (d.part.isNotEmpty || !d.custom) '${trDay(DateTime.parse(d.date))}${d.part.isEmpty ? '' : ' · ${tr(d.part)}'}: ${d.custom ? hoursLine(d.from, d.to) : d.mealsLine}',
+  ];
+  return lines.join('\n');
 }
 
 /// "6 AM – 2 PM", or "6 PM – 1 AM (next day)", from two 'HH:MM'.

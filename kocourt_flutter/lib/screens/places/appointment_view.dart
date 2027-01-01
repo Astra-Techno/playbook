@@ -35,6 +35,8 @@ class _AppointmentViewState extends State<AppointmentView> {
   String? _time;
   int? _hour; // index of the hour shown; null opens one with free times
   int _request = 0;
+  /// Salons, garages and clinics by time: a day, then that day's free times; a tap books.
+  bool get _quick => !_visit && !_tokens;
 
   Map get _place => (widget.data['place'] as Map?) ?? const {};
   Map get _category => (widget.data['category'] as Map?) ?? const {};
@@ -57,7 +59,9 @@ class _AppointmentViewState extends State<AppointmentView> {
   void initState() {
     super.initState();
     _day = firstOpenDay(closedDaysOf(widget.data['visit'] ?? widget.data['appointment']));
-    if (_tokens) WidgetsBinding.instance.addPostFrameCallback((_) => _loadTimes());
+    // Only one thing on the menu: it is already chosen, so the free times show at once.
+    if (!_tokens && _menu.length == 1 && _menu.first['id'] is num) _picked.add((_menu.first['id'] as num).toInt());
+    if (_tokens || _picked.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _loadTimes());
   }
 
   Future<void> _loadTimes() async {
@@ -281,37 +285,48 @@ class _AppointmentViewState extends State<AppointmentView> {
                               for (final m in menu) _serviceRow(m),
                               const SizedBox(height: 20),
                             ],
-                            if (_people.isNotEmpty) ...[
-                              PlaceHeading(tr('Who would you like?')),
+                            if (_quick) ...[
+                              PlaceHeading(tr('Choose a day')),
                               const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  for (final p in [null, ..._people])
-                                    ChoiceChip(
-                                      label: Text(p == null ? tr('Anyone free') : '${p['name']}'),
-                                      selected: _person == (p?['id'] as num?)?.toInt(),
-                                      onSelected: (_) {
-                                        setState(() {
-                                          _person = (p?['id'] as num?)?.toInt();
-                                          _time = null;
-                                        });
-                                        _loadTimes();
-                                      },
-                                    ),
-                                ],
-                              ),
+                              _dayStrip(),
                               const SizedBox(height: 20),
+                              PlaceHeading(_dropOff ? tr('When will you drop it off?') : tr('Choose a time')),
+                              if (bookByLine(_slots) != null) Padding(padding: const EdgeInsets.only(top: 4), child: _PrepLine(bookByLine(_slots)!, icon: Icons.schedule_rounded)),
+                              const SizedBox(height: 8),
+                              _freeGrid(),
+                            ] else ...[
+                              if (_people.isNotEmpty) ...[
+                                PlaceHeading(tr('Who would you like?')),
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    for (final p in [null, ..._people])
+                                      ChoiceChip(
+                                        label: Text(p == null ? tr('Anyone free') : '${p['name']}'),
+                                        selected: _person == (p?['id'] as num?)?.toInt(),
+                                        onSelected: (_) {
+                                          setState(() {
+                                            _person = (p?['id'] as num?)?.toInt();
+                                            _time = null;
+                                          });
+                                          _loadTimes();
+                                        },
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 20),
+                              ],
+                              PlaceHeading(tr('Choose a day')),
+                              const SizedBox(height: 8),
+                              _dayStrip(),
+                              const SizedBox(height: 20),
+                              PlaceHeading(_visit ? tr('When should they arrive?') : _dropOff ? tr('When will you drop it off?') : _tokens ? tr('Choose a session') : tr('Choose a time')),
+                              if (!_visit && !_tokens && bookByLine(_slots) != null) Padding(padding: const EdgeInsets.only(top: 4), child: _PrepLine(bookByLine(_slots)!, icon: Icons.schedule_rounded)),
+                              const SizedBox(height: 8),
+                              _visit ? _windows() : _tokens ? _tokenSessions() : _times(),
                             ],
-                            PlaceHeading(tr('Choose a day')),
-                            const SizedBox(height: 8),
-                            _dayStrip(),
-                            const SizedBox(height: 20),
-                            PlaceHeading(_visit ? tr('When should they arrive?') : _dropOff ? tr('When will you drop it off?') : _tokens ? tr('Choose a session') : tr('Choose a time')),
-                            if (!_visit && !_tokens && bookByLine(_slots) != null) Padding(padding: const EdgeInsets.only(top: 4), child: _PrepLine(bookByLine(_slots)!, icon: Icons.schedule_rounded)),
-                            const SizedBox(height: 8),
-                            _visit ? _windows() : _tokens ? _tokenSessions() : _times(),
                           ],
                         ),
                       const SizedBox(height: 24),
@@ -482,6 +497,7 @@ class _AppointmentViewState extends State<AppointmentView> {
                     : () {
                         HapticFeedback.selectionClick();
                         setState(() => _session = (x['no'] as num).toInt());
+                        _book();
                       },
                 child: Container(
                   padding: const EdgeInsets.all(14),
@@ -510,6 +526,49 @@ class _AppointmentViewState extends State<AppointmentView> {
             ),
           ),
         Text(tr('Your estimated time moves with the queue. We tell you when 3 patients are ahead of you.'), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+      ],
+    );
+  }
+
+  /// Only the free times of the chosen day, by morning, afternoon and evening; a tap books.
+  Widget _freeGrid() {
+    const note = TextStyle(color: AppColors.textSecondary);
+    if (_picked.isEmpty) return Text(tr('Choose a service first, to see the free times.'), style: note);
+    if (_loadingTimes && _slots == null) return const LinearProgressIndicator();
+    if (_timesError != null) return LoadError(message: _timesError!, onRetry: _loadTimes);
+    final reason = noTimesReason(_slots);
+    if (reason != null) return Text(reason, style: note);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (label, times) in timeGroups(freeTimes(_slots))) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 8),
+            child: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+          ),
+          GridView.count(
+            crossAxisCount: 4,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 2.1,
+            children: [
+              for (final t in times)
+                _TimeCell(
+                  label: clock(t),
+                  free: true,
+                  selected: _time == t,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _time = t);
+                    _book();
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+        ],
       ],
     );
   }
@@ -561,6 +620,7 @@ class _AppointmentViewState extends State<AppointmentView> {
                         onTap: () {
                           HapticFeedback.selectionClick();
                           setState(() => _time = quarters[i].time);
+                          _book();
                         },
                       )
                     : const SizedBox(height: 40),
@@ -609,6 +669,7 @@ class _AppointmentViewState extends State<AppointmentView> {
               ? () {
                   HapticFeedback.selectionClick();
                   setState(() => _time = _urgentTime);
+                  _book();
                 }
               : null,
           child: Container(
@@ -660,6 +721,7 @@ class _AppointmentViewState extends State<AppointmentView> {
                 ? (_) {
                     HapticFeedback.selectionClick();
                     setState(() => _time = w.from);
+                    _book();
                   }
                 : null,
           ),
