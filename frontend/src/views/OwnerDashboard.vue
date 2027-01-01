@@ -442,7 +442,7 @@ const handleAvatarUpload = async (event) => {
                                 <p class="text-xs font-bold text-due">{{ t('Claim rejected · please contact support') }}</p>
                             </div>
                             <div v-else-if="court.is_public === false || (court.publication_state && court.publication_state !== 'live')" class="mb-3 flex items-center gap-2 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
-                                <p class="text-xs font-bold text-ending">{{ t('Private · customers can\'t find it yet. Start taking bookings from the Reservd Partner app.') }}</p>
+                                <p class="text-xs font-bold text-ending">{{ t('Private · customers can\'t find it yet. Start taking bookings from the KoCourt Partner app.') }}</p>
                             </div>
 
                             <!-- Name + Rating -->
@@ -896,7 +896,7 @@ const handleAvatarUpload = async (event) => {
                         </div>
                         <h2 class="text-xl font-bold text-on-surface">{{ auth.user?.name }}</h2>
                         <p class="text-sm text-on-surface-variant mt-0.5">{{ auth.user?.phone }}</p>
-                        <span class="mt-2 bg-gray-100 text-on-surface text-xs font-bold px-3 py-1 rounded-full">{{ t('Reservd Member') }}</span>
+                        <span class="mt-2 bg-gray-100 text-on-surface text-xs font-bold px-3 py-1 rounded-full">{{ t('KoCourt Member') }}</span>
                     </div>
                     <!-- Quick stats -->
                     <div class="grid grid-cols-3 gap-3 mb-6">

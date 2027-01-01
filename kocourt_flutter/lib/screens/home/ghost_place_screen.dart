@@ -6,7 +6,7 @@ import '../../core/lang.dart';
 import 'ghost_places.dart';
 import 'widgets/ghost_card.dart';
 
-/// The page of a place found on Google Maps that isn't on Reservd yet: what we know
+/// The page of a place found on Google Maps that isn't on KoCourt yet: what we know
 /// about it (photo, kind, rating, address, phone, website), how to reach it, and a
 /// way to ask it to join so it can be booked here.
 class GhostPlaceScreen extends StatelessWidget {
@@ -89,7 +89,7 @@ class GhostPlaceScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(tr('Not on Reservd yet'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                      Text(tr('Not on KoCourt yet'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 2),
                       Text(
                         tr("You can't book here yet. Call them, or ask them to join and we'll tell you when they do."),

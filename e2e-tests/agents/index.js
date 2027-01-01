@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Reservd AI Agent Test Orchestrator
+ * KoCourt AI Agent Test Orchestrator
  *
  * Runs simulated user scenarios against the API (a local test server by default).
  * Each persona (owner, player, staff) performs realistic actions
@@ -52,7 +52,7 @@ async function main() {
   const rounds = parseInt(args.rounds) || 1;
   const targetScenario = args.scenario;
 
-  console.log(`\n  Reservd AI Agent Testing`);
+  console.log(`\n  KoCourt AI Agent Testing`);
   console.log(`  Target: ${BASE}`);
   console.log(`  Rounds: ${rounds}`);
   console.log(`  Scenario: ${targetScenario || 'all'}\n`);

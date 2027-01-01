@@ -19,7 +19,7 @@ void main() {
   test('who wrote it, as the business sees it', () {
     expect(helpSender('customer', 'Ravi K.'), 'Ravi K.');
     expect(helpSender('customer', ''), 'Customer');
-    expect(helpSender('kocourt', null), 'Reservd help');
+    expect(helpSender('kocourt', null), 'KoCourt help');
     expect(helpSender('business', null), 'You');
   });
 

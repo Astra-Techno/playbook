@@ -1,4 +1,4 @@
-/// Shared code for Reservd player and owner Flutter apps.
+/// Shared code for KoCourt player and owner Flutter apps.
 library kocourt_shared;
 
 // Core

@@ -3,7 +3,7 @@
 /**
  * Every change an admin makes from the dashboard: who, which business or user, what, when.
  * Owners and customers still hear about a change through their usual notifications; this log
- * is for Reservd.
+ * is for KoCourt.
  */
 final class AdminLog
 {

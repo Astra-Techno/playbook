@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import '../../core/lang.dart';
 
-/// Helpers for places that are near the player but not on Reservd yet
+/// Helpers for places that are near the player but not on KoCourt yet
 /// (Google Places results the server keeps in the `places` table).
 
 /// Types left out of the list: gyms are not courts players book by the hour.
@@ -101,10 +101,10 @@ const ownerSignUpLink = 'https://www.kocourt.com/download';
 
 /// [business]: a caterer, salon or other business rather than a sports venue.
 String inviteMessage(String placeName, {bool business = false}) => business
-    ? 'Hi, people nearby want to book $placeName on Reservd. '
-          'Put your business on Reservd Partner and take bookings and payments on your phone: $ownerSignUpLink'
-    : 'Hi, players nearby want to book $placeName on Reservd. '
-          'Put your courts on Reservd and take bookings and payments on your phone: $ownerSignUpLink';
+    ? 'Hi, people nearby want to book $placeName on KoCourt. '
+          'Put your business on KoCourt Partner and take bookings and payments on your phone: $ownerSignUpLink'
+    : 'Hi, players nearby want to book $placeName on KoCourt. '
+          'Put your courts on KoCourt and take bookings and payments on your phone: $ownerSignUpLink';
 
 /// WhatsApp to the venue when its number is a mobile (starts with 6–9);
 /// otherwise WhatsApp's own "choose a chat" so the player can send it to

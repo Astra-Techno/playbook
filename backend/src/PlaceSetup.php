@@ -189,9 +189,9 @@ final class PlaceSetup
             'place' => ['id' => $id, 'name' => $court['name']],
             'category' => $category,
             'categories' => BusinessCategory::catalogue(),
-            // Once sent for review or listed, the business type is fixed: only the Reservd team changes it.
+            // Once sent for review or listed, the business type is fixed: only the KoCourt team changes it.
             'type_locked' => ChangeRequests::typeLocked($db, $court, ''),
-            // What waits for the Reservd team (GST, name, photos…), for the owner to see.
+            // What waits for the KoCourt team (GST, name, photos…), for the owner to see.
             'pending_changes' => ChangeRequests::pending($db, $id),
             'profile' => $p ? [
                 'capacity' => $p['capacity'] !== null ? (int)$p['capacity'] : null,
@@ -216,7 +216,7 @@ final class PlaceSetup
     public static function missing(string $category, $profile, array $sessions, ?array $service = null, ?array $appointment = null, ?array $visit = null, ?array $classes = null, ?array $licence = null): array
     {
         $out = [];
-        // Electricians and health care: hidden until a Reservd admin has checked the licence.
+        // Electricians and health care: hidden until a KoCourt admin has checked the licence.
         if (LicenceCheck::needed($category) && empty($licence['cleared'])) $out[] = 'licence';
         $model = BusinessCategory::model($category);
         if (!in_array($model, self::MODELS, true)) $out[] = 'kind';
@@ -251,9 +251,9 @@ final class PlaceSetup
         $id = (int)$court['id'];
         $category = (string)($b['category'] ?? $court['category'] ?? '');
         // The business type is chosen once: a new business picks it while it is a draft, and
-        // after that only the Reservd team can change it.
+        // after that only the KoCourt team can change it.
         if ($category !== '' && !AdminAccess::allowed($user, 'businesses') && ChangeRequests::typeLocked($db, $court, $category)) {
-            throw new DomainException('Your business type is set. To change it, contact the Reservd team.', 409);
+            throw new DomainException('Your business type is set. To change it, contact the KoCourt team.', 409);
         }
         if (BusinessCategory::exists($category) && BusinessCategory::model($category) === BusinessCategory::SLOT) return self::backToHourly($db, $court, $category);
         if (!BusinessCategory::exists($category) || !in_array(BusinessCategory::model($category), self::MODELS, true)) throw new InvalidArgumentException('Choose a kind of place or service');
@@ -327,7 +327,7 @@ final class PlaceSetup
                 'venue.gstin' => strtoupper(trim((string)($b['gstin'] ?? $policy['venue.gstin']))),
             ];
             CommerceSettings::normalize(array_replace($policy, $gst)); // GSTIN format, and required when registered
-            // Once listed, GST changes wait for the Reservd team, like the name and photos.
+            // Once listed, GST changes wait for the KoCourt team, like the name and photos.
             if (ChangeRequests::needed($court) && !AdminAccess::allowed($user, 'businesses')) {
                 $now = ['gst_registered' => (bool)$policy['venue.gst_registered'], 'gstin' => (string)$policy['venue.gstin']];
                 $asked = ['gst_registered' => (bool)$gst['venue.gst_registered'], 'gstin' => (string)$gst['venue.gstin']];

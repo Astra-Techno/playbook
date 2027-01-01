@@ -39,7 +39,7 @@ String? staffRole(Object? value) {
   return null;
 }
 
-/// [name] creates the Reservd account when the number has none; an existing account keeps its own name.
+/// [name] creates the KoCourt account when the number has none; an existing account keeps its own name.
 Map<String, dynamic> staffInviteBody({required int courtId, required String phone, required String role, String name = ''}) {
   return {
     'court_id': courtId,

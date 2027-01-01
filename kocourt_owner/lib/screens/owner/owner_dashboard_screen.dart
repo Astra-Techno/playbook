@@ -36,7 +36,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   Map<int, TodayOccupancy> _occupancy = {};
   String? _occupancyError;
 
-  /// Venue setups waiting for this person's confirm, and whether they set venues up for Reservd.
+  /// Venue setups waiting for this person's confirm, and whether they set venues up for KoCourt.
   List<SetupCase> _waiting = [];
   bool _isExecutive = false;
 
@@ -315,7 +315,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         ],
         if (_isExecutive) ...[
           KoCard(
-            kicker: ot('For the Reservd team'),
+            kicker: ot('For the KoCourt team'),
             title: ot('Venue setups'),
             meta: ot('Set up a venue with the owner beside you'),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OnboardingCasesScreen())).then((_) => _load()),
@@ -346,7 +346,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           Text(ot('Claim your venue'), style: AppFonts.display(fontSize: 18)),
           const SizedBox(height: 4),
           Text(
-            ot('Nearby venues not yet on Reservd'),
+            ot('Nearby venues not yet on KoCourt'),
             style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 12),

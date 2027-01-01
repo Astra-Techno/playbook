@@ -49,7 +49,7 @@ export function termsLine(profile, tamil = false) {
     return `${Math.round(pct)}% advance to book${due}`
 }
 
-/** What the licence badge says, or null when there is no licence Reservd has checked. */
+/** What the licence badge says, or null when there is no licence KoCourt has checked. */
 export function licenceLine(licence) {
     if (!licence || licence.checked !== true) return null
     const parts = [`No. ${licence.number}`, licence.holder_name, licence.issued_by].filter(Boolean)

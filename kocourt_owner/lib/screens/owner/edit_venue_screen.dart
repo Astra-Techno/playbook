@@ -54,7 +54,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
   Map<String, dynamic>? _kind;
   String? _imageUrl;
   List<Map<String, dynamic>> _photos = [];
-  // Once listed, changes to the main details wait for the Reservd team.
+  // Once listed, changes to the main details wait for the KoCourt team.
   bool _needsApproval = false;
   Map<String, dynamic>? _pending;
   bool _canManage = true;
@@ -140,7 +140,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
     'contact_phone': 'Phone number',
   };
 
-  /// "Waiting for Reservd approval" with what waits, or the rule before anything is sent.
+  /// "Waiting for KoCourt approval" with what waits, or the rule before anything is sent.
   Widget _approvalNote() {
     final changes = _pending?['changes'] is Map ? Map<String, dynamic>.from(_pending!['changes']) : <String, dynamic>{};
     final photos = _pending?['photos'] is List ? (_pending!['photos'] as List).length : 0;
@@ -164,13 +164,13 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(waiting ? ot('Waiting for Reservd approval') : ot('Changes are checked by Reservd'),
+                Text(waiting ? ot('Waiting for KoCourt approval') : ot('Changes are checked by KoCourt'),
                     style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
                 const SizedBox(height: 2),
                 Text(
                   waiting
                       ? '${names.join(', ')}. ${ot('Customers see your old details until then.')}'
-                      : ot('Name, location, photos, description and phone number show once the Reservd team approves them. Prices and hours change at once.'),
+                      : ot('Name, location, photos, description and phone number show once the KoCourt team approves them. Prices and hours change at once.'),
                   style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.35),
                 ),
               ],
@@ -214,7 +214,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
       if (!mounted) return;
       setState(() {});
       if (added.data is Map && added.data['pending'] == true) {
-        context.toastSuccess(ot('Photo added. It shows once Reservd approves it.'));
+        context.toastSuccess(ot('Photo added. It shows once KoCourt approves it.'));
         _refreshPending();
       }
     } catch (error) {
@@ -354,7 +354,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
       context.toastSuccess(isCreate
           ? ot('Venue added.')
           : waiting
-              ? ot('Saved. Changes to your name, location, photos or details show once Reservd approves them.')
+              ? ot('Saved. Changes to your name, location, photos or details show once KoCourt approves them.')
               : ot('Venue saved.'));
       Navigator.pop(context);
     } catch (error) {
@@ -706,7 +706,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
             label: ot('Sub category'),
             value: _sportItems.any((i) => i.value == _type) ? _type : null,
             items: _sportItems,
-            // A listed venue keeps its sport: only the Reservd team changes it.
+            // A listed venue keeps its sport: only the KoCourt team changes it.
             onChanged: _needsApproval ? null : (v) => setState(() => _type = v ?? _type),
           ),
         ];
@@ -715,7 +715,7 @@ class _EditVenueScreenState extends State<EditVenueScreen> {
       return [
         _fixed(ot('Category'), kind == null ? ot('Another business') : _kindLabel(kind, 'sector_label'), '${kind?['sector'] ?? ''}'),
         _fixed(ot('Sub category'), kind == null ? _category ?? '' : _kindLabel(kind), '${kind?['sector'] ?? ''}', icon: kind == null ? null : kindIcon(kind['icon'], '${kind['sector']}')),
-        Text(ot('Your business type is set. To change it, contact the Reservd team.'), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+        Text(ot('Your business type is set. To change it, contact the KoCourt team.'), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
       ];
     }
     final subKinds = [for (final c in _kinds) if ('${c['sector']}' == _sector) c];

@@ -505,16 +505,16 @@ class GoLiveStatus {
 
   /// The card's headline.
   String get headline {
-    if (suspended) return 'Suspended by Reservd';
+    if (suspended) return 'Suspended by KoCourt';
     switch (state) {
       case 'live':
         return bookable ? 'Customers can find and book this venue' : 'Not taking new bookings';
       case 'approved':
-        return 'Checked by Reservd. Ready when you are';
+        return 'Checked by KoCourt. Ready when you are';
       case 'pending_review':
-        return 'Private · Reservd is checking it';
+        return 'Private · KoCourt is checking it';
       case 'changes_requested':
-        return 'Private · Reservd asked for a change';
+        return 'Private · KoCourt asked for a change';
       default:
         return 'Private · walk-ins and members only';
     }
@@ -522,7 +522,7 @@ class GoLiveStatus {
 
   /// One line under the headline.
   String get detail {
-    if (suspended) return 'Customers cannot see it or book. Contact Reservd.';
+    if (suspended) return 'Customers cannot see it or book. Contact KoCourt.';
     switch (state) {
       case 'live':
         return bookable ? 'Use the switch below to pause new bookings.' : 'Turn bookings back on with the switch below.';

@@ -1,7 +1,7 @@
 <script setup>
 // A help chat, the same as the app's HelpChatScreen (step 6): the booking, the customer's
-// words, the refund card, answers, and "Did this solve it?". Reservd's team and the business
-// open the same page from their help inbox and answer as "Reservd help" or as the place.
+// words, the refund card, answers, and "Did this solve it?". KoCourt's team and the business
+// open the same page from their help inbox and answer as "KoCourt help" or as the place.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import axios from 'axios'
 import { useRoute, useRouter } from 'vue-router'
@@ -28,7 +28,7 @@ const status = computed(() => {
     const s = chat.value?.status
     return s === 'solved' ? t('Solved') : s === 'answered' ? t('Answered') : staff.value ? t('Waiting for a reply') : t('We will answer here')
 })
-const title = computed(() => (staff.value ? chat.value?.customer || t('Customer') : t('Reservd help')))
+const title = computed(() => (staff.value ? chat.value?.customer || t('Customer') : t('KoCourt help')))
 const booking = computed(() => chat.value?.booking || null)
 const refund = computed(() => chat.value?.refund || null)
 const refundGood = computed(() => ['done', 'sent'].includes(refund.value?.stage))

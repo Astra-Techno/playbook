@@ -112,7 +112,7 @@ void main() {
     final approved = GoLiveStatus.fromJson({'state': 'approved', 'can_publish': true});
     expect(approved.canPublish, isTrue);
     expect(GoLiveStatus.fromJson({'state': 'live', 'bookable': false}).headline, 'Not taking new bookings');
-    expect(GoLiveStatus.fromJson({'state': 'live', 'suspended': true}).headline, 'Suspended by Reservd');
+    expect(GoLiveStatus.fromJson({'state': 'live', 'suspended': true}).headline, 'Suspended by KoCourt');
   });
 
   test('members brought over from the ledger show their dues and missing phone', () {

@@ -17,10 +17,10 @@ defineProps({
             src="/logo.png"
             :style="{ width: size + 'px', height: size + 'px' }"
             class="shrink-0 rounded-[22%] object-cover"
-            alt="Reservd"
+            alt="KoCourt"
         />
         <span v-if="showText" class="text-sm font-black text-on-surface tracking-widest uppercase">
-            Reservd
+            KoCourt
         </span>
     </div>
 </template>

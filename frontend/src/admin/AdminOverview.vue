@@ -1,6 +1,6 @@
 <script setup>
 // Overview: this month against the same days last month, the last 30 days, what is waiting for
-// Reservd, and every section (docs/admin/DASHBOARD.md).
+// KoCourt, and every section (docs/admin/DASHBOARD.md).
 import { ref, computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import axios from 'axios'
@@ -110,10 +110,10 @@ const pageFor = (a) => `/admin/${a.page}`
                 </div>
             </section>
 
-            <!-- Waiting for Reservd -->
+            <!-- Waiting for KoCourt -->
             <section class="rounded-xl border border-slate-200 bg-white shadow-sm" aria-labelledby="attention-title">
                 <div class="border-b border-slate-100 px-5 py-4">
-                    <h3 id="attention-title" class="text-base font-semibold text-slate-900">Waiting for Reservd</h3>
+                    <h3 id="attention-title" class="text-base font-semibold text-slate-900">Waiting for KoCourt</h3>
                     <p class="text-sm text-slate-500">{{ waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'queue needs' : 'queues need'} a person` : 'Nothing waiting' }}</p>
                 </div>
                 <ul class="divide-y divide-slate-100">

@@ -68,7 +68,7 @@ const initials = (name) => (name || '?').split(' ').map(w => w[0]).join('').slic
 const sharePost = async (post) => {
     const url = `${window.location.origin}/feed/${post.id}`
     if (navigator.share) {
-        try { await navigator.share({ title: post.user_name || 'Reservd', text: post.caption || '', url }) } catch {}
+        try { await navigator.share({ title: post.user_name || 'KoCourt', text: post.caption || '', url }) } catch {}
     } else {
         window.open(`https://wa.me/?text=${encodeURIComponent((post.caption || 'Check this out') + ' ' + url)}`, '_blank')
     }

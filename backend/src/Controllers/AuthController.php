@@ -130,7 +130,7 @@ class AuthController {
         $demo = self::demoOtp();
         if (!$demo && self::smsMissing()) {
             // A live server without its SMS settings must not fall back to the demo code.
-            error_log('[Reservd] OTP refused: PING4SMS_KEY or PING4SMS_TEMPLATE_ID is not set and APP_DEBUG is not true');
+            error_log('[KoCourt] OTP refused: PING4SMS_KEY or PING4SMS_TEMPLATE_ID is not set and APP_DEBUG is not true');
             http_response_code(503);
             echo json_encode(["message" => "Sign-in is unavailable right now. Please try again later."]);
             return;
@@ -210,7 +210,7 @@ class AuthController {
                 if ($blocked->fetchColumn()) {
                     $this->consumeOtp($data->phone);
                     http_response_code(403);
-                    echo json_encode(["message" => "This account has been blocked by Reservd. Write to support if you think this is a mistake.", "blocked" => true]);
+                    echo json_encode(["message" => "This account has been blocked by KoCourt. Write to support if you think this is a mistake.", "blocked" => true]);
                     return;
                 }
             } catch (PDOException $e) { /* before v58 */ }

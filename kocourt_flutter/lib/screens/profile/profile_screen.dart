@@ -112,7 +112,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         phone: auth.userPhone.isEmpty ? '' : '+91 ${auth.userPhone}',
                         initial: auth.userName.isNotEmpty ? auth.userName[0].toUpperCase() : '?',
                         avatarUrl: auth.avatarUrl,
-                        role: tr('Reservd member'),
+                        role: tr('KoCourt member'),
                         stats: profileCardStats(_stats),
                       ),
                     ),

@@ -17,7 +17,7 @@ require_once __DIR__ . '/../VenuePublication.php';
  *
  * Review and going public (plan PR 5):
  *   GET  /courts/{id}/setup           status card: state, checks, which button to show   owner, staff, admin
- *   POST /courts/{id}/submit-review   ask Reservd to check the venue                     owner
+ *   POST /courts/{id}/submit-review   ask KoCourt to check the venue                     owner
  *   POST /courts/{id}/review          { action: approve|request_changes|suspend|restore, note }  admin
  *   POST /courts/{id}/publish         Start taking bookings                              owner
  *   GET  /admin/venue-reviews         venues waiting for a check                         admin

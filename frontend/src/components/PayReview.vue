@@ -26,7 +26,7 @@ const dueBy = (at) => (at ? fill(', due by {0}', [friendlyDay(at)]) : '')
 const offer = computed(() => review.quote?.snapshot?.offer || null)
 const offerPaise = computed(() => paise(offer.value?.paise))
 const pointsPaise = computed(() => paise(review.quote?.snapshot?.points?.paise))
-// Rows: [label, paise, minus]. An offer comes off the booking; points come off Reservd's fee.
+// Rows: [label, paise, minus]. An offer comes off the booking; points come off KoCourt's fee.
 const rows = computed(() => {
     const p = price.value
     const out = []
@@ -38,9 +38,9 @@ const rows = computed(() => {
     if (offerPaise.value) out.push([label(offer.value, 'title'), offerPaise.value, true])
     if (paise(p.venue?.tax)) out.push([t('GST'), p.venue.tax])
     // Points pay toward the fee and its GST together, so the fee shows as one line then.
-    if (pointsPaise.value) out.push([t('Reservd fee with GST'), paise(p.fee?.total) + pointsPaise.value], [t('Reservd points'), pointsPaise.value, true])
+    if (pointsPaise.value) out.push([t('KoCourt fee with GST'), paise(p.fee?.total) + pointsPaise.value], [t('KoCourt points'), pointsPaise.value, true])
     else {
-        if (paise(p.fee?.base)) out.push([t('Reservd fee'), p.fee.base])
+        if (paise(p.fee?.base)) out.push([t('KoCourt fee'), p.fee.base])
         if (paise(p.fee?.tax)) out.push([t('GST on fee'), p.fee.tax])
     }
     return out.filter(([, v]) => paise(v) > 0)

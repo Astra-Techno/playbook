@@ -1,5 +1,5 @@
 <script setup>
-// Ownership claims (docs/admin/DASHBOARD.md, PR 11): someone says a business on Reservd is
+// Ownership claims (docs/admin/DASHBOARD.md, PR 11): someone says a business on KoCourt is
 // theirs and sends proof. Approving hands it to them; rejecting, with a reason the owner sees,
 // frees the place for the right owner to claim.
 import { ref, computed, watch, inject } from 'vue'
@@ -113,7 +113,7 @@ const decide = async (c, decision) => {
             <div v-if="result && !rows.length && !loading" class="flex flex-col items-center gap-2 px-6 py-14 text-center">
                 <FileCheck2 :size="28" class="text-slate-300" />
                 <p class="font-medium text-slate-700">{{ status === 'pending' ? 'No claims to check' : 'No claims here' }}</p>
-                <p class="text-sm text-slate-500">When someone says a business on Reservd is theirs, it shows up here.</p>
+                <p class="text-sm text-slate-500">When someone says a business on KoCourt is theirs, it shows up here.</p>
             </div>
             <div v-if="!result" class="space-y-3 p-4"><div v-for="i in 3" :key="i" class="h-20 animate-pulse rounded-lg bg-slate-50" /></div>
         </section>

@@ -1,6 +1,6 @@
 <?php
 
-/** Find a Reservd account from a phone typed at the venue desk. */
+/** Find a KoCourt account from a phone typed at the venue desk. */
 class AccountLookup
 {
     /**

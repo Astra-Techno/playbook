@@ -24,9 +24,9 @@ void main() {
 
   test('identical toast shown once', () {
     final toasts = ToastProvider()
-      ..error('No Reservd account')
-      ..error('No Reservd account')
-      ..success('No Reservd account');
+      ..error('No KoCourt account')
+      ..error('No KoCourt account')
+      ..success('No KoCourt account');
     expect(toasts.toasts.length, 2);
   });
 }

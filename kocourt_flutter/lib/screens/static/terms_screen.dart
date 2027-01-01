@@ -18,10 +18,10 @@ class TermsScreen extends StatelessWidget {
 Last updated: 16 October 2026
 
 1. Acceptance of Terms
-By using Reservd, you agree to these Terms of Service. If you do not agree, please do not use our platform.
+By using KoCourt, you agree to these Terms of Service. If you do not agree, please do not use our platform.
 
 2. Service Description
-Reservd is a sports venue booking platform that connects players with court owners. We facilitate bookings but do not own or operate venues.
+KoCourt is a sports venue booking platform that connects players with court owners. We facilitate bookings but do not own or operate venues.
 
 3. User Accounts
 You must provide a valid phone number to create an account. You are responsible for maintaining the security of your account.
@@ -33,13 +33,13 @@ Bookings are confirmed instantly upon payment. Refunds for cancellations follow 
 Venue owners are responsible for accuracy of their listings, availability of courts, and quality of facilities.
 
 6. Payments
-All payments are processed securely through our payment partners. Reservd charges a platform fee on each transaction.
+All payments are processed securely through our payment partners. KoCourt charges a platform fee on each transaction.
 
 7. User Conduct
 Users must not misuse the platform, make fraudulent bookings, or engage in harmful behavior.
 
 8. Limitation of Liability
-Reservd is not liable for injuries, disputes between users and venue owners, or venue quality issues.
+KoCourt is not liable for injuries, disputes between users and venue owners, or venue quality issues.
 
 9. Changes
 We may update these terms at any time. Continued use constitutes acceptance.

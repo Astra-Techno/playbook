@@ -70,7 +70,7 @@ $owner = $user('Lab owner');
 $id = $insert('courts', ['owner_id' => $owner['id'], 'name' => 'Sri Lab', 'location' => 'Sivakasi', 'hourly_rate' => 0, 'category' => 'sports',
     'open_time' => '06:00:00', 'close_time' => '23:00:00', 'publication_state' => 'live', 'accepting_bookings' => 1]);
 $court = fn() => Appointment::place($db, $id) ?? (function () use ($db, $id) { $s = $db->prepare('SELECT * FROM courts WHERE id = ?'); $s->execute([$id]); return $s->fetch(PDO::FETCH_ASSOC); })();
-$kocourt = ['id' => $owner['id'], 'name' => 'Reservd team', 'role' => 'admin'];
+$kocourt = ['id' => $owner['id'], 'name' => 'KoCourt team', 'role' => 'admin'];
 $setup = PlaceSetup::save($db, $court(), $kocourt, ['category' => 'salon', 'at_once' => 2, 'open_time' => '06:30', 'close_time' => '18:00']);
 check($setup['appointment']['open_time'] === '06:30', 'opens at 6:30 AM');
 $menu = Appointment::saveMenuItem($db, $court(), ['name' => 'Fasting sugar', 'minutes' => 15, 'price' => 100, 'prep' => ' 12 hours  fasting. Water is fine. ', 'latest_start' => '10:30'], null);

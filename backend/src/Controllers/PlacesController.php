@@ -217,7 +217,7 @@ class PlacesController
     }
 
     /**
-     * Search's "On Google Maps, not on Reservd yet": stored Google places near the customer that
+     * Search's "On Google Maps, not on KoCourt yet": stored Google places near the customer that
      * match the words, nearest first (at most 10). Read from what the one-time Tamil Nadu fetch
      * stored: a search never calls Google.
      */
@@ -408,7 +408,7 @@ class PlacesController
         $sections = array_merge(['sports'], array_keys(self::SECTION_SEARCHES));
         $perTown = 5 + array_sum(array_map('count', self::SECTION_SEARCHES));
         $total = 0; $done = 0; $left = 0;
-        $say("Reservd — Tamil Nadu one-time fetch: " . count(self::TN_TOWNS) . " towns x " . count($sections) . " sections (about $perTown Google calls a town)\n");
+        $say("KoCourt — Tamil Nadu one-time fetch: " . count(self::TN_TOWNS) . " towns x " . count($sections) . " sections (about $perTown Google calls a town)\n");
         if (!$this->hasApiKey()) { $say("No Google Places key on the server. Nothing fetched.\n"); return; }
         $say(str_repeat('-', 50) . "\n");
 
@@ -569,7 +569,7 @@ class PlacesController
             CURLOPT_POSTFIELDS     => $body,
             CURLOPT_TIMEOUT        => 15,
             CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_USERAGENT      => 'Reservd/1.0',
+            CURLOPT_USERAGENT      => 'KoCourt/1.0',
             CURLOPT_HTTPHEADER     => [
                 'Content-Type: application/json',
                 'X-Goog-Api-Key: '  . $this->apiKey,
@@ -653,7 +653,7 @@ class PlacesController
 
         $remaining = self::monthlyLimit() - $callCount;
         $month     = date('F Y');
-        $subject   = "Reservd Alert: Google Places API quota at {$callCount}/" . self::monthlyLimit();
+        $subject   = "KoCourt Alert: Google Places API quota at {$callCount}/" . self::monthlyLimit();
         $message   = implode("\n", [
             "Google Places API Quota Alert",
             "==============================",
@@ -666,7 +666,7 @@ class PlacesController
             "The API will automatically stop at " . self::monthlyLimit() . " calls to prevent any charges.",
             "After that, demo venue data will be shown until next month.",
             "",
-            "-- Reservd System",
+            "-- KoCourt System",
         ]);
 
         @mail(

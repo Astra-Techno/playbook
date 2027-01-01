@@ -109,13 +109,13 @@ export function refundStageLabel(stage) {
 }
 
 export function helpSideName(side, placeName) {
-    if (side === 'kocourt') return t('Reservd help')
+    if (side === 'kocourt') return t('KoCourt help')
     if (side === 'business') return placeName || t('The place')
     return t('You')
 }
 
 export const quickAnswers = () => [
-    [t('When does my refund come?'), t('A refund goes back to how you paid. Banks take 5 to 7 working days after Reservd sends it. Pick the booking above, then "My refund has not come" to see where it is.')],
+    [t('When does my refund come?'), t('A refund goes back to how you paid. Banks take 5 to 7 working days after KoCourt sends it. Pick the booking above, then "My refund has not come" to see where it is.')],
     [t('How do I cancel?'), t('In Bookings, tap the booking, then Cancel booking. Its ticket shows how much comes back if you cancel now.')],
     [t('Show my ticket'), t('Your tickets are in Bookings. Show the QR code at the desk.')],
 ]

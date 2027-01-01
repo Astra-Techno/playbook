@@ -65,7 +65,7 @@ const route = computed(() => (props.showDirections ? directionsLink(props.place.
                 <p v-if="where" class="mt-1 flex items-center gap-1.5 truncate text-[14px] text-white/90"><MapPin :size="15" class="shrink-0 text-amber-brand" />{{ where }}</p>
                 <button v-if="verified && placeId" type="button" class="pointer-events-auto mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[12.5px] font-bold text-white backdrop-blur-sm"
                     @click="trustOpen = true">
-                    <ShieldCheck :size="14" class="shrink-0 text-amber-brand" /><span class="truncate">{{ t('Verified by Reservd · Why trust this place') }}</span><ChevronRight :size="14" class="shrink-0" />
+                    <ShieldCheck :size="14" class="shrink-0 text-amber-brand" /><span class="truncate">{{ t('Verified by KoCourt · Why trust this place') }}</span><ChevronRight :size="14" class="shrink-0" />
                 </button>
             </div>
         </div>

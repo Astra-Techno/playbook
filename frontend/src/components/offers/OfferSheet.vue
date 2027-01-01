@@ -1,6 +1,6 @@
 <script setup>
 // "Offers for this booking", the same as the app's OfferSheet: a code box, the place's offers
-// and Reservd points. Each choice asks for a new price; Done goes back to the review.
+// and KoCourt points. Each choice asks for a new price; Done goes back to the review.
 import { ref, computed } from 'vue'
 import { X } from 'lucide-vue-next'
 import OfferCoupon from './OfferCoupon.vue'
@@ -59,7 +59,7 @@ async function change(c) {
                 <template v-if="usable > 0 || using">
                     <p class="mb-2 mt-3.5 px-0.5 text-[12px] font-extrabold uppercase tracking-[0.08em] text-on-surface-variant">{{ t('FROM KOCOURT') }}</p>
                     <OfferCoupon :badge="t('POINTS')" :title="fill('Use {0} points', [using ? paise(points.used) : usable])"
-                        :line="fill('Pay {0} less with your Reservd points. You have {1}.', [money((using ? paise(points.used) : usable) * 10), paise(points.balance)])"
+                        :line="fill('Pay {0} less with your KoCourt points. You have {1}.', [money((using ? paise(points.used) : usable) * 10), paise(points.balance)])"
                         :applied="using" :enabled="!busy" @toggle="change({ use_points: !using })" />
                 </template>
                 <p v-if="!list.length && !usable && !using" class="py-6 text-center text-on-surface-variant">{{ t('No offers for this booking yet.') }}</p>

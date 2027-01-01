@@ -152,7 +152,7 @@ class CourtController {
         $row['own_photos'] = (int)$own->fetchColumn() + ($cover !== '' && !Court::isMapsPhoto($cover) ? 1 : 0);
         $row['image_url']    = Court::photoUrl($row['card_photo'] ?? $row['image_url']) ?? '';
         unset($row['card_photo']);
-        // The owner sees what waits for Reservd's approval, and that the business type is fixed.
+        // The owner sees what waits for KoCourt's approval, and that the business type is fixed.
         $viewer = Auth::user();
         if ($viewer && (int)$viewer['id'] === (int)$row['owner_id']) {
             require_once __DIR__ . '/../ChangeRequests.php';
@@ -701,11 +701,11 @@ class CourtController {
         foreach ($userIds as $uid) {
             $nStmt->execute([
                 (int)$uid,
-                'A venue you requested is now on Reservd!',
+                'A venue you requested is now on KoCourt!',
                 "{$courtName} is now available for booking.",
                 $courtId,
             ]);
-            Push::sendToUser((int)$uid, "{$courtName} is now on Reservd", 'The place you asked for can be booked now.', ['type' => 'venue_live', 'app' => 'customer', 'court_id' => (string)$courtId]);
+            Push::sendToUser((int)$uid, "{$courtName} is now on KoCourt", 'The place you asked for can be booked now.', ['type' => 'venue_live', 'app' => 'customer', 'court_id' => (string)$courtId]);
         }
     }
 
@@ -730,10 +730,10 @@ class CourtController {
         $listed = ChangeRequests::needed($old);
         $oldType = trim((string)($old['type'] ?? ''));
         if ($listed && isset($data->type) && $oldType !== '' && trim((string)$data->type) !== $oldType) {
-            http_response_code(409); echo json_encode(['message' => 'Your business type is set. To change it, contact the Reservd team.']); return;
+            http_response_code(409); echo json_encode(['message' => 'Your business type is set. To change it, contact the KoCourt team.']); return;
         }
         // Once listed, the main details (name, location, photos, description, contact) wait for
-        // Reservd's approval: they are kept as a request and the live ones stay until then.
+        // KoCourt's approval: they are kept as a request and the live ones stay until then.
         try {
             $review = $listed ? ChangeRequests::hold($db, $old, $data, $owner_id) : null;
         } catch (InvalidArgumentException $e) {
@@ -768,7 +768,7 @@ class CourtController {
         http_response_code(200);
         $waiting = $review && ($review['changes'] || $review['photos']);
         echo json_encode([
-            'message' => $waiting ? 'Saved. Changes to your name, location, photos or details show once Reservd approves them.' : 'Court updated.',
+            'message' => $waiting ? 'Saved. Changes to your name, location, photos or details show once KoCourt approves them.' : 'Court updated.',
             'pending_changes' => $waiting ? $review : null,
         ]);
     }

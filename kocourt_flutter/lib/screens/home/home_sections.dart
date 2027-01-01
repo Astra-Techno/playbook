@@ -375,7 +375,7 @@ class PlayEntryTile extends StatelessWidget {
   }
 }
 
-/// Google Maps places of one section near the customer that are not on Reservd yet
+/// Google Maps places of one section near the customer that are not on KoCourt yet
 /// (GET /nearby-places?section=…). The server searches Google the first time an area's
 /// section is opened, then keeps the results.
 Future<List<Map<String, dynamic>>> fetchSectionPlaces(BuildContext context, String section) async {
@@ -394,8 +394,8 @@ Future<List<Map<String, dynamic>>> fetchSectionPlaces(BuildContext context, Stri
 }
 
 /// A section's landing below the menu, laid out like Sports: a search, what is free and
-/// popular, the customer's bookings, then the businesses on Reservd near them (to book or send
-/// an enquiry) by kind, and the ones on Google Maps that are not on Reservd yet.
+/// popular, the customer's bookings, then the businesses on KoCourt near them (to book or send
+/// an enquiry) by kind, and the ones on Google Maps that are not on KoCourt yet.
 /// A section's landing below the shared top (header, search, section row, Upcoming), laid out
 /// like Sports: the big "Free right now" cards, your bookings, popular, then every place.
 class SectionLanding extends StatelessWidget {
@@ -424,7 +424,7 @@ class SectionLanding extends StatelessWidget {
               children: [
                 Text(label, style: AppFonts.display(fontSize: 22)),
                 const SizedBox(height: 4),
-                Text(tr('Nothing here takes bookings on Reservd near you yet.'), style: TextStyle(fontSize: 14, color: AppColors.textSecondary)),
+                Text(tr('Nothing here takes bookings on KoCourt near you yet.'), style: TextStyle(fontSize: 14, color: AppColors.textSecondary)),
               ],
             ),
           ),
@@ -484,12 +484,12 @@ class SectionSearchBar extends StatelessWidget {
   }
 }
 
-/// Up to five places of [section] that are not on Reservd, with a filter by kind and a link to all.
+/// Up to five places of [section] that are not on KoCourt, with a filter by kind and a link to all.
 class SectionGhostList extends StatefulWidget {
   const SectionGhostList({super.key, required this.section, this.heading = true});
   final String section;
 
-  /// With its own "Not on Reservd yet" heading (when Reservd businesses are listed above it).
+  /// With its own "Not on KoCourt yet" heading (when KoCourt businesses are listed above it).
   final bool heading;
 
   @override
@@ -544,7 +544,7 @@ class _SectionGhostListState extends State<SectionGhostList> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (widget.heading) ...[
-            Text(tr('Not on Reservd yet'), style: AppFonts.display(fontSize: 18)),
+            Text(tr('Not on KoCourt yet'), style: AppFonts.display(fontSize: 18)),
             const SizedBox(height: 2),
             const Text(
               "You can't book these here. Call them, or ask them to join so you can book next time.",

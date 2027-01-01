@@ -220,7 +220,7 @@ class PlaceController
                 'contact_phone' => $c['contact_phone'], 'accepting_bookings' => (int)($c['accepting_bookings'] ?? 1) === 1,
                 'photos' => $photos,
                 'is_verified' => (int)($c['is_verified'] ?? 0) === 1,
-                // Electricians and health care: the licence a Reservd admin checked.
+                // Electricians and health care: the licence a KoCourt admin checked.
                 'licence' => LicenceCheck::shown($db, $c),
             ],
             'category' => ['key' => $c['category'], 'label' => $category['label'], 'label_ta' => BusinessCategory::label($c['category'], 'ta'),

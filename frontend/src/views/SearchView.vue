@@ -52,7 +52,7 @@ const section = ref(null)
 const filters = ref(noFilters())
 const results = ref(null)
 const total = ref(0)
-// Places on Google Maps that match but are not on Reservd yet, below the results.
+// Places on Google Maps that match but are not on KoCourt yet, below the results.
 const google = ref([])
 const failed = ref(false)
 let asked = 0
@@ -329,7 +329,7 @@ watch(lang, () => { if (query.value != null) load() })
                     </p>
                     <!-- Not bookable here yet: call them, get directions, or ask them to join -->
                     <GhostList v-if="google.length && !filterCount(filters)" class="!mt-4 !px-0" :list="google"
-                        :title="t('On Google Maps')" :line="t('Not on Reservd yet. Call them, or ask them to join so you can book here.')" />
+                        :title="t('On Google Maps')" :line="t('Not on KoCourt yet. Call them, or ask them to join so you can book here.')" />
                 </div>
             </div>
         </div>

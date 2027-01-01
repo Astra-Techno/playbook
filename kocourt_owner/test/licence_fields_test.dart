@@ -49,7 +49,7 @@ void main() {
 
   test('where the check stands, in words', () {
     expect(licenceTitle('none'), 'Send your licence');
-    expect(licenceTitle('pending'), 'Waiting for Reservd to check your licence');
+    expect(licenceTitle('pending'), 'Waiting for KoCourt to check your licence');
     expect(licenceTitle('approved'), 'Licence checked');
     final approved = {
       'state': 'approved',
@@ -75,14 +75,14 @@ void main() {
       missingSteps({
         'ready': ['licence'],
       }),
-      ['Send your licence for Reservd to check'],
+      ['Send your licence for KoCourt to check'],
     );
     expect(
       missingSteps({
         'ready': ['licence', 'menu'],
         'licence': {'state': 'pending'},
       }),
-      ['Reservd is checking your licence (up to two working days)', 'Add at least one service to your menu'],
+      ['KoCourt is checking your licence (up to two working days)', 'Add at least one service to your menu'],
     );
   });
 }

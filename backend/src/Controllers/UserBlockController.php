@@ -89,7 +89,7 @@ class UserBlockController
         ]);
     }
 
-    /** GET /admin/user-reports — open reports for the Reservd team. */
+    /** GET /admin/user-reports — open reports for the KoCourt team. */
     public function adminIndex(): void
     {
         Auth::requireAdmin();

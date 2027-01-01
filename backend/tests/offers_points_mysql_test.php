@@ -1,8 +1,8 @@
 <?php
 
 // Offers and loyalty (docs/offers/OFFERS.md) against a real MySQL server: a business's offers in
-// checkout (the business gives the discount, Reservd's fee stays the same), stamp cards, Reservd
-// points (pay only toward Reservd's fee), points on payment and refund, invites, Rewards and Home.
+// checkout (the business gives the discount, KoCourt's fee stays the same), stamp cards, KoCourt
+// points (pay only toward KoCourt's fee), points on payment and refund, invites, Rewards and Home.
 // Runs when KOCOURT_TEST_MYSQL_HOST is set (CI starts MySQL); skips otherwise.
 // It creates the whole schema, so it refuses a database whose name does not contain "test".
 
@@ -58,7 +58,7 @@ $sat = date('Y-m-d', strtotime("$tue +4 days"));
 $owner = $user('Owner');
 $court = $insert('courts', ['owner_id' => $owner['id'], 'name' => 'Smash Arena', 'location' => 'Anna Nagar', 'hourly_rate' => 400, 'category' => 'badminton',
     'open_time' => '06:00:00', 'close_time' => '23:00:00', 'publication_state' => 'live', 'accepting_bookings' => 1, 'lat' => 13.08, 'lng' => 80.21]);
-// Reservd's fee here: 3% with GST, as on the live site's sports courts.
+// KoCourt's fee here: 3% with GST, as on the live site's sports courts.
 $db->prepare('REPLACE INTO config (`key`, `value`) VALUES (?, ?)')->execute(['commerce_policy.venue.' . $court, json_encode(['fee.enabled' => true, 'fee.mode' => 'percentage', 'fee.amount' => 3, 'company.gst_registered' => true, 'company.gstin' => '33AAACK1234A1ZH', 'fee.tax_inclusive' => false])]);
 $hour = fn(string $day, string $h, array $extra = []) => ['court_id' => $court, 'slots' => [['start_time' => "$day $h:00:00", 'end_time' => "$day " . sprintf('%02d', (int)$h + 1) . ':00:00']]] + $extra;
 $ravi = $user('Ravi Kumar');
@@ -80,11 +80,11 @@ $view = Offers::view($evening);
 check($view['title'] === '20% off' && $view['line'] === 'Mon–Fri, 5–8 PM · Up to ₹100', 'it reads "20% off" and "Mon–Fri, 5–8 PM · Up to ₹100"');
 check(Offers::clock(390, 480) === '6:30–8 AM' && Offers::clock(660, 840) === '11 AM–2 PM', 'times read "6:30–8 AM" and "11 AM–2 PM"');
 
-// ── 2. Checkout: the business gives the discount, Reservd's fee stays the same ──
+// ── 2. Checkout: the business gives the discount, KoCourt's fee stays the same ──
 $plain = CommerceCheckout::quote($db, 'booking', $hour($tue, '18', ['offer' => 'none']), $ravi['id']);
 $q = CommerceCheckout::quote($db, 'booking', $hour($tue, '18'), $ravi['id']);
 check($q['offers']['applied'] === (int)$evening['id'] && $q['offers']['saving'] == 80, 'a Tuesday 6 PM hour gets 20% off by itself: ₹80');
-check($q['snapshot']['price']['fee'] === $plain['snapshot']['price']['fee'], "Reservd's fee is the same as without the offer");
+check($q['snapshot']['price']['fee'] === $plain['snapshot']['price']['fee'], "KoCourt's fee is the same as without the offer");
 check($plain['snapshot']['price']['venue']['total'] - $q['snapshot']['price']['venue']['total'] === 8000, "the ₹80 comes off the business's share");
 check(abs($plain['amount'] - $q['amount'] - 80) < 0.001, 'and off what the customer pays');
 check(($q['snapshot']['offer']['funded_by'] ?? '') === 'place' && $q['snapshot']['offer']['paise'] === 8000, 'the order keeps the offer, paid by the place');
@@ -122,7 +122,7 @@ check(!$card['eligible'] && $card['stamps'] === ['have' => 1, 'need' => 2] && st
 $paidGame($asha['id'], "$sat 08:00:00");
 $free = CommerceCheckout::quote($db, 'booking', $hour($sat, '10'), $asha['id']);
 check($free['offers']['applied'] === (int)$stamp['id'] && $free['snapshot']['price']['venue']['total'] === 0, 'after 2 games the 3rd is free: nothing to the business');
-check($free['amount'] >= 1 && $free['snapshot']['price']['fee']['total'] > 0, "and the customer pays only Reservd's fee");
+check($free['amount'] >= 1 && $free['snapshot']['price']['fee']['total'] > 0, "and the customer pays only KoCourt's fee");
 check((array_values(array_filter(Offers::forPlace($db, $court, $asha['id'], $today), fn($x) => $x['kind'] === 'nth_free'))[0]['stamps']['have'] ?? null) === 2, 'the place page shows her stamps');
 
 // ── 4. First visit ──────────────────────────────────────────────────────────
@@ -135,7 +135,7 @@ check(!$f['eligible'] && $f['reason'] === 'For new customers only', 'someone who
 Offers::end($db, (int)$first['id']);
 check(!in_array((int)$first['id'], array_column(Offers::forPlace($db, $court, null, $today), 'id'), true), 'an ended offer is gone from the place page');
 
-// ── 5. Reservd points pay toward Reservd's fee only ─────────────────────────
+// ── 5. KoCourt points pay toward KoCourt's fee only ─────────────────────────
 $db->prepare("INSERT INTO point_ledger (user_id, delta, reason, ref) VALUES (?, 5000, 'invited', ?)")->execute([$ravi['id'], $ravi['id']]);
 $fee = $plain['snapshot']['price']['fee']['total'];
 $noPts = CommerceCheckout::quote($db, 'booking', $hour($sat, '07'), $ravi['id']);

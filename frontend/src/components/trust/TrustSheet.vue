@@ -28,16 +28,16 @@ const rows = computed(() => {
     const out = []
     if (tr.verified) {
         const d = tr.verified_on ? new Date(`${String(tr.verified_on).slice(0, 10)}T00:00:00`) : null
-        out.push({ icon: BadgeCheck, tone: 'amber', title: t('Verified by Reservd'),
-            line: d && !Number.isNaN(d.getTime()) ? fill('Reservd checked this place on {0}.', [`${d.getDate()} ${t(MONTHS[d.getMonth()])} ${d.getFullYear()}`]) : t('Reservd checked this place.') })
+        out.push({ icon: BadgeCheck, tone: 'amber', title: t('Verified by KoCourt'),
+            line: d && !Number.isNaN(d.getTime()) ? fill('KoCourt checked this place on {0}.', [`${d.getDate()} ${t(MONTHS[d.getMonth()])} ${d.getFullYear()}`]) : t('KoCourt checked this place.') })
     }
     const reviews = Number(tr.reviews) || 0
     out.push({ icon: Star, tone: 'amber', title: tr.rating != null && reviews > 0 ? fill('{0} from {1} people who came here', [tr.rating, reviews]) : t('No ratings yet'),
-        line: t('Only people who booked through Reservd can rate.') })
+        line: t('Only people who booked through KoCourt can rate.') })
     const booked = Number(tr.booked_month) || 0
-    if (booked > 0) out.push({ icon: CalendarDays, tone: 'navy', title: booked === 1 ? t('Booked once this month') : fill('Booked {0} times this month', [booked]), line: t('On Reservd, by people near you.') })
-    out.push({ icon: Lock, tone: 'green', title: t('Your money is safe'), line: t('You pay through Reservd. If the place cancels, all of it comes back.') })
-    out.push({ icon: MessageCircle, tone: 'navy', title: t('Help when you need it'), line: t('Chat with Reservd about any booking.'), help: true })
+    if (booked > 0) out.push({ icon: CalendarDays, tone: 'navy', title: booked === 1 ? t('Booked once this month') : fill('Booked {0} times this month', [booked]), line: t('On KoCourt, by people near you.') })
+    out.push({ icon: Lock, tone: 'green', title: t('Your money is safe'), line: t('You pay through KoCourt. If the place cancels, all of it comes back.') })
+    out.push({ icon: MessageCircle, tone: 'navy', title: t('Help when you need it'), line: t('Chat with KoCourt about any booking.'), help: true })
     return out
 })
 const TILE = { amber: 'bg-[#FFF4DF] text-[#B45309]', navy: 'bg-cream-deep text-primary', green: 'bg-[#E6F4EE] text-secondary' }

@@ -1,6 +1,6 @@
 <script setup>
 // Changes to listed businesses (name, location, photos, description, phone) wait here for the
-// Reservd team. Approve puts them live; reject keeps the old details and tells the business why.
+// KoCourt team. Approve puts them live; reject keeps the old details and tells the business why.
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
 import { Check, X, Loader2, ImageIcon, ExternalLink } from 'lucide-vue-next'

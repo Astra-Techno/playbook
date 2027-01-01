@@ -145,7 +145,7 @@ class CommerceSettings {
     }
 
     /** All monetary calculations use integer paise. */
-    /** $feeOnPaise: the venue price Reservd's fee is worked out on, when an offer took some off (the full price). */
+    /** $feeOnPaise: the venue price KoCourt's fee is worked out on, when an offer took some off (the full price). */
     public static function price(int $venuePaise, array $policy, ?int $feeOnPaise = null): array {
         $venueRate = $policy['venue.gst_registered'] ? $policy['venue.gst_rate'] : 0;
         $venue = self::tax($venuePaise, $venueRate, $policy['venue.tax_inclusive']);

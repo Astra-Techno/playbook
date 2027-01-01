@@ -140,7 +140,7 @@ class Api {
       if (error.type == DioExceptionType.connectionTimeout ||
           error.type == DioExceptionType.receiveTimeout ||
           error.type == DioExceptionType.connectionError) {
-        return 'Unable to reach Reservd. Check your connection and try again.';
+        return 'Unable to reach KoCourt. Check your connection and try again.';
       }
     }
     return fallback;

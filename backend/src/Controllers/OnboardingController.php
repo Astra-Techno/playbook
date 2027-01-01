@@ -131,7 +131,7 @@ class OnboardingController
         return function (PDO $db, array $case, int $ownerId, int $courtId): array {
             $setup = OnboardingSetup::materialize($db, $case, $ownerId, $courtId);
             $setup['members'] = MemberImport::commit($db, $case, $ownerId, $courtId, $setup['plans']);
-            // Desk-only first week starts now; Reservd's check happens in the background.
+            // Desk-only first week starts now; KoCourt's check happens in the background.
             $setup['publication_state'] = VenuePublication::afterSetupConfirmed($db, $courtId);
             return $setup;
         };

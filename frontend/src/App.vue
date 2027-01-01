@@ -218,7 +218,7 @@ const submitPromptRating = async () => {
 
             <!-- Public compliance links: visible without an account and crawlable by payment providers. -->
             <footer v-if="!auth.isLoggedIn && !route.meta.fullScreen" class="border-t border-gray-100 bg-white px-5 py-5 text-center">
-                <p class="mb-3 text-xs font-semibold text-on-surface-variant">{{ t('Reservd: book anything near you') }}</p>
+                <p class="mb-3 text-xs font-semibold text-on-surface-variant">{{ t('KoCourt: book anything near you') }}</p>
                 <div class="flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs font-semibold text-on-surface-variant">
                     <RouterLink to="/terms" class="underline underline-offset-4">Terms</RouterLink>
                     <RouterLink to="/privacy" class="underline underline-offset-4">Privacy</RouterLink>

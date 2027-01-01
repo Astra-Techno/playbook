@@ -1,4 +1,4 @@
-# Maestro UI Tests for Reservd
+# Maestro UI Tests for KoCourt
 
 Maestro tests simulate real humans using the installed APK on an Android emulator. No source code needed — just the APK.
 

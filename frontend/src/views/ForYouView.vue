@@ -1,5 +1,5 @@
 <script setup>
-// Home, "For you": the approved "Reservd new home" design (a slim light top, the coloured
+// Home, "For you": the approved "KoCourt new home" design (a slim light top, the coloured
 // section row, one big banner, popular photo cards, upcoming, free right now, offers…).
 // Sports, which used to be Home, is /sports; the other sections are /sections/:key.
 import { computed, onMounted, onUnmounted, ref } from 'vue'

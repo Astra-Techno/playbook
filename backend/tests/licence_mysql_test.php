@@ -65,7 +65,7 @@ $insert = function (string $table, array $row) use ($db): int {
     return (int)$db->lastInsertId();
 };
 $user = fn(string $n) => ['id' => $insert('users', ['name' => $n, 'phone' => '9' . random_int(100000000, 999999999)]), 'name' => $n, 'role' => 'user'];
-$admin = $user('Reservd admin');
+$admin = $user('KoCourt admin');
 $admin['role'] = 'admin';
 $dir = sys_get_temp_dir() . '/kocourt_licences_' . bin2hex(random_bytes(4));
 putenv("LICENCE_DIR=$dir");
@@ -158,8 +158,8 @@ $note->execute([$owner['id']]);
 check($note->fetchColumn() === 'Licence ran out', 'the last one says it ran out');
 
 // ── A change of kind ───────────────────────────────────────────────────────
-// The business type is fixed once listed; the Reservd team changes it.
-$kocourt = ['id' => $owner['id'], 'name' => 'Reservd team', 'role' => 'admin'];
+// The business type is fixed once listed; the KoCourt team changes it.
+$kocourt = ['id' => $owner['id'], 'name' => 'KoCourt team', 'role' => 'admin'];
 PlaceSetup::save($db, $court(), $kocourt, ['category' => 'plumber', 'per_window' => 1]);
 check($court()['licence_until'] === null && VenuePublicationPolicy::visible($court()), 'as a plumber it needs no licence');
 PlaceSetup::save($db, $court(), $kocourt, ['category' => 'electrician', 'per_window' => 1]);

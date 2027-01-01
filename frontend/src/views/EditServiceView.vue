@@ -32,7 +32,7 @@ const showPeakHours = ref(false)
 
 // Gallery photos (existing courts only)
 const galleryPhotos   = ref([])
-// Once listed, changes to the main details wait for the Reservd team.
+// Once listed, changes to the main details wait for the KoCourt team.
 const needsApproval = ref(false)
 const pending = ref(null)
 const FIELD_NAMES = { name: 'Name', location: 'Location', lat: 'Location', lng: 'Location', landmark: 'Landmark', image_url: 'Cover photo', description: 'Description', contact_phone: 'Phone number' }
@@ -57,7 +57,7 @@ const uploadGalleryPhoto = async (event) => {
         const url = uploadRes.data.url
         const res = await axios.post('/court-photos', { court_id: courtId, owner_id: auth.user?.id, url })
         galleryPhotos.value.push({ id: res.data.id, url, pending: !!res.data.pending })
-        if (res.data.pending) { toast.success(t('Photo added. It shows once Reservd approves it.')); refreshPending() } else toast.success('Photo added')
+        if (res.data.pending) { toast.success(t('Photo added. It shows once KoCourt approves it.')); refreshPending() } else toast.success('Photo added')
     } catch { toast.error('Upload failed') }
     finally { galleryUploading.value = false; event.target.value = '' }
 }
@@ -234,7 +234,7 @@ const save = async () => {
             }
         } else {
             const res = await axios.put(`/courts/${courtId}`, { ...form.value, owner_id: auth.user?.id })
-            toast.success(res.data?.pending_changes ? t('Saved. Changes to your name, location, photos or details show once Reservd approves them.') : 'Service updated!')
+            toast.success(res.data?.pending_changes ? t('Saved. Changes to your name, location, photos or details show once KoCourt approves them.') : 'Service updated!')
         }
         router.replace('/my-venues')
     } catch { toast.error(isCreate ? 'Failed to add venue' : 'Update failed') }
@@ -266,13 +266,13 @@ const save = async () => {
 
         <div v-else class="px-4 py-5 space-y-4 pb-8">
 
-            <!-- ── Changes wait for the Reservd team once listed ── -->
+            <!-- ── Changes wait for the KoCourt team once listed ── -->
             <div v-if="!isCreate && needsApproval" class="flex gap-2.5 rounded-2xl p-3"
                 :class="waitingNames.length ? 'bg-amber-100/70' : 'bg-slate-100'" role="status">
                 <component :is="waitingNames.length ? Hourglass : ShieldCheck" :size="18" class="shrink-0 mt-0.5" :class="waitingNames.length ? 'text-amber-700' : 'text-primary'" />
                 <div>
-                    <p class="text-[13.5px] font-bold text-primary">{{ waitingNames.length ? t('Waiting for Reservd approval') : t('Changes are checked by Reservd') }}</p>
-                    <p class="text-[12.5px] text-on-surface-variant leading-snug mt-0.5">{{ waitingNames.length ? waitingNames.join(', ') + '. ' + t('Customers see your old details until then.') : t('Name, location, photos, description and phone number show once the Reservd team approves them. Prices and hours change at once.') }}</p>
+                    <p class="text-[13.5px] font-bold text-primary">{{ waitingNames.length ? t('Waiting for KoCourt approval') : t('Changes are checked by KoCourt') }}</p>
+                    <p class="text-[12.5px] text-on-surface-variant leading-snug mt-0.5">{{ waitingNames.length ? waitingNames.join(', ') + '. ' + t('Customers see your old details until then.') : t('Name, location, photos, description and phone number show once the KoCourt team approves them. Prices and hours change at once.') }}</p>
                 </div>
             </div>
 
@@ -291,7 +291,7 @@ const save = async () => {
                 <template v-else>
                     <IconSelect model-value="saved" :options="[{ value: 'saved', label: savedKind ? label(savedKind, 'sector_label') : t('Another business'), ...look(savedKind?.sector) }]" :label="t('Category')" disabled />
                     <IconSelect model-value="saved" :options="[{ value: 'saved', label: savedKind ? label(savedKind) : savedCategory, ...look(savedKind?.sector, savedKind && kindIcon(savedKind.icon, savedKind.sector)) }]" :label="t('Sub category')" disabled />
-                    <p class="text-[12px] text-outline">{{ t('Your business type is set. To change it, contact the Reservd team.') }}</p>
+                    <p class="text-[12px] text-outline">{{ t('Your business type is set. To change it, contact the KoCourt team.') }}</p>
                 </template>
             </div>
             <template v-if="!isCreate || sector">

@@ -23,13 +23,13 @@ const router = useRouter()
         <div class="px-5 py-6 space-y-7 pb-8 max-w-2xl mx-auto">
 
             <p class="text-sm text-on-surface-variant leading-relaxed">
-                Welcome to <strong class="text-on-surface">Reservd</strong>. By using our app or website, you agree to the following terms. Please read them carefully.
+                Welcome to <strong class="text-on-surface">KoCourt</strong>. By using our app or website, you agree to the following terms. Please read them carefully.
             </p>
 
             <section>
-                <h2 class="text-base font-bold text-on-surface mb-2">1. About Reservd</h2>
+                <h2 class="text-base font-bold text-on-surface mb-2">1. About KoCourt</h2>
                 <p class="text-sm text-on-surface-variant leading-relaxed">
-                    Reservd is a platform that connects players with sports venues, gyms, and coaches. We act as an intermediary — we do not own or operate the facilities listed on our platform. All bookings are between the user and the service provider.
+                    KoCourt is a platform that connects players with sports venues, gyms, and coaches. We act as an intermediary — we do not own or operate the facilities listed on our platform. All bookings are between the user and the service provider.
                 </p>
             </section>
 
@@ -43,7 +43,7 @@ const router = useRouter()
             <section>
                 <h2 class="text-base font-bold text-on-surface mb-2">3. Account & OTP Login</h2>
                 <p class="text-sm text-on-surface-variant leading-relaxed">
-                    Your account is tied to your mobile number. We use OTP (one-time password) verification via SMS for login. You are responsible for keeping your phone secure. Do not share OTPs with anyone. Reservd will never ask for your OTP.
+                    Your account is tied to your mobile number. We use OTP (one-time password) verification via SMS for login. You are responsible for keeping your phone secure. Do not share OTPs with anyone. KoCourt will never ask for your OTP.
                 </p>
             </section>
 
@@ -60,7 +60,7 @@ const router = useRouter()
             <section>
                 <h2 class="text-base font-bold text-on-surface mb-2">5. Payments & Refunds</h2>
                 <p class="text-sm text-on-surface-variant leading-relaxed mb-2">
-                    All payments are processed securely via Cashfree. Reservd does not store your card or bank details.
+                    All payments are processed securely via Cashfree. KoCourt does not store your card or bank details.
                 </p>
                 <ul class="text-sm text-on-surface-variant leading-relaxed space-y-2 list-disc list-inside">
                     <li>Cancellation windows and platform-fee refund treatment are shown before payment. The accepted terms remain attached to your booking.</li>
@@ -73,7 +73,7 @@ const router = useRouter()
             <section>
                 <h2 class="text-base font-bold text-on-surface mb-2">6. Service Providers (Venue Owners)</h2>
                 <p class="text-sm text-on-surface-variant leading-relaxed">
-                    If you list a service on Reservd, you agree to honour all bookings made through the platform. You are responsible for ensuring your listing is accurate — including operating hours, pricing, and availability. Reservd reserves the right to remove listings that violate these terms or receive repeated complaints.
+                    If you list a service on KoCourt, you agree to honour all bookings made through the platform. You are responsible for ensuring your listing is accurate — including operating hours, pricing, and availability. KoCourt reserves the right to remove listings that violate these terms or receive repeated complaints.
                 </p>
             </section>
 
@@ -93,7 +93,7 @@ const router = useRouter()
             <section>
                 <h2 class="text-base font-bold text-on-surface mb-2">8. Limitation of Liability</h2>
                 <p class="text-sm text-on-surface-variant leading-relaxed">
-                    Reservd is not liable for injuries, accidents, or property damage that occur at venues booked through our platform. We are also not responsible for venue-side cancellations beyond our control. Our total liability to you shall not exceed the amount paid for the specific booking in dispute.
+                    KoCourt is not liable for injuries, accidents, or property damage that occur at venues booked through our platform. We are also not responsible for venue-side cancellations beyond our control. Our total liability to you shall not exceed the amount paid for the specific booking in dispute.
                 </p>
             </section>
 

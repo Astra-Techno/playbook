@@ -1,7 +1,7 @@
 <script setup>
 import { t } from '../../i18n'
 // The licence check (/my-venues/:id/licence): electricians, pest control and health care send
-// their licence or registration with a photo or PDF; Reservd checks it before customers can
+// their licence or registration with a photo or PDF; KoCourt checks it before customers can
 // find them. Same as the Partner app's licence screen (GET/POST /places/:id/licence).
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
@@ -54,7 +54,7 @@ async function send() {
     busy.value = true
     try {
         const res = await axios.post(`/places/${id.value}/licence`, form)
-        toast.success(res.data?.message || 'Sent. Reservd checks it within two working days.')
+        toast.success(res.data?.message || 'Sent. KoCourt checks it within two working days.')
         file.value = null
         await load()
     } catch (e) {
@@ -109,7 +109,7 @@ const today = new Date().toISOString().slice(0, 10)
                     <span class="min-w-0 flex-1 truncate">{{ file ? file.name : t('A photo or PDF of the certificate (up to 5 MB)') }}</span>
                     <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" class="sr-only" @change="pick" />
                 </label>
-                <p class="mt-2 text-[12px] text-on-surface-variant">{{ t('Only Reservd\'s checkers see the certificate. Customers see that it was checked.') }}</p>
+                <p class="mt-2 text-[12px] text-on-surface-variant">{{ t('Only KoCourt\'s checkers see the certificate. Customers see that it was checked.') }}</p>
                 <button type="submit" class="btn-primary mt-5 w-full" :disabled="busy">{{ busy ? t('Sending…') : t('Send for checking') }}</button>
             </form>
         </template>

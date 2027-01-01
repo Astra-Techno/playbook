@@ -20,9 +20,9 @@ test('Public courts API returns its documented collection', async ({ request }) 
 test('Vue homepage mounts and renders', async ({ page }) => {
   const response = await page.goto(BASE, { waitUntil: 'domcontentloaded' });
   expect(response.status()).toBe(200);
-  await expect(page).toHaveTitle(/Reservd/i);
+  await expect(page).toHaveTitle(/KoCourt/i);
   await expect(page.locator('#app')).toBeVisible();
-  await expect(page.locator('#app')).toContainText(/Reservd|court|venue|sport/i);
+  await expect(page.locator('#app')).toContainText(/KoCourt|court|venue|sport/i);
 });
 
 for (const [route, title] of [['terms', 'Terms'], ['privacy', 'Privacy']]) {
