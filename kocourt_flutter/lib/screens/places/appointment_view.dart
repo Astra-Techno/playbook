@@ -57,7 +57,9 @@ class _AppointmentViewState extends State<AppointmentView> {
   void initState() {
     super.initState();
     _day = firstOpenDay(closedDaysOf(widget.data['visit'] ?? widget.data['appointment']));
-    if (_tokens) WidgetsBinding.instance.addPostFrameCallback((_) => _loadTimes());
+    // Only one thing on the menu: it is already chosen, so the free times show at once.
+    if (!_tokens && _menu.length == 1 && _menu.first['id'] is num) _picked.add((_menu.first['id'] as num).toInt());
+    if (_tokens || _picked.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _loadTimes());
   }
 
   Future<void> _loadTimes() async {
@@ -525,9 +527,41 @@ class _AppointmentViewState extends State<AppointmentView> {
     if (hours.isEmpty) return const SizedBox.shrink();
     final shown = (_hour ?? openHour(hours, _time)).clamp(0, hours.length - 1);
     final quarters = hours[shown].times;
+    final quick = quickTimes(freeTimes(_slots));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // The soonest free times first: most people take one of these in a single tap.
+        if (quick.isNotEmpty) ...[
+          Text(tr('Quickest times'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (var i = 0; i < 3; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: i < quick.length
+                      ? _TimeCell(
+                          label: clock(quick[i]),
+                          free: true,
+                          selected: _time == quick[i],
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setState(() {
+                              _time = quick[i];
+                              _hour = null;
+                            });
+                          },
+                        )
+                      : const SizedBox(height: 40),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(tr('Or pick another time'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+          const SizedBox(height: 8),
+        ],
         // Row 1: the hours, swiped sideways. Row 2: that hour's 15-minute times.
         SizedBox(
           height: 58,

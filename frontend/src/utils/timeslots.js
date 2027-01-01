@@ -58,6 +58,16 @@ export function picked(menu, ids) {
 }
 
 /** The free start times of GET /places/:id/slots. */
+// The soonest free times to offer first, at least gapMinutes apart (same as the app).
+export function quickTimes(free, count = 3, gapMinutes = 60) {
+    const minutes = (t) => { const [h, m] = String(t).split(':'); return (Number(h) || 0) * 60 + (Number(m) || 0) }
+    const out = []
+    for (const t of free || []) {
+        if (out.length >= count) break
+        if (!out.length || minutes(t) - minutes(out.at(-1)) >= gapMinutes) out.push(t)
+    }
+    return out
+}
 export const freeTimes = (reply) => (Array.isArray(reply?.times) ? reply.times.filter(t => t?.free === true).map(t => String(t.time)) : [])
 
 /** Every start time of GET /places/:id/slots, free or already taken. */

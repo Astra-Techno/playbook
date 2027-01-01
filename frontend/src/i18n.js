@@ -23,6 +23,8 @@ const TA = {
     'Dinner': 'இரவு உணவு',
     'Full day': 'முழு நாள்',
     'Other time': 'வேறு நேரம்',
+    'Quickest times': 'விரைவான நேரங்கள்',
+    'Or pick another time': 'அல்லது வேறு நேரத்தைத் தேர்ந்தெடுக்கவும்',
     'KoCourt: book anything near you': 'KoCourt: அருகில் உள்ள எதையும் முன்பதிவு செய்யுங்கள்',
     'Book anything near you': 'அருகில் உள்ள எதையும் முன்பதிவு செய்யுங்கள்',
     'Thanks for your review!': 'உங்கள் மதிப்பாய்வுக்கு நன்றி!',

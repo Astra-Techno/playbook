@@ -1160,6 +1160,8 @@ const playerTamil = <String, String>{
   'Dinner': 'இரவு உணவு',
   'Full day': 'முழு நாள்',
   'Other time': 'வேறு நேரம்',
+  'Quickest times': 'விரைவான நேரங்கள்',
+  'Or pick another time': 'அல்லது வேறு நேரத்தைத் தேர்ந்தெடுக்கவும்',
   'Tax and accounts': 'வரி மற்றும் கணக்குகள்',
   'Team name (optional)': 'அணியின் பெயர் (விருப்பம்)',
   'Teams': 'அணிகள்',

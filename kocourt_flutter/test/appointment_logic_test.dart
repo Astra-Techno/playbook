@@ -219,4 +219,10 @@ void main() {
     expect(bookByLine({'latest_start': null}), isNull);
     expect(bookByLine(null), isNull);
   });
+
+  test('quickest times are the soonest free ones, an hour apart', () {
+    expect(quickTimes(['10:00', '10:15', '10:30', '11:00', '11:15', '13:45', '15:00']), ['10:00', '11:00', '13:45']);
+    expect(quickTimes(['18:30']), ['18:30']);
+    expect(quickTimes(const []), isEmpty);
+  });
 }

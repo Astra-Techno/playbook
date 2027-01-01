@@ -11,7 +11,7 @@ import { useToastStore } from '../../stores/toast'
 import { rupees, clock, clockRange } from '../../utils/format'
 import { savedSpot } from '../../utils/where'
 import {
-    maxServices, menuOf, closedDaysOf, bookingDays, firstOpenDay, picked, freeTimes, slotHours, openHour, noTimesReason,
+    maxServices, menuOf, closedDaysOf, bookingDays, firstOpenDay, picked, freeTimes, quickTimes, slotHours, openHour, noTimesReason,
     bookBody, windowsOf, noWindowsReason, reach, reachLine, addressError, visitBookBody, durationWord, ymd,
     isDropOff, offersPickup, readyAbout, isTokenClinic, tokenDaysAhead, tokenSessions, tokenSessionLine, tokenBody, peopleOf, withWhom, prepNotes, bookByLine, urgentOf, repeatsOffered, urgentLine, repeatWord,
 } from '../../utils/timeslots'
@@ -68,6 +68,7 @@ const hours = computed(() => (props.visit ? [] : slotHours(reply.value)))
 const hourPick = ref(null) // index of the hour shown; null opens one with free times
 const shownHour = computed(() => Math.min(Math.max(hourPick.value ?? openHour(hours.value, time.value), 0), Math.max(hours.value.length - 1, 0)))
 const quarters = computed(() => hours.value[shownHour.value]?.times || [])
+const quick = computed(() => (props.visit ? [] : quickTimes(freeTimes(reply.value))))
 const freeWord = (n) => (n ? `${n} ${t('free')}` : t('Full'))
 const windows = computed(() => windowsOf(reply.value))
 const reason = computed(() => (props.visit ? noWindowsReason(reply.value) : noTimesReason(reply.value)))
@@ -106,6 +107,8 @@ async function loadTimes() {
 watch([ids, day, person], loadTimes)
 watch(day, () => { session.value = null })
 if (tokens.value) loadTimes()
+// Only one thing on the menu: it is already chosen, so the free times show at once.
+else if (menu.value.length === 1 && menu.value[0]?.id != null) ids.value = [menu.value[0].id]
 
 function next() {
     if (!auth.isLoggedIn) { router.push({ path: '/login', query: { back: route.fullPath } }); return }
@@ -246,6 +249,17 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
                 </div>
             </template>
             <template v-else>
+                <!-- The soonest free times first: most people take one of these in a single tap. -->
+                <template v-if="quick.length">
+                    <p class="mb-2 text-[13px] font-bold text-on-surface-variant">{{ t('Quickest times') }}</p>
+                    <div class="mb-3.5 grid grid-cols-3 gap-2">
+                        <button v-for="q in quick" :key="q" type="button" :aria-pressed="time === q"
+                            class="h-10 rounded-[10px] border text-[13.5px] font-semibold tabular-nums transition-colors"
+                            :class="time === q ? 'border-primary bg-primary text-white' : 'border-[#E3DCCD] bg-white text-on-surface'"
+                            @click="time = q; hourPick = null">{{ clock(q) }}</button>
+                    </div>
+                    <p class="mb-2 text-[13px] font-bold text-on-surface-variant">{{ t('Or pick another time') }}</p>
+                </template>
                 <!-- Row 1: the hours, swiped sideways. Row 2: that hour's 15-minute times. -->
                 <div class="scrollbar-hide -mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
                     <button v-for="(h, i) in hours" :key="h.hour" type="button" :aria-pressed="i === shownHour"

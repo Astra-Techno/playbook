@@ -251,6 +251,21 @@ List<String> freeTimes(Object? reply) {
   ];
 }
 
+/// The soonest free times to offer first, at least [gapMinutes] apart, so one tap books
+/// "the next free time" without swiping through the hours.
+List<String> quickTimes(List<String> free, {int count = 3, int gapMinutes = 60}) {
+  int minutes(String t) {
+    final p = t.split(':');
+    return (int.tryParse(p.first) ?? 0) * 60 + (p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0);
+  }
+  final out = <String>[];
+  for (final t in free) {
+    if (out.length >= count) break;
+    if (out.isEmpty || minutes(t) - minutes(out.last) >= gapMinutes) out.add(t);
+  }
+  return out;
+}
+
 /// Free times by part of the day, keeping only parts that have some.
 List<(String, List<String>)> timeGroups(List<String> times) {
   int hour(String t) => int.tryParse(t.split(':').first) ?? 0;
