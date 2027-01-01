@@ -101,7 +101,7 @@ class _FeedScreenState extends State<FeedScreen> {
     final where = post['court_name'] != null ? ' at ${post['court_name']}' : '';
     await SharePlus.instance.share(ShareParams(
       text: [
-        trf('{0} on KoCourt{1}:', [who, where]),
+        trf('{0} on Reservd{1}:', [who, where]),
         text.isEmpty ? tr('See the post') : text,
         'https://www.kocourt.com/feed/${post['id']}',
       ].join('\n'),

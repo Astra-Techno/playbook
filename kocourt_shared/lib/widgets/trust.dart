@@ -95,7 +95,7 @@ class CancelSteps extends StatelessWidget {
           ],
           const SizedBox(height: 12),
           Text(
-            _t('Refunds go back to how you paid, in 5–7 days. The KoCourt fee comes back only on a full refund. If the place cancels, everything comes back.'),
+            _t('Refunds go back to how you paid, in 5–7 days. The Reservd fee comes back only on a full refund. If the place cancels, everything comes back.'),
             style: const TextStyle(fontSize: 12.5, height: 1.4, color: AppColors.textSecondary),
           ),
         ],
@@ -273,19 +273,19 @@ class _TrustSheetState extends State<_TrustSheet> {
     final booked = t['booked_month'] is num ? (t['booked_month'] as num).toInt() : 0;
     final rows = <(IconData, Color, Color, String, String)>[
       if (verified)
-        (Icons.verified_rounded, AppColors.amber, AppColors.cream, _t('Verified by KoCourt'),
-            d == null ? _t('KoCourt checked this place.') : _t('KoCourt checked this place on {0}.', ['${d.day} ${_t(_monthNames[d.month - 1])} ${d.year}'])),
+        (Icons.verified_rounded, AppColors.amber, AppColors.cream, _t('Verified by Reservd'),
+            d == null ? _t('Reservd checked this place.') : _t('Reservd checked this place on {0}.', ['${d.day} ${_t(_monthNames[d.month - 1])} ${d.year}'])),
       if (rating != null && reviews > 0)
         (Icons.star_outline_rounded, AppColors.warningDark, AppColors.cream, _t('{0} from {1} people who came here', [rating, reviews]),
-            _t('Only people who booked through KoCourt can rate.'))
+            _t('Only people who booked through Reservd can rate.'))
       else
-        (Icons.star_outline_rounded, AppColors.warningDark, AppColors.cream, _t('No ratings yet'), _t('Only people who booked through KoCourt can rate.')),
+        (Icons.star_outline_rounded, AppColors.warningDark, AppColors.cream, _t('No ratings yet'), _t('Only people who booked through Reservd can rate.')),
       if (booked > 0)
         (Icons.calendar_today_rounded, AppColors.primary, AppColors.creamDeep, booked == 1 ? _t('Booked once this month') : _t('Booked {0} times this month', [booked]),
-            _t('On KoCourt, by people near you.')),
+            _t('On Reservd, by people near you.')),
       (Icons.lock_outline_rounded, AppColors.secondary, const Color(0xFFE6F4EE), _t('Your money is safe'),
-          _t('You pay through KoCourt. If the place cancels, all of it comes back.')),
-      (Icons.chat_bubble_outline_rounded, AppColors.primary, AppColors.creamDeep, _t('Help when you need it'), _t('Chat with KoCourt about any booking.')),
+          _t('You pay through Reservd. If the place cancels, all of it comes back.')),
+      (Icons.chat_bubble_outline_rounded, AppColors.primary, AppColors.creamDeep, _t('Help when you need it'), _t('Chat with Reservd about any booking.')),
     ];
     return [
       for (final (i, r) in rows.indexed) ...[

@@ -6,7 +6,7 @@ require_once __DIR__ . '/Notify.php';
 
 /**
  * Licence checks (docs/services/LICENCES.md). Kinds marked 'licence' in BusinessCategory
- * (electricians, pest control, health care) stay hidden from customers until a KoCourt admin
+ * (electricians, pest control, health care) stay hidden from customers until a Reservd admin
  * has approved the business's licence or registration, and hide again when it runs out.
  *
  * The business sends the number, the name on it, who issued it, its end date and a photo or PDF
@@ -331,7 +331,7 @@ final class LicenceCheck
                 throw $e;
             }
             Notify::once($db, (int)$r['owner_id'], 'licence', 'Licence approved',
-                "{$r['place']} can now be found and booked on KoCourt. Customers see that your licence was checked.", $courtId, "licence-approved:$id", ['court_id' => (string)$courtId]);
+                "{$r['place']} can now be found and booked on Reservd. Customers see that your licence was checked.", $courtId, "licence-approved:$id", ['court_id' => (string)$courtId]);
         } elseif ($action === 'reject' || $action === 'revoke') {
             if ($reason === '' || mb_strlen($reason) > 300) throw new InvalidArgumentException('Say what is wrong, so the business can fix it (up to 300 letters)');
             $from = $action === 'reject' ? self::PENDING : self::APPROVED;

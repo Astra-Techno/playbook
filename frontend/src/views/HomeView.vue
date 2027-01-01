@@ -587,7 +587,7 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                 <div class="flex items-center justify-between mb-3">
                     <div>
                         <h2 class="text-[17px] font-extrabold text-on-surface">{{ t('Also Nearby') }}</h2>
-                        <p class="text-[11px] text-outline font-medium mt-0.5">{{ t('Not on KoCourt yet — show your interest') }}</p>
+                        <p class="text-[11px] text-outline font-medium mt-0.5">{{ t('Not on Reservd yet — show your interest') }}</p>
                     </div>
                     <span class="text-[10px] font-black bg-amber-100 text-ending px-2.5 py-1 rounded-full uppercase tracking-wide">
                         {{ t('Coming Soon') }}
@@ -623,7 +623,7 @@ watch(selectedRadius, () => { if (userLat.value && userLng.value) fetchVenues() 
                             <div class="absolute top-4 left-4 z-10">
                                 <span class="bg-black/70 backdrop-blur text-white text-[9px] font-extrabold px-3.5 py-1.5 rounded-full tracking-widest uppercase flex items-center gap-1.5">
                                     <Lock :size="9" :stroke-width="3" />
-                                    {{ t('Not on KoCourt yet') }}
+                                    {{ t('Not on Reservd yet') }}
                                 </span>
                             </div>
 

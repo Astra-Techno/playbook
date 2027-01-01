@@ -216,7 +216,7 @@ const debugSendTestPush = async () => {
                 'X-App-Token': APPIFY_TOKEN,
             },
             body: JSON.stringify({
-                title: '🔔 KoCourt Push Test',
+                title: '🔔 Reservd Push Test',
                 body: `Hello ${auth.user?.name || 'User'}! Push notifications are working.`,
                 url: window.location.origin,
             }),
@@ -237,7 +237,7 @@ const debugSendTestPush = async () => {
 // The customer app's Profile: the account first, then the business (on the website a
 // business is run from here too), then help.
 const menuGroups = computed(() => [
-    ...(auth.isAdminTeam ? [{ group: 'KoCourt', items: [{ label: 'Admin dashboard', icon: Shield, action: () => router.push('/admin') }] }] : []),
+    ...(auth.isAdminTeam ? [{ group: 'Reservd', items: [{ label: 'Admin dashboard', icon: Shield, action: () => router.push('/admin') }] }] : []),
     {
         group: 'Your account',
         items: [
@@ -311,7 +311,7 @@ const deleteAccount = async () => {
             <div class="rounded-[22px] border border-outline-variant bg-white p-4">
                 <div class="flex items-start gap-3">
                     <div class="min-w-0 flex-1">
-                        <p class="text-[11px] font-extrabold uppercase tracking-[1px] text-primary">{{ t('KoCourt member') }}</p>
+                        <p class="text-[11px] font-extrabold uppercase tracking-[1px] text-primary">{{ t('Reservd member') }}</p>
                         <div v-if="!editingName" class="flex items-center gap-1.5">
                             <h1 class="truncate font-display text-[22px] font-black leading-tight text-on-surface">{{ auth.user?.name }}</h1>
                             <button type="button" :aria-label="t('Edit name')" @click="startEditName" class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-container">
@@ -414,7 +414,7 @@ const deleteAccount = async () => {
             </div>
 
             <p @click="tapVersion" class="text-center text-xs text-outline py-6 select-none cursor-default">
-                KoCourt v1.0 · Sports, Gym &amp; Club Booking
+                Reservd v1.0 · Sports, Gym &amp; Club Booking
                 <span v-if="debugTaps > 0 && !showDebug" class="text-outline">({{ 5 - debugTaps }} more)</span>
             </p>
 

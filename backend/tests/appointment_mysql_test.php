@@ -76,8 +76,8 @@ $setup = PlaceSetup::save($db, $court(), $owner, ['category' => 'salon', 'at_onc
 check($setup['appointment']['at_once'] === 2 && $setup['appointment']['open_time'] === '09:00' && $setup['appointment']['closed_days'] === [$closedDay], 'setup: chairs, hours, closed day');
 check($setup['ready'] === ['menu'], 'not ready without a menu');
 // A dentist sets up like any appointment business, but stays hidden until its registration is checked.
-// The business type is fixed once listed; the KoCourt team changes it.
-$kocourt = ['id' => $owner['id'], 'name' => 'KoCourt team', 'role' => 'admin'];
+// The business type is fixed once listed; the Reservd team changes it.
+$kocourt = ['id' => $owner['id'], 'name' => 'Reservd team', 'role' => 'admin'];
 $dentist = PlaceSetup::save($db, $court(), $kocourt, ['category' => 'dentist', 'at_once' => 1]);
 check(in_array('licence', $dentist['ready'], true) && $dentist['licence']['state'] === 'none' && !$dentist['licence']['cleared'], 'a dentist waits for the registration check');
 check(!VenuePublicationPolicy::visible($court()), 'and customers cannot find it meanwhile');

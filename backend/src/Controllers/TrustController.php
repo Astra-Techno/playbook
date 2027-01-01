@@ -10,7 +10,7 @@ require_once __DIR__ . '/../DayBooking.php';
  *   GET    /places/{id}/trust          why a customer can trust this place
  *   GET    /help                       (signed in) my help chats
  *   POST   /help                       (signed in) {topic, message, booking_id?, court_id?} → chat
- *   GET    /help/inbox?court_id&status (KoCourt team or business) chats to answer
+ *   GET    /help/inbox?court_id&status (Reservd team or business) chats to answer
  *   GET    /help/{id}                  the chat with its messages, booking and refund
  *   POST   /help/{id}/messages         {message}
  *   POST   /help/{id}/solved           {solved} (the customer)

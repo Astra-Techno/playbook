@@ -1,6 +1,6 @@
 <script setup>
 // Help inbox (step 6, docs/trust/TRUST.md): customers' help chats, open ones first. Pick one to
-// read it with its booking and refund, and answer as KoCourt help. Admin pages stay English.
+// read it with its booking and refund, and answer as Reservd help. Admin pages stay English.
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
@@ -48,7 +48,7 @@ const send = async () => {
     } catch (e) { toast.error(e.response?.data?.message || 'Could not send') }
     finally { sending.value = false }
 }
-const who = (m) => (m.side === 'customer' ? m.name || 'Customer' : m.side === 'kocourt' ? 'KoCourt help' : chat.value?.court_name || 'The place')
+const who = (m) => (m.side === 'customer' ? m.name || 'Customer' : m.side === 'kocourt' ? 'Reservd help' : chat.value?.court_name || 'The place')
 const money = (v) => `₹${Number(v || 0).toLocaleString('en-IN')}`
 </script>
 
@@ -106,7 +106,7 @@ const money = (v) => `₹${Number(v || 0).toLocaleString('en-IN')}`
                     </div>
                 </div>
                 <form class="flex items-end gap-2 border-t border-slate-100 p-3" @submit.prevent="send">
-                    <textarea v-model="reply" rows="2" maxlength="2000" aria-label="Answer" placeholder="Answer as KoCourt help. The customer gets a notification."
+                    <textarea v-model="reply" rows="2" maxlength="2000" aria-label="Answer" placeholder="Answer as Reservd help. The customer gets a notification."
                         class="min-h-[44px] flex-1 resize-y rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-slate-400 focus:outline-none" />
                     <button type="submit" class="btn-dark" :disabled="!reply.trim() || sending">
                         <Loader2 v-if="sending" :size="16" class="animate-spin" /><Send v-else :size="16" /> Send

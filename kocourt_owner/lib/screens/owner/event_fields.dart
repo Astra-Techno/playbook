@@ -140,7 +140,7 @@ String? eventApprovalLabel(Map<String, dynamic> event) {
   final waiting = '${event['status']}' == 'published' &&
       '${event['visibility'] ?? 'public'}' == 'public' &&
       '${event['verified_at'] ?? ''}'.isEmpty;
-  return waiting ? 'Waiting for KoCourt approval' : null;
+  return waiting ? 'Waiting for Reservd approval' : null;
 }
 
 /// "YYYY-MM-DD HH:MM:SS" for a picked day and time.

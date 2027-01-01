@@ -18,8 +18,8 @@ require_once __DIR__ . '/../HomeCards.php';
  *
  *   GET /explore/sections?lat&lng   every section, in menu order: [{key, label, label_ta, count, unlisted,
  *                                   kinds: [{key, label, label_ta, count}]}]. count and kinds: businesses
- *                                   on KoCourt near the customer; unlisted: places found on Google Maps
- *                                   near them that are not on KoCourt yet (from what is stored).
+ *                                   on Reservd near the customer; unlisted: places found on Google Maps
+ *                                   near them that are not on Reservd yet (from what is stored).
  *   GET /explore/near?lat&lng       Home's rows across every kind of business near the customer:
  *                                   popular: the best rated and nearest, at most 2 a section
  *                                   free_now: places and services with room today, soonest first
@@ -78,8 +78,8 @@ class ExploreController
     }
 
     /**
-     * Every section. Each has its businesses on KoCourt near ($lat, $lng) (all of them when no
-     * location is known), and the count of Google Maps places near them that are not on KoCourt.
+     * Every section. Each has its businesses on Reservd near ($lat, $lng) (all of them when no
+     * location is known), and the count of Google Maps places near them that are not on Reservd.
      * A section with neither still shows: its landing searches Google the first time it opens.
      */
     public static function sections(PDO $db, ?float $lat, ?float $lng): array

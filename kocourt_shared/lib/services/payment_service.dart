@@ -681,10 +681,10 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                           _row(_t('GST'), price['venue']['tax']),
                           // Points pay toward the fee and its GST together, so the fee shows as one line then.
                           if (pointsPaise > 0) ...[
-                            _row(_t('KoCourt fee with GST'), _paise(price['fee']['total']) + pointsPaise),
-                            _row(_t('KoCourt points'), pointsPaise, minus: true),
+                            _row(_t('Reservd fee with GST'), _paise(price['fee']['total']) + pointsPaise),
+                            _row(_t('Reservd points'), pointsPaise, minus: true),
                           ] else ...[
-                            _row(_t('KoCourt fee'), price['fee']['base']),
+                            _row(_t('Reservd fee'), price['fee']['base']),
                             _row(_t('GST on fee'), price['fee']['tax']),
                           ],
                           const Padding(padding: EdgeInsets.symmetric(vertical: 4), child: Divider(height: 1, color: AppColors.playerBorder)),

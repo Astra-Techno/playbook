@@ -13,7 +13,7 @@ class CourtPhotoController {
             return;
         }
         $db   = Database::getConnection();
-        // A photo waiting for KoCourt's approval shows only to the owner, marked as waiting.
+        // A photo waiting for Reservd's approval shows only to the owner, marked as waiting.
         $viewer = Auth::user();
         $own = $db->prepare('SELECT owner_id FROM courts WHERE id = ?');
         $own->execute([$court_id]);
@@ -53,7 +53,7 @@ class CourtPhotoController {
             return;
         }
 
-        // Once the business is listed, a new photo shows after KoCourt approves it.
+        // Once the business is listed, a new photo shows after Reservd approves it.
         require_once __DIR__ . '/../ChangeRequests.php';
         $waits = ChangeRequests::needed($court);
         $stmt = $db->prepare(
@@ -63,7 +63,7 @@ class CourtPhotoController {
         $newId = (int)$db->lastInsertId();
         if ($waits) ChangeRequests::forPhoto($db, $court, $owner_id);
         http_response_code(201);
-        echo json_encode(['message' => $waits ? 'Photo added. It shows once KoCourt approves it.' : 'Photo added.', 'id' => $newId, 'pending' => $waits]);
+        echo json_encode(['message' => $waits ? 'Photo added. It shows once Reservd approves it.' : 'Photo added.', 'id' => $newId, 'pending' => $waits]);
     }
 
     // DELETE /api/court-photos/:id

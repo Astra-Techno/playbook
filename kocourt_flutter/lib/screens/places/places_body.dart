@@ -324,7 +324,7 @@ class _PlacesBodyState extends State<PlacesBody> {
                             : _appointments
                             ? (_visits ? tr('None of these work on that day. Try another day.') : tr('None of these open on that day. Try another day.'))
                             : trf('No {0} match. Try another date or fewer filters.', [_tab(_kind).toLowerCase()]))
-                      : trf('No {0} on KoCourt near you yet.', [_tab(_kind).toLowerCase()]),
+                      : trf('No {0} on Reservd near you yet.', [_tab(_kind).toLowerCase()]),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: AppColors.textSecondary, fontSize: 15),
                 ),

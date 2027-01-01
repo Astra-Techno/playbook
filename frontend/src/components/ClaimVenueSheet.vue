@@ -107,7 +107,7 @@ const submit = async () => {
                             <div>
                                 <p class="text-[10px] font-black text-on-surface uppercase tracking-wider">{{ t('Claim this Venue') }}</p>
                                 <h3 class="text-base font-extrabold text-on-surface leading-tight">
-                                    {{ submitted ? t('Claim Submitted!') : t('List on KoCourt') }}
+                                    {{ submitted ? t('Claim Submitted!') : t('List on Reservd') }}
                                 </h3>
                             </div>
                             <button @click="close" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">

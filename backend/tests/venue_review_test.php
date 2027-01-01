@@ -44,7 +44,7 @@ $other = ['id' => 5, 'role' => 'user'];
 $row = fn(int $id) => VenuePublicationPolicy::load($db, $id);
 
 // The owner's confirm sends a ready venue for review in the background.
-check(VenuePublication::afterSetupConfirmed($db, 1) === 'pending_review', 'a confirmed, ready setup goes for KoCourt’s check');
+check(VenuePublication::afterSetupConfirmed($db, 1) === 'pending_review', 'a confirmed, ready setup goes for Reservd’s check');
 check(VenuePublication::afterSetupConfirmed($db, 2) === 'draft', 'a setup without a map pin stays a draft');
 // The confirm stamps today's date; pin it so the first-week count below doesn't depend on when the test runs.
 $db->exec("UPDATE courts SET setup_confirmed_at = '2026-12-19 10:00:00' WHERE id = 1");
@@ -55,7 +55,7 @@ check(VenuePublication::status($db, $row(1), '2026-12-21')['first_week_day'] ===
 check(failsWith(fn() => VenuePublication::submit($db, $owner, 2)) === 'NOT_READY', 'a venue that is not ready cannot be sent for review');
 
 // Only the owner, and only an approved venue.
-check(failsWith(fn() => VenuePublication::publish($db, $owner, 1)) === 'NOT_APPROVED', 'Start taking bookings waits for KoCourt’s check');
+check(failsWith(fn() => VenuePublication::publish($db, $owner, 1)) === 'NOT_APPROVED', 'Start taking bookings waits for Reservd’s check');
 check(!VenuePublicationPolicy::visible($row(1)), 'a venue under review is still private');
 check(failsWith(fn() => VenuePublication::review($db, $owner, 1, 'approve')) === 'FORBIDDEN', 'an owner cannot approve their own venue');
 check(failsWith(fn() => VenuePublication::review($db, $admin, 1, 'request_changes')) === 'REASON_REQUIRED', 'asking for changes needs a reason');

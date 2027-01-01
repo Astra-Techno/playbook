@@ -1,5 +1,5 @@
 <script setup>
-// Sample offers (step 6): put KoCourt's starter set of offers on places the admin picks, so
+// Sample offers (step 6): put Reservd's starter set of offers on places the admin picks, so
 // customers see offers working before businesses add their own. They are real discounts while
 // they run, are marked as samples, end by themselves, and one button ends them all.
 import { ref, computed, onMounted } from 'vue'
@@ -67,7 +67,7 @@ const endAll = async () => {
                 <li>₹50 off a customer's first visit</li>
                 <li>Every 6th game free (a stamp card)</li>
             </ul>
-            <p class="mt-2 text-slate-500">They are real discounts while they run, are marked as samples, and end by themselves after {{ days }} days. KoCourt pays nothing extra: the business gives the discount. Ask the business first.</p>
+            <p class="mt-2 text-slate-500">They are real discounts while they run, are marked as samples, and end by themselves after {{ days }} days. Reservd pays nothing extra: the business gives the discount. Ask the business first.</p>
         </section>
 
         <section class="rounded-xl border border-slate-200 bg-white shadow-sm">

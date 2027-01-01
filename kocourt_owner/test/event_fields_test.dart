@@ -139,7 +139,7 @@ void main() {
   });
 
   test('approval label only for a published public event not yet approved', () {
-    expect(eventApprovalLabel({'status': 'published', 'visibility': 'public', 'verified_at': null}), 'Waiting for KoCourt approval');
+    expect(eventApprovalLabel({'status': 'published', 'visibility': 'public', 'verified_at': null}), 'Waiting for Reservd approval');
     expect(eventApprovalLabel({'status': 'published', 'visibility': 'public', 'verified_at': '2026-11-30 10:00:00'}), isNull);
     expect(eventApprovalLabel({'status': 'draft', 'visibility': 'public', 'verified_at': null}), isNull);
     expect(eventApprovalLabel({'status': 'published', 'visibility': 'private', 'verified_at': null}), isNull);

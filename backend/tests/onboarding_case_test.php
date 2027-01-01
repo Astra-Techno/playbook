@@ -85,7 +85,7 @@ check(failsWith(fn() => OnboardingCase::loadFor($db, (int)$case['id'], $stranger
 $again = OnboardingCase::create($db, $execA, ['owner_phone' => '9876543210', 'place_id' => 40]);
 check((int)$again['id'] === (int)$case['id'], 'a double tap on Create returns the same case');
 check(failsWith(fn() => OnboardingCase::create($db, $execA, ['owner_phone' => '98765'])) === 'OWNER_PHONE_INVALID', 'a short owner number is refused');
-check(failsWith(fn() => OnboardingCase::create($db, $execA, ['owner_phone' => '9111111111', 'place_id' => 41])) === 'VENUE_ALREADY_ON_KOCOURT', 'a venue already on KoCourt cannot get a new case');
+check(failsWith(fn() => OnboardingCase::create($db, $execA, ['owner_phone' => '9111111111', 'place_id' => 41])) === 'VENUE_ALREADY_ON_KOCOURT', 'a venue already on Reservd cannot get a new case');
 $self = OnboardingCase::create($db, $other, ['name' => 'My own turf']);
 check($self['source'] === 'self' && $self['intended_owner_phone'] === '9000000006', 'an owner can start a self-service setup for their own number');
 check(count(OnboardingCase::listFor($db, $execA)) === 1 && count(OnboardingCase::listFor($db, $admin)) === 2, 'lists stay inside each person’s scope');

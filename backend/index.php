@@ -25,7 +25,7 @@ set_exception_handler(function (Throwable $e) use ($_debug) {
         header('Content-Type: application/json; charset=UTF-8');
     }
     // Never show users raw database or PHP errors; log them for us instead.
-    error_log('[KoCourt] ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+    error_log('[Reservd] ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
     $payload = ['status' => 'error', 'message' => $_debug ? $e->getMessage() : 'Something went wrong. Please try again.'];
     if ($_debug) {
         $payload['exception'] = get_class($e);
@@ -53,7 +53,7 @@ register_shutdown_function(function () use ($_debug) {
             http_response_code(500);
             header('Content-Type: application/json; charset=UTF-8');
         }
-        error_log('[KoCourt] fatal: ' . $err['message'] . ' @ ' . $err['file'] . ':' . $err['line']);
+        error_log('[Reservd] fatal: ' . $err['message'] . ' @ ' . $err['file'] . ':' . $err['line']);
         $payload = ['status' => 'error', 'message' => $_debug ? 'Fatal error: ' . $err['message'] : 'Something went wrong. Please try again.'];
         if ($_debug) {
             $payload['file'] = str_replace(__DIR__, '', $err['file']);
@@ -159,7 +159,7 @@ if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'home-cards') {
     (new HomeCardController())->handle($seg); exit();
 }
 
-// Changes to listed businesses wait for the KoCourt team
+// Changes to listed businesses wait for the Reservd team
 if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'change-requests') {
     require_once __DIR__ . '/src/Controllers/ChangeRequestController.php';
     (new ChangeRequestController())->admin($seg); exit();
@@ -242,7 +242,7 @@ if (in_array($seg[0] ?? '', ['search', 'watches'], true)
     require_once __DIR__ . '/src/Controllers/DiscoveryController.php';
     (new DiscoveryController())->handle($seg); exit();
 }
-// Offers and loyalty: a business's offers, stamp cards, KoCourt points and invites
+// Offers and loyalty: a business's offers, stamp cards, Reservd points and invites
 if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && $seg[2] === 'offers') {
     require_once __DIR__ . '/src/Controllers/OfferController.php';
     (new OfferController())->forPlace((int)$seg[1], $seg); exit();
@@ -942,7 +942,7 @@ if (isset($seg[0]) && $seg[0] === 'place-photo') {
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT        => 10,
         CURLOPT_SSL_VERIFYPEER => true,
-        CURLOPT_USERAGENT      => 'KoCourt/1.0',
+        CURLOPT_USERAGENT      => 'Reservd/1.0',
     ]);
     $resp     = curl_exec($ch);
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -993,7 +993,7 @@ if (isset($seg[0], $seg[1]) && $seg[0] === 'nearby-places' && $seg[1] === 'test'
 
     $query = '[out:json][timeout:15];(node["name"~"sports|court|ground|gym|badminton|cricket",i](around:10000,'.$lat.','.$lng.'););out center 5;';
     $ch3 = curl_init('https://overpass-api.de/api/interpreter');
-    curl_setopt_array($ch3, [CURLOPT_RETURNTRANSFER=>true,CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>'data='.urlencode($query),CURLOPT_TIMEOUT=>15,CURLOPT_USERAGENT=>'KoCourt/1.0']);
+    curl_setopt_array($ch3, [CURLOPT_RETURNTRANSFER=>true,CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>'data='.urlencode($query),CURLOPT_TIMEOUT=>15,CURLOPT_USERAGENT=>'Reservd/1.0']);
     $ovResp = curl_exec($ch3); $ovCode = curl_getinfo($ch3, CURLINFO_HTTP_CODE); curl_close($ch3);
     $ovData = json_decode($ovResp, true);
     $result['overpass'] = ['http_code'=>$ovCode,'count'=>count($ovData['elements'] ?? []),'preview'=>array_slice($ovData['elements'] ?? [], 0, 3)];
@@ -1262,7 +1262,7 @@ if (isset($seg[0]) && $seg[0] === 'admin') {
                 'Accept: application/vnd.github.v3+json',
                 "Authorization: Bearer {$token}",
                 'Content-Type: application/json',
-                'User-Agent: KoCourt-Admin/1.0',
+                'User-Agent: Reservd-Admin/1.0',
             ],
         ]);
         $response = curl_exec($ch);
@@ -1289,7 +1289,7 @@ if (isset($seg[0]) && $seg[0] === 'admin') {
             CURLOPT_HTTPHEADER => [
                 'Accept: application/vnd.github.v3+json',
                 "Authorization: Bearer {$token}",
-                'User-Agent: KoCourt-Admin/1.0',
+                'User-Agent: Reservd-Admin/1.0',
             ],
         ]);
         $response = curl_exec($ch);

@@ -84,7 +84,7 @@ class _VisitConfirmSheetState extends State<VisitConfirmSheet> {
       if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
       if (!mounted) return;
       if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
-        context.toastError(tr('Allow location for KoCourt in your phone settings, or book from Home with your area chosen.'));
+        context.toastError(tr('Allow location for Reservd in your phone settings, or book from Home with your area chosen.'));
         setState(() => _locating = false);
         return;
       }

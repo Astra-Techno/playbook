@@ -3,7 +3,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import '../screens/notifications/notification_groups.dart';
 import 'lang.dart';
 
-/// Push for customers: customer notices only (business ones go to KoCourt Partner). A push that
+/// Push for customers: customer notices only (business ones go to Reservd Partner). A push that
 /// arrives while the app is open shows as a banner with Open, and the bell's count refreshes.
 class PlayerPush {
   static void start(GoRouter router, AuthProvider auth, {ToastProvider? toast, NotificationsProvider? bell}) {

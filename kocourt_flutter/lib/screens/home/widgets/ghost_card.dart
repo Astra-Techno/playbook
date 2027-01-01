@@ -9,7 +9,7 @@ import '../../../core/lang.dart';
 import '../ghost_places.dart';
 import '../ghost_place_screen.dart';
 
-/// A place near the player that isn't on KoCourt yet. It reads as "not bookable"
+/// A place near the player that isn't on Reservd yet. It reads as "not bookable"
 /// (no price, no rating, grey label) but stays useful: call them, get
 /// directions, or ask them to join so it can be booked here next time.
 class GhostRow extends StatelessWidget {
@@ -165,7 +165,7 @@ Future<void> askToJoin(BuildContext context, Map<String, dynamic> place) async {
   final toast = context.read<ToastProvider>();
   final name = tidyPlaceName(place['name']);
   if (!auth.isLoggedIn) {
-    context.push('/login?return=1&reason=${Uri.encodeComponent('Sign in to ask $name to join KoCourt.')}');
+    context.push('/login?return=1&reason=${Uri.encodeComponent('Sign in to ask $name to join Reservd.')}');
     return;
   }
   if (place['user_requested'] != true) await venues.sendInterest(place, auth.userId!);

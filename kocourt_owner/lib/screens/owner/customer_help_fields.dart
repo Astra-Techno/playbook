@@ -30,7 +30,7 @@ String helpRefundStage(String? stage) => switch (stage) {
 /// Who wrote a message, as the business sees it.
 String helpSender(String? side, String? customer) => switch (side) {
       'customer' => (customer ?? '').isEmpty ? ot('Customer') : customer!,
-      'kocourt' => ot('KoCourt help'),
+      'kocourt' => ot('Reservd help'),
       _ => ot('You'),
     };
 

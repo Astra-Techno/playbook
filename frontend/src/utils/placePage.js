@@ -61,7 +61,7 @@ export async function sharePlace(name, path) {
 export function whatsAppLink(phone, name, t) {
     const digits = String(phone || '').replace(/\D/g, '').slice(-10)
     if (digits.length !== 10) return null
-    return `https://wa.me/91${digits}?text=${encodeURIComponent(t('Hi, I found {0} on KoCourt.').replace('{0}', name))}`
+    return `https://wa.me/91${digits}?text=${encodeURIComponent(t('Hi, I found {0} on Reservd.').replace('{0}', name))}`
 }
 
 export function callLink(phone) {

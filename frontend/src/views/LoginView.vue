@@ -112,7 +112,7 @@ const goBack = () => {
     router.push('/')
 }
 
-// Every kind of business on KoCourt, not only sports: the same as the app.
+// Every kind of business on Reservd, not only sports: the same as the app.
 const categories = ['venues', 'events', 'vehicles', 'home', 'beauty', 'health', 'learning', 'sports']
 </script>
 
@@ -125,9 +125,9 @@ const categories = ['venues', 'events', 'vehicles', 'home', 'beauty', 'health', 
             <!-- Compact brand bar -->
             <div class="bg-primary px-5 pb-6" :style="{ paddingTop: 'max(3.5rem, calc(env(safe-area-inset-top, 0px) + 1rem))' }">
                 <div class="flex items-center gap-3 mb-4">
-                    <img src="/logo.png" alt="KoCourt" class="w-10 h-10 rounded-xl object-cover" />
+                    <img src="/logo.png" alt="Reservd" class="w-10 h-10 rounded-xl object-cover" />
                     <div>
-                        <p class="text-white font-extrabold text-base leading-none">KoCourt</p>
+                        <p class="text-white font-extrabold text-base leading-none">Reservd</p>
                         <p class="text-white/60 text-[11px] font-semibold mt-0.5">{{ t('Book anything near you') }}</p>
                     </div>
                 </div>
@@ -166,7 +166,7 @@ const categories = ['venues', 'events', 'vehicles', 'home', 'beauty', 'health', 
                     <RouterLink to="/privacy" class="text-on-surface font-semibold">{{ t('Privacy Policy') }}</RouterLink>
                 </p>
 
-                <!-- What KoCourt is for: every section, decorative, below the fold is fine -->
+                <!-- What Reservd is for: every section, decorative, below the fold is fine -->
                 <div class="flex gap-1.5 mt-8 flex-wrap justify-center">
                     <span v-for="c in categories" :key="c" class="flex items-center gap-1.5 rounded-full py-1 pl-1.5 pr-3 text-[12px] font-bold"
                         :style="{ background: sectionTint(c).bg, color: sectionTint(c).fg }">

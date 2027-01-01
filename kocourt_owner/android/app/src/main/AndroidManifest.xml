@@ -4,10 +4,10 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <application android:enableOnBackInvokedCallback="true"
-        android:label="KoCourt Partner"
+        android:label="Reservd Partner"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
-        <!-- Push notifications: KoCourt's own status bar icon and navy accent. -->
+        <!-- Push notifications: Reservd's own status bar icon and navy accent. -->
         <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_kocourt" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/push_accent" />
         <activity

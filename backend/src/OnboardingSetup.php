@@ -165,7 +165,7 @@ final class OnboardingSetup
             'members' => $members,
             'defaults' => [
                 'payment' => ($schedule['collection'] ?? 'desk') === 'desk_and_online' ? 'Cash or UPI at the desk; online later' : 'Cash or UPI at the desk',
-                'cancellation' => 'Standard KoCourt cancellation terms',
+                'cancellation' => 'Standard Reservd cancellation terms',
                 'visibility' => 'Private: walk-ins and members only until you start taking bookings',
                 'reminders' => 'No messages to members until you turn reminders on',
             ],

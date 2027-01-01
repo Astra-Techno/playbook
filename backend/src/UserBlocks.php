@@ -5,7 +5,7 @@
  *
  * A block works both ways for chat: neither player can start a DM with the
  * other or send a message in a DM they share. Reports are stored for the
- * KoCourt team to review; filing one can also block the player.
+ * Reservd team to review; filing one can also block the player.
  */
 class UserBlocks
 {

@@ -87,7 +87,7 @@ $rows = [];
 for ($i = 1; $i <= 20; $i++) {
     $rows[] = ['name' => "Member P$i", 'phone' => sprintf('92222%05d', $i), 'plan' => $i % 2 ? 'Morning' : 'Evening', 'paid_on' => $day(-5)];
 }
-$rows[0]['phone'] = '91111 00050';                 // already has a KoCourt account
+$rows[0]['phone'] = '91111 00050';                 // already has a Reservd account
 $rows[1]['plan'] = 'mrng';                         // second spelling of Morning
 $rows[2]['still_owes'] = '500';                    // owes money
 $rows[3]['still_owes'] = '300';

@@ -2,7 +2,7 @@
 ///
 /// Public search shows a venue when it is live (`publication_state`), `claim_status` is null or
 /// `approved`, it is not suspended, and the owner has not paused bookings.
-/// `is_verified` is a KoCourt badge. Owners cannot set it.
+/// `is_verified` is a Reservd badge. Owners cannot set it.
 int? asVenueId(dynamic raw) {
   if (raw is int) return raw;
   if (raw is num) return raw.toInt();
@@ -25,7 +25,7 @@ bool venueIsVerified(dynamic value) {
 /// A venue that is not live yet (draft, under review, approved) is private whatever its claim says.
 String venueListingLabel(dynamic claimStatus, {dynamic publicationState}) {
   if (publicationState != null && publicationState != 'live') {
-    return publicationState == 'suspended' ? 'Not listed for customers. KoCourt suspended it.' : 'Not listed for customers yet. It is private until you start taking bookings.';
+    return publicationState == 'suspended' ? 'Not listed for customers. Reservd suspended it.' : 'Not listed for customers yet. It is private until you start taking bookings.';
   }
   switch (claimStatus) {
     case 'pending':
@@ -44,8 +44,8 @@ String venueListingLabel(dynamic claimStatus, {dynamic publicationState}) {
 bool venueIsListed(dynamic claimStatus) => claimStatus == null || claimStatus == 'approved';
 
 String venueVerificationLabel(dynamic isVerified) {
-  if (venueIsVerified(isVerified)) return 'Verified by KoCourt.';
-  return 'Not verified. Only KoCourt can verify a venue.';
+  if (venueIsVerified(isVerified)) return 'Verified by Reservd.';
+  return 'Not verified. Only Reservd can verify a venue.';
 }
 
 Map<String, dynamic> courtPhotoBody({

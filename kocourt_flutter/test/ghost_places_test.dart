@@ -65,7 +65,7 @@ void main() {
       expect(inviteUri('+91 95788 52900', 'Anso').toString(), startsWith('https://wa.me/919578852900?text='));
       expect(inviteUri('+91 4562 230 123', 'Anso').toString(), startsWith('https://wa.me/?text='));
       expect(inviteUri(null, 'Anso').toString(), startsWith('https://wa.me/?text='));
-      expect(Uri.decodeComponent(inviteUri(null, 'Anso').query), contains('book Anso on KoCourt'));
+      expect(Uri.decodeComponent(inviteUri(null, 'Anso').query), contains('book Anso on Reservd'));
     });
   });
 }

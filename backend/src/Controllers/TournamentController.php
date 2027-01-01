@@ -587,7 +587,7 @@ final class TournamentController
             }
         }
 
-        // Venue owners are already checked by KoCourt; other organisers wait for approval.
+        // Venue owners are already checked by Reservd; other organisers wait for approval.
         $trust = $db->prepare('UPDATE tournaments t JOIN courts c ON c.id = t.court_id SET t.verified_at = NOW() WHERE t.id = ? AND c.owner_id = ? AND t.verified_at IS NULL');
         $trust->execute([$id, $userId]);
         $approved = $db->prepare('SELECT verified_at IS NOT NULL FROM tournaments WHERE id = ?');

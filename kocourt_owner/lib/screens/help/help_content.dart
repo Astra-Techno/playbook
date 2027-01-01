@@ -28,12 +28,12 @@ const helpTopics = <HelpTopic>[
     id: 'setup',
     title: HelpLine('Setting up a venue', 'அரங்கத்தை அமைத்தல்'),
     summary: HelpLine(
-      'For the KoCourt executive. One visit of about 30 minutes; the owner spends about 5.',
-      'KoCourt அலுவலருக்கு. சுமார் 30 நிமிட ஒரு வருகை; உரிமையாளருக்கு சுமார் 5 நிமிடம்.',
+      'For the Reservd executive. One visit of about 30 minutes; the owner spends about 5.',
+      'Reservd அலுவலருக்கு. சுமார் 30 நிமிட ஒரு வருகை; உரிமையாளருக்கு சுமார் 5 நிமிடம்.',
     ),
     sections: [
       HelpSection(HelpLine('Before you go', 'செல்வதற்கு முன்'), [
-        HelpLine('Sign in to KoCourt Partner once, and ask the KoCourt admin to add you as an executive.', 'KoCourt Partner-இல் ஒருமுறை உள்நுழையுங்கள்; உங்களை அலுவலராகச் சேர்க்க KoCourt நிர்வாகியிடம் கேளுங்கள்.'),
+        HelpLine('Sign in to Reservd Partner once, and ask the Reservd admin to add you as an executive.', 'Reservd Partner-இல் ஒருமுறை உள்நுழையுங்கள்; உங்களை அலுவலராகச் சேர்க்க Reservd நிர்வாகியிடம் கேளுங்கள்.'),
         HelpLine('Ask the owner if you may photograph the member pages of their ledger.', 'பதிவேட்டின் உறுப்பினர் பக்கங்களைப் புகைப்படம் எடுக்க உரிமையாளரிடம் அனுமதி கேளுங்கள்.'),
         HelpLine('Note the owner’s own mobile number. They sign in with it on their own phone.', 'உரிமையாளரின் சொந்த மொபைல் எண்ணைக் குறித்துக்கொள்ளுங்கள். அவர் அதைக் கொண்டு தனது போனில் உள்நுழைவார்.'),
       ]),
@@ -67,7 +67,7 @@ const helpTopics = <HelpTopic>[
         HelpLine('Terms that ended more than 30 days ago stay in the ledger.', '30 நாட்களுக்கு முன்பே முடிந்த காலங்கள் பதிவேட்டிலேயே இருக்கும்.'),
       ]),
       HelpSection(HelpLine('6. Hand over to the owner (2 to 3 minutes)', '6. உரிமையாளரிடம் ஒப்படைத்தல் (2–3 நிமிடம்)'), [
-        HelpLine('When nothing is missing, ask the owner to sign in to KoCourt Partner on their own phone with the number you entered.', 'எதுவும் குறையாதபோது, நீங்கள் உள்ளிட்ட எண்ணுடன் தனது போனில் KoCourt Partner-இல் உள்நுழையும்படி உரிமையாளரிடம் சொல்லுங்கள்.'),
+        HelpLine('When nothing is missing, ask the owner to sign in to Reservd Partner on their own phone with the number you entered.', 'எதுவும் குறையாதபோது, நீங்கள் உள்ளிட்ட எண்ணுடன் தனது போனில் Reservd Partner-இல் உள்நுழையும்படி உரிமையாளரிடம் சொல்லுங்கள்.'),
         HelpLine('They open “Your venue setup is ready to check”, read the one summary and tap This is correct.', '“உங்கள் அரங்க அமைப்பு சரிபார்க்கத் தயார்” திறந்து, சுருக்கத்தைப் படித்து, இது சரி தட்டுவார்.'),
         HelpLine('If anything is wrong, fix it on your phone while they wait.', 'ஏதாவது தவறாக இருந்தால், அவர் காத்திருக்கும்போதே உங்கள் போனில் சரிசெய்யுங்கள்.'),
         HelpLine('No message goes to any member at this point.', 'இப்போது எந்த உறுப்பினருக்கும் செய்தி போகாது.'),
@@ -89,11 +89,11 @@ const helpTopics = <HelpTopic>[
     sections: [
       HelpSection(HelpLine('While it is private', 'தனிப்பட்டதாக இருக்கும்போது'), [
         HelpLine('Walk-ins, members, the court register and Today’s ledger all work. Customers cannot find the venue yet.', 'நேரில் வருபவர்கள், உறுப்பினர்கள், கோர்ட் பதிவேடு, இன்றைய பதிவேடு அனைத்தும் இயங்கும். வாடிக்கையாளர்கள் இன்னும் அரங்கத்தைக் காண முடியாது.'),
-        HelpLine('KoCourt checks your venue in the background. The venue screen shows what is still needed.', 'KoCourt உங்கள் அரங்கத்தைப் பின்னணியில் சரிபார்க்கிறது. இன்னும் தேவையானவற்றை அரங்கத் திரை காட்டும்.'),
+        HelpLine('Reservd checks your venue in the background. The venue screen shows what is still needed.', 'Reservd உங்கள் அரங்கத்தைப் பின்னணியில் சரிபார்க்கிறது. இன்னும் தேவையானவற்றை அரங்கத் திரை காட்டும்.'),
         HelpLine('If you keep the paper ledger, send one photo of the day’s page each evening.', 'காகிதப் பதிவேட்டைத் தொடர்ந்தால், தினமும் மாலை அன்றைய பக்கத்தின் ஒரு புகைப்படம் அனுப்புங்கள்.'),
       ]),
       HelpSection(HelpLine('Going public', 'பொதுவில் திறத்தல்'), [
-        HelpLine('After KoCourt’s check, the venue screen shows Start taking bookings.', 'KoCourt சரிபார்த்த பிறகு, அரங்கத் திரையில் முன்பதிவு ஏற்கத் தொடங்கு தெரியும்.'),
+        HelpLine('After Reservd’s check, the venue screen shows Start taking bookings.', 'Reservd சரிபார்த்த பிறகு, அரங்கத் திரையில் முன்பதிவு ஏற்கத் தொடங்கு தெரியும்.'),
         HelpLine('Tap it when the app has matched your ledger for a week. Customers can then find and book the venue.', 'ஒரு வாரம் ஆப் உங்கள் பதிவேட்டுடன் பொருந்தியதும் தட்டுங்கள். பிறகு வாடிக்கையாளர்கள் அரங்கத்தைக் கண்டு முன்பதிவு செய்யலாம்.'),
         HelpLine('You can pause new bookings any time with the switch on the venue screen.', 'அரங்கத் திரையில் உள்ள சுவிட்சால் எப்போது வேண்டுமானாலும் புதிய முன்பதிவுகளை நிறுத்தலாம்.'),
         HelpLine('If the name, address, map pin or courts change after the check, Start sends the venue for a quick check again.', 'சரிபார்ப்புக்குப் பிறகு பெயர், முகவரி, வரைபடக் குறி அல்லது கோர்ட்டுகள் மாறினால், தொடங்கு மீண்டும் ஒரு விரைவான சரிபார்ப்புக்கு அனுப்பும்.'),
@@ -125,8 +125,8 @@ const helpTopics = <HelpTopic>[
     summary: HelpLine('What the common messages mean and what to do.', 'பொதுவான செய்திகளின் பொருளும் செய்ய வேண்டியதும்.'),
     sections: [
       HelpSection(HelpLine('Messages you may see', 'நீங்கள் காணக்கூடிய செய்திகள்'), [
-        HelpLine('“This setup is for a different phone number”: the owner signed in with another number. Ask KoCourt to correct it.', '“இந்த அமைப்பு வேறு போன் எண்ணுக்கானது”: உரிமையாளர் வேறு எண்ணில் உள்நுழைந்துள்ளார். திருத்த KoCourt-இடம் கேளுங்கள்.'),
-        HelpLine('“This venue is already on KoCourt”: someone has claimed it. Tell KoCourt.', '“இந்த அரங்கம் ஏற்கனவே KoCourt-இல் உள்ளது”: யாரோ கோரியுள்ளனர். KoCourt-இடம் சொல்லுங்கள்.'),
+        HelpLine('“This setup is for a different phone number”: the owner signed in with another number. Ask Reservd to correct it.', '“இந்த அமைப்பு வேறு போன் எண்ணுக்கானது”: உரிமையாளர் வேறு எண்ணில் உள்நுழைந்துள்ளார். திருத்த Reservd-இடம் கேளுங்கள்.'),
+        HelpLine('“This venue is already on Reservd”: someone has claimed it. Tell Reservd.', '“இந்த அரங்கம் ஏற்கனவே Reservd-இல் உள்ளது”: யாரோ கோரியுள்ளனர். Reservd-இடம் சொல்லுங்கள்.'),
         HelpLine('“Someone else changed this setup”: the screen reloads with the latest. Make your change again.', '“வேறொருவர் இந்த அமைப்பை மாற்றியுள்ளார்”: திரை புதியதை ஏற்றும். உங்கள் மாற்றத்தை மீண்டும் செய்யுங்கள்.'),
         HelpLine('A step is not saving: check the internet and tap Save again. Every step is saved, so you can close the app and come back.', 'ஒரு படி சேமிக்கப்படவில்லை: இணையத்தைச் சரிபார்த்து மீண்டும் சேமி தட்டுங்கள். ஒவ்வொரு படியும் சேமிக்கப்படுவதால், ஆப்பை மூடி மீண்டும் வரலாம்.'),
       ]),

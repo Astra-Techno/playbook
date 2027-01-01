@@ -16,7 +16,7 @@ require_once __DIR__ . '/../Points.php';
  *   GET  /offers/near?lat=&lng=          offers near the customer, for Home
  *   GET  /rewards                        points, level, stamp cards, invite code, history
  *   POST /rewards/invite {code}          a new customer enters a friend's code
- * Only the owner (or a KoCourt admin) runs offers: they cost the business money, so staff cannot.
+ * Only the owner (or a Reservd admin) runs offers: they cost the business money, so staff cannot.
  */
 class OfferController
 {

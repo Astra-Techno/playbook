@@ -211,7 +211,7 @@ class _HomeScreenState extends State<HomeScreen> {
           'limit': '8',
           'countrycodes': 'in',
         },
-        options: Options(headers: {'User-Agent': 'KoCourt-App/1.0'}),
+        options: Options(headers: {'User-Agent': 'Reservd-App/1.0'}),
       );
       return List<Map<String, dynamic>>.from(
         (res.data as List).map((e) => Map<String, dynamic>.from(e)),
@@ -706,7 +706,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return box.size.height;
   }
 
-  /// The For you landing (see for_you.dart and the approved "KoCourt new home" design):
+  /// The For you landing (see for_you.dart and the approved "Reservd new home" design):
   /// a slim light top, the coloured section row, one big banner, then photo rows.
   List<Widget> _forYou() {
     final auth = context.watch<AuthProvider>();
@@ -1419,7 +1419,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// "Not on KoCourt yet": set apart on grey, never looks bookable, and each
+  /// "Not on Reservd yet": set apart on grey, never looks bookable, and each
   /// place can still be called, found on a map, or asked to join.
   Widget _buildGhostSection() {
     return Consumer<VenueProvider>(
@@ -1435,7 +1435,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(tr('Not on KoCourt yet'), style: AppFonts.display(fontSize: 18)),
+                Text(tr('Not on Reservd yet'), style: AppFonts.display(fontSize: 18)),
                 const SizedBox(height: 2),
                 const Text(
                   "You can't book these here. Call them, or ask them to join so you can book next time.",

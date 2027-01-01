@@ -421,7 +421,7 @@ List<String> _licenceMessages() => [
   // What to send, as the server names it for each kind (LicenceCheck::DOCS).
   'Electrical contractor licence or wireman permit', 'Pest control operator licence (Insecticides Act)', "Doctor's registration",
   "Dentist's registration", 'Clinical establishment registration', 'Registration as a Siddha or Ayurveda doctor', "Physiotherapist's registration",
-  'Sent. KoCourt checks it within two working days.',
+  'Sent. Reservd checks it within two working days.',
 ];
 
 /// Every class message the business app can show, for the Tamil check.

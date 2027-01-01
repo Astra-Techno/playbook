@@ -27,7 +27,7 @@ require_once __DIR__ . '/../AdminTools.php';
  *   GET /admin/team                  full admins and admin staff                    view
  *   GET /admin/team/find?phone=      an account to give admin access to             staff
  *   GET /admin/claims                ?status=pending|rejected|approved|all          view
- *   GET /admin/payouts               ?q= owners KoCourt owes, open requests first     view
+ *   GET /admin/payouts               ?q= owners Reservd owes, open requests first     view
  *   GET /admin/demand                ?status=unregistered|contacted|all              view
  *   POST: see change() below
  * Changes go through the existing calls (POST /courts/{id}/review, /admin/licences/...).

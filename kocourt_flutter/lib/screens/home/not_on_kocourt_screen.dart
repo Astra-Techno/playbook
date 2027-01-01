@@ -7,7 +7,7 @@ import 'ghost_places.dart';
 import 'home_sections.dart' show fetchSectionPlaces;
 import 'widgets/ghost_card.dart';
 
-/// Every nearby place that isn't on KoCourt yet, most asked-for first. [section]: one section
+/// Every nearby place that isn't on Reservd yet, most asked-for first. [section]: one section
 /// of Home ('events', 'vehicles'…); without it, sports venues.
 class NotOnKoCourtScreen extends StatefulWidget {
   const NotOnKoCourtScreen({super.key, this.section});
@@ -42,12 +42,12 @@ class _NotOnKoCourtScreenState extends State<NotOnKoCourtScreen> {
   Widget build(BuildContext context) {
     final venues = context.watch<VenueProvider>();
     if (!_sports && _found == null) {
-      return Scaffold(appBar: AppBar(title: Text(tr('Not on KoCourt yet'))), body: const Center(child: CircularProgressIndicator()));
+      return Scaffold(appBar: AppBar(title: Text(tr('Not on Reservd yet'))), body: const Center(child: CircularProgressIndicator()));
     }
     final places = placesToShow(_sports ? venues.ghostPlaces : _found!, venues.userLat, venues.userLng);
     return Scaffold(
       backgroundColor: AppColors.surfaceDim,
-      appBar: AppBar(title: Text(tr('Not on KoCourt yet'))),
+      appBar: AppBar(title: Text(tr('Not on Reservd yet'))),
       body: places.isEmpty
           ? Center(
               child: Padding(
@@ -68,8 +68,8 @@ class _NotOnKoCourtScreenState extends State<NotOnKoCourtScreen> {
                       padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
                       child: Text(
                         _sports
-                            ? "You can't book these on KoCourt yet. When enough players ask, we bring the venue on board."
-                            : "You can't book these on KoCourt yet. When enough people ask, we bring the business on board.",
+                            ? "You can't book these on Reservd yet. When enough players ask, we bring the venue on board."
+                            : "You can't book these on Reservd yet. When enough people ask, we bring the business on board.",
                         style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
                       ),
                     )

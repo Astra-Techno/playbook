@@ -41,7 +41,7 @@ class _LocationSheetState extends State<LocationSheet> {
     final res = await Dio().get(
       'https://nominatim.openstreetmap.org/$path',
       queryParameters: query,
-      options: Options(headers: {'User-Agent': 'KoCourt-Owner/1.0'}),
+      options: Options(headers: {'User-Agent': 'Reservd-Owner/1.0'}),
     );
     final data = res.data;
     if (data is List) {

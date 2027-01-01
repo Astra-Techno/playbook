@@ -104,7 +104,7 @@ const hasNotifications = computed(() => notifications.count > 0)
 
                 <!-- Home: logo + divider + location -->
                 <template v-if="isHome">
-                    <img src="/logo.png" alt="KoCourt" class="h-8 w-auto object-contain shrink-0" />
+                    <img src="/logo.png" alt="Reservd" class="h-8 w-auto object-contain shrink-0" />
                     <div class="w-px h-4 bg-surface-variant/40 shrink-0"></div>
                     <div id="header-subtitle" class="flex items-center gap-1 cursor-pointer"></div>
                 </template>
@@ -116,7 +116,7 @@ const hasNotifications = computed(() => notifications.count > 0)
                     </p>
                     <h1 class="text-[16px] font-bold text-on-surface leading-tight truncate">
                         <span v-if="isDetail" id="header-subject"></span>
-                        <span v-else>{{ (route.meta.lang ? t(title) : title) || 'KoCourt' }}</span>
+                        <span v-else>{{ (route.meta.lang ? t(title) : title) || 'Reservd' }}</span>
                     </h1>
                 </div>
             </div>

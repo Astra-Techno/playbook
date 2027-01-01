@@ -121,7 +121,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
     final gst = data['gst'] is Map ? data['gst'] as Map : const {};
     _gst = gst['registered'] == true;
     _gstin.text = '${gst['gstin'] ?? ''}';
-    // A GST change waiting for the KoCourt team shows as asked.
+    // A GST change waiting for the Reservd team shows as asked.
     final asked = data['pending_changes'] is Map && data['pending_changes']['changes'] is Map ? data['pending_changes']['changes'] as Map : const {};
     if (asked.containsKey('gst_registered')) _gst = asked['gst_registered'] == true;
     if (asked.containsKey('gstin')) _gstin.text = '${asked['gstin'] ?? ''}';
@@ -334,7 +334,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
                       _menuCard(),
                     ],
                     if (_classes && _setup!['classes'] != null) ...[_section(ot('Batches')), _batchesCard()],
-                    // Electricians, pest control and health care: hidden until KoCourt checks the licence.
+                    // Electricians, pest control and health care: hidden until Reservd checks the licence.
                     if (_setup!['licence'] is Map) ...[_section(ot('Licence')), _licenceCard()],
                     if (_setup!['profile'] != null && !_service && !_byTime && !_classes) ...[
                       _section(ot('Sessions and prices')),
@@ -437,7 +437,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
       });
 
   /// Category, then sub category, in the colours customers see. Once the business is sent for
-  /// review or listed, its type is fixed: only the KoCourt team changes it.
+  /// review or listed, its type is fixed: only the Reservd team changes it.
   Widget _kinds() {
     final kinds = _allKinds;
     final current = categoryOf(_setup, _category);
@@ -453,7 +453,7 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
               Icon(Icons.lock_outline, size: 14, color: AppColors.textMuted),
               const SizedBox(width: 6),
               Expanded(
-                child: Text(ot('Your business type is set. To change it, contact the KoCourt team.'),
+                child: Text(ot('Your business type is set. To change it, contact the Reservd team.'),
                     style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
               ),
             ],
@@ -543,11 +543,11 @@ class _PlaceSetupScreenState extends State<PlaceSetupScreen> {
                 children: [
                   const Icon(Icons.hourglass_top_rounded, size: 16, color: Color(0xFFB45309)),
                   const SizedBox(width: 8),
-                  Expanded(child: Text(ot('GST change waiting for KoCourt approval'), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.primary))),
+                  Expanded(child: Text(ot('GST change waiting for Reservd approval'), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.primary))),
                 ],
               ),
             )
-          : Text(ot('Once listed, GST changes are checked by the KoCourt team.'), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+          : Text(ot('Once listed, GST changes are checked by the Reservd team.'), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
     );
   }
 

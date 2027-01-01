@@ -60,7 +60,7 @@ final class StaffAccess
      */
     public static function canAtVenue(PDO $db, int $courtId, array $user, string $action): bool
     {
-        // KoCourt admins, and admin staff allowed to manage businesses (docs/admin/DASHBOARD.md).
+        // Reservd admins, and admin staff allowed to manage businesses (docs/admin/DASHBOARD.md).
         if (AdminAccess::allowed($user, 'businesses')) {
             return true;
         }

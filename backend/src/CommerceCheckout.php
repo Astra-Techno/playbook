@@ -122,7 +122,7 @@ class CommerceCheckout {
             throw new InvalidArgumentException('Invalid payment type');
         }
         if ($amount <= 0) throw new InvalidArgumentException('Venue price must be positive');
-        // The business's offer comes off its own price; KoCourt's fee is still worked out on the full price.
+        // The business's offer comes off its own price; Reservd's fee is still worked out on the full price.
         $offers = null;
         if ($type === 'booking') {
             // Offers and points never stop a checkout: without their tables (before the migration) it goes ahead without them.
@@ -137,7 +137,7 @@ class CommerceCheckout {
             $off = max(0, $off - (100 - $price['total']));
             $price = CommerceSettings::price($amount - $off, $policy, $amount);
         }
-        // KoCourt points pay toward KoCourt's own fee only.
+        // Reservd points pay toward Reservd's own fee only.
         $points = null;
         $hasPoints = true;
         if ($type === 'booking' && $userId !== null) {
