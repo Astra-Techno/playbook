@@ -334,4 +334,16 @@ void main() {
     expect(enquiriesLine([quote, quote], now), '2 quotes to pay');
     expect(enquiriesLine([{'status': 'booked'}, {'status': 'declined'}], now), 'All answered', reason: 'nothing open');
   });
+
+  test('event sessions stand in for the two clocks', () {
+    final d = ServiceDate('2027-01-27');
+    expect(d.session, 'full');
+    d.useSession('dinner');
+    expect(d.toJson(), {'date': '2027-01-27', 'from': '17:00', 'to': '23:00'});
+    expect(d.session, 'dinner');
+    d.custom = true;
+    expect(d.session, isNull);
+    expect(ServiceDate('2027-01-28', from: '09:30', to: '13:00').session, isNull);
+    expect(eventSessionOf('11:00', '16:00'), 'lunch');
+  });
 }

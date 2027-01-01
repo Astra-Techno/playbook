@@ -9,7 +9,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-vue-next'
 import { useAuthStore } from '../../stores/auth'
 import { useToastStore } from '../../stores/toast'
 import { friendlyDay } from '../../utils/format'
-import { monthWeeks, calendarDays, serviceDayState, serviceEnquiryBody, hoursLine, eventTypes, bookedHalls, myEnquiries, otherChoices, maxSeveral, ym, ymd, visitWindows, siteVisitDays } from '../../utils/hall'
+import { monthWeeks, calendarDays, serviceDayState, serviceEnquiryBody, hoursLine, eventSessions, eventSessionOf, eventTypes, bookedHalls, myEnquiries, otherChoices, maxSeveral, ym, ymd, visitWindows, siteVisitDays } from '../../utils/hall'
 import { savedSpot } from '../../utils/where'
 import { t, lang } from '../../i18n'
 
@@ -57,8 +57,14 @@ function toggle(d) {
     const key = ymd(d)
     if (isPicked(d)) dates.value = dates.value.filter(x => x.date !== key)
     else if (dates.value.length >= 7) toast.error('Choose up to 7 dates')
-    else dates.value = [...dates.value, { date: key, from: '06:00', to: '22:00' }].sort((a, b) => a.date.localeCompare(b.date))
+    else {
+        // A new date starts with the hours of the last one chosen: most events keep the same times.
+        const last = dates.value.at(-1)
+        dates.value = [...dates.value, { date: key, from: last?.from ?? '06:00', to: last?.to ?? '22:00', custom: last?.custom ?? false }].sort((a, b) => a.date.localeCompare(b.date))
+    }
 }
+const sessionOf = (d) => (d.custom ? null : eventSessionOf(d.from, d.to))
+function useSession(d, s) { d.from = s[2]; d.to = s[3]; d.custom = false }
 
 async function next() {
     if (!auth.isLoggedIn) { router.push({ path: '/login', query: { back: route.fullPath } }); return }
@@ -137,10 +143,18 @@ async function send() {
         <ul v-if="dates.length" class="mt-3 space-y-2">
             <li v-for="d in dates" :key="d.date" class="flex flex-wrap items-center gap-2 rounded-2xl border border-surface-variant/50 p-3">
                 <p class="w-full text-[14.5px] font-bold text-on-surface sm:w-auto sm:flex-1">{{ friendlyDay(`${d.date} 00:00:00`) }}</p>
-                <select v-model="d.from" class="sv-time" :aria-label="`From, ${d.date}`"><option v-for="x in times" :key="x" :value="x">{{ hoursLine(x, x).split(' – ')[0] }}</option></select>
-                <span class="text-[13px] text-on-surface-variant">{{ t('to') }}</span>
-                <select v-model="d.to" class="sv-time" :aria-label="`To, ${d.date}`"><option v-for="x in times" :key="x" :value="x">{{ hoursLine(x, x).split(' – ')[0] }}</option></select>
-                <span v-if="d.to <= d.from" class="text-[12px] text-on-surface-variant">{{ t('(next day)') }}</span>
+                <!-- One tap for the usual parts of the day; "Other time" opens the two clocks. -->
+                <div class="flex w-full flex-wrap gap-1.5">
+                    <button v-for="s in eventSessions" :key="s[0]" type="button" class="sv-chip" :class="{ on: sessionOf(d) === s[0] }" :aria-pressed="sessionOf(d) === s[0]" @click="useSession(d, s)">{{ t(s[1]) }}</button>
+                    <button type="button" class="sv-chip" :class="{ on: sessionOf(d) === null }" :aria-pressed="sessionOf(d) === null" @click="d.custom = true">{{ t('Other time') }}</button>
+                </div>
+                <template v-if="sessionOf(d) === null">
+                    <select v-model="d.from" class="sv-time" :aria-label="`From, ${d.date}`"><option v-for="x in times" :key="x" :value="x">{{ hoursLine(x, x).split(' – ')[0] }}</option></select>
+                    <span class="text-[13px] text-on-surface-variant">{{ t('to') }}</span>
+                    <select v-model="d.to" class="sv-time" :aria-label="`To, ${d.date}`"><option v-for="x in times" :key="x" :value="x">{{ hoursLine(x, x).split(' – ')[0] }}</option></select>
+                    <span v-if="d.to <= d.from" class="text-[12px] text-on-surface-variant">{{ t('(next day)') }}</span>
+                </template>
+                <span v-else class="text-[12px] text-on-surface-variant">{{ hoursLine(d.from, d.to) }}</span>
                 <button type="button" class="ml-auto rounded-full p-1.5 hover:bg-surface-container" :aria-label="`Remove ${d.date}`" @click="dates = dates.filter(x => x.date !== d.date)"><X :size="16" /></button>
             </li>
         </ul>

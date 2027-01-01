@@ -78,7 +78,7 @@ class _ServiceViewState extends State<ServiceView> {
       }
       // A new date starts with the hours of the last one chosen: most events keep the same times.
       final last = _picked.values.isEmpty ? null : _picked.values.last;
-      _picked[date] = ServiceDate(date, from: last?.from ?? '06:00', to: last?.to ?? '22:00');
+      _picked[date] = ServiceDate(date, from: last?.from ?? '06:00', to: last?.to ?? '22:00')..custom = last?.custom ?? false;
     });
   }
 
@@ -142,7 +142,7 @@ class _ServiceViewState extends State<ServiceView> {
                       PlaceHeading(tr('Pick your dates')),
                       const SizedBox(height: 2),
                       Text(
-                        tr('Tap the dates of your event, set the hours, then send one enquiry. They reply with a price.'),
+                        tr('Tap the dates of your event, pick breakfast, lunch, dinner or full day, then send one enquiry. They reply with a price.'),
                         style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
                       ),
                       const SizedBox(height: 8),
@@ -339,15 +339,40 @@ class _ServiceViewState extends State<ServiceView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(trDay(DateTime.parse(d.date)), style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                // One tap for the usual parts of the day; "Other time" opens the two clocks.
                 Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 6,
                   children: [
-                    TextButton(onPressed: () => _pickTime(d, true), child: Text(hoursLine(d.from, d.from).split(' – ').first)),
-                    Text(tr('to')),
-                    TextButton(onPressed: () => _pickTime(d, false), child: Text(hoursLine(d.to, d.to).split(' – ').first)),
-                    if (d.nextDay) Text(tr('(next day)'), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    for (final s in eventSessions)
+                      ChoiceChip(
+                        label: Text(tr(s.$2)),
+                        selected: d.session == s.$1,
+                        onSelected: (_) => setState(() => d.useSession(s.$1)),
+                      ),
+                    ChoiceChip(
+                      label: Text(tr('Other time')),
+                      selected: d.session == null,
+                      onSelected: (_) => setState(() => d.custom = true),
+                    ),
                   ],
                 ),
+                if (d.session == null)
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      TextButton(onPressed: () => _pickTime(d, true), child: Text(hoursLine(d.from, d.from).split(' – ').first)),
+                      Text(tr('to')),
+                      TextButton(onPressed: () => _pickTime(d, false), child: Text(hoursLine(d.to, d.to).split(' – ').first)),
+                      if (d.nextDay) Text(tr('(next day)'), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    ],
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(hoursLine(d.from, d.to), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  ),
               ],
             ),
           ),

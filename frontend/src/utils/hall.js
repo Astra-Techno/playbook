@@ -58,6 +58,19 @@ export function serviceDayState(day) {
 }
 
 /** "6 AM – 2 PM", or "6 PM – 1 AM (next day)", from two 'HH:MM'. */
+// The parts of the day a family picks for an event, in place of two clocks (same as the app).
+export const eventSessions = [
+    ['breakfast', 'Breakfast', '06:00', '11:00'],
+    ['lunch', 'Lunch', '11:00', '16:00'],
+    ['dinner', 'Dinner', '17:00', '23:00'],
+    ['full', 'Full day', '06:00', '22:00'],
+]
+
+// The session key whose hours are exactly these, or null.
+export function eventSessionOf(from, to) {
+    return eventSessions.find(s => s[2] === from && s[3] === to)?.[0] ?? null
+}
+
 export function hoursLine(from, to) {
     const c = (t) => {
         const [h, m = '00'] = String(t).split(':')

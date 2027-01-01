@@ -459,14 +459,43 @@ String serviceDayState(Map? day) {
 }
 
 /// One date the family wants the service: the day and the hours of their event.
+/// The parts of the day a family picks for an event, in place of two clocks: (key, words, from, to).
+const eventSessions = [
+  ('breakfast', 'Breakfast', '06:00', '11:00'),
+  ('lunch', 'Lunch', '11:00', '16:00'),
+  ('dinner', 'Dinner', '17:00', '23:00'),
+  ('full', 'Full day', '06:00', '22:00'),
+];
+
 class ServiceDate {
-  ServiceDate(this.date, {this.from = '06:00', this.to = '22:00'});
+  ServiceDate(this.date, {this.from = '06:00', this.to = '22:00'}) : custom = eventSessionOf(from, to) == null;
   final String date;
   String from;
   String to;
 
+  /// True once the family asks for their own hours ("Other time").
+  bool custom;
+
+  /// The session these hours match, or null for hours of their own.
+  String? get session => custom ? null : eventSessionOf(from, to);
+
+  void useSession(String key) {
+    final s = eventSessions.firstWhere((s) => s.$1 == key);
+    from = s.$3;
+    to = s.$4;
+    custom = false;
+  }
+
   bool get nextDay => to.compareTo(from) <= 0;
   Map<String, String> toJson() => {'date': date, 'from': from, 'to': to};
+}
+
+/// The session key whose hours are exactly these, or null.
+String? eventSessionOf(String from, String to) {
+  for (final s in eventSessions) {
+    if (s.$3 == from && s.$4 == to) return s.$1;
+  }
+  return null;
 }
 
 /// "6 AM – 2 PM", or "6 PM – 1 AM (next day)", from two 'HH:MM'.
