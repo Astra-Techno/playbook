@@ -487,7 +487,13 @@ class AppTheme {
         side: const BorderSide(color: AppColors.border),
         shape: const StadiumBorder(),
         showCheckmark: false,
-        labelStyle: AppFonts.body(fontSize: 13, fontWeight: FontWeight.w700, color: brand.ink),
+        // Material 3 ignores secondaryLabelStyle: the label colour must follow the chosen state,
+        // or a chosen chip shows navy words on its navy fill.
+        labelStyle: AppFonts.body(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: WidgetStateColor.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : brand.ink),
+        ),
         secondaryLabelStyle: AppFonts.body(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       ),
