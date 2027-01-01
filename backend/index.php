@@ -219,6 +219,11 @@ if (in_array($seg[0] ?? '', ['students', 'classes', 'trials'], true)) {
     require_once __DIR__ . '/src/Controllers/ClassController.php';
     (new ClassController())->students($seg); exit();
 }
+// Booking assistant: a sentence becomes a booking ready to confirm
+if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && $seg[2] === 'assist' && !isset($seg[3])) {
+    require_once __DIR__ . '/src/Controllers/AssistController.php';
+    (new AssistController())->forPlace((int)$seg[1]); exit();
+}
 // Visits (home services): arrival windows, booking, the business's day
 if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && in_array($seg[2], ['windows', 'visits'], true)) {
     require_once __DIR__ . '/src/Controllers/VisitController.php';

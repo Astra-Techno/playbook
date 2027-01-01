@@ -183,7 +183,7 @@ class NewOrders extends ChangeNotifier with WidgetsBindingObserver {
       );
       _phoneReady = true;
       final android = _phone.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-      await android?.requestNotificationsPermission();
+      if (android != null) await askInTurn(android.requestNotificationsPermission);
       final launch = await _phone.getNotificationAppLaunchDetails();
       final route = launch?.notificationResponse?.payload;
       if ((launch?.didNotificationLaunchApp ?? false) && route != null && route.isNotEmpty) openRoute(route);

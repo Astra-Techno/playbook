@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
+import 'ask_box.dart';
 import 'places_logic.dart';
 import 'place_photos.dart';
 import 'place_page.dart';
@@ -106,6 +107,42 @@ class _ServiceViewState extends State<ServiceView> {
     });
   }
 
+  /// Guests the booking assistant read, filled in on the enquiry.
+  int? _guests;
+
+  /// The booking assistant's reply: the function, its dates and meals, and guests; then the enquiry to
+  /// send, once a free date is chosen. What it could not tell is left to pick on the page.
+  Future<void> _applyAsk(Map<String, dynamic> reply) async {
+    final fill = (reply['prefill'] as Map?) ?? const {};
+    final f = fill['function'];
+    final date = fill['date'] is String ? fill['date'] as String : null;
+    final meals = [for (final m in (fill['meals'] as List? ?? const [])) if (mealTimes.any((t) => t.$1 == '$m')) '$m'];
+    setState(() {
+      if (f is String && functionPlans.containsKey(f)) _function = f;
+      if (fill['guests'] is num) _guests = (fill['guests'] as num).toInt();
+    });
+    if (date == null) return context.toastInfo(tr('Pick the date below.'));
+    // That month's calendar first, so a booked date is not offered.
+    final d = DateTime.parse(date);
+    if (d.year != _month.year || d.month != _month.month) {
+      setState(() => _month = DateTime(d.year, d.month));
+      await _loadMonth();
+      if (!mounted) return;
+    }
+    if (!_open(date)) return context.toastInfo(tr('That date is not free. Pick another below.'));
+    setState(() {
+      _picked.clear();
+      if (functionPlans.containsKey(_function)) {
+        _plan(date);
+      } else {
+        _picked[date] = ServiceDate(date);
+      }
+      // Meals they named are for the main date; the plan keeps the rest.
+      if (meals.isNotEmpty) _picked[date] = ServiceDate(date, meals: meals, part: _picked[date]?.part ?? '');
+    });
+    await _openEnquiry();
+  }
+
   void _pickFunction(String? f) {
     setState(() {
       _function = f;
@@ -171,6 +208,12 @@ class _ServiceViewState extends State<ServiceView> {
                     key: _calendarKey,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      AskBox(
+                        placeId: widget.placeId,
+                        hint: _homeWork ? tr('e.g. paint 2 rooms on 10 Jan') : tr('e.g. wedding catering for 300 on 27 Jan'),
+                        onReply: _applyAsk,
+                      ),
+                      const SizedBox(height: 20),
                       if (!_homeWork) ...[
                         PlaceHeading(tr("What's the function?")),
                         const SizedBox(height: 8),
@@ -470,6 +513,7 @@ class _ServiceViewState extends State<ServiceView> {
         kindLabel: trLabel(_category),
         siteVisit: _service['site_visit'] == true,
         event: _function == null ? null : tr(_function!),
+        guests: _guests,
         planNote: planNote(dates),
         lat: double.tryParse('${_place['lat'] ?? ''}'),
         lng: double.tryParse('${_place['lng'] ?? ''}'),
@@ -520,8 +564,11 @@ class _ServiceEnquirySheet extends StatefulWidget {
     this.lng,
     this.siteVisit = false,
     this.event,
+    this.guests,
     this.planNote = '',
   });
+  /// Guests the booking assistant read, filled in already.
+  final int? guests;
   final bool siteVisit;
   /// The function chosen on the page, filled in already.
   final String? event;
@@ -557,6 +604,7 @@ class _ServiceEnquirySheetState extends State<_ServiceEnquirySheet> {
   void initState() {
     super.initState();
     if (widget.event != null) _event.text = widget.event!;
+    if (widget.guests != null) _guests.text = '${widget.guests}';
     if (!widget.siteVisit) _loadHalls();
     _loadOthers();
   }

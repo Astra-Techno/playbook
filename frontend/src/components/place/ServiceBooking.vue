@@ -12,6 +12,7 @@ import { friendlyDay } from '../../utils/format'
 import { monthWeeks, calendarDays, serviceDayState, serviceEnquiryBody, hoursLine, mealTimes, functionPlans, functionPlan, serviceDate, toggleMeal, syncHours, planNote, eventTypes, bookedHalls, myEnquiries, otherChoices, maxSeveral, ym, ymd, visitWindows, siteVisitDays } from '../../utils/hall'
 import { savedSpot } from '../../utils/where'
 import { t, lang } from '../../i18n'
+import AskBox from './AskBox.vue'
 
 const props = defineProps({ place: { type: Object, required: true }, kind: { type: String, default: '' }, siteVisit: { type: Boolean, default: false } })
 const auth = useAuthStore()
@@ -77,6 +78,28 @@ function pickFunction(f) {
 }
 function mealTap(d, key) { if (!d.meals.length) { d.meals = [key]; syncHours(d) } else toggleMeal(d, key) }
 
+// The booking assistant's reply: the function, its dates and meals, and guests; then the enquiry, once a
+// free date is chosen. What it could not tell is left to pick on the page.
+async function applyAsk(reply) {
+    const fill = reply?.prefill || {}
+    if (fill.function && functionPlans[fill.function]) fn.value = fill.function
+    if (fill.guests) form.value.guests = String(fill.guests)
+    const date = typeof fill.date === 'string' ? fill.date : null
+    if (!date) { toast.info(t('Pick the date below.')); return }
+    const [y, m] = date.split('-').map(Number)
+    if (y !== month.value.getFullYear() || m !== month.value.getMonth() + 1) { month.value = new Date(y, m - 1, 1); await load() }
+    if (!open(date)) { toast.info(t('That date is not free. Pick another below.')); return }
+    if (functionPlans[fn.value]) plan(date)
+    else dates.value = [serviceDate(date)]
+    // Meals they named are for the main date; the plan keeps the rest.
+    const meals = Array.isArray(fill.meals) ? fill.meals.filter(x => mealTimes.some(mt => mt[0] === x)) : []
+    if (meals.length) {
+        const main = dates.value.find(x => x.date === date)
+        if (main) { main.meals = meals; syncHours(main) }
+    }
+    await next()
+}
+
 async function next() {
     if (!auth.isLoggedIn) { router.push({ path: '/login', query: { back: route.fullPath } }); return }
     sheet.value = true
@@ -128,6 +151,7 @@ async function send() {
 
 <template>
     <section class="mt-6 px-5" aria-labelledby="sv-h">
+        <AskBox :place-id="place.id" :hint="homeWork ? t('e.g. paint 2 rooms on 10 Jan') : t('e.g. wedding catering for 300 on 27 Jan')" @reply="applyAsk" />
         <template v-if="!homeWork">
             <h2 class="mb-2.5 text-[17px] font-bold text-on-surface">{{ t("What's the function?") }}</h2>
             <div class="mb-5 flex flex-wrap gap-1.5">

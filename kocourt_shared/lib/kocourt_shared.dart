@@ -3,6 +3,7 @@ library kocourt_shared;
 
 // Core
 export 'core/api.dart';
+export 'core/ask_in_turn.dart';
 export 'core/api_error_bus.dart';
 export 'core/theme.dart';
 export 'core/fonts.dart';

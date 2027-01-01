@@ -2,7 +2,7 @@
 // Booking a time at a salon or clinic (appointment), or an arrival window for a home visit:
 // pick services from the menu, a day, then a time; a note, and for a visit the address and
 // the spot on the map. Nothing is paid online: the customer pays at the shop or after the work.
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import { Check, X, LocateFixed, Info, Clock, Zap } from 'lucide-vue-next'
@@ -19,6 +19,7 @@ import {
 import { weekday } from '../../utils/when'
 import { t } from '../../i18n'
 import SpotPicker from './SpotPicker.vue'
+import AskBox from './AskBox.vue'
 
 const props = defineProps({ place: { type: Object, required: true }, hours: { type: Object, required: true }, visit: Boolean })
 const auth = useAuthStore()
@@ -116,6 +117,25 @@ else {
     if (start.length) ids.value = start
 }
 
+// The booking assistant's reply: choose what it understood, load that day's free times, and open the usual
+// confirm step when it found a free time. Whatever it could not tell is left to pick below.
+async function applyAsk(reply) {
+    const fill = reply?.prefill || {}
+    const picks = (Array.isArray(fill.services) ? fill.services : []).map(Number).filter(n => n > 0).slice(0, maxServices)
+    const at = fill.time || fill.window || null
+    if (picks.length) ids.value = picks
+    if (fill.date) { const [y, m, d] = String(fill.date).split('-').map(Number); if (y && m && d) day.value = new Date(y, m - 1, d) }
+    time.value = null
+    // The change above reloads the free times (the watch): wait for that load, or load them if nothing changed.
+    await nextTick()
+    if (!loading.value && !reply.value) await loadTimes()
+    while (loading.value) await new Promise(r => setTimeout(r, 50))
+    const missing = new Set(Array.isArray(reply?.missing) ? reply.missing : [])
+    if (at && ids.value.length && (at === 'urgent' ? !!urgent.value : times.value.includes(at))) { time.value = at; next(); return }
+    toast.info(missing.has('services') ? (props.visit ? t('Pick the jobs you need below.') : t('Pick the services you want below.'))
+        : missing.has('session') ? t('Pick a session below.') : t('No free time then. Pick one below.'))
+}
+
 function next() {
     if (!auth.isLoggedIn) { router.push({ path: '/login', query: { back: route.fullPath } }); return }
     if (props.visit && !spot.value) {
@@ -169,6 +189,7 @@ const spotWord = computed(() => ({ map: t('The spot you set on the map'), gps: t
 <template>
     <section class="mt-6 px-5" aria-labelledby="tb-h">
         <template v-if="menu.length">
+        <AskBox :place-id="place.id" :hint="visit ? t('e.g. fan repair tomorrow morning') : tokens ? t('e.g. tomorrow morning') : t('e.g. haircut tomorrow evening')" @reply="applyAsk" />
         <h2 id="tb-h" class="mb-1 text-[17px] font-bold text-on-surface">{{ visit ? t('What needs doing?') : tokens ? t('Services (optional)') : t('Choose services') }}</h2>
         <p class="mb-2.5 text-[12.5px] text-on-surface-variant">{{ t('Pick up to 5.') }}</p>
         <ul class="divide-y divide-surface-variant/40 rounded-2xl border border-surface-variant/50">
