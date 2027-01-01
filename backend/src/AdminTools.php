@@ -8,7 +8,7 @@ require_once __DIR__ . '/Controllers/EarningsController.php';
 
 /**
  * The jobs of the old admin Tools page, now in the dashboard (docs/admin/DASHBOARD.md, PR 11):
- * ownership claims, owner payouts, demand for places not on KoCourt, and the verified and
+ * ownership claims, owner payouts, demand for places not on Reservd, and the verified and
  * featured marks. Every change is logged.
  */
 final class AdminTools
@@ -69,7 +69,7 @@ final class AdminTools
 
     // ── Owner payouts ────────────────────────────────────────────────────────
 
-    /** What KoCourt holds for one owner: earned online, paid out, still to pay, open request. */
+    /** What Reservd holds for one owner: earned online, paid out, still to pay, open request. */
     public static function balance(PDO $db, int $ownerId): array
     {
         $earned = (new EarningsController())->sumEarnings($db, $ownerId, null, null);
@@ -87,7 +87,7 @@ final class AdminTools
     }
 
     /**
-     * Owners KoCourt owes money, open requests first, then the largest amount. A search also
+     * Owners Reservd owes money, open requests first, then the largest amount. A search also
      * finds owners who are owed nothing.
      */
     public static function payouts(PDO $db, array $q): array
@@ -118,8 +118,8 @@ final class AdminTools
     }
 
     /**
-     * Record a transfer already made to an owner (by bank or UPI, outside KoCourt). It can't be
-     * more than KoCourt holds for them, and it answers their open request.
+     * Record a transfer already made to an owner (by bank or UPI, outside Reservd). It can't be
+     * more than Reservd holds for them, and it answers their open request.
      */
     public static function recordPayout(PDO $db, array $admin, int $ownerId, array $body): array
     {
@@ -133,7 +133,7 @@ final class AdminTools
         if (!$u->fetchColumn()) throw new DomainException('Owner not found', 404);
         $before = self::balance($db, $ownerId);
         if ($amount > $before['to_pay'] + 0.001) {
-            throw new InvalidArgumentException('That is more than KoCourt holds for this owner (₹' . number_format($before['to_pay'], 2) . ')');
+            throw new InvalidArgumentException('That is more than Reservd holds for this owner (₹' . number_format($before['to_pay'], 2) . ')');
         }
         $db->prepare('INSERT INTO payouts (owner_id, amount, note, recorded_by) VALUES (?, ?, ?, ?)')
             ->execute([$ownerId, $amount, $note, (int)$admin['id']]);
@@ -143,7 +143,7 @@ final class AdminTools
         return ['id' => $id, 'amount' => $amount] + self::balance($db, $ownerId);
     }
 
-    // ── Demand: places people asked for that are not on KoCourt ──────────────
+    // ── Demand: places people asked for that are not on Reservd ──────────────
 
     public static function demand(PDO $db, array $q): array
     {

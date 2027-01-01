@@ -13,7 +13,7 @@ Uri? venueCallUri(Object? phone) {
 Uri? venueWhatsAppUri(Object? phone, String venueName) {
   final digits = '${phone ?? ''}'.replaceAll(RegExp(r'\D'), '');
   if (digits.length != 10) return null;
-  final text = Uri.encodeComponent(trf('Hi, I found {0} on KoCourt.', [venueName]));
+  final text = Uri.encodeComponent(trf('Hi, I found {0} on Reservd.', [venueName]));
   return Uri.parse('https://wa.me/91$digits?text=$text');
 }
 

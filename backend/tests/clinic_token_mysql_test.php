@@ -65,7 +65,7 @@ $user = fn(string $n) => ['id' => $insert('users', ['name' => $n, 'phone' => '9'
 $now = DayBooking::now();
 $date = date('Y-m-d', strtotime(substr($now, 0, 10) . ' +3 days'));
 $owner = $user('Dr Meena');
-$kocourt = ['id' => $owner['id'], 'name' => 'KoCourt team', 'role' => 'admin'];
+$kocourt = ['id' => $owner['id'], 'name' => 'Reservd team', 'role' => 'admin'];
 $id = $insert('courts', ['owner_id' => $owner['id'], 'name' => 'Meena Clinic', 'location' => 'Sivakasi', 'hourly_rate' => 0, 'category' => 'sports',
     'open_time' => '06:00:00', 'close_time' => '23:00:00', 'publication_state' => 'live', 'accepting_bookings' => 1]);
 $court = fn() => Appointment::place($db, $id) ?? (function () use ($db, $id) { $s = $db->prepare('SELECT * FROM courts WHERE id = ?'); $s->execute([$id]); return $s->fetch(PDO::FETCH_ASSOC); })();

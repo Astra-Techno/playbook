@@ -47,7 +47,7 @@ onMounted(async () => {
 
 // Is the logged-in user the owner of this venue?
 const isVenueOwner = computed(() => court.value && String(court.value.owner_id) === String(auth.user?.id))
-// A KoCourt admin managing the business gets the owner's pages the server lets them use.
+// A Reservd admin managing the business gets the owner's pages the server lets them use.
 const canSetUp = computed(() => isVenueOwner.value || auth.isAdminTeam)
 
 const deleteCourt = async () => {
@@ -88,7 +88,7 @@ const menuGroups = computed(() => {
         if (canSetUp.value) manage.push({ label: 'Menu of services', desc: 'What customers choose, how long it takes, the price', icon: ListChecks, to: `/my-venues/${vid}/menu` })
     } else if (model.value === 'class') manage.push({ label: 'Classes', desc: 'Batches, students and fees due', icon: GraduationCap, to: `/my-venues/${vid}/classes` })
     else if (model.value === 'slot' || !model.value) manage.push({ label: 'Booking Calendar', desc: 'Day & week view of all bookings', icon: CalendarDays, to: `/my-venues/${vid}/calendar` })
-    if (canSetUp.value && setup.value?.licence?.needed) manage.push({ label: 'Licence', desc: 'Send it for KoCourt to check', icon: BadgeCheck, to: `/my-venues/${vid}/licence` })
+    if (canSetUp.value && setup.value?.licence?.needed) manage.push({ label: 'Licence', desc: 'Send it for Reservd to check', icon: BadgeCheck, to: `/my-venues/${vid}/licence` })
     manage.push({ label: 'Spaces', desc: 'Manage courts, lanes, tables, rooms', icon: LayoutGrid, to: `/my-venues/${vid}/spaces` })
 
     if (isVenueOwner.value) ops.push({ label: 'Staff', desc: 'Manage staff and permissions', icon: Users, to: `/my-venues/${vid}/staff` })
@@ -139,7 +139,7 @@ const menuGroups = computed(() => {
                     <p class="text-xs font-bold text-due">{{ t('Claim rejected · please contact support') }}</p>
                 </div>
                 <div v-else-if="court.is_public === false || (court.publication_state && court.publication_state !== 'live')" class="mb-3 flex items-center gap-2 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
-                    <p class="text-xs font-bold text-ending">{{ t('Private · customers can\'t find it yet. Start taking bookings from the KoCourt Partner app.') }}</p>
+                    <p class="text-xs font-bold text-ending">{{ t('Private · customers can\'t find it yet. Start taking bookings from the Reservd Partner app.') }}</p>
                 </div>
 
                 <div class="flex items-start justify-between mb-1">
@@ -162,7 +162,7 @@ const menuGroups = computed(() => {
                     <div class="flex items-center gap-2">
                         <div v-if="!isVenueOwner" class="flex items-center gap-1 bg-amber-50 border border-amber-100 text-ending text-[10px] font-bold px-2.5 py-1.5 rounded-full">
                             <ShieldCheck :size="11" />
-                            {{ auth.isAdminTeam ? t('KoCourt admin') : t('Staff Access') }}
+                            {{ auth.isAdminTeam ? t('Reservd admin') : t('Staff Access') }}
                         </div>
                         <button v-if="isVenueOwner" @click="router.push(`/my-venues/${court.id}/edit`)"
                             class="text-xs font-bold text-on-surface bg-gray-100 px-3 py-1.5 rounded-full">

@@ -5,7 +5,7 @@ require_once __DIR__ . '/../AdminLog.php';
 require_once __DIR__ . '/../ChangeRequests.php';
 
 /**
- * Changes to listed businesses, waiting for the KoCourt team. The user always comes from the token.
+ * Changes to listed businesses, waiting for the Reservd team. The user always comes from the token.
  *
  *   GET  /admin/change-requests?status=       admin: pending (default), approved or rejected
  *   POST /admin/change-requests/:id/review    admin: {action: approve|reject, note}

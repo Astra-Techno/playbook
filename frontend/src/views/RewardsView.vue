@@ -1,5 +1,5 @@
 <script setup>
-// Rewards, the same as the app's RewardsScreen: KoCourt points and level, stamp cards from
+// Rewards, the same as the app's RewardsScreen: Reservd points and level, stamp cards from
 // places, invite a friend and the points history (GET /rewards).
 import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
@@ -35,7 +35,7 @@ const progress = computed(() => {
     return Math.min(100, Math.max(0, ((n(tier.value.bookings) - from) / Math.max(1, n(next.at) - from)) * 100))
 })
 const invite = computed(() => data.value?.invite || {})
-const shareText = computed(() => fill('Book sports courts, halls and services on KoCourt. Use my code {0} and we both get ₹{1} when you make your first booking: https://www.kocourt.com', [invite.value.code, n(invite.value.reward_rupees)]))
+const shareText = computed(() => fill('Book sports courts, halls and services on Reservd. Use my code {0} and we both get ₹{1} when you make your first booking: https://www.kocourt.com', [invite.value.code, n(invite.value.reward_rupees)]))
 
 async function share() {
     try {
@@ -79,7 +79,7 @@ async function enterCode() {
                     <p class="mt-2 text-[12.5px] text-white/85">{{ tierLine(tier) }} · {{ fill('{0} points for every ₹10', [n(data.rate?.earn_per_10)]) }}</p>
                 </div>
             </section>
-            <p class="mt-2 px-1 text-[12.5px] leading-snug text-on-surface-variant">{{ t("Points pay toward KoCourt's fee when you book. Places' offers are separate and come off the price.") }}</p>
+            <p class="mt-2 px-1 text-[12.5px] leading-snug text-on-surface-variant">{{ t("Points pay toward Reservd's fee when you book. Places' offers are separate and come off the price.") }}</p>
 
             <template v-if="data.stamps?.length">
                 <h2 class="kicker">{{ t('STAMP CARDS') }}</h2>

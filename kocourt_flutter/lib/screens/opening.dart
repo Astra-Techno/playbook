@@ -67,8 +67,8 @@ class _OpeningState extends State<Opening> with SingleTickerProviderStateMixin {
                         offset: Offset(0, 12 * (1 - name)),
                         child: const Text.rich(
                           TextSpan(children: [
-                            TextSpan(text: 'Ko', style: TextStyle(color: Colors.white)),
-                            TextSpan(text: 'Court', style: TextStyle(color: AppColors.amber)),
+                            TextSpan(text: 'Reserv', style: TextStyle(color: Colors.white)),
+                            TextSpan(text: 'd', style: TextStyle(color: AppColors.amber)),
                           ]),
                           style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: 0.2, decoration: TextDecoration.none),
                         ),

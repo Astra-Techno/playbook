@@ -262,7 +262,7 @@ class _AppointmentViewState extends State<AppointmentView> {
                           today,
                           style: TextStyle(fontWeight: FontWeight.w800, color: today.startsWith('Open now') ? AppColors.secondary : AppColors.playerInk),
                         ),
-                      // Electricians and health care are listed only once KoCourt has checked their licence.
+                      // Electricians and health care are listed only once Reservd has checked their licence.
                       LicenceBadge(licence: _place['licence']),
                       if (details.isNotEmpty) ...[const SizedBox(height: 16), PlaceHighlights(items: details)],
                       const SizedBox(height: 24),

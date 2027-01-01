@@ -91,7 +91,7 @@ onMounted(loadCounts)
             <div class="flex h-16 shrink-0 items-center gap-3 border-b border-slate-200 px-5">
                 <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-sm font-extrabold text-white">K</div>
                 <div class="min-w-0 flex-1">
-                    <p class="text-sm font-bold leading-tight">KoCourt</p>
+                    <p class="text-sm font-bold leading-tight">Reservd</p>
                     <p class="text-xs text-slate-500">Admin</p>
                 </div>
                 <button class="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 lg:hidden" aria-label="Close menu" @click="menuOpen = false">
@@ -117,7 +117,7 @@ onMounted(loadCounts)
             </nav>
             <div class="border-t border-slate-200 p-3">
                 <RouterLink to="/" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">
-                    <ArrowLeft :size="18" /> Back to KoCourt
+                    <ArrowLeft :size="18" /> Back to Reservd
                 </RouterLink>
             </div>
         </aside>

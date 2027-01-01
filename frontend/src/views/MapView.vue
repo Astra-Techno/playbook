@@ -437,7 +437,7 @@ const refreshAvailability = () => {
                         <div class="absolute inset-0 flex items-center justify-center">
                             <div class="bg-white/80 backdrop-blur-sm rounded-full px-3 py-1.5 flex items-center gap-1.5">
                                 <Lock :size="13" class="text-on-surface-variant" />
-                                <span class="text-xs font-bold text-on-surface-variant">{{ t('Not yet on KoCourt') }}</span>
+                                <span class="text-xs font-bold text-on-surface-variant">{{ t('Not yet on Reservd') }}</span>
                             </div>
                         </div>
                     </div>

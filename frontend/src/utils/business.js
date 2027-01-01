@@ -38,11 +38,11 @@ export function missingSteps(setup) {
         per_window: 'Say how many visits you can make in each window',
         location: 'Set your location on the map in Edit Venue, so customers know how far you travel',
         batches: 'Add at least one batch, with its days, time, seats and fee',
-        licence: 'Send your licence for KoCourt to check',
+        licence: 'Send your licence for Reservd to check',
     }
     const waiting = setup?.licence?.state === 'pending'
     return (Array.isArray(setup?.ready) ? setup.ready : [])
-        .map(k => (k === 'licence' && waiting ? 'KoCourt is checking your licence (up to two working days)' : words[k]))
+        .map(k => (k === 'licence' && waiting ? 'Reservd is checking your licence (up to two working days)' : words[k]))
         .filter(Boolean)
 }
 
@@ -237,7 +237,7 @@ export function serviceDiaryBody({ dates, name, phone, event, guests, venue, tot
 // ── Licence ───────────────────────────────────────────────────────────────────
 
 export const licenceTitle = (state) => ({
-    pending: 'Waiting for KoCourt to check your licence', approved: 'Licence checked', expiring: 'Licence ends soon',
+    pending: 'Waiting for Reservd to check your licence', approved: 'Licence checked', expiring: 'Licence ends soon',
     expired: 'Licence ran out', rejected: 'Licence not approved',
 }[state] || 'Send your licence')
 
@@ -257,7 +257,7 @@ export function licenceLine(licence) {
         case 'expiring': return `It ends on ${until}. Send the renewed one now, so customers can still find you.`
         case 'expired': return `Customers can't find you since it ended on ${until}. Send the renewed one.`
         case 'rejected': return "Customers can't find you yet. Fix what is below and send it again."
-        default: return 'Customers can find you once KoCourt has checked it. It takes up to two working days.'
+        default: return 'Customers can find you once Reservd has checked it. It takes up to two working days.'
     }
 }
 

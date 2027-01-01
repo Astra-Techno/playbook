@@ -32,7 +32,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
   List<Map<String, dynamic>> _squad = [];
   // Open spots posted to Matches from this pass (GET /booking-players → open_match).
   Map<String, dynamic>? _openMatch;
-  // Booker's UPI ID for "pay me" links. Kept on this device only, never sent to KoCourt.
+  // Booker's UPI ID for "pay me" links. Kept on this device only, never sent to Reservd.
   String? _upiId;
   String? _passPayload;
   String? _passCode;
@@ -124,7 +124,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
   Future<void> _shareGame(BookingTicket ticket) async {
     final courtId = _booking?['court_id'];
     await SharePlus.instance.share(ShareParams(
-      text: 'I booked ${ticket.venue} for ${ticket.date}, ${ticket.time}. Join my game on KoCourt!'
+      text: 'I booked ${ticket.venue} for ${ticket.date}, ${ticket.time}. Join my game on Reservd!'
           '${courtId != null ? '\nhttps://www.kocourt.com/courts/$courtId' : ''}',
     ));
   }
@@ -326,7 +326,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
               final found = await Api().get('/users/search', params: {'phone': normalizeIndianMobile(phone.text)});
               final user = found.data['user'];
               if (user is! Map) {
-                setSheet(() => problem = tr('No KoCourt account for this number yet. Share the game link instead.'));
+                setSheet(() => problem = tr('No Reservd account for this number yet. Share the game link instead.'));
                 return;
               }
               final added = await Api().post('/booking-players', data: {'booking_id': _id, 'user_ids': [user['id']]});
@@ -351,7 +351,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
             children: [
               PhoneField(
                 controller: phone,
-                label: tr('Their KoCourt mobile number'),
+                label: tr('Their Reservd mobile number'),
                 autofocus: true,
                 errorText: problem,
                 onSubmitted: (_) => busy ? null : submit(),

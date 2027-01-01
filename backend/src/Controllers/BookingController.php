@@ -511,7 +511,7 @@ class BookingController {
         $data = json_decode(file_get_contents('php://input'));
         $scan = BookingCheckIn::parse((string)($data->payload ?? ''));
         if (!$scan) {
-            http_response_code(422); echo json_encode(['message' => 'This is not a KoCourt booking pass.']); return;
+            http_response_code(422); echo json_encode(['message' => 'This is not a Reservd booking pass.']); return;
         }
 
         $db = Database::getConnection();

@@ -36,7 +36,7 @@ final class RefundService {
         $refundId = 'kc' . substr(hash('sha256', $key), 0, 36);
         $hex = bin2hex(random_bytes(16));
         $uuid = substr($hex,0,8).'-'.substr($hex,8,4).'-4'.substr($hex,13,3).'-a'.substr($hex,17,3).'-'.substr($hex,20,12);
-        $body = ['refund_id' => $refundId, 'refund_amount' => ($venue + $fee) / 100, 'refund_note' => 'KoCourt ' . $reason, 'refund_speed' => 'STANDARD'];
+        $body = ['refund_id' => $refundId, 'refund_amount' => ($venue + $fee) / 100, 'refund_note' => 'Reservd ' . $reason, 'refund_speed' => 'STANDARD'];
         $vendor = 0;
         if (!$meta || !in_array($meta['mode'] ?? '', ['demo', 'cashfree'], true) || !in_array($meta['environment'] ?? '', ['sandbox', 'production'], true)) {
             $state = 'manual_review'; $error = 'missing_original_gateway'; $body = null;

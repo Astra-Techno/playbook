@@ -136,7 +136,7 @@ onMounted(() => {
             <div class="flex-1 min-w-0">
                 <p class="text-sm font-black text-on-surface">{{ t('Get alerts on this browser') }}</p>
                 <p v-if="pushPermission === 'denied'" class="text-xs text-on-surface-variant mt-0.5">{{ t('Alerts are blocked in this browser. Allow them in the site settings.') }}</p>
-                <p v-else class="text-xs text-on-surface-variant mt-0.5">{{ t('Bookings, messages and replies, even when KoCourt is closed.') }}</p>
+                <p v-else class="text-xs text-on-surface-variant mt-0.5">{{ t('Bookings, messages and replies, even when Reservd is closed.') }}</p>
             </div>
             <button v-if="pushPermission !== 'denied'" type="button" @click="turnOnPush" :disabled="turningOn"
                 class="btn-primary !px-4 !py-2 text-xs shrink-0 disabled:opacity-50">

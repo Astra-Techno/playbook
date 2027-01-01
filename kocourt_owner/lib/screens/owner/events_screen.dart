@@ -364,7 +364,7 @@ class _PostEventScreenState extends State<_PostEventScreen> {
             value: _public,
             onChanged: (v) => setState(() => _public = v),
             title: Text(ot('Show to players')),
-            subtitle: Text(ot('Events away from your own venue go live after KoCourt checks them')),
+            subtitle: Text(ot('Events away from your own venue go live after Reservd checks them')),
           ),
           const SizedBox(height: 16),
           FilledButton(

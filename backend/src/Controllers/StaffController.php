@@ -97,7 +97,7 @@ class StaffController
 
         $user = AccountLookup::byPhone($this->db, $phone);
         if (!$user) {
-            // New to KoCourt: create the account here. They sign in later with this number and an OTP.
+            // New to Reservd: create the account here. They sign in later with this number and an OTP.
             $name = trim((string)($data->name ?? ''));
             if ($name === '' || mb_strlen($name) > 100) {
                 http_response_code(422);

@@ -304,7 +304,7 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
           children: [
             Text('${o['name'] ?? 'Owner'} asks for ${rupees(request['amount'])}', style: const TextStyle(fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
-            Text('${o['phone'] ?? ''} · KoCourt holds ${rupees(o['to_pay'])}', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+            Text('${o['phone'] ?? ''} · Reservd holds ${rupees(o['to_pay'])}', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
             if ('${request['note'] ?? ''}'.isNotEmpty) Text('${request['note']}', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
             const SizedBox(height: 4),
             Text('Send it by bank or UPI, then record it on the web dashboard.', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),

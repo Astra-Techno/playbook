@@ -111,7 +111,7 @@ class _LicenceScreenState extends State<LicenceScreen> {
       final res = await Api().post('/places/${widget.courtId}/licence', data: form);
       if (!mounted) return;
       HapticFeedback.mediumImpact();
-      context.toastSuccess(ot('Sent. KoCourt checks it within two working days.'));
+      context.toastSuccess(ot('Sent. Reservd checks it within two working days.'));
       setState(() {
         _licence = Map<String, dynamic>.from(res.data as Map)..['cleared'] = _licence?['cleared'];
         _photo = null;
@@ -226,7 +226,7 @@ class _LicenceScreenState extends State<LicenceScreen> {
             '${l['holder_name']}',
             '${l['issued_by']}',
             until == null ? ot('No end date') : otf('Valid until {0}', [until]),
-            key == 'approved' ? ot('Checked by KoCourt') : ot('Waiting for review'),
+            key == 'approved' ? ot('Checked by Reservd') : ot('Waiting for review'),
           ].join('\n'),
         ),
         isThreeLine: true,
@@ -291,7 +291,7 @@ class _LicenceScreenState extends State<LicenceScreen> {
         ),
         const SizedBox(height: 6),
         Text(
-          ot('All of it, in good light, so the number and name can be read. Only KoCourt sees the photo; customers see the number.'),
+          ot('All of it, in good light, so the number and name can be read. Only Reservd sees the photo; customers see the number.'),
           style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 16),

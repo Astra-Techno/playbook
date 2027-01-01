@@ -128,7 +128,7 @@ final class VenuePublication
         if ($stmt->rowCount() !== 1) OnboardingCase::fail(409, 'STATE_CHANGED', 'The venue’s status just changed. Reload and try again.');
     }
 
-    /** Owner (or the onboarding confirm) asks KoCourt to check the venue. */
+    /** Owner (or the onboarding confirm) asks Reservd to check the venue. */
     public static function submit(PDO $db, array $user, int $courtId): array
     {
         $court = self::load($db, $courtId);
@@ -149,7 +149,7 @@ final class VenuePublication
 
     /**
      * Right after the owner confirms a setup: start the first week's clock and, when nothing is
-     * missing, send the venue for KoCourt's check so approval happens in the background.
+     * missing, send the venue for Reservd's check so approval happens in the background.
      */
     public static function afterSetupConfirmed(PDO $db, int $courtId): string
     {
@@ -207,12 +207,12 @@ final class VenuePublication
         self::assertOwner($court, $user);
         $state = VenuePublicationPolicy::state($court);
         if ($state === VenuePublicationPolicy::LIVE) return ['status' => self::status($db, $court), 'notified' => 0];
-        if ($state !== VenuePublicationPolicy::APPROVED) OnboardingCase::fail(409, 'NOT_APPROVED', 'KoCourt has not finished checking this venue yet.');
-        if (!empty($court['suspended_at'])) OnboardingCase::fail(409, 'SUSPENDED', 'This venue is suspended. Contact KoCourt.');
+        if ($state !== VenuePublicationPolicy::APPROVED) OnboardingCase::fail(409, 'NOT_APPROVED', 'Reservd has not finished checking this venue yet.');
+        if (!empty($court['suspended_at'])) OnboardingCase::fail(409, 'SUSPENDED', 'This venue is suspended. Contact Reservd.');
         if (!self::ready(self::readiness($db, $court))) OnboardingCase::fail(422, 'NOT_READY', 'Something the venue needs is missing. Check the list on this screen.');
         if (empty($court['approved_fingerprint']) || !hash_equals((string)$court['approved_fingerprint'], self::fingerprint($db, $court))) {
             self::move($db, $courtId, [VenuePublicationPolicy::APPROVED], VenuePublicationPolicy::PENDING_REVIEW, ['approved_fingerprint' => null]);
-            OnboardingCase::fail(409, 'CHANGED_SINCE_APPROVAL', 'The venue’s name, address, map pin or courts changed after KoCourt checked it, so it has gone back for a quick check.');
+            OnboardingCase::fail(409, 'CHANGED_SINCE_APPROVAL', 'The venue’s name, address, map pin or courts changed after Reservd checked it, so it has gone back for a quick check.');
         }
         $now = OnboardingCase::now();
         self::move($db, $courtId, [VenuePublicationPolicy::APPROVED], VenuePublicationPolicy::LIVE, ['published_at' => $now, 'accepting_bookings' => 1]);
@@ -220,7 +220,7 @@ final class VenuePublication
     }
 
     /**
-     * Players who asked for this venue on KoCourt hear that it is live, once, now that it is
+     * Players who asked for this venue on Reservd hear that it is live, once, now that it is
      * bookable (a private draft never tells them).
      */
     private static function tellInterestedPlayers(PDO $db, int $courtId, string $name): int
@@ -236,8 +236,8 @@ final class VenuePublication
             $ins = $db->prepare("INSERT INTO user_notifications (user_id, type, title, body, court_id) VALUES (?, 'venue_live', ?, ?, ?)");
             $n = 0;
             foreach ($users->fetchAll(PDO::FETCH_COLUMN) as $uid) {
-                $ins->execute([(int)$uid, 'A venue you requested is now on KoCourt!', "$name is now available for booking.", $courtId]);
-                Push::sendToUser((int)$uid, "$name is now on KoCourt", 'The place you asked for can be booked now.', ['type' => 'venue_live', 'app' => 'customer', 'court_id' => (string)$courtId]);
+                $ins->execute([(int)$uid, 'A venue you requested is now on Reservd!', "$name is now available for booking.", $courtId]);
+                Push::sendToUser((int)$uid, "$name is now on Reservd", 'The place you asked for can be booked now.', ['type' => 'venue_live', 'app' => 'customer', 'court_id' => (string)$courtId]);
                 $n++;
             }
             return $n;

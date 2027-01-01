@@ -164,7 +164,7 @@ final class AdminMoney
         ];
     }
 
-    /** A payment with its refunds and what can still be refunded, by part (venue, KoCourt fee). */
+    /** A payment with its refunds and what can still be refunded, by part (venue, Reservd fee). */
     public static function payment(PDO $db, int $id): ?array
     {
         $s = $db->prepare('SELECT p.*, u.name AS user_name, u.phone AS user_phone FROM payments p LEFT JOIN users u ON u.id = p.user_id WHERE p.id = ?');
@@ -333,7 +333,7 @@ final class AdminMoney
 
     /**
      * An admin's refund of part or all of a payment, without cancelling the booking: the venue's part
-     * first, then KoCourt's fee. It is sent to Cashfree straight away as approved by this admin.
+     * first, then Reservd's fee. It is sent to Cashfree straight away as approved by this admin.
      */
     public static function refund(PDO $db, array $admin, int $paymentId, array $body, ?RefundGateway $gateway = null): array
     {

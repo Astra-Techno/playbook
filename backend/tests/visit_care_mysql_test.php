@@ -71,7 +71,7 @@ $owner = $user('Plumber owner');
 $id = $insert('courts', ['owner_id' => $owner['id'], 'name' => 'Quick Plumbing', 'location' => 'Sivakasi', 'hourly_rate' => 0, 'category' => 'sports', 'lat' => 9.46, 'lng' => 77.80,
     'open_time' => '00:00:00', 'close_time' => '00:00:00', 'publication_state' => 'live', 'accepting_bookings' => 1]);
 $court = fn() => Visit::place($db, $id) ?? (function () use ($db, $id) { $s = $db->prepare('SELECT * FROM courts WHERE id = ?'); $s->execute([$id]); return $s->fetch(PDO::FETCH_ASSOC); })();
-$kocourt = ['id' => $owner['id'], 'name' => 'KoCourt team', 'role' => 'admin'];
+$kocourt = ['id' => $owner['id'], 'name' => 'Reservd team', 'role' => 'admin'];
 
 // Open all day, so an urgent visit is offered whenever this runs (but the last half hour).
 $setup = PlaceSetup::save($db, $court(), $kocourt, ['category' => 'ac_service', 'per_window' => 1, 'open_time' => '00:00', 'close_time' => '00:00', 'area_km' => 10,

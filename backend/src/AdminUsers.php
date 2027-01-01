@@ -216,7 +216,7 @@ final class AdminUsers
         $list = $role === AdminAccess::STAFF_ROLE ? AdminAccess::clean(array_merge(['view'], array_map('strval', $permissions))) : null;
         if ($u['role'] === 'admin' && $role !== 'admin') {
             $n = (int)$db->query("SELECT COUNT(*) FROM users WHERE role = 'admin'")->fetchColumn();
-            if ($n <= 1) throw new InvalidArgumentException('KoCourt needs at least one full admin');
+            if ($n <= 1) throw new InvalidArgumentException('Reservd needs at least one full admin');
         }
         if ($u['role'] === $role && ($role !== AdminAccess::STAFF_ROLE || (string)$u['admin_permissions'] === (string)$list)) return self::one($db, $id);
         $db->prepare('UPDATE users SET role = ?, admin_permissions = ? WHERE id = ?')->execute([$role, $list, $id]);

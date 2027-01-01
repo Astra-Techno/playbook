@@ -48,7 +48,7 @@ String refundStageLabel(String? stage) => switch (stage) {
 
 /// Who wrote a message, as the customer sees it.
 String helpSideName(String side, String? placeName) => switch (side) {
-      'kocourt' => tr('KoCourt help'),
+      'kocourt' => tr('Reservd help'),
       'business' => (placeName ?? '').isEmpty ? tr('The place') : placeName!,
       _ => tr('You'),
     };
@@ -56,7 +56,7 @@ String helpSideName(String side, String? placeName) => switch (side) {
 /// Quick answers shown under the topics: a question and its answer.
 List<(String, String)> quickAnswers() => [
       (tr('When does my refund come?'),
-          tr('A refund goes back to how you paid. Banks take 5 to 7 working days after KoCourt sends it. Pick the booking above, then "My refund has not come" to see where it is.')),
+          tr('A refund goes back to how you paid. Banks take 5 to 7 working days after Reservd sends it. Pick the booking above, then "My refund has not come" to see where it is.')),
       (tr('How do I cancel?'),
           tr('In Bookings, tap the booking, then Cancel booking. Its ticket shows how much comes back if you cancel now.')),
       (tr('Show my ticket'), tr('Your tickets are in Bookings. Show the QR code at the desk.')),

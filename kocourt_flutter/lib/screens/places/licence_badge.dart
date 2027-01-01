@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import '../../core/lang.dart';
 
-/// "Licence checked by KoCourt" for electricians, pest control and health care, with what the
+/// "Licence checked by Reservd" for electricians, pest control and health care, with what the
 /// customer needs to check it themselves (docs/services/LICENCES.md). Null when there is none.
 String? licenceBadgeLine(Object? licence) {
   if (licence is! Map || licence['checked'] != true) return null;
@@ -45,7 +45,7 @@ class LicenceBadge extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(tr('Licence checked by KoCourt'), style: TextStyle(fontWeight: FontWeight.w700)),
+                Text(tr('Licence checked by Reservd'), style: TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 2),
                 Text(line, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
               ],

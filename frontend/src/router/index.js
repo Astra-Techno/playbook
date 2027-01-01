@@ -337,13 +337,13 @@ const router = createRouter({
             path: '/contact',
             name: 'contact',
             component: () => import('../views/ContactView.vue'),
-            meta: { title: 'Contact KoCourt' },
+            meta: { title: 'Contact Reservd' },
         },
         {
             path: '/download',
             name: 'download',
             component: () => import('../views/DownloadView.vue'),
-            meta: { title: 'Download KoCourt', fullScreen: true },
+            meta: { title: 'Download Reservd', fullScreen: true },
         },
         {
             path: '/apps',
@@ -376,7 +376,7 @@ const router = createRouter({
             meta: { requiresAuth: true, title: 'Help', lang: true },
         },
         {
-            // A business's help chats from customers (step 6); KoCourt's team uses /admin/help.
+            // A business's help chats from customers (step 6); Reservd's team uses /admin/help.
             path: '/help/inbox',
             name: 'help-inbox',
             component: () => import('../views/HelpInboxView.vue'),

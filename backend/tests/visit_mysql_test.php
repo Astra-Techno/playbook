@@ -77,8 +77,8 @@ $court = fn() => Visit::place($db, $id) ?? (function () use ($db, $id) { $s = $d
 // An electrician sets up like any visit business, but stays hidden until its licence is checked.
 $electrician = PlaceSetup::save($db, $court(), $owner, ['category' => 'electrician', 'per_window' => 1]);
 check(in_array('licence', $electrician['ready'], true) && !VenuePublicationPolicy::visible($court()), 'an electrician waits for the licence check, hidden');
-// The business type is fixed once listed; the KoCourt team changes it.
-$kocourt = ['id' => $owner['id'], 'name' => 'KoCourt team', 'role' => 'admin'];
+// The business type is fixed once listed; the Reservd team changes it.
+$kocourt = ['id' => $owner['id'], 'name' => 'Reservd team', 'role' => 'admin'];
 $setup = PlaceSetup::save($db, $court(), $kocourt, ['category' => 'ac_service', 'per_window' => 1, 'open_time' => '09:00', 'close_time' => '19:00', 'closed_days' => [$closedDay], 'area_km' => 8]);
 check($setup['visit']['per_window'] === 1 && $setup['visit']['area_km'] === 8 && $setup['visit']['closed_days'] === [$closedDay] && $setup['visit']['has_location'], 'setup: visits per window, distance, closed day');
 check($setup['ready'] === ['menu'] && (bool)$setup['profile']['instant_booking'], 'not ready without a menu; booked at once');

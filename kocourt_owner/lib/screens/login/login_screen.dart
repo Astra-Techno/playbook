@@ -171,7 +171,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('KoCourt', style: AppFonts.display(fontSize: 19, color: AppColors.textPrimary)),
+                    Text('Reservd', style: AppFonts.display(fontSize: 19, color: AppColors.textPrimary)),
                     Text(ot('Run your venue'), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                   ],
                 ),

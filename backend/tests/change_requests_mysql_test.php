@@ -1,6 +1,6 @@
 <?php
 
-// Changes to a listed business wait for the KoCourt team: the main details are held as a
+// Changes to a listed business wait for the Reservd team: the main details are held as a
 // request while prices save at once; approve puts them live, reject keeps the old ones.
 // The business type is fixed once set. Gallery photos added after listing wait too.
 // Runs when KOCOURT_TEST_MYSQL_HOST is set (CI starts MySQL); skips otherwise.
@@ -49,7 +49,7 @@ $insert = function (string $table, array $row) use ($db): int {
     return (int)$db->lastInsertId();
 };
 $user = fn(string $n) => ['id' => $insert('users', ['name' => $n, 'phone' => '9' . random_int(100000000, 999999999)]), 'name' => $n, 'role' => 'user'];
-$admin = $user('KoCourt admin');
+$admin = $user('Reservd admin');
 $admin['role'] = 'admin';
 $owner = $user('Caterer owner');
 $id = $insert('courts', ['owner_id' => $owner['id'], 'name' => 'Vignesh Caterers', 'location' => 'Sivakasi', 'hourly_rate' => 100, 'category' => 'caterer', 'type' => 'other',
@@ -73,7 +73,7 @@ check(count(array_filter(ChangeRequests::queue($db), fn($r) => $r['court_id'] ==
 check($held['changes'] === ['name' => 'Vignesh Caterers & Events', 'location' => 'Thiruthangal'], 'the location joins; the description sent back as live drops out');
 
 // ── The business type is fixed ───────────────────────────────────────────────
-check(str_contains((string)refusal(fn() => PlaceSetup::save($db, $court(), $owner, ['category' => 'decorator'])), 'contact the KoCourt team'), 'the owner cannot change the business type');
+check(str_contains((string)refusal(fn() => PlaceSetup::save($db, $court(), $owner, ['category' => 'decorator'])), 'contact the Reservd team'), 'the owner cannot change the business type');
 $draft = $insert('courts', ['owner_id' => $owner['id'], 'name' => 'New hall', 'location' => 'Sivakasi', 'hourly_rate' => 100, 'category' => 'sports', 'type' => 'other', 'publication_state' => 'draft']);
 $d = $db->query("SELECT * FROM courts WHERE id = $draft")->fetch(PDO::FETCH_ASSOC);
 check(!ChangeRequests::typeLocked($db, $d, 'caterer') && !ChangeRequests::typeLocked($db, ['publication_state' => 'draft', 'category' => 'caterer'] + $d, 'decorator'), 'a new business picks its type while it is being set up');

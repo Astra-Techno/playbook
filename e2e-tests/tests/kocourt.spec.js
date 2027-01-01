@@ -125,7 +125,7 @@ test.describe('Vue Web UI Tests', () => {
     await page.goto(`${BASE}/download`);
     await page.waitForLoadState('networkidle');
     const body = await page.textContent('body');
-    expect(body).toContain('KoCourt');
+    expect(body).toContain('Reservd');
   });
 
   test('10. Different routes show different content', async ({ page }) => {

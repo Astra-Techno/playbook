@@ -454,13 +454,13 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                       Navigator.push(context, MaterialPageRoute(builder: (_) => OffersScreen(courtId: widget.courtId)));
                     }),
                   _menuItem(Icons.share_outlined, ot('Share Venue'), ot('Share with any app on this phone'), () {
-                    final name = _court!['name'] ?? 'KoCourt Venue';
+                    final name = _court!['name'] ?? 'Reservd Venue';
                     final location = _court!['location'] ?? '';
                     final rate = _court!['hourly_rate'] ?? '';
                     final text =
                         '$name\n${location.isNotEmpty ? '$location\n' : ''}'
                         '${rate.toString().isNotEmpty && sports ? '\u20B9$rate/hr\n' : ''}'
-                        '\nBook now on KoCourt!\nhttps://www.kocourt.com/courts/${widget.courtId}';
+                        '\nBook now on Reservd!\nhttps://www.kocourt.com/courts/${widget.courtId}';
                     SharePlus.instance.share(ShareParams(text: text));
                   }),
                   const SizedBox(height: 24),

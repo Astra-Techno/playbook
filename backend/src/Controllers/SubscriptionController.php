@@ -243,7 +243,7 @@ class SubscriptionController {
 
     // POST /subscriptions/desk { plan_id, phone, name?, start_date? }
     // The venue records a membership for someone standing at the desk. No online checkout.
-    // A number with no KoCourt account gets one (name required); signing in later with it opens that account.
+    // A number with no Reservd account gets one (name required); signing in later with it opens that account.
     public function desk() {
         $authUser = Auth::require();
         $data = json_decode(file_get_contents('php://input'));
@@ -285,7 +285,7 @@ class SubscriptionController {
             }
             if ($name === '') {
                 http_response_code(404);
-                echo json_encode(['new_customer' => true, 'message' => 'New to KoCourt. Add their name to create the membership.']);
+                echo json_encode(['new_customer' => true, 'message' => 'New to Reservd. Add their name to create the membership.']);
                 return;
             }
             $user = new User();
@@ -368,7 +368,7 @@ class SubscriptionController {
         $data = json_decode(file_get_contents('php://input'));
         $scan = MemberCheckIn::parse((string)($data->payload ?? ''));
         if (!$scan) {
-            http_response_code(422); echo json_encode(['message' => 'This is not a KoCourt member pass.']); return;
+            http_response_code(422); echo json_encode(['message' => 'This is not a Reservd member pass.']); return;
         }
         $db = Database::getConnection();
         MemberCheckIn::ensureSchema($db);

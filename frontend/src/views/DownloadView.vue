@@ -3,8 +3,8 @@
     <div class="page-gutter py-8">
       <!-- Hero -->
       <div class="text-center mb-10">
-        <img src="/logo.png" alt="KoCourt" class="w-20 h-20 mx-auto mb-4 rounded-2xl shadow-lg" />
-        <h1 class="text-2xl font-black text-on-surface">{{ t('Get KoCourt') }}</h1>
+        <img src="/logo.png" alt="Reservd" class="w-20 h-20 mx-auto mb-4 rounded-2xl shadow-lg" />
+        <h1 class="text-2xl font-black text-on-surface">{{ t('Get Reservd') }}</h1>
         <p class="text-sm text-on-surface-variant mt-2 max-w-xs mx-auto">
           {{ t('Book sports courts, find players, and manage venues — all in one app.') }}
         </p>
@@ -17,7 +17,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4"/><path d="M12 16V8"/></svg>
           </div>
           <div>
-            <h2 class="text-base font-bold text-on-surface">KoCourt</h2>
+            <h2 class="text-base font-bold text-on-surface">Reservd</h2>
             <p class="text-xs text-on-surface-variant">{{ t('Book anything near you') }}</p>
           </div>
         </div>
@@ -57,7 +57,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/><path d="m3 9 2.45-4.9A2 2 0 0 1 7.24 3h9.52a2 2 0 0 1 1.8 1.1L21 9"/><path d="M12 3v6"/></svg>
           </div>
           <div>
-            <h2 class="text-base font-bold text-on-surface">KoCourt Partner</h2>
+            <h2 class="text-base font-bold text-on-surface">Reservd Partner</h2>
             <p class="text-xs text-on-surface-variant">{{ t('Run your venue or business') }}</p>
           </div>
         </div>
