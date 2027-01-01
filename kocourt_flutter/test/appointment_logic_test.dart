@@ -225,4 +225,13 @@ void main() {
     expect(quickTimes(['18:30']), ['18:30']);
     expect(quickTimes(const []), isEmpty);
   });
+
+  test('ready times: two a day across two days, topped up when a day is nearly full', () {
+    final today = DateTime(2027, 1, 1), tomorrow = DateTime(2027, 1, 2);
+    final both = suggestedTimes([(day: today, free: ['12:15', '12:30', '13:15', '14:15']), (day: tomorrow, free: ['10:00', '11:00', '12:00'])]);
+    expect([for (final x in both) '${x.day.day} ${x.time}'], ['1 12:15', '1 13:15', '2 10:00', '2 11:00']);
+    final lateToday = suggestedTimes([(day: today, free: ['19:30']), (day: tomorrow, free: ['10:00', '11:00', '12:00'])]);
+    expect([for (final x in lateToday) '${x.day.day} ${x.time}'], ['1 19:30', '2 10:00', '2 11:00', '2 12:00']);
+    expect(suggestedTimes([(day: today, free: const [])]), isEmpty);
+  });
 }

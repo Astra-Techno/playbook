@@ -35,6 +35,12 @@ class _AppointmentViewState extends State<AppointmentView> {
   String? _time;
   int? _hour; // index of the hour shown; null opens one with free times
   int _request = 0;
+  /// The full picker (person, day strip, hours) is open; otherwise a few ready times show.
+  bool _more = false;
+  List<({DateTime day, String time})>? _suggest;
+  int _suggestRequest = 0;
+  /// Salons, garages and clinics by time: ready times first, the full picker on request.
+  bool get _quick => !_visit && !_tokens;
 
   Map get _place => (widget.data['place'] as Map?) ?? const {};
   Map get _category => (widget.data['category'] as Map?) ?? const {};
@@ -62,8 +68,38 @@ class _AppointmentViewState extends State<AppointmentView> {
     if (_tokens || _picked.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _loadTimes());
   }
 
+  Future<void> _loadSuggest() async {
+    final request = ++_suggestRequest;
+    if (!_quick || _picked.isEmpty) {
+      setState(() => _suggest = null);
+      return;
+    }
+    setState(() => _suggest = null);
+    final days = bookingDays(_closed, days: 8).where((d) => !d.closed).take(2).map((d) => d.day).toList();
+    try {
+      final replies = await Future.wait([
+        for (final day in days)
+          Api().get('/places/${widget.placeId}/slots', params: {
+            'date': bookBody(day: day, time: '', serviceIds: const [])['date'],
+            'services': _picked.join(','),
+            if (_person != null) 'person': _person,
+          }),
+      ]);
+      if (!mounted || request != _suggestRequest) return;
+      setState(() => _suggest = suggestedTimes([for (var i = 0; i < days.length; i++) (day: days[i], free: freeTimes(replies[i].data))]));
+    } catch (_) {
+      // The full picker still works; open it so the customer is not left with nothing.
+      if (!mounted || request != _suggestRequest) return;
+      setState(() {
+        _suggest = const [];
+        _more = true;
+      });
+    }
+  }
+
   Future<void> _loadTimes() async {
     final request = ++_request;
+    if (!_more) _loadSuggest();
     if (_picked.isEmpty && !_tokens) {
       setState(() {
         _slots = null;
@@ -283,37 +319,52 @@ class _AppointmentViewState extends State<AppointmentView> {
                               for (final m in menu) _serviceRow(m),
                               const SizedBox(height: 20),
                             ],
-                            if (_people.isNotEmpty) ...[
-                              PlaceHeading(tr('Who would you like?')),
+                            if (_quick && !_more) ...[
+                              PlaceHeading(_dropOff ? tr('When will you drop it off?') : tr('When would you like to come?')),
                               const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  for (final p in [null, ..._people])
-                                    ChoiceChip(
-                                      label: Text(p == null ? tr('Anyone free') : '${p['name']}'),
-                                      selected: _person == (p?['id'] as num?)?.toInt(),
-                                      onSelected: (_) {
-                                        setState(() {
-                                          _person = (p?['id'] as num?)?.toInt();
-                                          _time = null;
-                                        });
-                                        _loadTimes();
-                                      },
-                                    ),
-                                ],
+                              _suggestions(),
+                              const SizedBox(height: 4),
+                              TextButton.icon(
+                                onPressed: () {
+                                  setState(() => _more = true);
+                                  _loadTimes();
+                                },
+                                icon: const Icon(Icons.calendar_month_rounded, size: 18),
+                                label: Text(_people.isNotEmpty ? tr('Another day, time or person') : tr('Another day or time')),
                               ),
+                            ] else ...[
+                              if (_people.isNotEmpty) ...[
+                                PlaceHeading(tr('Who would you like?')),
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    for (final p in [null, ..._people])
+                                      ChoiceChip(
+                                        label: Text(p == null ? tr('Anyone free') : '${p['name']}'),
+                                        selected: _person == (p?['id'] as num?)?.toInt(),
+                                        onSelected: (_) {
+                                          setState(() {
+                                            _person = (p?['id'] as num?)?.toInt();
+                                            _time = null;
+                                          });
+                                          _loadTimes();
+                                        },
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 20),
+                              ],
+                              PlaceHeading(tr('Choose a day')),
+                              const SizedBox(height: 8),
+                              _dayStrip(),
                               const SizedBox(height: 20),
+                              PlaceHeading(_visit ? tr('When should they arrive?') : _dropOff ? tr('When will you drop it off?') : _tokens ? tr('Choose a session') : tr('Choose a time')),
+                              if (!_visit && !_tokens && bookByLine(_slots) != null) Padding(padding: const EdgeInsets.only(top: 4), child: _PrepLine(bookByLine(_slots)!, icon: Icons.schedule_rounded)),
+                              const SizedBox(height: 8),
+                              _visit ? _windows() : _tokens ? _tokenSessions() : _times(),
                             ],
-                            PlaceHeading(tr('Choose a day')),
-                            const SizedBox(height: 8),
-                            _dayStrip(),
-                            const SizedBox(height: 20),
-                            PlaceHeading(_visit ? tr('When should they arrive?') : _dropOff ? tr('When will you drop it off?') : _tokens ? tr('Choose a session') : tr('Choose a time')),
-                            if (!_visit && !_tokens && bookByLine(_slots) != null) Padding(padding: const EdgeInsets.only(top: 4), child: _PrepLine(bookByLine(_slots)!, icon: Icons.schedule_rounded)),
-                            const SizedBox(height: 8),
-                            _visit ? _windows() : _tokens ? _tokenSessions() : _times(),
                           ],
                         ),
                       const SizedBox(height: 24),
@@ -516,6 +567,38 @@ class _AppointmentViewState extends State<AppointmentView> {
     );
   }
 
+  /// A few ready times across today and the next open day; one tap opens the booking.
+  Widget _suggestions() {
+    const note = TextStyle(color: AppColors.textSecondary);
+    if (_picked.isEmpty) return Text(tr('Choose a service first, to see the free times.'), style: note);
+    final list = _suggest;
+    if (list == null) return const LinearProgressIndicator();
+    if (list.isEmpty) return Text(tr('No free time in the next two days.'), style: note);
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 8,
+      crossAxisSpacing: 8,
+      childAspectRatio: 2.6,
+      children: [
+        for (final x in list)
+          _ReadyTime(
+            day: trDay(x.day),
+            time: clock(x.time),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              setState(() {
+                _day = x.day;
+                _time = x.time;
+              });
+              _book();
+            },
+          ),
+      ],
+    );
+  }
+
   Widget _times() {
     const note = TextStyle(color: AppColors.textSecondary);
     if (_picked.isEmpty) return Text(tr('Choose a service first, to see the free times.'), style: note);
@@ -527,41 +610,9 @@ class _AppointmentViewState extends State<AppointmentView> {
     if (hours.isEmpty) return const SizedBox.shrink();
     final shown = (_hour ?? openHour(hours, _time)).clamp(0, hours.length - 1);
     final quarters = hours[shown].times;
-    final quick = quickTimes(freeTimes(_slots));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // The soonest free times first: most people take one of these in a single tap.
-        if (quick.isNotEmpty) ...[
-          Text(tr('Quickest times'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              for (var i = 0; i < 3; i++) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(
-                  child: i < quick.length
-                      ? _TimeCell(
-                          label: clock(quick[i]),
-                          free: true,
-                          selected: _time == quick[i],
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(() {
-                              _time = quick[i];
-                              _hour = null;
-                            });
-                          },
-                        )
-                      : const SizedBox(height: 40),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 14),
-          Text(tr('Or pick another time'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
-          const SizedBox(height: 8),
-        ],
         // Row 1: the hours, swiped sideways. Row 2: that hour's 15-minute times.
         SizedBox(
           height: 58,
@@ -595,6 +646,7 @@ class _AppointmentViewState extends State<AppointmentView> {
                         onTap: () {
                           HapticFeedback.selectionClick();
                           setState(() => _time = quarters[i].time);
+                          _book();
                         },
                       )
                     : const SizedBox(height: 40),
@@ -1221,6 +1273,34 @@ class _HourTab extends StatelessWidget {
 }
 
 /// One start time: free (tap to choose), chosen (navy), or taken (grey, crossed out).
+class _ReadyTime extends StatelessWidget {
+  const _ReadyTime({required this.day, required this.time, required this.onTap});
+  final String day;
+  final String time;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0xFFE3DCCD))),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(day, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+              Text(time, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, fontFeatures: [FontFeature.tabularFigures()])),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _TimeCell extends StatelessWidget {
   const _TimeCell({required this.label, required this.free, required this.selected, required this.onTap});
   final String label;

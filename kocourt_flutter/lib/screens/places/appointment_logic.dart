@@ -266,6 +266,24 @@ List<String> quickTimes(List<String> free, {int count = 3, int gapMinutes = 60})
   return out;
 }
 
+/// Up to [count] ready times across the next open days, [perDay] from each (an hour apart),
+/// topped up from the same days when one is nearly full. In day and time order.
+List<({DateTime day, String time})> suggestedTimes(List<({DateTime day, List<String> free})> days, {int count = 4, int perDay = 2}) {
+  final out = <({DateTime day, String time})>[];
+  for (final d in days) {
+    for (final t in quickTimes(d.free, count: perDay)) {
+      if (out.length < count) out.add((day: d.day, time: t));
+    }
+  }
+  for (final d in days) {
+    for (final t in quickTimes(d.free, count: count)) {
+      if (out.length < count && !out.any((x) => x.day == d.day && x.time == t)) out.add((day: d.day, time: t));
+    }
+  }
+  out.sort((a, b) => a.day == b.day ? a.time.compareTo(b.time) : a.day.compareTo(b.day));
+  return out;
+}
+
 /// Free times by part of the day, keeping only parts that have some.
 List<(String, List<String>)> timeGroups(List<String> times) {
   int hour(String t) => int.tryParse(t.split(':').first) ?? 0;
