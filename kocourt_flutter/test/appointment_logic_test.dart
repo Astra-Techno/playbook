@@ -220,4 +220,25 @@ void main() {
     expect(bookByLine(null), isNull);
   });
 
+
+  group('Book again', () {
+    test('the link carries the last services, or none', () {
+      expect(bookAgainLink({'place_id': 108, 'items': [{'id': 3, 'name': 'Haircut'}, {'id': 7, 'name': 'Shave'}]}), '/places/108?again=3,7');
+      expect(bookAgainLink({'place_id': 108, 'items': []}), '/places/108');
+      expect(bookAgainLink({'place_id': 108}), '/places/108');
+    });
+    test('the ids in the link are read, junk dropped', () {
+      expect(againIds('3,7'), [3, 7]);
+      expect(againIds(' 3 , x, -1, 0,9'), [3, 9]);
+      expect(againIds(null), isEmpty);
+    });
+    test('only services still on the menu are chosen, at most the limit', () {
+      final menu = [for (final id in [3, 7, 9]) {'id': id, 'name': 's$id'}];
+      expect(startPicks(menu, [7, 42, 3, 7], 5), [7, 3]);
+      expect(startPicks(menu, [3, 7, 9], 2), [3, 7]);
+      expect(startPicks(menu, [42], 5), isEmpty);
+      expect(startPicks([{'id': 5, 'name': 'Only'}], const [], 5), [5]);
+      expect(startPicks([{'id': 5, 'name': 'Only'}], [42], 5), [5]);
+    });
+  });
 }

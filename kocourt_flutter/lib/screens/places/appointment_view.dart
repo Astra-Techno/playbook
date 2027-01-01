@@ -17,8 +17,11 @@ import '../../core/lang.dart';
 /// Booking is straight away and paid at the shop. A home service (AC, plumbing, cleaning)
 /// uses the same page with arrival windows and the customer's address, paid after the work.
 class AppointmentView extends StatefulWidget {
-  const AppointmentView({super.key, required this.placeId, required this.data, this.fields});
+  const AppointmentView({super.key, required this.placeId, required this.data, this.fields, this.again = const []});
   final int placeId;
+
+  /// From Book again: the services of the last visit, chosen at once so only a time is left to tap.
+  final List<int> again;
   final Map<String, dynamic> data;
   final List? fields;
 
@@ -60,7 +63,7 @@ class _AppointmentViewState extends State<AppointmentView> {
     super.initState();
     _day = firstOpenDay(closedDaysOf(widget.data['visit'] ?? widget.data['appointment']));
     // Only one thing on the menu: it is already chosen, so the free times show at once.
-    if (!_tokens && _menu.length == 1 && _menu.first['id'] is num) _picked.add((_menu.first['id'] as num).toInt());
+    if (!_tokens) _picked.addAll(startPicks(_menu, widget.again, maxServices));
     if (_tokens || _picked.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _loadTimes());
   }
 
@@ -1113,7 +1116,7 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                     child: Text(_busy ? tr('Cancelling…') : tr('Cancel appointment')),
                   ),
                 if (a['status'] != 'confirmed' && a['place_id'] != null)
-                  FilledButton(onPressed: () => context.push('/places/${a['place_id']}'), child: Text(tr('Book again'))),
+                  FilledButton(onPressed: () => context.push(bookAgainLink(a)), child: Text(tr('Book again'))),
               ],
             ),
     );
