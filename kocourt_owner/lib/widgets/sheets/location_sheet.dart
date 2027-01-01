@@ -97,7 +97,7 @@ class _LocationSheetState extends State<LocationSheet> {
       var permission = await Geolocator.checkPermission();
       if (!mounted) return;
       if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
+        permission = await askInTurn(Geolocator.requestPermission);
         if (!mounted) return;
       }
       if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {

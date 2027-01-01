@@ -186,7 +186,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   Future<bool> _placeForClaims(VenueProvider venues) async {
     try {
       var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied) permission = await askInTurn(Geolocator.requestPermission);
       if (permission == LocationPermission.whileInUse || permission == LocationPermission.always) {
         final here = await Geolocator.getLastKnownPosition() ??
             await Geolocator.getCurrentPosition(

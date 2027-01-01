@@ -147,7 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
       LocationPermission perm = await Geolocator.checkPermission();
       if (!mounted) return;
       if (perm == LocationPermission.denied) {
-        perm = await Geolocator.requestPermission();
+        perm = await askInTurn(Geolocator.requestPermission);
         if (!mounted) return;
       }
       if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
