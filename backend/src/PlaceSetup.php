@@ -263,11 +263,14 @@ final class PlaceSetup
             $stmt = $db->prepare("SELECT COUNT(*) FROM bookings WHERE court_id = ? AND status = 'confirmed' AND type <> 'day' AND end_time > ?");
             $stmt->execute([$id, DayBooking::now()]);
             if ((int)$stmt->fetchColumn() > 0) throw new DomainException('This venue has hourly bookings still to come. Finish or cancel them before it is booked by the session.', 409);
-            // Members paid for hours that a place booked by the session no longer offers.
+        }
+        // Members paid for hours that no other kind of business offers.
+        if ($was !== $category && (BusinessCategory::byTheHour($was) || $model === BusinessCategory::SESSION && BusinessCategory::model($was) !== $model)) {
             $stmt = $db->prepare("SELECT COUNT(DISTINCT user_id) FROM user_subscriptions WHERE court_id = ? AND status = 'active' AND end_date >= ?");
             $stmt->execute([$id, substr(DayBooking::now(), 0, 10)]);
             $members = (int)$stmt->fetchColumn();
-            if ($members > 0) throw new DomainException('This venue has ' . ($members === 1 ? '1 active member' : "$members active members") . '. Memberships must end before it is booked by the session.', 409);
+            if ($members > 0) throw new DomainException('This venue has ' . ($members === 1 ? '1 active member' : "$members active members") . '. Memberships must end before '
+                . ($model === BusinessCategory::SESSION ? 'it is booked by the session.' : 'you change what it is.'), 409);
         }
         // Moving between a place, a service and appointments (or from courts) mixes two kinds of calendar: only with nothing ahead.
         $own = [BusinessCategory::QUOTE, BusinessCategory::APPOINTMENT, BusinessCategory::VISIT, BusinessCategory::CLASSES];

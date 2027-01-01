@@ -43,7 +43,7 @@ The **health** kinds (clinic, dentist, lab tests, Siddha and Ayurveda, physiothe
 
 | Question | Decision |
 |---|---|
-| Payment | **Pay at the shop** for now (`collection_method = pay_at_venue`). No platform fee. Paying online comes later, through the same checkout as courts |
+| Payment | **Pay at the shop** for now (`collection_method = pay_at_venue`). No platform fee. Paying online comes later, through the same checkout as courts. Marked **Done**, its price counts in the owner's desk total |
 | Confirmation | Instant: no approval and no quote |
 | How busy | **Customers at once** (1 to 20). A start time is free while fewer than that are booked at every moment of the visit |
 | Picking a person | Not yet: any free chair. Picking a stylist or a doctor comes with staff |

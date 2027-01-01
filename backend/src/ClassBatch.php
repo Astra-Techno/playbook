@@ -371,9 +371,17 @@ final class ClassBatch
             $first = self::firstDue($today, $batch['starts_on']);
             // A course is paid once: paid_until keeps the day it was paid.
             $paidUntil = $paid ? (ClassCourse::isCourse($batch) ? $today : ClassPlans::monthsAfter($first, $plan)) : null;
-            $db->prepare('INSERT INTO class_students (batch_id, user_id, parent_name, phone, student_name, student_age, source, joined_on, paid_until, plan_months) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-                ->execute([$batchId, $asTeam ? null : (int)$user['id'], $parent, $phone !== '' ? $phone : null, $student, $age, $asTeam ? 'team' : 'app', $today, $paidUntil, $plan]);
-            $id = (int)$db->lastInsertId();
+            $db->beginTransaction();
+            try {
+                $db->prepare('INSERT INTO class_students (batch_id, user_id, parent_name, phone, student_name, student_age, source, joined_on, paid_until, plan_months) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+                    ->execute([$batchId, $asTeam ? null : (int)$user['id'], $parent, $phone !== '' ? $phone : null, $student, $age, $asTeam ? 'team' : 'app', $today, $paidUntil, $plan]);
+                $id = (int)$db->lastInsertId();
+                if ($paid) self::recordFee($db, $id, $courtId, ClassPlans::feeFor(['plan_months' => $plan] + $batch), $first, $now, $user);
+                $db->commit();
+            } catch (Throwable $e) {
+                $db->rollBack();
+                throw $e;
+            }
         } finally {
             SlotLock::release($db, $courtId);
         }
@@ -457,6 +465,14 @@ final class ClassBatch
         return array_values($rows);
     }
 
+    /** A fee as it was paid (a month, a plan or a course), for the owner's desk total: a later change of fee does not touch it. */
+    private static function recordFee(PDO $db, int $studentId, int $courtId, int $paise, string $due, string $now, array $user): void
+    {
+        if ($paise <= 0) return;
+        $db->prepare('INSERT INTO class_fee_payments (student_id, court_id, amount_paise, due_on, paid_at, recorded_by) VALUES (?, ?, ?, ?, ?, ?)')
+            ->execute([$studentId, $courtId, $paise, $due, $now, (int)$user['id']]);
+    }
+
     /** The team marks the month due paid: paid_until moves one month on. */
     public static function paid(PDO $db, int $id, array $user): array
     {
@@ -468,10 +484,18 @@ final class ClassBatch
         if ($isCourse && $s['paid_until'] !== null) throw new DomainException('The course fee is already paid', 409);
         $due = self::dueOn($s['paid_until'], $first);
         $next = $isCourse ? substr(DayBooking::now(), 0, 10) : ClassPlans::monthsAfter($due, (int)($s['plan_months'] ?? 1));
-        // A new paid stretch: its freeze days start again.
-        $upd = $db->prepare('UPDATE class_students SET paid_until = ?, freeze_used = 0 WHERE id = ? AND paid_until <=> ?');
-        $upd->execute([$next, $id, $s['paid_until']]);
-        if ($upd->rowCount() !== 1) throw new DomainException('This student just changed. Reload.', 409);
+        $db->beginTransaction();
+        try {
+            // A new paid stretch: its freeze days start again.
+            $upd = $db->prepare('UPDATE class_students SET paid_until = ?, freeze_used = 0 WHERE id = ? AND paid_until <=> ?');
+            $upd->execute([$next, $id, $s['paid_until']]);
+            if ($upd->rowCount() !== 1) throw new DomainException('This student just changed. Reload.', 409);
+            self::recordFee($db, $id, (int)$s['court_id'], ClassPlans::feeFor($s), $due, DayBooking::now(), $user);
+            $db->commit();
+        } catch (Throwable $e) {
+            $db->rollBack();
+            throw $e;
+        }
         if ($s['source'] === 'app') {
             self::tell($db, (int)$s['user_id'], "{$s['place']}: fee received", "{$s['student_name']}, {$s['batch_name']}: " . self::rupees(ClassPlans::feeFor($s) / 100) . ' paid.' . ($isCourse ? '' : ' The next fee is due ' . self::dayLine($next) . '.'), (int)$s['court_id'], $id);
         }

@@ -967,11 +967,19 @@ class BookingController {
         }
     }
 
-    /** Halls, farm houses and studios are booked by the session: no hourly booking, by a player or at the desk. */
+    /** Only a sports venue is booked by the hour: every other kind has its own booking, for a player and at the desk. */
     private function refusedByTheHour(array $court, bool $isWalkIn): bool
     {
-        if (!BusinessCategory::byEnquiry($court['category'] ?? null)) return false;
+        $category = $court['category'] ?? null;
+        if (BusinessCategory::byTheHour($category)) return false;
         http_response_code(422);
+        if (!BusinessCategory::byEnquiry($category)) {
+            $where = [BusinessCategory::APPOINTMENT => 'Appointments', BusinessCategory::VISIT => 'Visits', BusinessCategory::CLASSES => 'Batches'][BusinessCategory::model($category)] ?? 'its own page';
+            echo json_encode(['message' => $isWalkIn
+                ? "This business is not booked by the hour. Add it from $where."
+                : 'This business is not booked by the hour. Update your app to book it.']);
+            return true;
+        }
         echo json_encode(['message' => $isWalkIn
             ? 'This place is booked by the session. Add the booking from its month calendar.'
             : (BusinessCategory::bySession($court['category'] ?? null)
