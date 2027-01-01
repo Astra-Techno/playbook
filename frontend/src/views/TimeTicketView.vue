@@ -11,7 +11,7 @@ import TicketActions from '../components/ticket/TicketActions.vue'
 import TicketHello from '../components/ticket/TicketHello.vue'
 import { ticketTime, ticketWeekday, ticketDate, ticketTimeRange, ticketBadge, seeYouWhen, calendarLink, loadPass, fill } from '../utils/ticket'
 import { rupees, clock } from '../utils/format'
-import { appointmentState, visitState, durationWord, readyLine, tokenQueueLine, prepNotes } from '../utils/timeslots'
+import { appointmentState, visitState, durationWord, readyLine, tokenQueueLine, prepNotes, bookAgainLink } from '../utils/timeslots'
 import { t } from '../i18n'
 import { useToastStore } from '../stores/toast'
 
@@ -145,6 +145,7 @@ async function cancel() {
                 <p class="mt-6 text-[12.5px] text-on-surface-variant">{{ t('To change the time, cancel and book again.') }}</p>
                 <button type="button" class="mt-2 h-12 w-full rounded-2xl border border-error/40 text-[14.5px] font-bold text-error disabled:opacity-50" :disabled="busy" @click="cancel">{{ visit ? t('Cancel visit') : t('Cancel appointment') }}</button>
             </template>
+            <button v-if="item.status !== 'confirmed' && item.place_id" type="button" class="btn-primary mt-6 h-12 w-full" @click="router.push(bookAgainLink(item))">{{ t('Book again') }}</button>
         </template>
     </div>
 </template>

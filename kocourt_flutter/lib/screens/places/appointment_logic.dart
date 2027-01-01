@@ -485,3 +485,34 @@ String? bookByLine(Object? slots) {
   return trf('These services start by {0}.', [clock(DateTime(2000, 1, 1, int.parse(p[0]), int.parse(p[1])))]);
 }
 
+
+// Book again: the last visit's services travel in the link (?again=3,7), so the place page opens
+// with them chosen and only a time is left to tap.
+
+/// The place page link for Book again: the same services or jobs as [booking], when it lists them.
+String bookAgainLink(Map booking) {
+  final ids = [
+    for (final item in (booking['items'] is List ? booking['items'] as List : const []))
+      if (item is Map && item['id'] is num) (item['id'] as num).toInt(),
+  ];
+  final path = '/places/${booking['place_id']}';
+  return ids.isEmpty ? path : '$path?again=${ids.join(',')}';
+}
+
+/// The ids a Book again link carries; junk is dropped.
+List<int> againIds(String? raw) => [
+      for (final part in (raw ?? '').split(','))
+        if (int.tryParse(part.trim()) case final id? when id > 0) id,
+    ];
+
+/// What is already chosen when the place page opens: the Book again services still on the menu
+/// (at most [max]), else the only item when the menu has just one.
+List<int> startPicks(List<Map<String, dynamic>> menu, List<int> again, int max) {
+  final onMenu = {for (final m in menu) if (m['id'] is num) (m['id'] as num).toInt()};
+  final kept = <int>[];
+  for (final id in again) {
+    if (onMenu.contains(id) && !kept.contains(id) && kept.length < max) kept.add(id);
+  }
+  if (kept.isNotEmpty) return kept;
+  return menu.length == 1 && onMenu.isNotEmpty ? [onMenu.first] : [];
+}

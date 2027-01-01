@@ -5,7 +5,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kocourt_shared/kocourt_shared.dart';
 import 'package:provider/provider.dart';
-import 'appointment_logic.dart' show durationWord;
+import 'appointment_logic.dart' show bookAgainLink, durationWord;
 import 'visit_logic.dart';
 import 'visit_pin_screen.dart';
 import '../../core/lang.dart';
@@ -469,7 +469,7 @@ class _VisitScreenState extends State<VisitScreen> {
                       child: Text(_busy ? tr('Cancelling…') : tr('Cancel visit')),
                     ),
                   if (v['status'] != 'confirmed' && v['place_id'] != null)
-                    FilledButton(onPressed: () => context.push('/places/${v['place_id']}'), child: Text(tr('Book again'))),
+                    FilledButton(onPressed: () => context.push(bookAgainLink(v)), child: Text(tr('Book again'))),
                 ],
               ),
             ),

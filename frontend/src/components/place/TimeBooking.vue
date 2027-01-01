@@ -14,6 +14,7 @@ import {
     maxServices, menuOf, closedDaysOf, bookingDays, firstOpenDay, picked, freeTimes, timeGroups, slotHours, openHour, noTimesReason,
     bookBody, windowsOf, noWindowsReason, reach, reachLine, addressError, visitBookBody, durationWord, ymd,
     isDropOff, offersPickup, readyAbout, isTokenClinic, tokenDaysAhead, tokenSessions, tokenSessionLine, tokenBody, peopleOf, withWhom, prepNotes, bookByLine, urgentOf, repeatsOffered, urgentLine, repeatWord,
+    startPicks, againIds,
 } from '../../utils/timeslots'
 import { weekday } from '../../utils/when'
 import { t } from '../../i18n'
@@ -109,8 +110,11 @@ async function loadTimes() {
 watch([ids, day, person], loadTimes)
 watch(day, () => { session.value = null })
 if (tokens.value) loadTimes()
-// Only one thing on the menu: it is already chosen, so the free times show at once.
-else if (menu.value.length === 1 && menu.value[0]?.id != null) ids.value = [menu.value[0].id]
+// Book again's services, or the only thing on the menu: already chosen, so the free times show at once.
+else {
+    const start = startPicks(menu.value, againIds(route.query.again))
+    if (start.length) ids.value = start
+}
 
 function next() {
     if (!auth.isLoggedIn) { router.push({ path: '/login', query: { back: route.fullPath } }); return }

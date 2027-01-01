@@ -289,3 +289,26 @@ export function bookByLine(reply, tr = (x) => x) {
     return tr('These services start by {0}.').replace('{0}', `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`)
 }
 
+
+// Book again: the last visit's services travel in the link (?again=3,7), so the place page opens with
+// them chosen and only a time is left to tap. Same rules as the customer app.
+
+/** The place page link for Book again: the same services or jobs as the booking, when it lists them. */
+export function bookAgainLink(booking) {
+    const ids = (Array.isArray(booking?.items) ? booking.items : []).map(i => i?.id).filter(id => Number.isInteger(id))
+    const path = `/places/${booking?.place_id}`
+    return ids.length ? `${path}?again=${ids.join(',')}` : path
+}
+
+/** The ids a Book again link carries; junk is dropped. */
+export const againIds = (raw) => String(raw ?? '').split(',').map(s => Number(s.trim())).filter(n => Number.isInteger(n) && n > 0)
+
+/** What is already chosen when the place page opens: the Book again services still on the menu (at most
+ *  max), else the only item when the menu has just one. */
+export function startPicks(menu, again, max = maxServices) {
+    const onMenu = new Set(menu.map(m => m?.id).filter(id => id != null).map(Number))
+    const kept = []
+    for (const id of again) if (onMenu.has(id) && !kept.includes(id) && kept.length < max) kept.push(id)
+    if (kept.length) return kept
+    return menu.length === 1 && onMenu.size ? [[...onMenu][0]] : []
+}

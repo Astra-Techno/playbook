@@ -12,6 +12,7 @@ import '../screens/login/login_screen.dart';
 import '../screens/onboarding/onboarding_screen.dart';
 import '../screens/court_details/court_details_screen.dart';
 import '../screens/places/appointment_view.dart' show AppointmentScreen;
+import '../screens/places/appointment_logic.dart' show againIds;
 import '../screens/places/visit_view.dart' show VisitScreen;
 import '../screens/places/class_view.dart' show ClassScreen;
 import '../screens/places/hall_booking_screen.dart';
@@ -173,7 +174,7 @@ GoRouter createRouter(AuthProvider auth, {bool showOnboarding = false}) {
       // Halls, farm houses and studios
       GoRoute(
         path: '/places/:id',
-        pageBuilder: (_, state) => _slideFadePage(PlaceScreen(placeId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0), state),
+        pageBuilder: (_, state) => _slideFadePage(PlaceScreen(placeId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0, again: againIds(state.uri.queryParameters['again'])), state),
       ),
       GoRoute(path: '/enquiries', pageBuilder: (_, state) => _slideFadePage(const MyEnquiriesScreen(), state)),
       GoRoute(
