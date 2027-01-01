@@ -59,7 +59,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     if (booking == null) return;
     final playerId = _playerUserId(booking);
     if (playerId == null) {
-      context.toastInfo(ot('Walk-in guests have no Reservd chat account.'));
+      context.toastInfo(ot('Walk-in guests have no KoCourt chat account.'));
       return;
     }
     await Navigator.push(

@@ -1,10 +1,10 @@
 <?php
 
 /**
- * Reservd points (docs/offers/OFFERS.md). Reservd pays for them, never the business:
+ * KoCourt points (docs/offers/OFFERS.md). KoCourt pays for them, never the business:
  * - 2 points for every ₹10 paid online (EARN_PER_10).
  * - 100 points are worth ₹10, so a point is 10 paise (PAISE).
- * - Points pay only toward Reservd's own fee in a booking, so the business still gets its full share
+ * - Points pay only toward KoCourt's own fee in a booking, so the business still gets its full share
  *   and refunds stay within what was paid.
  * - Invite a friend: both get 1,000 points (₹100) when the friend's first booking is paid.
  * A refund takes back the points earned on the part refunded, and gives back points used on
@@ -48,7 +48,7 @@ class Points
     }
 
     /**
-     * Points a checkout may use: all the customer has, up to Reservd's fee in it, in whole points.
+     * Points a checkout may use: all the customer has, up to KoCourt's fee in it, in whole points.
      * Returns [points, paise].
      */
     public static function usable(PDO $db, int $userId, int $feePaise): array

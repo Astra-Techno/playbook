@@ -1,5 +1,5 @@
 <script setup>
-// Reservd's admin team (docs/admin/DASHBOARD.md, PR 10): full admins and admin staff, and what
+// KoCourt's admin team (docs/admin/DASHBOARD.md, PR 10): full admins and admin staff, and what
 // each staff member may do. Full admins add someone by their phone number, change what they
 // may do, or take their access away. Nobody changes their own access.
 import { ref, computed, watch, inject } from 'vue'
@@ -41,7 +41,7 @@ const find = async () => {
     finding.value = true
     try {
         const u = (await axios.get('/admin/team/find', { params: { phone: phone.value } })).data.user
-        if (!u) error.value = 'No Reservd account has that number. They need to sign in once first.'
+        if (!u) error.value = 'No KoCourt account has that number. They need to sign in once first.'
         else edit(u)
     } catch (e) { error.value = e.response?.data?.error || 'Could not look it up' }
     finally { finding.value = false }
@@ -95,7 +95,7 @@ const label = (key) => data.value?.permissions.find(p => p.key === key)?.words |
         <section v-if="canEdit" class="h-max space-y-4 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
             <template v-if="!editing">
                 <h2 class="flex items-center gap-2 font-semibold text-slate-900"><UserPlus :size="17" /> Add someone</h2>
-                <p class="text-slate-600">They need a Reservd account: ask them to sign in once with their phone.</p>
+                <p class="text-slate-600">They need a KoCourt account: ask them to sign in once with their phone.</p>
                 <form class="flex gap-2" @submit.prevent="find">
                     <label for="team-phone" class="sr-only">Phone number</label>
                     <input id="team-phone" v-model="phone" inputmode="tel" placeholder="10-digit phone" class="field" />
@@ -123,7 +123,7 @@ const label = (key) => data.value?.permissions.find(p => p.key === key)?.words |
                     <button type="button" class="btn-line" @click="editing = null; error = ''">Cancel</button>
                     <button type="submit" class="btn-solid" :disabled="busy"><Loader2 v-if="busy" :size="14" class="animate-spin" /> Save</button>
                 </div>
-                <p class="text-xs text-slate-500">Every change here goes in the admin log. On Reservd since {{ when(editing.user.created_at).split(',')[0] }}.</p>
+                <p class="text-xs text-slate-500">Every change here goes in the admin log. On KoCourt since {{ when(editing.user.created_at).split(',')[0] }}.</p>
             </form>
         </section>
         <p v-else class="text-xs text-slate-500">Only full admins can change who has access.</p>

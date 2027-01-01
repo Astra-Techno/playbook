@@ -24,7 +24,7 @@ String tierLine(Map tier) {
   return more == 1 ? trf('1 more booking to {0}', [PaymentService.pick(next, 'name')]) : trf('{0} more bookings to {1}', [more, PaymentService.pick(next, 'name')]);
 }
 
-/// Rewards: Reservd points and level, stamp cards from places, and invite a friend (GET /rewards).
+/// Rewards: KoCourt points and level, stamp cards from places, and invite a friend (GET /rewards).
 class RewardsScreen extends StatefulWidget {
   const RewardsScreen({super.key});
 
@@ -111,7 +111,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
                   const SizedBox(height: 8),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Text(tr("Points pay toward Reservd's fee when you book. Places' offers are separate and come off the price."),
+                    child: Text(tr("Points pay toward KoCourt's fee when you book. Places' offers are separate and come off the price."),
                         style: const TextStyle(fontSize: 12.5, height: 1.35, color: AppColors.textSecondary)),
                   ),
                   if ((d['stamps'] as List?)?.isNotEmpty == true) ...[
@@ -198,7 +198,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
               height: 50,
               child: FilledButton.icon(
                 onPressed: () => SharePlus.instance.share(ShareParams(
-                  text: trf('Book sports courts, halls and services on Reservd. Use my code {0} and we both get ₹{1} when you make your first booking: https://www.kocourt.com', [myCode, rupees]),
+                  text: trf('Book sports courts, halls and services on KoCourt. Use my code {0} and we both get ₹{1} when you make your first booking: https://www.kocourt.com', [myCode, rupees]),
                 )),
                 style: FilledButton.styleFrom(backgroundColor: AppColors.primary, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                 icon: const Icon(Icons.ios_share_rounded, size: 18),

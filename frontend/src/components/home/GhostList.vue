@@ -1,5 +1,5 @@
 <script setup>
-// A section's places on Google Maps that are not on Reservd yet (GET /nearby-places?section=),
+// A section's places on Google Maps that are not on KoCourt yet (GET /nearby-places?section=),
 // nearest first, with a filter by kind. Call them, get directions, or ask them to join.
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -59,8 +59,8 @@ async function ask(p) {
 
 <template>
     <section class="mt-6 px-5" aria-labelledby="ghost-h">
-        <h2 id="ghost-h" class="text-[17px] font-bold text-on-surface">{{ title || t('Not on Reservd yet') }}</h2>
-        <p class="mt-0.5 text-[13px] text-on-surface-variant">{{ line || t('Found on Google Maps. Call them, or ask them to join Reservd.') }}</p>
+        <h2 id="ghost-h" class="text-[17px] font-bold text-on-surface">{{ title || t('Not on KoCourt yet') }}</h2>
+        <p class="mt-0.5 text-[13px] text-on-surface-variant">{{ line || t('Found on Google Maps. Call them, or ask them to join KoCourt.') }}</p>
 
         <div v-if="kinds.length > 1" class="mt-3 flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
             <button type="button" class="ghost-chip" :class="{ on: !kind }" @click="kind = null">{{ t('All') }}</button>

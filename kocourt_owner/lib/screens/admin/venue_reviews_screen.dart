@@ -5,7 +5,7 @@ import 'package:kocourt_shared/kocourt_shared.dart';
 import '../onboarding/onboarding_cases_screen.dart';
 import '../onboarding/onboarding_fields.dart';
 
-/// Admin: venues waiting for Reservd's check, and the onboarding executives.
+/// Admin: venues waiting for KoCourt's check, and the onboarding executives.
 class VenueReviewsScreen extends StatefulWidget {
   const VenueReviewsScreen({super.key});
 

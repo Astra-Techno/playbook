@@ -77,7 +77,7 @@ final class MembershipCare
             return [
                 'kind' => 'renew',
                 'title' => "Your $venue membership ends $when",
-                'body' => 'Renew in the Reservd app or at the desk to keep going.',
+                'body' => 'Renew in the KoCourt app or at the desk to keep going.',
             ];
         }
         return [

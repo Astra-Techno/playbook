@@ -23,7 +23,7 @@ const router = useRouter()
         <div class="px-5 py-6 space-y-7 pb-8 max-w-2xl mx-auto">
 
             <p class="text-sm text-on-surface-variant leading-relaxed">
-                At <strong class="text-on-surface">Reservd</strong>, your privacy matters. This policy explains what information we collect, how we use it, and your rights regarding your data.
+                At <strong class="text-on-surface">KoCourt</strong>, your privacy matters. This policy explains what information we collect, how we use it, and your rights regarding your data.
             </p>
 
             <section>
@@ -124,7 +124,7 @@ const router = useRouter()
             <section>
                 <h2 class="text-base font-bold text-on-surface mb-2">7. Children's Privacy</h2>
                 <p class="text-sm text-on-surface-variant leading-relaxed">
-                    Reservd is not intended for users under 18. We do not knowingly collect data from minors. If you believe a minor has registered, please contact us so we can remove the account.
+                    KoCourt is not intended for users under 18. We do not knowingly collect data from minors. If you believe a minor has registered, please contact us so we can remove the account.
                 </p>
             </section>
 

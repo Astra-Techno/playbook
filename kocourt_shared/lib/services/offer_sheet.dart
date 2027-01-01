@@ -16,7 +16,7 @@ String _t(String english, [List<Object?> values = const []]) => PaymentService.t
 int _paise(dynamic v) => (v is num ? v : num.tryParse('$v') ?? 0).round();
 String _money(int paise) => rupees(paise / 100);
 
-/// "Offers for this booking": a code box, the place's offers and Reservd points. Each choice asks
+/// "Offers for this booking": a code box, the place's offers and KoCourt points. Each choice asks
 /// for a new quote; Done hands back the last one.
 Future<ReviewedQuote?> showOfferSheet(
   BuildContext context, {
@@ -158,7 +158,7 @@ class _OfferSheetState extends State<OfferSheet> {
                       OfferCoupon(
                         badge: _t('POINTS'),
                         title: _t('Use {0} points', [using ? _paise(points['used']) : usable]),
-                        line: _t('Pay {0} less with your Reservd points. You have {1}.', [_money((using ? _paise(points['used']) : usable) * 10), _paise(points['balance'])]),
+                        line: _t('Pay {0} less with your KoCourt points. You have {1}.', [_money((using ? _paise(points['used']) : usable) * 10), _paise(points['balance'])]),
                         applied: using,
                         enabled: !busy,
                         onTap: () => _ask({'use_points': !using}),

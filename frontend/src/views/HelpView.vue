@@ -68,7 +68,7 @@ async function send() {
     <div class="min-h-full bg-cream px-5 pb-28 pt-2">
         <div class="rounded-[20px] bg-primary px-[18px] py-4 text-white">
             <p class="text-[20px] font-extrabold">{{ firstName ? fill('Hi {0}, how can we help?', [firstName]) : t('How can we help?') }}</p>
-            <p class="mt-1 text-[13.5px] text-white/85">{{ t('Chat with Reservd or the place. Write in Tamil or English.') }}</p>
+            <p class="mt-1 text-[13.5px] text-white/85">{{ t('Chat with KoCourt or the place. Write in Tamil or English.') }}</p>
         </div>
 
         <template v-if="chats.length">

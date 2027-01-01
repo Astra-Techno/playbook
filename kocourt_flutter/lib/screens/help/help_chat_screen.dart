@@ -1,4 +1,4 @@
-// One help chat: messages from the customer, Reservd help and the place, the booking it is about,
+// One help chat: messages from the customer, KoCourt help and the place, the booking it is about,
 // the refund card and "Did this solve it?". Design: the step 6 HelpChat board (docs/trust/TRUST.md).
 import 'dart:async';
 
@@ -117,7 +117,7 @@ class _HelpChatScreenState extends State<HelpChatScreen> {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(tr('Reservd help'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              Text(tr('KoCourt help'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               if (c != null)
                 Text(c['status'] == 'solved' ? tr('Solved') : (c['status'] == 'answered' ? tr('Answered') : tr('We will answer here')),
                     style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.secondary)),

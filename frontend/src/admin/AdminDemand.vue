@@ -1,5 +1,5 @@
 <script setup>
-// Demand (docs/admin/DASHBOARD.md, PR 11): places people asked Reservd to add, the most asked
+// Demand (docs/admin/DASHBOARD.md, PR 11): places people asked KoCourt to add, the most asked
 // first. Call the place, invite them, then mark it contacted.
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -84,7 +84,7 @@ const kind = (t) => String(t || '').replace(/_/g, ' ')
             <div v-if="result && !rows.length && !loading" class="flex flex-col items-center gap-2 px-6 py-14 text-center">
                 <MapPinned :size="28" class="text-slate-300" />
                 <p class="font-medium text-slate-700">Nothing here</p>
-                <p class="text-sm text-slate-500">When customers ask for a place that is not on Reservd, it shows up here.</p>
+                <p class="text-sm text-slate-500">When customers ask for a place that is not on KoCourt, it shows up here.</p>
             </div>
             <div v-if="!result" class="space-y-3 p-4"><div v-for="i in 4" :key="i" class="h-16 animate-pulse rounded-lg bg-slate-50" /></div>
         </section>

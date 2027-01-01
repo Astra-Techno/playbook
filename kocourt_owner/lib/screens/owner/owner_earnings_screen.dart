@@ -142,7 +142,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
               )
             else if (summary != null) ...[
               Text(
-                ot('Online payments, after refunds. Reservd transfers these to you. Cash and UPI taken at the desk are already yours.'),
+                ot('Online payments, after refunds. KoCourt transfers these to you. Cash and UPI taken at the desk are already yours.'),
                 style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.textMuted),
               ),
               const SizedBox(height: 12),
@@ -300,7 +300,7 @@ class _OwnerEarningsScreenState extends State<OwnerEarningsScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          ot('Ask Reservd to transfer what is due. It shows under Payouts once it is sent.'),
+          ot('Ask KoCourt to transfer what is due. It shows under Payouts once it is sent.'),
           style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.textMuted),
         ),
         const SizedBox(height: 8),

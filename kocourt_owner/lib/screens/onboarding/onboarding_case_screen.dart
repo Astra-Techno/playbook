@@ -112,7 +112,7 @@ class _OnboardingCaseScreenState extends State<OnboardingCaseScreen> {
 
   List<Widget> _body(SetupCase c) {
     if (c.cancelled) {
-      return [TabEmptyMessage(icon: Icons.block, title: ot('This setup was cancelled'), subtitle: ot('Ask the Reservd team if this is a mistake.'))];
+      return [TabEmptyMessage(icon: Icons.block, title: ot('This setup was cancelled'), subtitle: ot('Ask the KoCourt team if this is a mistake.'))];
     }
     if (c.accepted) {
       return [
@@ -171,7 +171,7 @@ class _OnboardingCaseScreenState extends State<OnboardingCaseScreen> {
             child: Text('• ${ot(line)}', style: const TextStyle(fontSize: 15, color: AppColors.error, fontWeight: FontWeight.w600)),
           ),
       if (owner && c.canConfirm) ...[
-        Text(ot('If anything is wrong, tell the Reservd executive now. They fix it while you wait.'), style: TextStyle(fontSize: 15, color: AppColors.textSecondary, height: 1.4)),
+        Text(ot('If anything is wrong, tell the KoCourt executive now. They fix it while you wait.'), style: TextStyle(fontSize: 15, color: AppColors.textSecondary, height: 1.4)),
         const SizedBox(height: 14),
         SizedBox(
           height: 56,
@@ -196,7 +196,7 @@ class _OnboardingCaseScreenState extends State<OnboardingCaseScreen> {
           Text(ot('Hand over to the owner'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           const SizedBox(height: 6),
           Text(
-            otf('Ask the owner to sign in to Reservd Partner on their own phone with {0}. Their phone shows this summary with one button.', [spokenPhone(c.ownerPhone)]),
+            otf('Ask the owner to sign in to KoCourt Partner on their own phone with {0}. Their phone shows this summary with one button.', [spokenPhone(c.ownerPhone)]),
             style: const TextStyle(fontSize: 15, height: 1.4),
           ),
         ],

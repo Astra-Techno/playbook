@@ -1,7 +1,7 @@
 <script setup>
-// Owner payouts (docs/admin/DASHBOARD.md, PR 11): what Reservd holds for each owner from
+// Owner payouts (docs/admin/DASHBOARD.md, PR 11): what KoCourt holds for each owner from
 // online payments, open payout requests first. A payout made by bank or UPI is recorded here
-// with its reference; it can't be more than Reservd holds, and it answers the open request.
+// with its reference; it can't be more than KoCourt holds, and it answers the open request.
 import { ref, computed, inject } from 'vue'
 import { RouterLink } from 'vue-router'
 import axios from 'axios'
@@ -36,7 +36,7 @@ const send = async () => {
     const amount = Number(paying.value.amount)
     const o = paying.value.owner
     if (!(amount > 0)) { error.value = 'Enter an amount greater than zero'; return }
-    if (amount > o.to_pay + 0.001) { error.value = `That is more than Reservd holds for ${o.name} (${money(o.to_pay)})`; return }
+    if (amount > o.to_pay + 0.001) { error.value = `That is more than KoCourt holds for ${o.name} (${money(o.to_pay)})`; return }
     if (paying.value.note.trim().length < 3) { error.value = 'Say how it was paid, for example the UPI or bank reference'; return }
     if (!window.confirm(`Record ${money(amount)} as paid to ${o.name}? Only do this once the money has been sent.`)) return
     busy.value = true
@@ -56,7 +56,7 @@ const send = async () => {
     <div class="space-y-5">
         <div class="grid grid-cols-3 gap-2 sm:gap-3">
             <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
-                <p class="text-[11px] font-medium leading-tight text-slate-500 sm:text-xs">Reservd holds for owners</p>
+                <p class="text-[11px] font-medium leading-tight text-slate-500 sm:text-xs">KoCourt holds for owners</p>
                 <p class="mt-1 text-lg font-semibold tabular-nums sm:text-2xl text-slate-900">{{ data ? money(data.to_pay) : '…' }}</p>
             </div>
             <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">

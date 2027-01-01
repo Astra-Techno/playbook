@@ -14,7 +14,7 @@ const router = useRouter()
                 <ArrowLeft :size="20" :stroke-width="2.5" class="text-on-surface-variant" />
             </button>
             <div>
-                <h1 class="text-lg font-bold text-on-surface">{{ t('Contact Reservd') }}</h1>
+                <h1 class="text-lg font-bold text-on-surface">{{ t('Contact KoCourt') }}</h1>
                 <p class="text-xs text-outline">{{ t('Customer support') }}</p>
             </div>
         </div>

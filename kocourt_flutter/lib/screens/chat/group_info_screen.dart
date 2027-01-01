@@ -115,7 +115,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           children: [
             Text(trf('Report {0}', [partner?['name'] ?? 'player']), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
-            Text(tr('The Reservd team reads every report. The player is not told who reported them.'),
+            Text(tr('The KoCourt team reads every report. The player is not told who reported them.'),
                 style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.35)),
             const SizedBox(height: 8),
             RadioGroup<String>(
@@ -462,7 +462,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                   ListTile(
                     leading: const Icon(Icons.flag_outlined, color: AppColors.error),
                     title: Text(tr('Report this player'), style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
-                    subtitle: Text(tr('Sent to the Reservd team')),
+                    subtitle: Text(tr('Sent to the KoCourt team')),
                     onTap: _report,
                   ),
                 ],

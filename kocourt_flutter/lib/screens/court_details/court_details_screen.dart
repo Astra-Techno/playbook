@@ -351,12 +351,12 @@ class _CourtDetailsScreenState extends State<CourtDetailsScreen> with SingleTick
   }
 
   Future<void> _shareVenue() async {
-    final name = _court?['name'] ?? tr('Reservd Venue');
+    final name = _court?['name'] ?? tr('KoCourt Venue');
     final location = _court?['location'] ?? '';
     final rate = _court?['hourly_rate'] ?? '';
     final text = '$name\n${location.isNotEmpty ? '$location\n' : ''}'
         '${rate.toString().isNotEmpty ? '${rupees(rate)}/hr\n' : ''}'
-        '\nBook now on Reservd!\nhttps://www.kocourt.com/courts/${widget.courtId}';
+        '\nBook now on KoCourt!\nhttps://www.kocourt.com/courts/${widget.courtId}';
     await SharePlus.instance.share(ShareParams(text: text));
   }
 

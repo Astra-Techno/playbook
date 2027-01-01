@@ -8,7 +8,7 @@ require_once __DIR__ . '/Trust.php';
 
 /**
  * Step 6, help (docs/trust/TRUST.md): a customer picks a booking and a topic and writes to
- * Reservd. Reservd's team (admin staff allowed 'bookings') and the business that was booked
+ * KoCourt. KoCourt's team (admin staff allowed 'bookings') and the business that was booked
  * (its owner and staff who may see bookings) can both answer. The customer says when it is solved;
  * writing again opens it again.
  */
@@ -72,7 +72,7 @@ class HelpChat
     }
 
     /**
-     * GET /help/inbox?court_id=&status=: for Reservd's team every chat (or one place's); for a
+     * GET /help/inbox?court_id=&status=: for KoCourt's team every chat (or one place's); for a
      * business the chats about its places. Open ones first.
      */
     public static function inbox(PDO $db, array $user, ?int $courtId, ?string $status): array
@@ -115,7 +115,7 @@ class HelpChat
             'side' => $m['side'],
             'body' => $m['body'],
             'at' => $m['created_at'],
-            // The customer sees "Reservd help" or the business, never a staff member's name.
+            // The customer sees "KoCourt help" or the business, never a staff member's name.
             'name' => $m['side'] === 'customer' ? PlaceSummary::shortName((string)$m['name']) : null,
         ], $s->fetchAll(PDO::FETCH_ASSOC));
 
@@ -145,7 +145,7 @@ class HelpChat
             ->execute([$id, (int)$user['id'], $side, $body, $now]);
         $db->prepare('UPDATE help_chats SET status = ?, updated_at = ? WHERE id = ?')->execute([$status, $now, $id]);
         if ($side !== 'customer') {
-            $title = $side === 'kocourt' ? 'Reservd help replied' : 'The place replied';
+            $title = $side === 'kocourt' ? 'KoCourt help replied' : 'The place replied';
             self::tell($db, (int)$chat['user_id'], $title, self::preview($body), $chat['court_id'] ? (int)$chat['court_id'] : null, $id);
         }
         return self::one($db, $user, $id, $now);

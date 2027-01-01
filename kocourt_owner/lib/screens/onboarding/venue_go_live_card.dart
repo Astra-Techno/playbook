@@ -7,7 +7,7 @@ import 'onboarding_fields.dart';
 import '../help/help_screen.dart';
 
 /// The owner's status card on a venue: private or public, what is missing, the first-week day,
-/// Reservd's note, and the one button that fits: send for a check, or Start taking bookings.
+/// KoCourt's note, and the one button that fits: send for a check, or Start taking bookings.
 class VenueGoLiveCard extends StatefulWidget {
   final int courtId;
   final bool isOwner;
@@ -86,7 +86,7 @@ class _VenueGoLiveCardState extends State<VenueGoLiveCard> {
           ],
           if (s.reviewNote != null && !s.isPublic) ...[
             const SizedBox(height: 8),
-            Text(otf('Reservd says: {0}', [s.reviewNote!]), style: const TextStyle(fontSize: 14, color: AppColors.error, fontWeight: FontWeight.w600)),
+            Text(otf('KoCourt says: {0}', [s.reviewNote!]), style: const TextStyle(fontSize: 14, color: AppColors.error, fontWeight: FontWeight.w600)),
           ],
           if (s.changedSinceApproval) ...[
             const SizedBox(height: 8),
@@ -111,7 +111,7 @@ class _VenueGoLiveCardState extends State<VenueGoLiveCard> {
               width: double.infinity,
               child: OutlinedButton(
                 onPressed: _busy ? null : () => _post('submit-review'),
-                child: Text(ot('Ask Reservd to check it')),
+                child: Text(ot('Ask KoCourt to check it')),
               ),
             ),
           ],

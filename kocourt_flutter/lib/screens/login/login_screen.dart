@@ -12,7 +12,7 @@ import '../home/section_art.dart' show sectionArtKeys;
 import '../home/sections_logic.dart' show sectionTab;
 import '../home/home_sections.dart' show sectionIcon;
 
-/// The sections shown on the sign-in page, so it says what Reservd is for.
+/// The sections shown on the sign-in page, so it says what KoCourt is for.
 const loginSections = ['venues', 'events', 'vehicles', 'home', 'beauty', 'health', 'learning', 'sports'];
 
 class LoginScreen extends StatefulWidget {
@@ -230,7 +230,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Reservd', style: AppFonts.display(fontSize: 19, color: AppColors.playerInk)),
+                    Text('KoCourt', style: AppFonts.display(fontSize: 19, color: AppColors.playerInk)),
                     Text(tr('Book anything near you'), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                   ],
                 ),
@@ -371,7 +371,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  // Every kind of business on Reservd, not only sports.
+                  // Every kind of business on KoCourt, not only sports.
                   for (final key in loginSections)
                     Container(
                       padding: const EdgeInsets.fromLTRB(6, 4, 12, 4),

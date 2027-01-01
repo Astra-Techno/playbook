@@ -47,7 +47,7 @@ class ContactSupportScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        appBar: AppBar(title: const Text('Contact Reservd', style: TextStyle(fontWeight: FontWeight.w800))),
+        appBar: AppBar(title: const Text('Contact KoCourt', style: TextStyle(fontWeight: FontWeight.w800))),
         body: ListView(
           padding: const EdgeInsets.all(20),
           children: [

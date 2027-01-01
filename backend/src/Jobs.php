@@ -4,7 +4,7 @@
  * Runs the scheduled work (ScheduledJobs) from the API itself, for a server without a cron:
  * after a request has been answered, at most once every few minutes, and only one at a time.
  * The apps ask the server every few seconds while they are open, so reminders go out on time
- * whenever anyone uses Reservd. A server with a cron can turn this off with JOBS_IN_REQUESTS=0.
+ * whenever anyone uses KoCourt. A server with a cron can turn this off with JOBS_IN_REQUESTS=0.
  */
 final class Jobs
 {

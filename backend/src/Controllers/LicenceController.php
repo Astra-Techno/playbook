@@ -28,7 +28,7 @@ class LicenceController
             if ($_SERVER['REQUEST_METHOD'] !== 'POST') throw new DomainException('Method not allowed', 405);
             $out = LicenceCheck::submit($db, $court, $user, $_POST, $_FILES['file'] ?? null);
             http_response_code(201);
-            return ['message' => 'Sent. Reservd checks it within two working days.'] + $out;
+            return ['message' => 'Sent. KoCourt checks it within two working days.'] + $out;
         });
     }
 

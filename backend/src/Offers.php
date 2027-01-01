@@ -3,7 +3,7 @@
 /**
  * A business's own offers (docs/offers/OFFERS.md): % off, ₹ off, every Nth game free (a stamp
  * card) and ₹ off a first visit. The business gives the discount: it comes off the business's
- * price, and Reservd's fee is worked out on the full price, so Reservd's fee stays the same.
+ * price, and KoCourt's fee is worked out on the full price, so KoCourt's fee stays the same.
  * Offers apply to hourly bookings paid online. One offer per booking: the best one, unless the
  * customer picks another or none.
  */

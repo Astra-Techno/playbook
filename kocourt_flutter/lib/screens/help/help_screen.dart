@@ -1,4 +1,4 @@
-// Help: pick a booking and what went wrong, then chat with Reservd (POST /help).
+// Help: pick a booking and what went wrong, then chat with KoCourt (POST /help).
 // Design: the step 6 Help board (docs/trust/TRUST.md).
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -99,7 +99,7 @@ class _HelpScreenState extends State<HelpScreen> {
                       Text(name.isEmpty ? tr('How can we help?') : trf('Hi {0}, how can we help?', [name]),
                           style: AppFonts.display(fontSize: 20, color: Colors.white)),
                       const SizedBox(height: 4),
-                      Text(tr('Chat with Reservd or the place. Write in Tamil or English.'),
+                      Text(tr('Chat with KoCourt or the place. Write in Tamil or English.'),
                           style: TextStyle(fontSize: 13.5, height: 1.35, color: Colors.white.withValues(alpha: 0.88))),
                     ],
                   ),

@@ -5,7 +5,7 @@ require_once __DIR__ . '/AccountLookup.php';
 require_once __DIR__ . '/Models/Court.php';
 
 /**
- * Changes to a listed business's main details wait for the Reservd team
+ * Changes to a listed business's main details wait for the KoCourt team
  * (docs: migrations/071_change_requests.sql). One open request per business: a new
  * edit while one waits is added to it. Approving copies the new values onto the
  * business and shows its new gallery photos; rejecting drops them and tells the owner why.
@@ -206,7 +206,7 @@ final class ChangeRequests
             $db->rollBack();
             throw $e;
         }
-        self::tell($db, $r, 'Your changes are live', 'Reservd approved the changes to ' . $r['court_name'] . '.');
+        self::tell($db, $r, 'Your changes are live', 'KoCourt approved the changes to ' . $r['court_name'] . '.');
         return self::find($db, $id);
     }
 
@@ -220,7 +220,7 @@ final class ChangeRequests
         $db->prepare('DELETE FROM court_photos WHERE court_id = ? AND pending = 1')->execute([$r['court_id']]);
         $db->prepare("UPDATE court_change_requests SET status = 'rejected', note = ?, decided_at = NOW(), decided_by = ? WHERE id = ?")
             ->execute([$note, (int)$admin['id'], $id]);
-        self::tell($db, $r, 'Changes not approved', 'Reservd did not approve the changes to ' . $r['court_name'] . ': ' . $note);
+        self::tell($db, $r, 'Changes not approved', 'KoCourt did not approve the changes to ' . $r['court_name'] . ': ' . $note);
         return self::find($db, $id);
     }
 

@@ -7,7 +7,7 @@
 		<key>CFBundleDevelopmentRegion</key>
 		<string>$(DEVELOPMENT_LANGUAGE)</string>
 		<key>CFBundleDisplayName</key>
-		<string>Reservd</string>
+		<string>KoCourt</string>
 		<key>CFBundleExecutable</key>
 		<string>$(EXECUTABLE_NAME)</string>
 		<key>CFBundleIdentifier</key>
@@ -67,7 +67,7 @@
 			<string>UIInterfaceOrientationLandscapeRight</string>
 		</array>
 		<key>NSLocationWhenInUseUsageDescription</key>
-		<string>Reservd uses your location to find sports venues near you.</string>
+		<string>KoCourt uses your location to find sports venues near you.</string>
 		<key>NSCameraUsageDescription</key>
 		<string>Take photos for your profile and venues.</string>
 		<key>NSPhotoLibraryUsageDescription</key>

@@ -67,7 +67,7 @@ class _KoCourtAppState extends State<KoCourtApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Reservd',
+      title: 'KoCourt',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.player,
       routerConfig: _router,

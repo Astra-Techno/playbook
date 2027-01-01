@@ -31,14 +31,14 @@ class DiscoveryController
                 if ($what === '') {
                     $f = Discovery::filters($_GET);
                     $found = Discovery::search($db, $f, $coord('lat'), $coord('lng'), $now);
-                    // Places on Google Maps that are not on Reservd yet, below the Reservd results.
+                    // Places on Google Maps that are not on KoCourt yet, below the KoCourt results.
                     $found['google'] = [];
                     if ($coord('lat') !== null && $coord('lng') !== null && empty($_GET['google_off'])) {
                         try {
                             require_once __DIR__ . '/PlacesController.php';
                             $found['google'] = (new PlacesController())->forSearch($f['q'], $f['section'], $coord('lat'), $coord('lng'));
                         } catch (Throwable $e) {
-                            // The Reservd results still go back.
+                            // The KoCourt results still go back.
                         }
                     }
                     $this->out(200, $found); return;

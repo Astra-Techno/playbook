@@ -42,7 +42,7 @@ void main() {
   });
 
   test('share text and review month', () {
-    expect(placeShareText('Lakshmi Mahal', '/places/7'), 'Lakshmi Mahal on Reservd: https://www.kocourt.com/places/7');
+    expect(placeShareText('Lakshmi Mahal', '/places/7'), 'Lakshmi Mahal on KoCourt: https://www.kocourt.com/places/7');
     expect(monthYear('2027-01-15'), 'January 2027');
     expect(monthYear(''), '');
     expect(summaryRating({'rating': 4, 'reviews': 2}), '4.0');

@@ -1,5 +1,5 @@
 /**
- * Reservd API Client for agent testing.
+ * KoCourt API Client for agent testing.
  * Thin wrapper around fetch with auth token management.
  */
 // Local test server by default: the agents write data. Never point this at production.

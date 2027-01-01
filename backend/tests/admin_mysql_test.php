@@ -95,7 +95,7 @@ check($sections['venues']['bookings'] === 2 && $sections['venues']['value'] == 8
 check($sections['sports']['bookings'] === 1, 'the sports section counts its own bookings only');
 $queues = array_column($o['attention'], 'count', 'key');
 check(isset($queues['licences'], $queues['reviews'], $queues['refunds'], $queues['claims'], $queues['reports'], $queues['payouts']) && $queues['reviews'] >= 1,
-    'the queues waiting for Reservd are counted, the salon waiting for review among them');
+    'the queues waiting for KoCourt are counted, the salon waiting for review among them');
 
 // The Businesses list.
 $list = fn(array $q) => AdminDashboard::businesses($db, $q + ['q' => 'Zq'], '2031-06-15');
@@ -237,7 +237,7 @@ check(str_contains($refusedWith(fn() => AdminTools::decideClaim($db, $admin, $cl
 
 $b = AdminTools::balance($db, $claimer);
 check($b['to_pay'] == 0 && $b['request'] === null, 'a new owner is owed nothing');
-check(str_contains($refusedWith(fn() => AdminTools::recordPayout($db, $admin, $claimer, ['amount' => 10, 'note' => 'UPI zq'])), 'more than Reservd holds'), 'a payout cannot be more than Reservd holds');
+check(str_contains($refusedWith(fn() => AdminTools::recordPayout($db, $admin, $claimer, ['amount' => 10, 'note' => 'UPI zq'])), 'more than KoCourt holds'), 'a payout cannot be more than KoCourt holds');
 check(str_contains($refusedWith(fn() => AdminTools::recordPayout($db, $admin, $claimer, ['amount' => 0, 'note' => 'UPI zq'])), 'greater than zero'), 'a payout needs an amount');
 
 check(AdminTools::mark($db, $admin, $claimed, 'featured', true)['featured'] === true, 'a business can be featured');

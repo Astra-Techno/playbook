@@ -28,7 +28,7 @@ const INK = { all: 'text-secondary', part: 'text-[#B45309]', none: 'text-primary
             </div>
         </div>
         <p class="mt-3 text-[12.5px] leading-relaxed text-on-surface-variant">
-            {{ t('Refunds go back to how you paid, in 5–7 days. The Reservd fee comes back only on a full refund. If the place cancels, everything comes back.') }}
+            {{ t('Refunds go back to how you paid, in 5–7 days. The KoCourt fee comes back only on a full refund. If the place cancels, everything comes back.') }}
         </p>
     </div>
 </template>

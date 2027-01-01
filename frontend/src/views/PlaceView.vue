@@ -182,7 +182,7 @@ const howToPay = computed(() => ({
             <div v-if="licence" class="mx-5 mt-5 flex gap-3 rounded-2xl border border-secondary/30 bg-secondary/5 p-3.5">
                 <BadgeCheck :size="22" class="shrink-0 text-secondary" />
                 <div>
-                    <p class="text-[14px] font-bold text-on-surface">{{ t('Licence checked by Reservd') }}</p>
+                    <p class="text-[14px] font-bold text-on-surface">{{ t('Licence checked by KoCourt') }}</p>
                     <p class="mt-0.5 text-[13px] text-on-surface-variant">{{ licence }}</p>
                 </div>
             </div>
@@ -241,9 +241,9 @@ const howToPay = computed(() => ({
                 <Zap v-if="profile.instant_booking" :size="13" class="text-secondary" />{{ howToPay }}
             </p>
             <button type="button" class="btn-primary flex w-full items-center justify-center gap-2" @click="router.push('/download')">
-                <Smartphone :size="18" />{{ t('Book on the Reservd app') }}
+                <Smartphone :size="18" />{{ t('Book on the KoCourt app') }}
             </button>
-            <p class="mt-1.5 text-center text-[11.5px] text-on-surface-variant">{{ t('Booking on the website is coming soon. Book now in the Reservd app.') }}</p>
+            <p class="mt-1.5 text-center text-[11.5px] text-on-surface-variant">{{ t('Booking on the website is coming soon. Book now in the KoCourt app.') }}</p>
         </div>
     </div>
 </template>

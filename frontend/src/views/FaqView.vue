@@ -43,7 +43,7 @@ const faqs = [
         items: [
             {
                 q: 'How do I log in?',
-                a: 'Reservd uses phone number + OTP verification. Enter your phone number, receive a 4-digit OTP, and you\'re in — no password needed.'
+                a: 'KoCourt uses phone number + OTP verification. Enter your phone number, receive a 4-digit OTP, and you\'re in — no password needed.'
             },
             {
                 q: 'How do I update my profile picture?',

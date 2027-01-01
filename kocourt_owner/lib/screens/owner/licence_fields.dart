@@ -1,9 +1,9 @@
 // Licence checks (docs/services/LICENCES.md): electricians, pest control and health care send
-// their licence; a Reservd admin checks it before customers can find them. Plain logic, no widgets.
+// their licence; a KoCourt admin checks it before customers can find them. Plain logic, no widgets.
 
 /// Where the check stands, as the server says it: none, pending, approved, expiring, expired, rejected.
 String licenceTitle(String? state) => switch (state) {
-  'pending' => 'Waiting for Reservd to check your licence',
+  'pending' => 'Waiting for KoCourt to check your licence',
   'approved' => 'Licence checked',
   'expiring' => 'Licence ends soon',
   'expired' => 'Licence ran out',
@@ -20,7 +20,7 @@ String licenceLine(Map? licence) {
     'expiring' => 'It ends on {0}. Send the renewed one now, so customers can still find you.',
     'expired' => 'Customers can\'t find you since it ended on {0}. Send the renewed one.',
     'rejected' => 'Customers can\'t find you yet. Fix what is below and send it again.',
-    _ => 'Customers can find you once Reservd has checked it. It takes up to two working days.',
+    _ => 'Customers can find you once KoCourt has checked it. It takes up to two working days.',
   };
 }
 

@@ -61,7 +61,7 @@ const inviteText = () => {
         [`${players.value} in${openSpots.value > 0 ? `, ${openSpots.value} spot${openSpots.value === 1 ? '' : 's'} open` : ''}`, perHead.value != null ? `₹${perHead.value} each` : null].filter(Boolean).join(' · '),
         `Map: https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(where)}`,
         payLink.value && perHead.value ? `Pay me ₹${perHead.value} on UPI: ${payLink.value}` : null,
-        `Join on Reservd: https://www.kocourt.com/courts/${b.court_id}`,
+        `Join on KoCourt: https://www.kocourt.com/courts/${b.court_id}`,
     ].filter(Boolean).join('\n')
 }
 // Track who owes: the booker paid in full; squad mates pay them back directly.
@@ -84,7 +84,7 @@ const saveUpi = () => {
 }
 const payLink = computed(() => {
     if (!isBooker.value || !isUpiId(upiId.value) || !perHead.value) return null
-    const q = new URLSearchParams({ pa: upiId.value, pn: auth.user?.name || 'Reservd player', am: String(perHead.value), cu: 'INR', tn: 'Reservd game share' })
+    const q = new URLSearchParams({ pa: upiId.value, pn: auth.user?.name || 'KoCourt player', am: String(perHead.value), cu: 'INR', tn: 'KoCourt game share' })
     return `upi://pay?${q.toString()}`
 })
 const markPaid = async (p, paid) => {

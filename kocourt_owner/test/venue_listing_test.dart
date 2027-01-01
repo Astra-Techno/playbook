@@ -16,7 +16,7 @@ void main() {
     expect(venueListingLabel('rejected'), contains('rejected'));
     expect(venueIsVerified(1), isTrue);
     expect(venueIsVerified(0), isFalse);
-    expect(venueVerificationLabel(false), contains('Only Reservd'));
+    expect(venueVerificationLabel(false), contains('Only KoCourt'));
   });
 
   test('gallery photo body uses the existing court-photos fields', () {

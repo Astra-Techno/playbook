@@ -21,7 +21,7 @@ final class AdminDashboard
         'approved' => 'Approved, not started',
         'draft' => 'Draft',
         'claim' => 'Claim not approved',
-        'suspended' => 'Hidden by Reservd',
+        'suspended' => 'Hidden by KoCourt',
     ];
 
     /** Overview numbers for the day $today (Y-m-d): this month against the same days last month. */
@@ -119,7 +119,7 @@ final class AdminDashboard
         return array_values(array_map(fn($r) => ['value' => round($r['value'], 2)] + $r, $rows));
     }
 
-    /** Queues waiting for Reservd, each with how many and the dashboard page that handles it. */
+    /** Queues waiting for KoCourt, each with how many and the dashboard page that handles it. */
     public static function attention(PDO $db): array
     {
         $n = fn(string $sql) => (int)$db->query($sql)->fetchColumn();

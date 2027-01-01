@@ -37,7 +37,7 @@ const REFUND_TONES = {
 export const refundTone = (status) => REFUND_TONES[status] || 'draft'
 
 export const REFUND_REASONS = {
-    cancellation: 'Booking cancelled', admin_refund: 'Refund by Reservd', unfulfilled_slots: 'Times were taken first',
+    cancellation: 'Booking cancelled', admin_refund: 'Refund by KoCourt', unfulfilled_slots: 'Times were taken first',
     activation_failed: 'Plan could not start', fulfilment_failed: 'Booking could not be made', balance_not_due: 'Balance was not due',
     entry_unfulfilled: 'Entry could not be made', entry_rejected: 'Entry turned down',
 }
@@ -66,7 +66,7 @@ export function money(n) {
     return `₹${v.toLocaleString('en-IN', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 })}`
 }
 
-/** What a cancel by Reservd does, before the admin confirms. */
+/** What a cancel by KoCourt does, before the admin confirms. */
 export function cancelWords(b) {
     if (!b) return ''
     const paidOnline = (b.payments || []).some(p => ['paid', 'refund_pending'].includes(p.status))
@@ -74,5 +74,5 @@ export function cancelWords(b) {
     if (!paidOnline) return `The booking is cancelled and the customer is told. Nothing was paid online, so there is nothing to refund.${whole}`
     const refundedBefore = (b.payments || []).some(p => (p.refunds || []).length)
     if (refundedBefore) return `The booking is cancelled as if the business cancelled it: the customer gets back what is left after the earlier refunds, through Cashfree.${whole}`
-    return `The booking is cancelled as if the business cancelled it: the customer gets the whole amount back through Cashfree, Reservd's fee included.${whole}`
+    return `The booking is cancelled as if the business cancelled it: the customer gets the whole amount back through Cashfree, KoCourt's fee included.${whole}`
 }

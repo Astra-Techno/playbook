@@ -2,7 +2,7 @@
 // One section of Home (Halls, Wedding services, Beauty, Classes…), laid out like Sports and
 // like the app: the menu, a search, what is free today / tomorrow / this weekend, the
 // customer's bookings and enquiries, popular in the section, each kind as an icon tile,
-// sorts, picture cards, then the places not on Reservd yet. Sports stays on /sports.
+// sorts, picture cards, then the places not on KoCourt yet. Sports stays on /sports.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
@@ -105,7 +105,7 @@ const open = (p) => router.push(`/places/${p.id}`)
 
         <div v-if="section && !kinds.length" class="px-5 pt-3">
             <h1 class="text-[22px] font-bold leading-tight text-on-surface">{{ title }}</h1>
-            <p class="mt-1 text-[14px] text-on-surface-variant">{{ t('Nothing here takes bookings on Reservd near you yet.') }}</p>
+            <p class="mt-1 text-[14px] text-on-surface-variant">{{ t('Nothing here takes bookings on KoCourt near you yet.') }}</p>
         </div>
 
         <template v-if="kinds.length">

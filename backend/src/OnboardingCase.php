@@ -60,7 +60,7 @@ final class OnboardingCase
     {
         if (!self::isAdmin($admin)) self::fail(403, 'FORBIDDEN', 'Only an admin can add executives.');
         $user = AccountLookup::byPhone($db, $phone);
-        if (!$user) self::fail(404, 'NO_ACCOUNT', 'That number has no Reservd account yet. Ask them to sign in once first.');
+        if (!$user) self::fail(404, 'NO_ACCOUNT', 'That number has no KoCourt account yet. Ask them to sign in once first.');
         $exists = $db->prepare('SELECT 1 FROM onboarding_agents WHERE user_id = ?');
         $exists->execute([(int)$user['id']]);
         if ($exists->fetchColumn()) {
@@ -143,7 +143,7 @@ final class OnboardingCase
             $place = self::place($db, $placeId);
             if (!$place) self::fail(404, 'PLACE_NOT_FOUND', 'That venue is not in the nearby list.');
             if (!empty($place['court_id'])) {
-                self::fail(409, 'VENUE_ALREADY_ON_KOCOURT', 'This venue is already on Reservd. Ask an admin to check who runs it.');
+                self::fail(409, 'VENUE_ALREADY_ON_KOCOURT', 'This venue is already on KoCourt. Ask an admin to check who runs it.');
             }
             $draft['venue'] = array_filter([
                 'name'     => $place['name'] ?? null,
@@ -293,7 +293,7 @@ final class OnboardingCase
         $case = self::loadFor($db, $id, $user);
         $role = self::roleFor($db, $case, $user);
         if (!in_array($role, ['admin', 'executive'], true) && !($role === 'owner' && $case['source'] === 'self')) {
-            self::fail(403, 'FORBIDDEN', 'Only the Reservd team can cancel this setup.');
+            self::fail(403, 'FORBIDDEN', 'Only the KoCourt team can cancel this setup.');
         }
         $now = self::now();
         $stmt = $db->prepare("UPDATE onboarding_cases SET cancelled_at = ?, lead_stage = 'cancelled', updated_at = ? WHERE id = ? AND accepted_at IS NULL AND cancelled_at IS NULL");
@@ -328,7 +328,7 @@ final class OnboardingCase
         $phone = self::phoneOf($user);
         if ($phone === '' || $phone !== (string)$case['intended_owner_phone']) {
             // Wrong number: say only that this account cannot confirm it.
-            self::fail(403, 'WRONG_OWNER', 'This setup is for a different phone number. Sign in with the owner’s number, or ask the Reservd team to correct it.');
+            self::fail(403, 'WRONG_OWNER', 'This setup is for a different phone number. Sign in with the owner’s number, or ask the KoCourt team to correct it.');
         }
         if ((int)$case['revision'] !== $expectedRevision) self::fail(409, 'STALE_REVISION', 'The setup changed while you were reading it. Check the summary again.');
 
@@ -338,7 +338,7 @@ final class OnboardingCase
         if (!empty($case['place_id'])) {
             $place = self::place($db, (int)$case['place_id']);
             if ($place && !empty($place['court_id'])) {
-                self::fail(409, 'VENUE_ALREADY_ON_KOCOURT', 'This venue is already on Reservd with an owner. The Reservd team will check it.');
+                self::fail(409, 'VENUE_ALREADY_ON_KOCOURT', 'This venue is already on KoCourt with an owner. The KoCourt team will check it.');
             }
         }
 

@@ -201,7 +201,7 @@ String squadInviteText(BookingTicket t, {required int players, int? perHead, Obj
     ].join(' · '),
     trf('Map: {0}', [map]),
     if (payLink != null && perHead != null) trf('Pay me ₹{0} on UPI: {1}', [perHead, payLink]),
-    if (courtId != null) 'Join on Reservd: https://www.kocourt.com/courts/$courtId',
+    if (courtId != null) 'Join on KoCourt: https://www.kocourt.com/courts/$courtId',
   ].join('\n');
 }
 
@@ -223,9 +223,9 @@ String? upiPayLink(String? upiId, {required String payee, int? amount}) {
   if (upiId == null || !isUpiId(upiId) || amount == null || amount <= 0) return null;
   return Uri(scheme: 'upi', host: 'pay', queryParameters: {
     'pa': upiId.trim(),
-    'pn': payee.trim().isEmpty ? tr('Reservd player') : payee.trim(),
+    'pn': payee.trim().isEmpty ? tr('KoCourt player') : payee.trim(),
     'am': '$amount',
     'cu': 'INR',
-    'tn': tr('Reservd game share'),
+    'tn': tr('KoCourt game share'),
   }).toString();
 }

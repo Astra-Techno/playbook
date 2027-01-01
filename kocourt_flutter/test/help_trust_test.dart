@@ -31,7 +31,7 @@ void main() {
     expect(topicLabel('anything'), 'Something else');
     expect(refundStageLabel('done'), 'Refund in your account');
     expect(refundStageLabel('sent'), 'Refund sent');
-    expect(helpSideName('kocourt', 'Smash'), 'Reservd help');
+    expect(helpSideName('kocourt', 'Smash'), 'KoCourt help');
     expect(helpSideName('business', 'Smash'), 'Smash');
     expect(helpSideName('business', null), 'The place');
     expect(quickAnswers().length, 3);

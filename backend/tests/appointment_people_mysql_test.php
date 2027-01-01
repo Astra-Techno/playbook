@@ -69,7 +69,7 @@ $owner = $user('Salon owner');
 $id = $insert('courts', ['owner_id' => $owner['id'], 'name' => 'Glow Salon', 'location' => 'Sivakasi', 'hourly_rate' => 0, 'category' => 'sports',
     'open_time' => '06:00:00', 'close_time' => '23:00:00', 'publication_state' => 'live', 'accepting_bookings' => 1]);
 $court = fn() => Appointment::place($db, $id) ?? (function () use ($db, $id) { $s = $db->prepare('SELECT * FROM courts WHERE id = ?'); $s->execute([$id]); return $s->fetch(PDO::FETCH_ASSOC); })();
-$kocourt = ['id' => $owner['id'], 'name' => 'Reservd team', 'role' => 'admin'];
+$kocourt = ['id' => $owner['id'], 'name' => 'KoCourt team', 'role' => 'admin'];
 $setup = PlaceSetup::save($db, $court(), $kocourt, ['category' => 'salon', 'at_once' => 1, 'open_time' => '09:00', 'close_time' => '20:00', 'people' => ['Ravi', 'Selvi'], 'gap_minutes' => 10]);
 $people = $setup['appointment']['people'];
 check(array_column($people, 'name') === ['Ravi', 'Selvi'] && $setup['appointment']['gap_minutes'] === 10, 'setup: people and a gap between customers');

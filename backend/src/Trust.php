@@ -5,8 +5,8 @@ require_once __DIR__ . '/CommerceSettings.php';
 
 /**
  * Step 6, trust (docs/trust/TRUST.md):
- *   - why a customer can trust a place: Reservd checked it (and when), its rating comes only
- *     from people who booked, how often it was booked this month, money paid through Reservd;
+ *   - why a customer can trust a place: KoCourt checked it (and when), its rating comes only
+ *     from people who booked, how often it was booked this month, money paid through KoCourt;
  *   - what comes back if a booking is cancelled, as steps in time, shown before paying and on
  *     the ticket.
  */

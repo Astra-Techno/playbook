@@ -51,7 +51,7 @@ class _SearchScreenState extends State<SearchScreen> {
   SearchFilters _filters = const SearchFilters();
   List<Map<String, dynamic>>? _results;
   int _total = 0;
-  // Places on Google Maps that match but are not on Reservd yet, shown below the results.
+  // Places on Google Maps that match but are not on KoCourt yet, shown below the results.
   List<Map<String, dynamic>> _google = const [];
   bool _failed = false;
   int _asked = 0;
@@ -567,7 +567,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                 ),
                                 Padding(
                                   padding: const EdgeInsets.only(bottom: 10),
-                                  child: Text(tr('Not on Reservd yet. Call them, or ask them to join so you can book here.'),
+                                  child: Text(tr('Not on KoCourt yet. Call them, or ask them to join so you can book here.'),
                                       style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
                                 ),
                                 for (final p in _google) ...[GhostRow(place: p), const SizedBox(height: 10)],

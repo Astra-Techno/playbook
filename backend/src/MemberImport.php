@@ -12,7 +12,7 @@ require_once __DIR__ . '/AccountLookup.php';
  * are matched to the venue's plans once per batch; nothing touches the venue until the owner
  * confirms the setup on their own phone. Then, in the same transaction:
  *
- *   - a member with a phone joins their Reservd account, or gets one with that name;
+ *   - a member with a phone joins their KoCourt account, or gets one with that name;
  *   - a member without a phone becomes a name-only member of this venue (no sign-in, no messages);
  *   - the membership keeps the ledger's dates; a term that ended in the last 30 days comes in as
  *     expired so the owner can call them; an older finished term is set aside;
@@ -96,7 +96,7 @@ final class MemberImport
         if (!empty($case['accepted_at'])) OnboardingCase::fail(409, 'ALREADY_ACCEPTED', 'The owner has already confirmed this venue.');
         if (!empty($case['cancelled_at'])) OnboardingCase::fail(409, 'CANCELLED', 'This setup was cancelled.');
         $role = OnboardingCase::roleFor($db, $case, $user);
-        if ($role === 'owner' && $case['source'] !== 'self') OnboardingCase::fail(403, 'FORBIDDEN', 'The Reservd executive types the members; you confirm them.');
+        if ($role === 'owner' && $case['source'] !== 'self') OnboardingCase::fail(403, 'FORBIDDEN', 'The KoCourt executive types the members; you confirm them.');
     }
 
     // ── Checking rows ───────────────────────────────────────────────────────

@@ -33,7 +33,7 @@ $status = fn(array $change) => AdminDashboard::status($change + $live, $today);
 check($status([]) === 'live', 'a public venue taking bookings is live');
 check($status(['publication_state' => null]) === 'live', 'a venue from before the review states is live');
 check($status(['accepting_bookings' => 0]) === 'paused', 'a public venue that stopped taking bookings is paused');
-check($status(['suspended_at' => '2026-12-20 10:00:00']) === 'suspended', 'a venue hidden by Reservd shows as hidden, whatever else is true');
+check($status(['suspended_at' => '2026-12-20 10:00:00']) === 'suspended', 'a venue hidden by KoCourt shows as hidden, whatever else is true');
 check($status(['claim_status' => 'pending']) === 'claim', 'an unapproved claim keeps a venue off the app');
 check($status(['publication_state' => 'pending_review']) === 'pending_review', 'a venue waiting for review says so');
 check($status(['publication_state' => 'draft']) === 'draft', 'a draft is a draft');

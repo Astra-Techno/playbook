@@ -69,7 +69,7 @@ List<({String date, String state, String word})> comingDates(Map<String, Map<Str
 }
 
 /// The link a customer shares for a business page.
-String placeShareText(String name, String path) => trf('{0} on Reservd: {1}', [name, 'https://www.kocourt.com$path']);
+String placeShareText(String name, String path) => trf('{0} on KoCourt: {1}', [name, 'https://www.kocourt.com$path']);
 
 Future<void> sharePlace(String name, String path) => SharePlus.instance.share(ShareParams(text: placeShareText(name, path)));
 
@@ -120,7 +120,7 @@ class PlaceHeroBar extends StatelessWidget {
   List<PlaceAction> _actions() => contact == null ? const [] : placeActions(contact!, onShare: onShare, showDirections: showDirections);
 
   /// Room under the photo for the box's lower part: the numbers (about 76) and the buttons row (about 60).
-  /// Room for "Verified by Reservd · Why trust this place" under the place's name.
+  /// Room for "Verified by KoCourt · Why trust this place" under the place's name.
   double _trustRow() => verified && _placeId != null ? 34 : 0;
   int? get _placeId => int.tryParse('${contact?['id'] ?? ''}');
 
@@ -892,7 +892,7 @@ String groupedNumber(int n) {
   return '${parts.join(',')},$last';
 }
 
-/// "Verified by Reservd · Why trust this place": opens the reasons.
+/// "Verified by KoCourt · Why trust this place": opens the reasons.
 class _TrustPill extends StatelessWidget {
   const _TrustPill({required this.placeId});
 
@@ -912,7 +912,7 @@ class _TrustPill extends StatelessWidget {
             const Icon(Icons.shield_outlined, size: 15, color: AppColors.amber),
             const SizedBox(width: 6),
             Flexible(
-              child: Text(tr('Verified by Reservd · Why trust this place'),
+              child: Text(tr('Verified by KoCourt · Why trust this place'),
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.white)),
             ),
             const Icon(Icons.chevron_right_rounded, size: 18, color: Colors.white),

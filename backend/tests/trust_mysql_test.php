@@ -1,7 +1,7 @@
 <?php
 
 // Step 6, trust and help (docs/trust/TRUST.md) against a real MySQL server: why trust a place,
-// help chats that Reservd and the business both answer, and sample offers.
+// help chats that KoCourt and the business both answer, and sample offers.
 // Runs when KOCOURT_TEST_MYSQL_HOST is set (CI starts MySQL); skips otherwise.
 // It creates the whole schema, so it refuses a database whose name does not contain "test".
 
@@ -70,7 +70,7 @@ $t = Trust::of($db, $smash, $now);
 check($t['verified'] === false && $t['verified_on'] === null, 'not checked yet');
 $db->prepare("UPDATE courts SET is_verified = 1, verified_at = '2026-11-03 10:00:00' WHERE id = ?")->execute([$smash]);
 $t = Trust::of($db, $smash, $now);
-check($t['verified'] && $t['verified_on'] === '2026-11-03', 'verified, with the day Reservd checked it');
+check($t['verified'] && $t['verified_on'] === '2026-11-03', 'verified, with the day KoCourt checked it');
 check($t['cancellation']['full_hours'] > 0 && isset($t['cancellation']['partial_percent']), 'with the cancellation rules');
 check(Trust::of($db, 99999999, $now) === null, 'no such place');
 
@@ -98,24 +98,24 @@ check($c['refund']['amount'] == 400 && $c['refund']['stage'] === 'asked', 'the r
 // Who may see and answer it
 check(refusal(fn() => HelpChat::one($db, $stranger, $c['id'], $now)) === 'Help chat not found', 'nobody else sees it');
 check(HelpChat::one($db, $owner, $c['id'], $now)['you'] === 'business', 'the business sees it');
-check(HelpChat::one($db, $admin, $c['id'], $now)['you'] === 'kocourt', 'Reservd help sees it');
+check(HelpChat::one($db, $admin, $c['id'], $now)['you'] === 'kocourt', 'KoCourt help sees it');
 $c = HelpChat::reply($db, $owner, $c['id'], 'We sent it on Monday', $now);
 check($c['status'] === 'answered' && end($c['messages'])['side'] === 'business' && end($c['messages'])['name'] === null, 'the business answers; no staff name is shown');
 $n = $db->prepare("SELECT COUNT(*) FROM user_notifications WHERE user_id = ? AND type = 'help'");
 $n->execute([$ravi['id']]);
 check((int)$n->fetchColumn() === 1, 'the customer is told');
 $c = HelpChat::reply($db, $admin, $c['id'], 'It reaches your bank in 5 to 7 days', $now);
-check(end($c['messages'])['side'] === 'kocourt', 'Reservd answers too');
+check(end($c['messages'])['side'] === 'kocourt', 'KoCourt answers too');
 check(refusal(fn() => HelpChat::reply($db, $stranger, $c['id'], 'hi', $now)) === 'Help chat not found', 'nobody else can write');
 
 // Inboxes
 check(count(array_filter(HelpChat::inbox($db, $owner, null, null), fn($r) => $r['id'] === $c['id'])) === 1, "in the business's inbox");
 check(HelpChat::inbox($db, $meena, null, null) === [], 'a customer has no inbox');
 check(refusal(fn() => HelpChat::inbox($db, $meena, $smash, null)) === 'Forbidden', "not another business's place");
-check(count(array_filter(HelpChat::inbox($db, $admin, $smash, 'answered'), fn($r) => $r['id'] === $c['id'])) === 1, 'Reservd sees it by place and status');
+check(count(array_filter(HelpChat::inbox($db, $admin, $smash, 'answered'), fn($r) => $r['id'] === $c['id'])) === 1, 'KoCourt sees it by place and status');
 $general = HelpChat::start($db, $meena, ['topic' => 'other', 'message' => 'How do points work?'], $now);
 check($general['court_id'] === null, 'help about nothing booked');
-check(count(array_filter(HelpChat::inbox($db, $admin, null, null), fn($r) => $r['id'] === $general['id'])) === 1, 'only Reservd answers that one');
+check(count(array_filter(HelpChat::inbox($db, $admin, null, null), fn($r) => $r['id'] === $general['id'])) === 1, 'only KoCourt answers that one');
 check(count(array_filter(HelpChat::inbox($db, $owner, null, null), fn($r) => $r['id'] === $general['id'])) === 0, 'no business sees it');
 
 // Solved, and opened again by writing

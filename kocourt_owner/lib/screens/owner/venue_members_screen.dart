@@ -151,7 +151,7 @@ class _VenueMembersScreenState extends State<VenueMembersScreen> {
                   AppTextField(
                     controller: name,
                     label: ot('Name'),
-                    helperText: ot('Needed only if they are new to Reservd'),
+                    helperText: ot('Needed only if they are new to KoCourt'),
                     maxLength: 100,
                   ),
                   ListTile(

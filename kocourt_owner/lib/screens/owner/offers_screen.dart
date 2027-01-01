@@ -84,7 +84,7 @@ class _OffersScreenState extends State<OffersScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
                 children: [
                   if (error != null) Text(error!, style: const TextStyle(color: AppColors.error)),
-                  Text(ot("You give the discount: it comes off your price. Reservd's fee stays the same."),
+                  Text(ot("You give the discount: it comes off your price. KoCourt's fee stays the same."),
                       style: const TextStyle(fontSize: 13, height: 1.35, color: AppColors.textSecondary)),
                   const SizedBox(height: 14),
                   if (running.isEmpty && error == null)
@@ -100,7 +100,7 @@ class _OffersScreenState extends State<OffersScreen> {
                       title: PaymentService.pick(o, 'title'),
                       line: [
                         PaymentService.pick(o, 'line'),
-                        if (o['sample'] == true) ot('Sample from Reservd, ends by itself'),
+                        if (o['sample'] == true) ot('Sample from KoCourt, ends by itself'),
                         if (o['code'] != null) otf('Code {0}', [o['code']]),
                         otf('Used {0} times', [o['used'] ?? 0]),
                       ].where((s) => s.isNotEmpty).join(' · '),
@@ -359,7 +359,7 @@ class _NewOfferScreenState extends State<NewOfferScreen> {
           ],
           _label(ot('CUSTOMERS SEE')),
           OfferCoupon(badge: d.badge, title: d.title, line: d.line, action: ''),
-          Text(ot("You give the discount; Reservd's fee stays the same."),
+          Text(ot("You give the discount; KoCourt's fee stays the same."),
               style: const TextStyle(fontSize: 13, height: 1.35, color: AppColors.textSecondary)),
           if (estimateLine(estimate).isNotEmpty)
             Padding(
