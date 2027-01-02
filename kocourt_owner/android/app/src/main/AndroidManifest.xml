@@ -10,6 +10,8 @@
         <!-- Push notifications: KoCourt's own status bar icon and navy accent. -->
         <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_kocourt" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/push_accent" />
+        <!-- Pushes go to the app's loud channel (made in NewOrders), not Android's quiet "Miscellaneous". -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="new_orders" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

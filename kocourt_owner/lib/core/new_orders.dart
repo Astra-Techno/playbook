@@ -183,7 +183,17 @@ class NewOrders extends ChangeNotifier with WidgetsBindingObserver {
       );
       _phoneReady = true;
       final android = _phone.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-      if (android != null) await askInTurn(android.requestNotificationsPermission);
+      if (android != null) {
+        // The channel server pushes name (Push::message, channel_id), made before the first push arrives,
+        // so a push with the app closed pops up with sound instead of landing silently in the tray.
+        await android.createNotificationChannel(const AndroidNotificationChannel(
+          'new_orders',
+          'New orders',
+          description: 'New bookings, enquiries, payments and cancellations',
+          importance: Importance.high,
+        ));
+        await askInTurn(android.requestNotificationsPermission);
+      }
       final launch = await _phone.getNotificationAppLaunchDetails();
       final route = launch?.notificationResponse?.payload;
       if ((launch?.didNotificationLaunchApp ?? false) && route != null && route.isNotEmpty) openRoute(route);
