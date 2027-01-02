@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/api.dart';
+import '../core/ask_in_turn.dart';
 import '../providers/auth_provider.dart';
 
 // Firebase settings come in at build time (--dart-define). Without them push stays off and
@@ -88,7 +89,8 @@ class AppPush {
       Future<void> sync() async {
         if (auth.isLoggedIn && !registered) {
           registered = true;
-          await messaging.requestPermission();
+          // In turn with the location box: Android shows one permission box at a time (askInTurn).
+          await askInTurn(messaging.requestPermission);
           await messaging.register();
         } else if (!auth.isLoggedIn && registered) {
           // The next person on this phone gets a fresh token. The server was told at sign-out.
