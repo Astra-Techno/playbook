@@ -112,7 +112,8 @@ class Push {
         $message = [
             'token'        => $token,
             'notification' => ['title' => $title, 'body' => $body],
-            'android'      => ['priority' => 'HIGH', 'notification' => ['sound' => 'default']],
+            'android'      => ['priority' => 'HIGH', 'notification' => ['sound' => 'default', 'notification_priority' => 'PRIORITY_HIGH']
+                + (($data['for'] ?? '') === 'business' ? ['channel_id' => 'new_orders'] : [])],
             'apns'         => ['payload' => ['aps' => ['sound' => 'default']]],
         ];
         if ($strings) $message['data'] = $strings;

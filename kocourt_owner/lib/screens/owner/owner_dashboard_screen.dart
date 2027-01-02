@@ -58,6 +58,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     final auth = context.read<AuthProvider>();
     final venues = context.read<VenueProvider>();
     final ownerId = auth.userId;
+    // The bell's count: past notifications, the same list as the notifications screen.
+    if (ownerId != null) context.read<NotificationsProvider>().fetch(ownerId);
     if (ownerId == null) {
       if (!mounted) return;
       setState(() {
@@ -223,6 +225,26 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(bottom: Radius.circular(24))),
         title: Text(ot('My venues'), style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white)),
         actions: [
+          // Past notifications, with the number not read yet (before, only under Profile).
+          Builder(builder: (context) {
+            final unread = context.watch<NotificationsProvider>().unreadCount;
+            return IconButton(
+              tooltip: ownerPhrase(ownerLanguage.value, 'notifications'),
+              onPressed: () async {
+                final bell = context.read<NotificationsProvider>();
+                final userId = context.read<AuthProvider>().userId;
+                await context.push('/notifications');
+                if (userId != null) bell.fetch(userId);
+              },
+              icon: Badge(
+                isLabelVisible: unread > 0,
+                label: Text(unread > 99 ? '99+' : '$unread'),
+                backgroundColor: AppColors.amber,
+                textColor: AppColors.primary,
+                child: const Icon(Icons.notifications_outlined, color: Colors.white),
+              ),
+            );
+          }),
           TextButton.icon(
             onPressed: () => context.push('/scan'),
             icon: const Icon(Icons.qr_code_scanner_rounded, color: Colors.white),
