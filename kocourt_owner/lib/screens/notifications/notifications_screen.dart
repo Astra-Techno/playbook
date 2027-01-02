@@ -79,6 +79,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // Where push stands on this phone (AppPush.status), so a phone that gets no pushes says why.
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
+          child: ValueListenableBuilder<String>(
+            valueListenable: AppPush.status,
+            builder: (context, status, _) => Text(
+              status,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 11, color: Colors.black45),
+            ),
+          ),
+        ),
+      ),
       backgroundColor: Colors.white,
       appBar: AppBar(
         title: ValueListenableBuilder<String>(

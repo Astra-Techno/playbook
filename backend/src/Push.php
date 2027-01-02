@@ -174,7 +174,12 @@ class Push {
             $stmt->execute([$userId]);
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
         } catch (PDOException $e) { $rows = []; }
-        $step('Your phones signed up for push', (bool)$rows, $rows ? count($rows) . ' device(s)' : 'None: open each app signed in and allow notifications');
+        $everyone = [];
+        try {
+            foreach ($db->query('SELECT app, COUNT(*) AS n FROM push_devices GROUP BY app')->fetchAll(PDO::FETCH_ASSOC) as $r) $everyone[] = $r['n'] . ' ' . $r['app'];
+        } catch (PDOException $e) { $everyone = ['push_devices table missing: run the migrations']; }
+        $all = 'All users: ' . ($everyone ? implode(', ', $everyone) : 'no phone has signed up yet (the apps are not signing up)');
+        $step('Your phones signed up for push', (bool)$rows, ($rows ? count($rows) . ' device(s)' : 'None: open each app signed in and allow notifications') . '. ' . $all);
         foreach ($rows as $r) {
             $device = ['app' => $r['app'], 'platform' => $r['platform'], 'since' => $r['updated_at'], 'token' => substr($r['token'], 0, 8) . '…'];
             if ($send) {

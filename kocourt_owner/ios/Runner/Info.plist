@@ -90,5 +90,7 @@
       <string>simplypayupi</string>
       <string>whatsapp</string>
     </array>
-  </dict>
+  	<key>FirebaseMessagingInstallationIdEnabled</key>
+	<true/>
+</dict>
 </plist>

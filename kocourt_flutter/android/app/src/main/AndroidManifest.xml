@@ -9,6 +9,9 @@
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <!-- Push notifications: KoCourt's own status bar icon and navy accent. -->
+        <!-- Push signs up by Firebase installation id (AppPush: register/onRegistered). Without this
+             register() fails and the phone never reaches the server, so pushes only showed on opening the app. -->
+        <meta-data android:name="firebase_messaging_installation_id_enabled" android:value="true" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_kocourt" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/push_accent" />
         <activity

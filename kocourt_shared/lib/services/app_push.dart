@@ -32,6 +32,10 @@ class PushNote {
 /// the app is open to [onOpenApp] (a phone shows no notification then).
 class AppPush {
   static bool _started = false;
+
+  /// Where push stands on this phone, shown under the notifications list, so a phone that gets
+  /// no pushes says why (not built with Firebase, Firebase failed, no permission, not signed up yet).
+  static final status = ValueNotifier<String>('Push not started');
   static String? _sentFor; // "userId|token" last sent, so auth changes don't resend it
 
   static String? get token => AuthProvider.pushToken;
@@ -44,8 +48,10 @@ class AppPush {
     required String? Function(Map<String, dynamic> data) routeFor,
     void Function(PushNote note)? onOpenApp,
   }) async {
+    if (!pushConfigured) status.value = 'Push off: this build has no Firebase settings';
     if (_started || !pushConfigured || kIsWeb) return;
     _started = true;
+    status.value = 'Starting push…';
     try {
       await Firebase.initializeApp(
         options: const FirebaseOptions(apiKey: _apiKey, appId: _appId, messagingSenderId: _senderId, projectId: _projectId),
@@ -76,9 +82,13 @@ class AppPush {
           'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
         });
         _sentFor = key;
+        status.value = 'Push on: this phone is signed up';
       }
 
-      void quietly(Future<void> Function() step) => step().catchError((Object e) => debugPrint('Push sync failed: $e'));
+      void quietly(Future<void> Function() step) => step().catchError((Object e) {
+            debugPrint('Push sync failed: $e');
+            status.value = 'Push failed: $e';
+          });
       // The token arrives on onRegistered (after register(), and again whenever it changes).
       messaging.onRegistered.listen((value) {
         token = value;
@@ -90,7 +100,12 @@ class AppPush {
         if (auth.isLoggedIn && !registered) {
           registered = true;
           // In turn with the location box: Android shows one permission box at a time (askInTurn).
-          await askInTurn(messaging.requestPermission);
+          final settings = await askInTurn(messaging.requestPermission);
+          if (settings.authorizationStatus == AuthorizationStatus.denied) {
+            status.value = 'Push off: notifications are not allowed for this app in phone settings';
+          } else {
+            status.value = 'Signing this phone up for push…';
+          }
           await messaging.register();
         } else if (!auth.isLoggedIn && registered) {
           // The next person on this phone gets a fresh token. The server was told at sign-out.
@@ -107,6 +122,7 @@ class AppPush {
       quietly(sync);
     } catch (e) {
       debugPrint('Push is off: $e');
+      status.value = 'Push failed to start: $e';
     }
   }
 }
