@@ -98,5 +98,7 @@
 		<string>$(GOOGLE_MAPS_API_KEY)</string>
 		<key>UIStatusBarHidden</key>
 		<false/>
-	</dict>
+		<key>FirebaseMessagingInstallationIdEnabled</key>
+	<true/>
+</dict>
 </plist>

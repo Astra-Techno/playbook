@@ -248,7 +248,13 @@ async function deploy() {
       deployResult.value = { ok: false, message: 'deploy_key not found in config table. Add it via Admin > Config.' }
       return
     }
-    const res = await fetch(`/deploy.php?key=${deployKey}`)
+    // POST with the key in a header and a fresh address: a browser or host cache must never
+    // answer with an earlier run's "Deployment successful" (that hid failed deploys).
+    const res = await fetch(`/deploy.php?run=${Date.now()}`, {
+      method: 'POST',
+      headers: { 'X-Deploy-Key': deployKey },
+      cache: 'no-store',
+    })
     const text = await res.text()
     const ok = text.includes('Deployment successful')
     deployResult.value = { ok, message: ok ? 'Deployment successful!' : 'Deployment finished with errors. Check deploy page.' }
