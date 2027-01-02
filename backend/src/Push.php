@@ -29,7 +29,14 @@ class Push {
         ]);
         $response = (string)curl_exec($ch);
         $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
         curl_close($ch);
+        if ($status !== 200) {
+            $reply = json_decode($response, true);
+            self::$lastError = $status === 0 ? 'Could not reach FCM: ' . $curlError
+                : "FCM $status: " . substr((string)($reply['error']['message'] ?? $response), 0, 300);
+            error_log('Push: ' . self::$lastError);
+        }
         return !self::tokenIsDead($status, $response);
     }
 
@@ -128,9 +135,63 @@ class Push {
 
     private static ?array $accountCache = null;
 
+    /** Why the last OAuth or send call failed, for the admin push check. */
+    private static string $lastError = '';
+
+    /** FCM_SERVICE_ACCOUNT_FILE; a relative path is read from the backend folder, not wherever PHP runs. */
+    private static function accountPath(): string {
+        $path = trim((string)(getenv('FCM_SERVICE_ACCOUNT_FILE') ?: ''));
+        if ($path !== '' && $path[0] !== '/' && !preg_match('#^[A-Za-z]:[\\\\/]#', $path)) $path = dirname(__DIR__) . '/' . $path;
+        return $path;
+    }
+
+    /**
+     * Admin push check: each step from the .env setting to the phone, with the first one that fails.
+     * With $send, a test push goes to every device the admin is signed in on, and FCM's answer is shown.
+     * Never returns the key itself.
+     */
+    public static function check(PDO $db, int $userId, bool $send): array {
+        $steps = [];
+        $step = function (string $name, bool $ok, string $detail) use (&$steps) { $steps[] = ['step' => $name, 'ok' => $ok, 'detail' => $detail]; return $ok; };
+        $raw = trim((string)(getenv('FCM_SERVICE_ACCOUNT_FILE') ?: ''));
+        $path = self::accountPath();
+        $devices = [];
+        $done = function () use (&$steps, &$devices) { return ['ok' => !array_filter($steps, fn($s) => !$s['ok']), 'steps' => $steps, 'devices' => $devices]; };
+        if (!$step('Setting in .env', $raw !== '', $raw === '' ? 'FCM_SERVICE_ACCOUNT_FILE is not set in backend/.env' : 'Set')) return $done();
+        if (!$step('Key file found', is_file($path), is_file($path) ? 'Found' : 'No file at ' . $path)) return $done();
+        if (!$step('Key file readable', is_readable($path), is_readable($path) ? 'Readable' : 'The web server cannot read it (file permissions)')) return $done();
+        $json = json_decode((string)file_get_contents($path), true);
+        $valid = is_array($json) && !empty($json['project_id']) && !empty($json['client_email']) && !empty($json['private_key']);
+        if (!$step('Key file is a service account', $valid, $valid ? 'Firebase project: ' . $json['project_id'] : 'Not a service-account JSON (needs project_id, client_email, private_key)')) return $done();
+        self::$accountCache = $json;
+        @unlink(sys_get_temp_dir() . '/kocourt_fcm_' . md5($json['client_email']) . '.json');
+        self::$lastError = '';
+        $access = self::accessToken($json);
+        if (!$step('Google accepts the key', (bool)$access, $access ? 'Signed in to Firebase' : (self::$lastError ?: 'No answer from Google'))) return $done();
+
+        try {
+            $stmt = $db->prepare('SELECT token, app, platform, updated_at FROM push_devices WHERE user_id = ? ORDER BY updated_at DESC');
+            $stmt->execute([$userId]);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (PDOException $e) { $rows = []; }
+        $step('Your phones signed up for push', (bool)$rows, $rows ? count($rows) . ' device(s)' : 'None: open each app signed in and allow notifications');
+        foreach ($rows as $r) {
+            $device = ['app' => $r['app'], 'platform' => $r['platform'], 'since' => $r['updated_at'], 'token' => substr($r['token'], 0, 8) . '…'];
+            if ($send) {
+                self::$lastError = '';
+                $alive = self::send($r['token'], 'KoCourt test', 'If you see this with the app closed, push works.', ['type' => 'test', 'for' => $r['app']]);
+                $device['sent'] = self::$lastError === '';
+                $device['answer'] = self::$lastError ?: 'Sent';
+                if (!$alive) self::forget($db, $userId, $r['token']);
+            }
+            $devices[] = $device;
+        }
+        return $done();
+    }
+
     private static function account(): ?array {
         if (self::$accountCache !== null) return self::$accountCache ?: null;
-        $path = getenv('FCM_SERVICE_ACCOUNT_FILE') ?: '';
+        $path = self::accountPath();
         $json = $path !== '' && is_readable($path) ? json_decode((string)file_get_contents($path), true) : null;
         $ok = is_array($json) && !empty($json['project_id']) && !empty($json['client_email']) && !empty($json['private_key']);
         self::$accountCache = $ok ? $json : [];
@@ -152,7 +213,10 @@ class Push {
             'iat'   => $now,
             'exp'   => $now + 3600,
         ]));
-        if (!openssl_sign($unsigned, $signature, $account['private_key'], OPENSSL_ALGO_SHA256)) return null;
+        if (!openssl_sign($unsigned, $signature, $account['private_key'], OPENSSL_ALGO_SHA256)) {
+            self::$lastError = 'The private key in the file could not sign (damaged or edited key)';
+            return null;
+        }
 
         $ch = curl_init('https://oauth2.googleapis.com/token');
         curl_setopt_array($ch, [
@@ -164,10 +228,17 @@ class Push {
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT        => 5,
         ]);
-        $reply = json_decode((string)curl_exec($ch), true);
+        $raw = (string)curl_exec($ch);
+        $curlError = curl_error($ch);
         curl_close($ch);
+        $reply = json_decode($raw, true);
         $token = is_array($reply) ? ($reply['access_token'] ?? null) : null;
-        if (!$token) return null;
+        if (!$token) {
+            self::$lastError = $raw === '' ? 'Could not reach Google: ' . $curlError
+                : 'Google refused the key: ' . substr((string)($reply['error_description'] ?? $reply['error'] ?? $raw), 0, 300);
+            error_log('Push: ' . self::$lastError);
+            return null;
+        }
         @file_put_contents($cache, json_encode(['token' => $token, 'expires' => $now + (int)($reply['expires_in'] ?? 3600)]), LOCK_EX);
         @chmod($cache, 0600);
         return $token;

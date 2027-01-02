@@ -147,6 +147,17 @@ if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'settings') {
     (new SettingsController())->handle(); exit();
 }
 
+// Admin push check: where push notifications stop (key file, Google, devices); POST also sends a test push.
+if (($seg[0] ?? '') === 'admin' && ($seg[1] ?? '') === 'push-check' && !isset($seg[2])) {
+    require_once __DIR__ . '/src/Push.php';
+    $admin = Auth::requireAdmin();
+    $method = $_SERVER['REQUEST_METHOD'];
+    header('Content-Type: application/json');
+    if (!in_array($method, ['GET', 'POST'], true)) { http_response_code(405); echo json_encode(['message' => 'Method not allowed.']); exit(); }
+    echo json_encode(Push::check(Database::getConnection(), (int)$admin['id'], $method === 'POST'));
+    exit();
+}
+
 // Admin dashboard: overview, businesses and the admin log (docs/admin/DASHBOARD.md)
 require_once __DIR__ . '/src/Controllers/AdminController.php';
 if (AdminController::matches($seg)) {
