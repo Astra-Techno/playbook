@@ -61,6 +61,31 @@
       </div>
     </div>
 
+    <!-- Push notifications: where they stop, step by step -->
+    <div class="card p-4 mb-6">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-bold text-on-surface">Push notifications</h3>
+          <p class="text-xs text-on-surface-variant">Checks the Firebase key and your signed-in phones, and sends you a test push</p>
+        </div>
+        <div class="flex gap-2 shrink-0">
+          <button @click="checkPush(false)" :disabled="pushBusy" class="btn-secondary text-xs px-3 py-2">Check</button>
+          <button @click="checkPush(true)" :disabled="pushBusy" class="btn-primary text-xs px-3 py-2">{{ pushBusy ? 'Checking...' : 'Send test' }}</button>
+        </div>
+      </div>
+      <div v-if="pushResult" class="mt-3 space-y-1.5">
+        <div v-for="s in pushResult.steps" :key="s.step" class="text-xs flex gap-2">
+          <span :class="s.ok ? 'text-green-700' : 'text-red-700'" class="font-bold shrink-0">{{ s.ok ? '✓' : '✗' }}</span>
+          <span><b>{{ s.step }}</b>: {{ s.detail }}</span>
+        </div>
+        <div v-for="(d, i) in pushResult.devices" :key="i" class="text-xs pl-5 text-on-surface-variant">
+          {{ d.app }} · {{ d.platform }} · since {{ d.since }}
+          <span v-if="d.answer" :class="d.sent ? 'text-green-700' : 'text-red-700'"> · {{ d.answer }}</span>
+        </div>
+        <p v-if="pushResult.error" class="text-xs text-red-700">{{ pushResult.error }}</p>
+      </div>
+    </div>
+
     <!-- Downloads -->
     <h2 class="section-title">Downloads</h2>
     <div class="grid grid-cols-2 gap-3 mb-6">
@@ -177,6 +202,20 @@ const loadingRuns = ref(true)
 const testResults = ref([])
 const loadingTests = ref(true)
 const copied = ref(false)
+const pushBusy = ref(false)
+const pushResult = ref(null)
+
+async function checkPush(send) {
+  pushBusy.value = true
+  try {
+    const res = send ? await axios.post('admin/push-check') : await axios.get('admin/push-check')
+    pushResult.value = res.data
+  } catch (e) {
+    pushResult.value = { steps: [], devices: [], error: e.response?.data?.message || 'Could not run the check' }
+  } finally {
+    pushBusy.value = false
+  }
+}
 let pollTimer = null
 
 async function triggerBuild(workflow, inputs = {}) {
