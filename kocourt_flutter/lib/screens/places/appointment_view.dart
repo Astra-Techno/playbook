@@ -18,7 +18,9 @@ import '../../core/lang.dart';
 /// Booking is straight away and paid at the shop. A home service (AC, plumbing, cleaning)
 /// uses the same page with arrival windows and the customer's address, paid after the work.
 class AppointmentView extends StatefulWidget {
-  const AppointmentView({super.key, required this.placeId, required this.data, this.fields, this.again = const []});
+  const AppointmentView({super.key, required this.placeId, required this.data, this.fields, this.again = const [], this.link});
+  /// From an AI assistant's confirm link (linkFill): filled in once the page opens.
+  final Map<String, dynamic>? link;
   final int placeId;
 
   /// From Book again: the services of the last visit, chosen at once so only a time is left to tap.
@@ -65,7 +67,19 @@ class _AppointmentViewState extends State<AppointmentView> {
     _day = firstOpenDay(closedDaysOf(widget.data['visit'] ?? widget.data['appointment']));
     // Only one thing on the menu: it is already chosen, so the free times show at once.
     if (!_tokens) _picked.addAll(startPicks(_menu, widget.again, maxServices));
-    if (_tokens || _picked.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _loadTimes());
+    if (widget.link != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (widget.link!['expired'] == true) {
+          context.toastInfo(tr('This link has expired. Pick below.'));
+          _loadTimes();
+        } else {
+          _applyAsk(widget.link!);
+        }
+      });
+    } else if (_tokens || _picked.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadTimes());
+    }
   }
 
   Future<void> _loadTimes() async {

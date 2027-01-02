@@ -500,6 +500,29 @@ String bookAgainLink(Map booking) {
 }
 
 /// The ids a Book again link carries; junk is dropped.
+/// A confirm link from an AI assistant (backend McpServer::linkQuery): ?s=1,2&day=&at=&fn=&meals=&guests=&until=.
+/// The booking assistant's reply shape ({prefill, missing}) to fill the page in, {expired: true} once
+/// `until` (unix seconds) has passed, or null when the page was not opened from such a link. Same as the website.
+Map<String, dynamic>? linkFill(Map<String, String> q, DateTime now) {
+  final until = int.tryParse(q['until'] ?? '');
+  final day = q['day'] ?? '';
+  if (day.isEmpty || until == null) return null;
+  if (until * 1000 < now.millisecondsSinceEpoch) return {'expired': true};
+  if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(day)) return null;
+  final prefill = <String, dynamic>{'date': day};
+  final services = againIds(q['s']);
+  if (services.isNotEmpty) prefill['services'] = services;
+  final at = q['at'] ?? '';
+  if (RegExp(r'^\d{2}:\d{2}$').hasMatch(at) || at == 'urgent') prefill['time'] = at;
+  final fn = q['fn'] ?? '';
+  if (fn.isNotEmpty) prefill['function'] = fn.length > 40 ? fn.substring(0, 40) : fn;
+  final meals = (q['meals'] ?? '').split(',').where(const {'breakfast', 'lunch', 'dinner'}.contains).toList();
+  if (meals.isNotEmpty) prefill['meals'] = meals;
+  final guests = int.tryParse(q['guests'] ?? '');
+  if (guests != null && guests > 0 && guests <= 20000) prefill['guests'] = guests;
+  return {'prefill': prefill, 'missing': const <String>[]};
+}
+
 List<int> againIds(String? raw) => [
       for (final part in (raw ?? '').split(','))
         if (int.tryParse(part.trim()) case final id? when id > 0) id,

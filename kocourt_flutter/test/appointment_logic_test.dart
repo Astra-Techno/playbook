@@ -241,4 +241,25 @@ void main() {
       expect(startPicks([{'id': 5, 'name': 'Only'}], [42], 5), [5]);
     });
   });
+
+  group('AI assistant confirm link', () {
+    final now = DateTime.fromMillisecondsSinceEpoch(1800000000 * 1000);
+    test('fills in the services, day and time', () {
+      final f = linkFill({'s': '1,2', 'day': '2027-01-04', 'at': '16:00', 'until': '1800001800'}, now)!;
+      expect(f['prefill'], {'date': '2027-01-04', 'services': [1, 2], 'time': '16:00'});
+      expect(f['missing'], isEmpty);
+    });
+    test('a function, meals and guests for caterers', () {
+      final f = linkFill({'day': '2027-01-27', 'fn': 'Wedding', 'meals': 'lunch,junk', 'guests': '300', 'until': '1800001800'}, now)!;
+      expect(f['prefill'], {'date': '2027-01-27', 'function': 'Wedding', 'meals': ['lunch'], 'guests': 300});
+    });
+    test('an expired link fills in nothing', () {
+      expect(linkFill({'s': '1', 'day': '2027-01-04', 'until': '1799999999'}, now), {'expired': true});
+    });
+    test('not from a link, or a bad day: nothing', () {
+      expect(linkFill({'again': '1,2'}, now), isNull);
+      expect(linkFill({'day': '4/1', 'until': '1800001800'}, now), isNull);
+      expect(linkFill({'day': '2027-01-04', 'at': '9pm', 'guests': '-3', 'until': '1800001800'}, now)!['prefill'], {'date': '2027-01-04'});
+    });
+  });
 }

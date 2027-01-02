@@ -301,6 +301,29 @@ export function bookAgainLink(booking) {
 }
 
 /** The ids a Book again link carries; junk is dropped. */
+/** A confirm link from an AI assistant (backend McpServer::linkQuery): ?s=1,2&day=&at=&fn=&meals=&guests=&until=.
+ *  Returns the booking assistant's reply shape ({ prefill, missing }) to fill the page in, { expired: true }
+ *  once `until` (unix seconds) has passed, or null when the page was not opened from such a link. */
+export function linkFill(query, nowMs = Date.now()) {
+    const one = (k) => { const v = query?.[k]; return Array.isArray(v) ? v[0] : v }
+    const until = Number(one('until'))
+    if (!one('day') || !Number.isFinite(until)) return null
+    if (until * 1000 < nowMs) return { expired: true }
+    const day = String(one('day'))
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null
+    const prefill = { date: day }
+    const services = againIds(one('s'))
+    if (services.length) prefill.services = services
+    const at = String(one('at') ?? '')
+    if (/^\d{2}:\d{2}$/.test(at) || at === 'urgent') prefill.time = at
+    if (one('fn')) prefill.function = String(one('fn')).slice(0, 40)
+    const meals = String(one('meals') ?? '').split(',').filter(m => ['breakfast', 'lunch', 'dinner'].includes(m))
+    if (meals.length) prefill.meals = meals
+    const guests = Number(one('guests'))
+    if (Number.isInteger(guests) && guests > 0 && guests <= 20000) prefill.guests = guests
+    return { prefill, missing: [] }
+}
+
 export const againIds = (raw) => String(raw ?? '').split(',').map(s => Number(s.trim())).filter(n => Number.isInteger(n) && n > 0)
 
 /** What is already chosen when the place page opens: the Book again services still on the menu (at most
