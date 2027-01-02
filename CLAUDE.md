@@ -111,7 +111,7 @@ Additive-only SQL migrations in `backend/migrations/`. Each ALTER wrapped in try
 | Ping4sms | OTP SMS | PING4SMS_KEY/SENDER/TEMPLATE_ID in .env |
 | Google Places | Court photos + search | GOOGLE_PLACES_API_KEY in .env |
 | MapmyIndia | India nearby places | MAPMYINDIA_* in .env |
-| Firebase FCM | Push notifications | FCM_SERVER_KEY in .env |
+| Firebase FCM | Push notifications | FCM_SERVICE_ACCOUNT_FILE in .env (server), *_FIREBASE_* GitHub secrets (apps, website) |
 | AppifyWeb24 | Android WebView wrapper | window.SaaS bridge in frontend |
 | Nominatim | Reverse geocode | No key needed |
 | Overpass | OSM nearby fallback | No key needed |
