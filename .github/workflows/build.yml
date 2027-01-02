@@ -142,6 +142,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+      # Only this build's files: old hashed chunks piled up (12,000+ files) until Deploy to Live
+      # ran out of time copying them. Downloads and other files outside assets/ stay.
+      - name: Drop the previous build's assets
+        run: rm -rf public_html/assets
       - uses: actions/download-artifact@v4
         with:
           name: frontend-dist
@@ -158,6 +162,6 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
-          git add public_html/
+          git add -A public_html/
           git diff --staged --quiet || git commit -m 'build: update public_html [skip ci]'
           git push
