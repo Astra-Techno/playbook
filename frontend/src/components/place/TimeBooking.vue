@@ -11,7 +11,7 @@ import { useToastStore } from '../../stores/toast'
 import { rupees, clock, clockRange } from '../../utils/format'
 import { savedSpot } from '../../utils/where'
 import {
-    maxServices, menuOf, closedDaysOf, bookingDays, firstOpenDay, picked, freeTimes, timeGroups, slotHours, openHour, noTimesReason,
+    maxServices, linkFill, menuOf, closedDaysOf, bookingDays, firstOpenDay, picked, freeTimes, timeGroups, slotHours, openHour, noTimesReason,
     bookBody, windowsOf, noWindowsReason, reach, reachLine, addressError, visitBookBody, durationWord, ymd,
     isDropOff, offersPickup, readyAbout, isTokenClinic, tokenDaysAhead, tokenSessions, tokenSessionLine, tokenBody, peopleOf, withWhom, prepNotes, bookByLine, urgentOf, repeatsOffered, urgentLine, repeatWord,
     startPicks, againIds,
@@ -116,6 +116,10 @@ else {
     const start = startPicks(menu.value, againIds(route.query.again))
     if (start.length) ids.value = start
 }
+// Opened from an AI assistant's confirm link: fill in its choices (the customer still taps Book).
+const fromLink = linkFill(route.query)
+if (fromLink?.expired) toast.info(t('This link has expired. Pick below.'))
+else if (fromLink) applyAsk(fromLink)
 
 // The booking assistant's reply: choose what it understood, load that day's free times, and open the usual
 // confirm step when it found a free time. Whatever it could not tell is left to pick below.

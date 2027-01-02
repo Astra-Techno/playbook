@@ -14,7 +14,9 @@ import '../../core/lang.dart';
 /// hours of their event, says where it is, and sends one enquiry; the business replies with
 /// a price.
 class ServiceView extends StatefulWidget {
-  const ServiceView({super.key, required this.placeId, required this.data, this.fields});
+  const ServiceView({super.key, required this.placeId, required this.data, this.fields, this.link});
+  /// From an AI assistant's confirm link (linkFill): filled in once the page opens.
+  final Map<String, dynamic>? link;
   final int placeId;
   final Map<String, dynamic> data;
   final List? fields;
@@ -45,6 +47,14 @@ class _ServiceViewState extends State<ServiceView> {
   void initState() {
     super.initState();
     _loadMonth();
+    final link = widget.link;
+    if (link != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (link['expired'] == true) return context.toastInfo(tr('This link has expired. Pick below.'));
+        _applyAsk(link);
+      });
+    }
   }
 
   Future<void> _loadMonth() async {

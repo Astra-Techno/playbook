@@ -219,6 +219,11 @@ if (in_array($seg[0] ?? '', ['students', 'classes', 'trials'], true)) {
     require_once __DIR__ . '/src/Controllers/ClassController.php';
     (new ClassController())->students($seg); exit();
 }
+// KoCourt for AI assistants (MCP): find places, menus, free times, prepare a booking to confirm
+if (($seg[0] ?? '') === 'mcp' && !isset($seg[1])) {
+    require_once __DIR__ . '/src/Controllers/McpController.php';
+    (new McpController())->handle(); exit();
+}
 // Booking assistant: a sentence becomes a booking ready to confirm
 if (($seg[0] ?? '') === 'places' && isset($seg[1], $seg[2]) && ctype_digit((string)$seg[1]) && $seg[2] === 'assist' && !isset($seg[3])) {
     require_once __DIR__ . '/src/Controllers/AssistController.php';

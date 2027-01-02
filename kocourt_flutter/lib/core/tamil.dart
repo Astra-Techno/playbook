@@ -295,6 +295,7 @@ const playerTamil = <String, String>{
   // Booking assistant: "Tell us what you need".
   'Tell us what you need': 'உங்களுக்கு என்ன வேண்டும் என்று சொல்லுங்கள்',
   'Fill it in': 'நிரப்பு',
+  'This link has expired. Pick below.': 'இந்த இணைப்பின் நேரம் முடிந்தது. கீழே தேர்ந்தெடுங்கள்.',
   'Speak': 'பேசுங்கள்',
   'Stop listening': 'கேட்பதை நிறுத்து',
   'Listening…': 'கேட்கிறது…',

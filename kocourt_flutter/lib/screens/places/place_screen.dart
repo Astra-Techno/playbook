@@ -23,7 +23,9 @@ class PlaceScreen extends StatefulWidget {
 
   /// From Book again: the services or jobs of the last visit, already chosen.
   final List<int> again;
-  const PlaceScreen({super.key, required this.placeId, this.again = const []});
+  /// From an AI assistant's confirm link: its choices, filled in (linkFill), or {expired: true}.
+  final Map<String, dynamic>? link;
+  const PlaceScreen({super.key, required this.placeId, this.again = const [], this.link});
 
   @override
   State<PlaceScreen> createState() => _PlaceScreenState();
@@ -141,8 +143,8 @@ class _PlaceScreenState extends State<PlaceScreen> {
     // A home service books like an appointment, by arrival window at the customer's address.
     // A class business shows its batches to join.
     if (_data!['class'] != null) return ClassPlaceView(placeId: widget.placeId, data: _data!, fields: _fields, onChanged: _load);
-    if (_data!['appointment'] != null || _data!['visit'] != null) return AppointmentView(placeId: widget.placeId, data: _data!, fields: _fields, again: widget.again);
-    if (_data!['service'] != null) return ServiceView(placeId: widget.placeId, data: _data!, fields: _fields);
+    if (_data!['appointment'] != null || _data!['visit'] != null) return AppointmentView(placeId: widget.placeId, data: _data!, fields: _fields, again: widget.again, link: widget.link);
+    if (_data!['service'] != null) return ServiceView(placeId: widget.placeId, data: _data!, fields: _fields, link: widget.link);
     final facts = placeFacts({
       'capacity': null,
       'details': _profile['details'],

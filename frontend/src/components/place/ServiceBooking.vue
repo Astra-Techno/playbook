@@ -11,6 +11,7 @@ import { useToastStore } from '../../stores/toast'
 import { friendlyDay } from '../../utils/format'
 import { monthWeeks, calendarDays, serviceDayState, serviceEnquiryBody, hoursLine, mealTimes, functionPlans, functionPlan, serviceDate, toggleMeal, syncHours, planNote, eventTypes, bookedHalls, myEnquiries, otherChoices, maxSeveral, ym, ymd, visitWindows, siteVisitDays } from '../../utils/hall'
 import { savedSpot } from '../../utils/where'
+import { linkFill } from '../../utils/timeslots'
 import { t, lang } from '../../i18n'
 import AskBox from './AskBox.vue'
 
@@ -47,7 +48,13 @@ async function load() {
         days.value = calendarDays(res.data)
     } catch { days.value = {} }
 }
-onMounted(load)
+onMounted(async () => {
+    await load()
+    // Opened from an AI assistant's confirm link: fill in its choices (the customer still sends the enquiry).
+    const fromLink = linkFill(route.query)
+    if (fromLink?.expired) toast.info(t('This link has expired. Pick below.'))
+    else if (fromLink) applyAsk(fromLink)
+})
 watch(month, load)
 
 const shift = (n) => { month.value = new Date(month.value.getFullYear(), month.value.getMonth() + n, 1) }
